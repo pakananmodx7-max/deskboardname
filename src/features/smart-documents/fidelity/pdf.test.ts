@@ -69,7 +69,7 @@ describe('PDF form fill and fixed-area overlay', () => {
   it('fills Thai text into fields with an embedded Thai font; unknown and non-text fields are reported', async () => {
     const original = await formPdf()
     const { bytes, report } = await fillPdfForm(original, { full_name: 'นางสาวจำลอง ทดสอบกิจ', academic_year: '๒๕๖๙', approved: 'yes', nope: 'x' }, font)
-    expect(report).toEqual({ filled: ['full_name', 'academic_year'], unknown: ['nope'], skipped: ['approved'] })
+    expect(report).toEqual({ filled: ['full_name', 'academic_year'], unknown: ['nope'], skipped: ['approved'], shaped: false })
     const after = await inspectPdf(bytes)
     expect(after.fields.find((f) => f.name === 'full_name')?.value).toBe('นางสาวจำลอง ทดสอบกิจ')
     expect(after.fields.find((f) => f.name === 'position')?.value).toBe('')

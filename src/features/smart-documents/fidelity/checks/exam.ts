@@ -1,5 +1,5 @@
 import type { JsonObject, JsonValue } from '../../core/index.ts'
-import { checkSequence } from './sequence.ts'
+import { checkSequence, parseLabel } from './sequence.ts'
 import type { Finding } from './types.ts'
 
 /**
@@ -13,7 +13,14 @@ export function checkExamDocument(data: JsonObject, options: { choiceCount?: num
   if (!text(data.instructions)) out.push({ rule: 'exam_instructions', severity: 'warning', category: 'content_correction', path: ['instructions'], message: 'ไม่มีคำชี้แจง', needs: 'user' })
   if (questions.length === 0) out.push({ rule: 'exam_questions', severity: 'error', category: 'structural_change', path: ['questions'], message: 'ไม่มีข้อสอบ', needs: 'user' })
 
-  if (questions.some((q) => 'label' in q)) {
+  // every number 1..N is there exactly once but not in file order: the paper is laid out in columns or
+  // table cells — that is a layout, not a numbering mistake, so nothing is "fixed"
+  const numbers = questions.map((q) => (typeof q.label === 'string' ? (parseLabel(q.label)?.[0] ?? null) : null))
+  const complete = numbers.every((n) => n !== null) && new Set(numbers).size === numbers.length && Math.max(0, ...(numbers as number[])) === numbers.length
+  const inOrder = numbers.every((n, i) => n === i + 1)
+  if (complete && !inOrder) {
+    out.push({ rule: 'reading_order', severity: 'info', category: 'layout_fidelity', path: ['questions'], message: `ข้อ 1–${numbers.length} ครบและไม่ซ้ำ แต่ลำดับในไฟล์ไม่เรียงตามเลขข้อ (เอกสารจัดเป็นคอลัมน์/ตาราง) — ไม่ถือเป็นข้อผิดพลาด` })
+  } else if (questions.some((q) => 'label' in q)) {
     for (const issue of checkSequence(questions.map((q) => (typeof q.label === 'string' ? q.label : null)))) {
       out.push({
         rule: 'numbering', severity: 'warning', category: 'content_correction', path: ['questions', issue.index],

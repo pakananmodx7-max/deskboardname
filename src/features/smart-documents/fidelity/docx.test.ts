@@ -246,3 +246,38 @@ describe('table rows and content controls', () => {
     expect(() => parseXml(xml)).not.toThrow()
   })
 })
+
+describe('regressions found on real Word files (reproduced with invented text)', () => {
+  it('splitting a run keeps the spaces at the cut (w:t without xml:space="preserve")', async () => {
+    const original = await buildDocx(para('<w:r><w:rPr><w:sz w:val="32"/></w:rPr><w:t>ก. คำตอบแรก</w:t></w:r>'))
+    const { bytes: instrumented } = await instrumentDocx(original, [{ kind: 'field', name: 'sd_c', paragraph: { index: 0 }, text: 'คำตอบแรก' }])
+    expect(await texts(instrumented)).toEqual(['ก. คำตอบแรก'])
+    const xml = readPart(await openPackage(instrumented), 'word/document.xml')
+    expect(xml).toContain('<w:t xml:space="preserve">ก. </w:t>')
+    const { bytes } = await fillDocx(instrumented, { fields: [{ key: 'c', bookmark: 'sd_c' }], blocks: [] }, { fields: { c: 'คำตอบแรก' } })
+    expect(readPart(await openPackage(bytes), 'word/document.xml')).toContain('<w:t xml:space="preserve">ก. </w:t>')
+  })
+
+  it('Thai text with Latin words keeps Word\'s complex-script / Latin run split', async () => {
+    const cs = '<w:rPr><w:rFonts w:ascii="TH SarabunPSK" w:cs="TH SarabunPSK"/><w:sz w:val="32"/><w:szCs w:val="32"/><w:cs/></w:rPr>'
+    const latin = '<w:rPr><w:rFonts w:ascii="TH SarabunPSK" w:cs="TH SarabunPSK"/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr>'
+    const q = (no: string, a: string, b: string, c: string) => para(`<w:r>${latin}<w:t xml:space="preserve">${no}. </w:t></w:r><w:r>${cs}<w:t xml:space="preserve">${a} </w:t></w:r><w:r>${latin}<w:t>${b}</w:t></w:r><w:r>${cs}<w:t xml:space="preserve"> ${c}</w:t></w:r>`)
+    const original = await buildDocx(q('1', 'กฎหมายตัวอย่าง', '(Sample Law)', 'สำคัญอย่างไร') + q('2', 'สงครามสมมติ', '(Mock Wars)', 'เกิดเมื่อใด'))
+    const { bytes: instrumented } = await instrumentDocx(original, [
+      { kind: 'block', name: 'sd_b', from: { index: 0 }, removeThrough: { index: 1 } },
+      { kind: 'field', name: 'sd_no', paragraph: { index: 0 }, start: 0, end: 1 },
+      { kind: 'field', name: 'sd_t', paragraph: { index: 0 }, start: 3, end: 'กฎหมายตัวอย่าง (Sample Law) สำคัญอย่างไร'.length + 3 },
+    ])
+    const manifest = { fields: [{ key: 'no', bookmark: 'sd_no', block: 'q' }, { key: 't', bookmark: 'sd_t', block: 'q' }], blocks: [{ key: 'q', bookmark: 'sd_b' }] }
+    const items = [{ fields: { no: '1', t: 'กฎหมายตัวอย่าง (Sample Law) สำคัญอย่างไร' } }, { fields: { no: '2', t: 'สงครามสมมติ (Mock Wars) เกิดเมื่อใด' } }]
+    const { bytes } = await fillDocx(instrumented, manifest, { fields: {}, blocks: { q: items } })
+    const cmp = await compareDocx(original, bytes)
+    expect(cmp.textChanged).toEqual([])
+    expect(cmp.formatChanged).toEqual([])
+    // a value with no Latin part uses the complex-script run only; Latin never lands in a <w:cs/> run
+    const only = await fillDocx(instrumented, manifest, { fields: {}, blocks: { q: [{ fields: { no: '1', t: 'ข้อความไทยล้วน ABC ท้าย' } }] } })
+    const xml = readPart(await openPackage(only.bytes), 'word/document.xml')
+    expect(xml).toMatch(/<w:cs\/><\/w:rPr><w:t xml:space="preserve">ข้อความไทยล้วน <\/w:t>/)
+    expect(xml).toMatch(/<w:szCs w:val="32"\/><\/w:rPr><w:t xml:space="preserve">ABC <\/w:t>/)
+  })
+})

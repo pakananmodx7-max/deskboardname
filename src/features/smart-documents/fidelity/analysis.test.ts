@@ -64,3 +64,26 @@ describe('Thai text from PDFs', () => {
     expect(normalizeThaiPdfText('กำหนดการ น้ำใจ สำนักงาน')).toBe('กำหนดการ น้ำใจ สำนักงาน')
   })
 })
+
+describe('document profile and exam outline', () => {
+  it('picks the check set from the head of the document, not from the engine', async () => {
+    const { detectDocumentProfile } = await import('./analysis/profile.ts')
+    expect(detectDocumentProfile(['คำสั่งโรงเรียนตัวอย่างวิทยา', 'ที่ ๑/๒๕๖๙', 'เรื่อง แต่งตั้งคณะกรรมการ']).profile).toBe('appointment_order')
+    expect(detectDocumentProfile(['บันทึกข้อความ', 'ส่วนราชการ โรงเรียนตัวอย่างวิทยา', 'เรื่อง ส่งแบบทดสอบ']).profile).toBe('memo')
+    expect(detectDocumentProfile(['โรงเรียนตัวอย่างวิทยา', 'แบบทดสอบวัดผลปลายภาคเรียนที่ ๑', 'รายวิชา ..... เวลา .... นาที คะแนนเต็ม ....']).profile).toBe('exam')
+    expect(detectDocumentProfile(['รายงานผลการดำเนินงาน']).profile).toBe('unknown')
+  })
+  it('reads multiple-choice questions whether choices are separate paragraphs or line breaks', async () => {
+    const { analyzeExamParagraphs } = await import('./analysis/profile.ts')
+    const { checkExamDocument } = await import('./checks/exam.ts')
+    const { data, stats } = analyzeExamParagraphs([
+      'แบบทดสอบ', '1. ข้อใดเป็นจำนวนคู่\nก. 1\nข. 2\nค. 3\nง. 5', '2. ข้อใดเป็นสีหลัก', 'ก. แดง', 'ข. ชมพู', 'ค. เทา',
+      '2. หนึ่งโหลมีกี่ชิ้น\nก. 10\nข. 12\nค. 12\nง. 24', 'ตอนที่ 2 ข้อเขียน', 'คำชี้แจง: ให้ตอบคำถาม', '1. จงอธิบาย',
+    ])
+    expect(stats).toEqual({ questions: 3, sections: 1, instructions: 1 })
+    const messages = checkExamDocument(data).map((f) => f.message).join('\n')
+    expect(messages).toMatch(/เลขข้อ "2\." ควรเป็น 3/)
+    expect(messages).toMatch(/ข้อ 2 มีตัวเลือก 3 ตัว/)
+    expect(messages).toMatch(/ข้อ 3 มีตัวเลือกซ้ำกัน/)
+  })
+})

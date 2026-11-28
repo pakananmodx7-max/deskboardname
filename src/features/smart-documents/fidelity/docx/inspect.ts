@@ -10,6 +10,10 @@ export interface ParagraphInfo {
   inTable: boolean
   /** formatting signature: equal signatures = same paragraph and run formatting */
   format: string
+  /** paragraph properties only */
+  paragraphFormat: string
+  /** the distinct run formattings used in the paragraph */
+  runFormats: string[]
 }
 
 export interface DocxInspection {
@@ -45,6 +49,16 @@ export function formatSignature(p: XmlElement): string {
   return parts.join('|')
 }
 
+export function formatParts(p: XmlElement): { paragraphFormat: string; runFormats: string[] } {
+  const pPr = firstChild(p, 'w:pPr')
+  const runs = new Set<string>()
+  for (const run of paragraphRuns(p)) {
+    const rPr = firstChild(run, 'w:rPr')
+    runs.add(rPr ? serializeNode(rPr).replace(RSID, '') : '')
+  }
+  return { paragraphFormat: pPr ? serializeNode(pPr).replace(RSID, '') : '', runFormats: [...runs].sort() }
+}
+
 export function inspectPart(xml: string): { paragraphs: ParagraphInfo[]; root: XmlElement } {
   const doc = parseXml(xml)
   const paragraphs = allParagraphs(doc.root).map((p, index) => ({
@@ -53,6 +67,7 @@ export function inspectPart(xml: string): { paragraphs: ParagraphInfo[]; root: X
     style: paragraphStyle(p),
     inTable: closest(p, 'w:tc') !== null,
     format: formatSignature(p),
+    ...formatParts(p),
   }))
   return { paragraphs, root: doc.root }
 }

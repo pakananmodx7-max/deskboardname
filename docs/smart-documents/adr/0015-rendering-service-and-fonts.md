@@ -18,6 +18,16 @@
 
 รายละเอียด: [phase3/RENDERING_ARCHITECTURE.md](../phase3/RENDERING_ARCHITECTURE.md)
 
+## ปรับ 28 พ.ย. 2569 (ตามข้อยืนยันของเจ้าของ)
+
+7. **School Document Standard:** TH SarabunPSK · 16 pt · กระดาษ A4 · รองรับเลขไทยและอารบิก · หัวข้อ/ส่วนประกอบตามแม่แบบ (`SAKNGAM_STANDARD` ใน `fidelity/docx/standardize.ts`)
+8. **Import Options — ไม่มีการแปลงอัตโนมัติ:** เมื่อนำเข้าเอกสารที่ต่างจากมาตรฐาน (ฟอนต์อื่น, Letter) ระบบ**รายงานความต่าง** แล้วให้ผู้ใช้เลือก
+   (1) คงรูปแบบต้นฉบับทั้งหมด · (2) ปรับเป็นมาตรฐานโรงเรียน · (3) ปรับเฉพาะบางส่วน (ฟอนต์ และ/หรือ ขนาดกระดาษ, เลือกเฉพาะบางฟอนต์ได้)
+   การปรับคงขนาดตัวอักษร ตัวหนา ระยะขอบ และแนวกระดาษเดิม
+9. **ฟอนต์เก็บบน Rendering Environment** ไม่ commit ลง repository จนกว่าจะยืนยันแหล่งที่มา; ตรวจชื่อ รุ่น ครบ 4 แบบ และรายงาน fallback ทุกครั้ง (RENDERING_ARCHITECTURE §7)
+10. **ข้อความไทยที่ระบบวาดลง PDF ใช้ HarfBuzz เสมอ; ฟอร์ม PDF วาดแล้ว flatten เป็นค่าเริ่มต้น** — แทนข้อ 6 เดิม ([PDF_THAI_TEXT_COMPARISON](../phase3/PDF_THAI_TEXT_COMPARISON.md))
+11. **Rendering Server แยกจาก Hermes** บน Oracle VPS ได้; ออกแบบ queue / timeout / resource limits / temporary files / การลบหลังประมวลผลแล้ว (RENDERING_ARCHITECTURE §6) — ยังไม่ติดตั้ง
+
 ## สิ่งที่ต้องตัดสินโดยเจ้าของ
 
 - เก็บไฟล์ฟอนต์ TH SarabunPSK/IT๙ ไว้ที่ใด (ใน repo, ใน Storage ของโรงเรียน หรือเฉพาะบน VPS) — สัญญาอนุญาตของฟอนต์อนุญาตให้ใช้และแจกจ่าย

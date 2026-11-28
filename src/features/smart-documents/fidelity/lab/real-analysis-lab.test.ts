@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { detectSourceSchool } from '../adaptation.ts'
 import { analyzeOrderRows, toRows } from '../analysis/order-outline.ts'
+import { detectDocumentProfile } from '../analysis/profile.ts'
 import { checkCommitteeDocument } from '../checks/committee.ts'
 import { summarize } from '../checks/types.ts'
 import { suggestMode } from '../modes.ts'
@@ -32,17 +33,19 @@ describe.skipIf(!enabled)('Real documents (private): structure analysis and chec
     files.forEach((file, n) => {
       const id = `doc${n + 1}`
       const lines = pdfLines(join(dir!, file))
+      const profile = detectDocumentProfile(toRows(lines).map((r) => r.cells.map((c) => c.text).join(' ')))
       const result = analyzeOrderRows(toRows(lines))
       const source = detectSourceSchool(result.data)
       const foreign = !!source && !!school && !source.variants.some((v) => v.replace(/\s/g, '') === school.replace(/\s/g, ''))
-      const findings = checkCommitteeDocument(result.data, foreign ? {} : { schoolName: school || undefined })
+      // the committee check set only applies to appointment orders; other kinds get no made-up findings
+      const findings = profile.profile === 'appointment_order' ? checkCommitteeDocument(result.data, foreign ? {} : { schoolName: school || undefined }) : []
       const report = summarize(findings)
       const byRule: Record<string, number> = {}
       for (const f of findings) byRule[f.rule] = (byRule[f.rule] ?? 0) + 1
       const mode = suggestMode({ foreignSchool: foreign, errors: report.errors, warnings: report.warnings, missingContent: findings.filter((f) => f.needs === 'hermes').length })
       writeFileSync(join(out!, `${id}-analysis.private.json`), JSON.stringify({ file, sourceSchool: source, data: result.data, unclassified: result.unclassified, findings }, null, 2))
       writeFileSync(join(out!, `${id}-findings.private.txt`), findings.map((f) => `[${f.severity}] ${f.rule}: ${f.message}${f.fix ? '  → แก้อัตโนมัติได้' : f.needs ? `  → ${f.needs}` : ''}`).join('\n'))
-      stats.push({ id, lines: lines.length, ...result.stats, unclassifiedRows: result.unclassified.length, foreignSchool: foreign, suggestedMode: mode.mode, errors: report.errors, warnings: report.warnings, autoFixable: report.autoFixable, findingsByRule: byRule })
+      stats.push({ id, profile: profile.profile, checkSet: profile.profile === 'appointment_order' ? 'committee' : 'none yet', lines: lines.length, ...result.stats, unclassifiedRows: result.unclassified.length, foreignSchool: foreign, suggestedMode: mode.mode, errors: report.errors, warnings: report.warnings, autoFixable: report.autoFixable, findingsByRule: byRule })
     })
     writeFileSync(join(out!, 'analysis-stats.json'), JSON.stringify(stats, null, 2))
     expect(stats.length).toBe(files.length)

@@ -135,6 +135,13 @@ describe('Thai helpers', () => {
 })
 
 describe('exam checks', () => {
+  it('questions laid out in columns (complete 1..N, different file order) are not reported as wrong numbers', () => {
+    const q = (n: number) => ({ label: `${n}.`, text: `ข้อ ${n}`, choices: ['ก', 'ข', 'ค', 'ง'] })
+    const f = checkExamDocument({ instructions: 'ให้เลือกคำตอบ', questions: [1, 2, 3, 7, 8, 4, 5, 6].map(q) })
+    expect(f).toHaveLength(1)
+    expect(f[0]).toMatchObject({ rule: 'reading_order', severity: 'info', category: 'layout_fidelity' })
+    expect(f[0].fix).toBeUndefined()
+  })
   const exam: JsonObject = {
     instructions: '', fullScore: 10,
     questions: [

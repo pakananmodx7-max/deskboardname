@@ -44,6 +44,7 @@
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.0",
     "fontkit": "^3.0.0",
+    "harfbuzzjs": "^1.6.4",
     "oxlint": "^1.79.0",
     "pngjs": "^7.0.0",
     "tailwindcss": "^4.3.3",

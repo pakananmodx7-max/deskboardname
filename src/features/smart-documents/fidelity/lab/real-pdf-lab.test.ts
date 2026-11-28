@@ -69,6 +69,7 @@ describe.skipIf(!enabled)('Real documents (private): change only the year on the
       const docYear = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0]
       const boxes: { page: number; box: [number, number, number, number] }[] = []
       const unsupportedFonts = new Set<string>()
+      let skipped = 0
       for (const w of words) {
         const next = nextYearToken(w.text)
         if (!next || !toArabic(w.text).includes(docYear ?? '-')) continue
@@ -77,7 +78,12 @@ describe.skipIf(!enabled)('Real documents (private): change only the year on the
         const chunk = chunks.find((c) => c.page === w.page && cx >= c.x - 1 && cx <= c.x + c.w + 1 && cy >= c.y - 1 && cy <= c.y + c.h + 1)
         const family = (chunk?.family ?? '').replace(/^[A-Z]{6}\+/, '')
         const key = /Sarabun\s?IT/i.test(family) ? 'it9' : 'psk'
-        if (!/Sarabun\s?(PSK|IT)/i.test(family)) unsupportedFonts.add(family || '(unknown)')
+        if (!/Sarabun\s?(PSK|IT)/i.test(family)) {
+          // the original uses a font this environment does not have: do NOT redraw it with a look-alike
+          unsupportedFonts.add(family || '(unknown)')
+          skipped++
+          continue
+        }
         const size = chunk?.size || 16
         const pageHeight = info.pages[w.page - 1].height
         // pdftotext boxes span ascent..descent of the font: the baseline sits |descent| above the bottom
@@ -102,7 +108,7 @@ describe.skipIf(!enabled)('Real documents (private): change only the year on the
         id, kind: info.kind, creator: info.creator, pages: info.pages.length,
         pageSize: `${Math.round(info.pages[0].width)}x${Math.round(info.pages[0].height)}pt`,
         fonts: info.fonts, documentYear: docYear, yearTokensReplaced: items.psk.length + items.it9.length, overflow,
-        tokensInOtherFonts: [...unsupportedFonts], pagesSame: original.pages.length === after.pages.length, diff: pages,
+        tokensInOtherFonts: [...unsupportedFonts], tokensSkippedBecauseFontMissing: skipped, pagesSame: original.pages.length === after.pages.length, diff: pages,
         fontsAfter: after.fonts,
       })
       // the guarantee of a fixed-area overlay: nothing outside the replaced boxes changes

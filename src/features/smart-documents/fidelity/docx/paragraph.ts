@@ -1,6 +1,6 @@
 import {
   childElements, cloneNode, descendants, firstChild, fragment, getAttr, insertAfter, insertBefore, isElement, removeNode,
-  setText, textOf, type XmlElement, type XmlNode,
+  setAttr, setText, textOf, type XmlElement, type XmlNode,
 } from '../xml/lossless.ts'
 
 /**
@@ -74,6 +74,15 @@ export function paragraphStyle(p: XmlElement): string | null {
   return style ? (getAttr(style, 'w:val') ?? null) : null
 }
 
+/**
+ * Sets the text of a w:t. Word drops leading/trailing spaces of a w:t unless it
+ * carries xml:space="preserve" — a text node created by splitting must keep them.
+ */
+export function setRunText(t: XmlElement, text: string): void {
+  setText(t, text)
+  if (/^\s|\s$/.test(text) && !/xml:space="preserve"/.test(t.open)) setAttr(t, 'xml:space', 'preserve')
+}
+
 function newTextNode(text: string): XmlElement {
   const t = fragment('<w:t xml:space="preserve"></w:t>')
   setText(t, text)
@@ -116,8 +125,8 @@ export function splitRunAt(p: XmlElement, offset: number): void {
       if (inside && child === inside.node) {
         const cut = offset - inside.start
         const right = cloneNode(inside.node)
-        setText(inside.node, inside.text.slice(0, cut))
-        setText(right, inside.text.slice(cut))
+        setRunText(inside.node, inside.text.slice(0, cut))
+        setRunText(right, inside.text.slice(cut))
         right.parent = second
         second.children.push(right)
         moving = true
@@ -175,6 +184,35 @@ export function setRangeText(nodes: XmlNode[], value: string, context: { parent:
   for (const run of runs) for (const c of childElements(run)) before += c.name === 'w:t' ? textOf(c) : (CHAR_OF[c.name] ?? '')
 
   let target = runs.find((r) => childElements(r).some((c) => TEXT_CHILDREN.has(c.name))) ?? runs[0]
+
+  // Word marks runs of complex-script text (Thai) with <w:cs/> and leaves Latin text and digits in
+  // runs without it. When the original range shows both kinds, the new text is split the same way,
+  // so a Latin word never lands in a complex-script run (and the other way round).
+  const textRuns = runs.filter((r) => childElements(r).some((c) => c.name === 'w:t'))
+  const csModel = textRuns.find(isComplexScriptRun)
+  const plainModel = textRuns.find((r) => !isComplexScriptRun(r))
+  if (csModel && plainModel && target?.parent) {
+    const parent = target.parent
+    const segments = splitByScript(value)
+    const made: XmlElement[] = segments.map((seg) => {
+      const model = seg.complex ? csModel : plainModel
+      const run: XmlElement = { ...model, children: [], parent: null }
+      const rPr = firstChild(model, 'w:rPr')
+      if (rPr) run.children.push(cloneNode(rPr, run))
+      for (const node of textNodes(seg.text)) {
+        node.parent = run
+        run.children.push(node)
+      }
+      return run
+    })
+    for (const run of made) insertBefore(parent, run, target)
+    for (const run of runs) {
+      for (const c of childElements(run)) if (TEXT_CHILDREN.has(c.name)) removeNode(c)
+      if (childElements(run).every((c) => c.name === 'w:rPr')) removeNode(run)
+    }
+    return before
+  }
+
   if (!target) {
     target = fragment('<w:r></w:r>')
     const model = nearestRun(context.parent, context.after)
@@ -192,6 +230,27 @@ export function setRangeText(nodes: XmlNode[], value: string, context: { parent:
     target.children.push(node)
   }
   return before
+}
+
+function isComplexScriptRun(run: XmlElement): boolean {
+  const rPr = firstChild(run, 'w:rPr')
+  const cs = rPr && firstChild(rPr, 'w:cs')
+  return !!cs && !/w:val="(0|false)"/.test(cs.open)
+}
+
+/** Thai (and other complex-script) characters vs the rest; spaces and punctuation stay with the text before them */
+export function splitByScript(value: string): { text: string; complex: boolean }[] {
+  const out: { text: string; complex: boolean }[] = []
+  for (const ch of value) {
+    const code = ch.codePointAt(0) ?? 0
+    const complex = code >= 0x0e00 && code <= 0x0e7f
+    const strong = complex || /[A-Za-z0-9]/.test(ch)
+    const last = out[out.length - 1]
+    if (!last) out.push({ text: ch, complex: strong ? complex : true })
+    else if (!strong || last.complex === complex) last.text += ch
+    else out.push({ text: ch, complex })
+  }
+  return out
 }
 
 function nearestRun(parent: XmlElement, ref: XmlNode | null): XmlElement | undefined {

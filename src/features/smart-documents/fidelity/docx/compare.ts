@@ -59,7 +59,20 @@ function align(a: string[], b: string[]): Pair[] {
 
 function comparePart(part: string, before: ParagraphInfo[], after: ParagraphInfo[], out: DocxComparison): void {
   const pairs = align(before.map((p) => p.text), after.map((p) => p.text))
-  const knownFormats = new Set(before.map((p) => p.format))
+  // New or changed text may mix scripts differently (Thai / Latin runs), so its run SEQUENCE can differ
+  // from every original paragraph. What must hold: the paragraph formatting is one the original has, and
+  // every run formatting in it is one the original uses with that paragraph formatting.
+  const knownRuns = new Map<string, Set<string>>()
+  for (const p of before) {
+    const set = knownRuns.get(p.paragraphFormat) ?? new Set<string>()
+    for (const r of p.runFormats) set.add(r)
+    knownRuns.set(p.paragraphFormat, set)
+  }
+  const known = (p: ParagraphInfo) => {
+    const set = knownRuns.get(p.paragraphFormat)
+    return !!set && p.runFormats.every((r) => set.has(r))
+  }
+  const sameLook = (b: ParagraphInfo, a: ParagraphInfo) => b.format === a.format || (b.paragraphFormat === a.paragraphFormat && a.runFormats.every((r) => b.runFormats.includes(r)))
   out.paragraphs.before += before.length
   out.paragraphs.after += after.length
   let pi = 0
@@ -70,10 +83,10 @@ function comparePart(part: string, before: ParagraphInfo[], after: ParagraphInfo
     for (let x = 0; x < k; x++) {
       const b = before[pi + x]
       const a = after[pj + x]
-      out.textChanged.push({ part, indexBefore: b.index, indexAfter: a.index, before: b.text, after: a.text, formatSame: b.format === a.format })
+      out.textChanged.push({ part, indexBefore: b.index, indexAfter: a.index, before: b.text, after: a.text, formatSame: sameLook(b, a) })
     }
     for (let x = pi + k; x < ai; x++) out.removed.push({ part, index: before[x].index, text: before[x].text })
-    for (let x = pj + k; x < bj; x++) out.added.push({ part, index: after[x].index, text: after[x].text, formatKnown: knownFormats.has(after[x].format) })
+    for (let x = pj + k; x < bj; x++) out.added.push({ part, index: after[x].index, text: after[x].text, formatKnown: known(after[x]) })
   }
   for (const [ai, bj] of pairs) {
     gap(ai, bj)
