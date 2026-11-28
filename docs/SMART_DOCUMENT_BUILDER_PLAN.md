@@ -1,0 +1,207 @@
+# Class N — Universal Smart Document Studio
+
+แผนแม่บท (ฉบับปรับปรุงครั้งที่ 2) · โรงเรียนสักงามวิทยา · 28 พ.ย. 2569
+
+> **สถานะ: เอกสารออกแบบเท่านั้น** — ยังไม่มี feature code, ยังไม่มี migration, ยังไม่ deploy
+> Branch ทำงาน: `feature/universal-smart-documents`
+> ห้าม push/merge เข้า Production branch `claude/classroom-management-ui-prototype-m8jk44`
+
+เอกสารประกอบ:
+
+| เอกสาร | เนื้อหา |
+|---|---|
+| [smart-documents/adr/](smart-documents/adr/README.md) | Architecture Decision Records (ADR-0001 … 0010) |
+| [smart-documents/ERD.md](smart-documents/ERD.md) | Database ERD เบื้องต้น |
+| [smart-documents/STAGING_PLAN.md](smart-documents/STAGING_PLAN.md) | แผน Supabase Staging และการแยกสภาพแวดล้อม |
+| [smart-documents/ACCEPTANCE_CRITERIA.md](smart-documents/ACCEPTANCE_CRITERIA.md) | เกณฑ์ตรวจรับของแต่ละ Phase |
+| [smart-documents/REQUIRED_INPUTS.md](smart-documents/REQUIRED_INPUTS.md) | ข้อมูลและไฟล์ต้นฉบับที่ต้องใช้เพิ่ม |
+
+---
+
+## 1. ขอบเขต (ปรับใหม่)
+
+ระบบนี้ **ไม่ใช่ Smart Order Builder** แต่เป็น **Universal Document Platform** ของ Class N
+สำหรับเอกสารทุกประเภท:
+
+- คำสั่งราชการ, บันทึกข้อความ, หนังสือราชการ
+- แบบฟอร์มข้อสอบ, กระดาษคำตอบ, ใบงาน
+- แผนการจัดการเรียนรู้, แบบประเมิน, รายงาน
+- แบบฟอร์มใหม่ในอนาคต (เพิ่มได้โดยไม่แก้ Core)
+
+หลักการที่ผูกมัดการออกแบบ:
+
+1. **Core ไม่รู้จักประเภทเอกสาร** — Document Engine รู้จักแค่ template, schema, field, repeatable block, data source และ command
+   Committee Builder และ Exam Builder เป็น **Document Components** ที่เสียบเข้ากับ Engine ([ADR-0001](smart-documents/adr/0001-universal-document-core.md))
+2. **รักษารูปแบบต้นฉบับเป็นอันดับหนึ่ง** — ไฟล์ต้นฉบับ (DOCX/XLSX/PDF) คือ Source Artifact
+   ระบบแก้เฉพาะตำแหน่งที่ map ไว้ ไม่สร้างหน้ากระดาษใหม่จาก JSON ([ADR-0002](smart-documents/adr/0002-hybrid-template-fidelity.md))
+3. **Hermes และ Manual Editor ใช้ทางเดียวกัน** — API, Document State และ Validation ชุดเดียว ([ADR-0004](smart-documents/adr/0004-document-command-api.md))
+4. **งานที่คำนวณได้แน่นอนไม่เรียก LLM** — เปลี่ยนปี, เปลี่ยนวันที่, โยกย้ายรายชื่อ, ส่งออก เป็นคำสั่งธรรมดาของ Engine
+5. **ไม่กระทบระบบเดิม** — ไม่แก้ `profiles`, RLS เดิม, ระบบห้องเรียน, Authentication, ระบบนักเรียน และ Hermes เดิม เว้นแต่จำเป็นและได้รับอนุมัติ
+
+---
+
+## 2. สรุปผลสำรวจระบบเดิม (ณ commit `da0a35b`)
+
+| หัวข้อ | สิ่งที่พบ |
+|---|---|
+| Production | Vercel build จาก `claude/classroom-management-ui-prototype-m8jk44` → `krunameclass.com`; push = ขึ้น Production ทันที |
+| Preview | ไม่มี `VITE_SUPABASE_PUBLISHABLE_KEY` → รัน demo mode; ไม่มีฐานข้อมูล staging |
+| Stack | React 19, Vite 8, TypeScript 6, Tailwind 4, Radix, Supabase (Postgres+RLS, Auth, Storage, Edge Functions/Deno), PWA |
+| คุณภาพ | Vitest 170 ไฟล์ / 2,994 tests ผ่าน; build ผ่าน; bundle หลัก 2.4 MB (route ยังไม่ lazy); ไม่มี CI |
+| Export เดิม | `src/lib/export/thai-docx.ts` (docx), `thai-pdf.ts` (pdfmake + Sarabun) — **สร้างเอกสารใหม่** ไม่ได้รักษารูปแบบต้นฉบับ |
+| บุคลากร | `profiles` มีแค่ `display_name, email, role`; ไม่มีคำนำหน้า ตำแหน่ง วิทยฐานะ คศ. ฝ่าย กลุ่มสาระ; ครูมองไม่เห็นครูคนอื่น; ไม่มีตารางโรงเรียน |
+| สิทธิ์ | role `teacher/admin/student` กำหนดฝั่ง server; RLS แบบเจ้าของข้อมูลทั้งระบบ; ไม่มีสิทธิ์ระดับโรงเรียน |
+| เอกสาร | Storage 4 buckets; Google Drive ต่อครู (`drive.file`); Document Center มีการ์ดแม่แบบแต่เป็น UI เท่านั้น |
+| ทะเบียนคำสั่ง / ภาระงาน | ไม่มี |
+| Hermes | เป็น agent ภายนอกที่รันบนเครื่องครู คุยผ่าน Telegram และเรียก Class N ผ่าน `mcp-bridge` → Edge Function `teacher-agent-tools` (12 tools); **เว็บแอปไม่มีแชตและไม่มี LLM backend** หน้า `/teacher/hermes` เป็นหน้าอธิบายความสามารถเท่านั้น |
+
+ผลต่อแผน:
+
+- ทะเบียนบุคลากรต้องสร้างใหม่ทั้งหมด ([ADR-0006](smart-documents/adr/0006-staff-directory.md))
+- แผงกลาง "Hermes" ในหน้า Document Workspace ยังไม่มีช่องทางเชื่อมจากเบราว์เซอร์ถึง Hermes — เป็น blocker ของ Phase 6 ([ADR-0005](smart-documents/adr/0005-hermes-integration.md))
+- ไลบรารี `xlsx` ที่มีอยู่ (SheetJS CE) เขียนไฟล์กลับโดยไม่รักษา style จึงใช้แก้ XLSX ต้นฉบับไม่ได้ ([ADR-0003](smart-documents/adr/0003-rendering-engine-selection.md))
+
+---
+
+## 3. สถาปัตยกรรมโดยรวม
+
+```
+┌────────────────────────── Document Workspace (UI) ──────────────────────────┐
+│  คลังแม่แบบ/เอกสาร   │   Hermes panel          │  ตัวอย่างเอกสาร + เครื่องมือแก้ไข │
+│                     │                         │  Dynamic Form ← Template Schema │
+└──────────┬──────────┴───────────┬─────────────┴───────────────┬────────────────┘
+           │                      │                             │
+           ▼                      ▼                             ▼
+   ┌──────────────────────────────────────────────────────────────────────┐
+   │              Document Command API  (ทางเดียวของทุกการแก้ไข)             │
+   │   set_field · add/move/remove_block_item · apply_source · shift_year  │
+   │   clone_from · propose/accept/reject_change_set · export              │
+   └───────────────┬──────────────────────────────────────┬────────────────┘
+                   ▼                                      ▼
+        ┌─────────────────────┐                ┌─────────────────────┐
+        │  Document State      │                │  Validation          │
+        │  data (JSON)         │◀──────────────▶│  JSON Schema + กฎของ │
+        │  revisions (op log)  │                │  template/component  │
+        └──────────┬──────────┘                └─────────────────────┘
+                   ▼
+   ┌──────────────────────────────── Document Engine ─────────────────────────┐
+   │ Template Package = Source Artifact (ไฟล์ต้นฉบับ, hash) + Manifest          │
+   │   Manifest = JSON Schema + Field Mapping + Repeatable Blocks + Formatters │
+   │ Render strategies:  docx-patch │ xlsx-patch │ pdf-overlay │ native         │
+   │ Components:  committee │ exam │ roster-table │ signature │ … (ลงทะเบียนเพิ่มได้) │
+   │ Data Source Registry: staff │ students │ classrooms │ subjects │ semester │ school │ documents │
+   └───────────────────────────────────────────────────────────────────────────┘
+
+ Hermes (agent ภายนอกเดิม) ──MCP bridge──▶ teacher-agent-tools ──▶ Document Command API
+```
+
+รายละเอียดการตัดสินใจอยู่ใน ADR แต่ละฉบับ สรุปย่อ:
+
+| ADR | การตัดสินใจ | สถานะ |
+|---|---|---|
+| 0001 | Core เป็นกลางต่อประเภทเอกสาร; ความสามารถเฉพาะทางเป็น Document Component | Accepted |
+| 0002 | Hybrid: ไฟล์ต้นฉบับ + Manifest; แก้เฉพาะตำแหน่งที่ map; ห้าม regenerate ทั้งฉบับ | Accepted |
+| 0003 | เลือก Rendering Engine หลังทดสอบกับเอกสารจริงใน Phase 3 | Proposed (รอ POC) |
+| 0004 | Command API + Document State + Validation ชุดเดียวสำหรับ Hermes และ Manual Editor | Accepted |
+| 0005 | ใช้ Hermes เดิมผ่าน tool layer เดิม ไม่สร้าง agent ใหม่; ช่องทางแชตในหน้าเว็บรอ spike | Proposed (มี blocker) |
+| 0006 | Staff Directory เป็นตารางใหม่; ไม่แตะ `profiles`/RLS เดิม; โครงสร้างรองรับหลายโรงเรียน | Accepted |
+| 0007 | Data Source Registry เป็นทางเดียวที่ template/Hermes ดึงข้อมูลระบบ | Accepted |
+| 0008 | แยกการพัฒนา: branch ใหม่, Supabase Staging, feature flag ปิดเป็นค่าเริ่มต้น | Accepted |
+| 0009 | Template Versioning + แม่แบบที่ "ตรวจสอบแล้ว" เก็บในฐานข้อมูล ไม่ใช่ในความจำของ agent | Accepted |
+| 0010 | เลขไทย/อารบิกและวันที่เป็นชั้น formatter; ข้อมูลเก็บรูปแบบกลาง | Accepted |
+
+---
+
+## 4. UI/UX
+
+- **ขยายเมนูเอกสารเดิม** (`/teacher/documents`) ไม่เพิ่มเมนูหลักใหม่: เพิ่มแท็บ/ทางเข้า "Document Studio"
+  เส้นทางที่เสนอ: `/teacher/documents/studio` และ `/teacher/documents/studio/:documentId`
+- **ใช้ Design System เดิมทั้งหมด**: `src/components/ui/*`, โทนสี, ไอคอน lucide, รูปแบบ dialog/sheet/toast เดิม
+- โหลดแบบ lazy และซ่อนหลัง feature flag (ปิดเป็นค่าเริ่มต้น)
+
+### 4.1 Document Workspace (desktop)
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ ← เอกสาร   ชื่อเอกสาร  [ร่าง]                    [เลขไทย ▾] [ส่งออก ▾] [⤢ ขยาย]   │
+├──────────────────┬───────────────────────────┬───────────────────────────────────┤
+│ คลัง              │ Hermes ผู้ช่วย              │ ตัวอย่างเอกสาร      [ตัวอย่าง|แก้ไข]  │
+│ [ค้นหา…]          │                           │ ┌───────────────────────────────┐ │
+│ ▸ แม่แบบ           │  ข้อความ / ข้อเสนอการแก้ไข   │ │                               │ │
+│   คำสั่ง · บันทึก   │  ┌──────────────────────┐ │ │   หน้ากระดาษตามต้นฉบับ         │ │
+│   ข้อสอบ · ใบงาน   │  │ เปลี่ยน 3 จุด          │ │ │   (จุดที่แก้ไขถูกไฮไลต์)        │ │
+│ ▸ เอกสารของฉัน     │  │ [ดูความต่าง] [ยอมรับ] │ │ │                               │ │
+│ ▸ ปีที่แล้ว         │  └──────────────────────┘ │ └───────────────────────────────┘ │
+│                  │                           │ Dynamic Form (จาก Template Schema) │
+│                  │ [พิมพ์คำสั่ง…]             │ เรื่อง ____  วันที่ ____  ปี ____   │
+└──────────────────┴───────────────────────────┴───────────────────────────────────┘
+```
+
+- สลับตำแหน่งแผงและขยายพื้นที่แก้ไขเอกสารเต็มจอได้ (แผงซ้าย/กลางพับได้)
+- **Dynamic Form** สร้างจาก Template Schema โดยอัตโนมัติ ผู้ใช้ทั่วไปไม่ต้องออกแบบหน้ากระดาษ
+- Component เฉพาะทาง (เช่น Committee Builder แบบลากวาง, Exam Builder) แสดงในพื้นที่แก้ไขเมื่อ schema ของแม่แบบประกาศใช้
+- ทุกการแก้ไขของ Hermes มาเป็น "ข้อเสนอ" ให้ผู้ใช้ดูความต่างและยอมรับก่อน
+
+### 4.2 มือถือ / แท็บเล็ต
+
+- คอลัมน์เดียว สลับด้วยแท็บ `คลัง | ผู้ช่วย | เอกสาร`
+- ไม่ใช้การลาก: ใช้ปุ่ม "เพิ่ม/ย้ายไป…" ผ่าน Sheet
+- ตัวอย่างเอกสารย่อพอดีความกว้างจอ
+
+---
+
+## 5. Roadmap
+
+เกณฑ์ตรวจรับแบบละเอียดอยู่ใน [ACCEPTANCE_CRITERIA.md](smart-documents/ACCEPTANCE_CRITERIA.md)
+
+| Phase | ชื่อ | ผลลัพธ์หลัก |
+|---|---|---|
+| **0A** | Architecture Revision | แผนฉบับนี้, ADR, ERD, แผน staging, เกณฑ์ตรวจรับ (**กำลังส่งมอบ**) |
+| **0B** | Staging & Development Isolation | Supabase staging, Preview ชี้ staging, feature flag, CI ตรวจ test/lint/build |
+| **1** | Universal Document Core | ตารางหลัก, Command API, Document State, Validation, revisions — ยังไม่มี UI เฉพาะทาง |
+| **2** | Staff Directory & Data Source Registry | ทะเบียนบุคลากร + ประวัติตำแหน่ง + นำเข้า Excel; registry ของแหล่งข้อมูล |
+| **3** | Template Fidelity Proof of Concept | ทดสอบ engine กับเอกสารจริง, Visual Regression, เลือก engine ขั้นสุดท้าย (ปิด ADR-0003) |
+| **4** | Dynamic Document Workspace | หน้า 3 แผง, Dynamic Form, ตัวอย่างเอกสาร, ส่งออก, เปลี่ยนปี/วันที่แบบไม่ใช้ LLM |
+| **5** | Committee Builder & Exam Builder | สอง component แรกบน Engine กลาง |
+| **6** | Hermes Document Integration | document tools ใน tool layer เดิม, ข้อเสนอการแก้ไข, ช่องทางในหน้า workspace |
+| **7** | New Template Import & Intelligence | นำเข้าแบบฟอร์มใหม่, วิเคราะห์โครงสร้าง, ตรวจสอบแล้วจดจำเป็น template version |
+| **8** | Document Registry, Workload & Production Readiness | ทะเบียนเลขที่เอกสาร, ภาระงาน, security review, แผน migration Production |
+
+ลำดับขึ้นต่อกัน: 0B ต้องเสร็จก่อนมี migration ใด ๆ · Phase 3 ต้องเสร็จก่อน Phase 4 (เพราะกำหนด engine) ·
+Phase 6 ขึ้นกับการปิด blocker ของ ADR-0005
+
+---
+
+## 6. ความเสี่ยง
+
+| # | ความเสี่ยง | ระดับ | แนวทางลด |
+|---|---|---|---|
+| 1 | push/merge เข้า Production branch โดยไม่ตั้งใจ | สูง | ทำงานบน `feature/universal-smart-documents` เท่านั้น; ขอเปิด branch protection ([STAGING_PLAN](smart-documents/STAGING_PLAN.md)) |
+| 2 | Preview ชี้ฐานข้อมูล Production | สูง | แยกค่า env ตาม scope; ตรวจ project ref ตอน build; แบนเนอร์ STAGING |
+| 3 | migration รันบน Production ก่อนเวลา | สูง | ทุก migration ผ่าน staging + precheck/postcheck/rollback; Production ทำใน Phase 8 เท่านั้นโดยเจ้าของ |
+| 4 | รูปแบบเอกสารเพี้ยนจากต้นฉบับ | สูง | Hybrid + Visual Regression กับเอกสารจริงก่อนเลือก engine |
+| 5 | PDF ที่ตรงต้นฉบับต้องใช้ layout engine จริง (อาจต้องมีบริการแปลงไฟล์นอก Supabase) | สูง | ตัดสินใน Phase 3; ประเมินค่าใช้จ่าย ความเป็นส่วนตัว และทางเลือกที่ไม่ต้องมี server เพิ่ม |
+| 6 | Hermes เข้าถึงจากเบราว์เซอร์ไม่ได้ | สูง | spike ใน Phase 6; ระบบต้องใช้งานได้ครบโดยไม่มี Hermes |
+| 7 | ไม่มีข้อมูลบุคลากรเริ่มต้น | สูง | นำเข้า Excel + ตรวจซ้ำ/ไม่ครบ |
+| 8 | ข้อมูลส่วนบุคคลของบุคลากรและนักเรียน (PDPA) | กลาง | เก็บเท่าที่จำเป็น; RLS ระดับโรงเรียน; staging ใช้ข้อมูลสังเคราะห์เท่านั้น |
+| 9 | แก้ `profiles`/RLS เดิมแล้วกระทบ policy กว่า 30 จุด | สูง | ตารางใหม่ทั้งหมด; `school_members` แยก |
+| 10 | แม่แบบที่ map ผิดทำให้ข้อมูลลงผิดตำแหน่ง | กลาง | สถานะ `verified` ต้องผ่านคนตรวจ + identity test ก่อนใช้ |
+| 11 | ฟอนต์ไม่ตรง (TH Sarabun New/PSK ไม่มีในเครื่องหรือใน engine) | กลาง | ทดสอบฟอนต์ใน Phase 3; ฝังฟอนต์ใน PDF |
+| 12 | Hermes แก้เอกสารผิดหรือเกินคำสั่ง | กลาง | ทุกการแก้ของ agent เป็น change set ที่ต้องยอมรับ; บันทึก actor ทุก revision |
+| 13 | แก้เอกสารเดียวกันพร้อมกัน (ผู้ใช้กับ Hermes) | กลาง | revision ลำดับเดียว + optimistic lock |
+| 14 | เลขที่เอกสารซ้ำ | กลาง | ออกเลขใน RPC + lock + unique constraint (Phase 8) |
+| 15 | Bundle ใหญ่ขึ้น | กลาง | lazy route + dynamic import ของ engine |
+| 16 | Supabase free tier หยุดโปรเจกต์ staging เมื่อไม่ใช้งาน | ต่ำ | ระบุใน STAGING_PLAN; ปลุกก่อนทดสอบ |
+| 17 | Vercel token ที่เคยวางในแชต | สูง | เจ้าของลบ token นั้นใน Vercel |
+
+---
+
+## 7. Blockers ปัจจุบัน
+
+1. **เอกสารต้นฉบับจริง** — ยังไม่ได้รับไฟล์ DOCX/XLSX/PDF ของโรงเรียน; Phase 3 เริ่มไม่ได้
+2. **Supabase Staging** — ต้องให้เจ้าของสร้างโปรเจกต์และกำหนดค่า env ใน Vercel
+3. **ช่องทาง Hermes ในหน้าเว็บ** — ต้องทราบว่า Hermes รันที่ใด ใช้โมเดลใด และรับงานจากช่องทางอื่นนอก Telegram ได้หรือไม่
+4. **รายชื่อบุคลากร** — ต้องมีไฟล์ Excel และผู้รับผิดชอบยืนยันข้อมูล
+5. **ผู้มีสิทธิ์** — ใครเป็นผู้ดูแลโรงเรียน ผู้จัดทำเอกสาร และผู้ลงนาม
+
+รายการเต็มอยู่ใน [REQUIRED_INPUTS.md](smart-documents/REQUIRED_INPUTS.md)
