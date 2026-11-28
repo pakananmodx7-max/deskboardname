@@ -36,6 +36,8 @@ export interface VerificationEvidence {
     | 'synthetic_test'
     /** automated test on this template's real source file */
     | 'real_file_test'
+    /** before/after images of a render compared pixel by pixel */
+    | 'visual_regression'
     /** compared with what Microsoft Word produces from the same file */
     | 'word_comparison'
     /** a person of the school opened/printed the result and confirmed it */
@@ -84,6 +86,7 @@ export function deriveCapabilities(t: TemplateFacts): Omit<CapabilityEntry, 'sta
   const docx = t.sourceFormat === 'docx'
   const xlsx = t.sourceFormat === 'xlsx'
   const pdf = t.sourceFormat === 'pdf'
+  const native = t.sourceFormat === 'native'
   const has = (test: (m: TemplateFacts['mappings'][number]) => boolean) => t.mappings.some(test)
   const mapped = t.mappings.length > 0
   const blocks = t.repeatableBlocks.length > 0
@@ -100,7 +103,9 @@ export function deriveCapabilities(t: TemplateFacts): Omit<CapabilityEntry, 'sta
     { key: 'edit_table', ...(xlsx ? { support: 'yes' as const } : limitedPdf(mapped)) },
     { key: 'edit_exam', ...(t.profile === 'exam' ? limitedPdf(blocks) : { support: 'no' as const, reason: 'ไม่ใช่แม่แบบข้อสอบ' }) },
     { key: 'school_adaptation', ...(docx ? { support: 'yes' as const } : pdf ? { support: 'no' as const, reason: 'ลบลายเซ็น/ตราและแทนรายชื่อใน PDF ไม่ได้ — ต้องใช้ไฟล์ Word ต้นฉบับ' } : { support: 'limited' as const, reason: 'รองรับการแทนข้อความ; ยังไม่รองรับรูปในไฟล์ประเภทนี้' }) },
-    { key: 'export_docx', ...(docx ? { support: 'yes' as const } : { support: 'no' as const, reason: 'ต้นฉบับไม่ใช่ไฟล์ Word' }) },
+    // a template built in the system has no source file, but the native
+    // exporter writes a real .docx from its schema
+    { key: 'export_docx', ...(docx || native ? { support: 'yes' as const } : { support: 'no' as const, reason: 'ต้นฉบับไม่ใช่ไฟล์ Word' }) },
     { key: 'export_pdf', ...(pdf ? { support: 'yes' as const } : missing ? { support: 'limited' as const, reason: `${missing} — ส่งออก Word แล้วให้ Microsoft Word สร้าง PDF` } : { support: 'limited' as const, reason: 'PDF จากระบบเป็น "ตัวอย่าง" จนกว่าจะเทียบกับ Microsoft Word; ส่งออก Word ได้เสมอ' }) },
     { key: 'export_xlsx', ...(xlsx ? { support: 'yes' as const } : { support: 'no' as const, reason: 'ต้นฉบับไม่ใช่ไฟล์ Excel' }) },
   ]

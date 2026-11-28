@@ -23,6 +23,8 @@ export type DataPath = (string | number)[]
 export type FieldKind =
   | 'text'
   | 'long-text'
+  /** long text with light inline marks (**bold**, *italic*, "- " bullets) */
+  | 'rich-text'
   | 'number'
   | 'date'
   /** a Buddhist-era year, e.g. 2569 — what shift_year changes */
@@ -30,6 +32,12 @@ export type FieldKind =
   | 'choice'
   | 'boolean'
   | 'person'
+  /** several values chosen from enum or from a data source */
+  | 'multi-select'
+  /** a list rendered as a grid of rows and columns */
+  | 'table'
+  /** an image: { name, mime, data } */
+  | 'image'
   | 'list'
   | 'group'
 
@@ -56,6 +64,22 @@ export interface FieldSchema {
   'x-order'?: number
   /** Placeholder / help text for the form. */
   'x-placeholder'?: string
+  /** One line of guidance under the field. */
+  'x-help'?: string
+  /**
+   * Values come from the Data Source Registry (staff, subjects, classrooms,
+   * semester …). The form shows a picker instead of a free-text box.
+   */
+  'x-source'?: { key: string; select?: string; filters?: Record<string, string>; multiple?: boolean }
+  /** Section of the form this field belongs to (a heading in the editor). */
+  'x-section'?: string
+  /**
+   * A section (object or list) the user may switch off. Off = the value is
+   * cleared / the list is emptied, and everything after it is renumbered.
+   */
+  'x-optional'?: boolean
+  /** For a table: the item keys to show as columns, in order. */
+  'x-columns'?: string[]
 }
 
 // ── Template ─────────────────────────────────────────────────────────

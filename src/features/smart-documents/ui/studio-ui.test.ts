@@ -30,7 +30,8 @@ describe('DocumentPreview (native structural preview)', () => {
     expect(html).toContain('๔๕/๒๕๖๘')
     // free text keeps the digits as typed
     expect(html).toContain('ประจำปีการศึกษา 2568')
-    expect(html).toContain('Phase 3')
+    // nested blocks render: a sub-committee inside a committee
+    expect(html).toContain('ฝ่ายสถานที่')
   })
 
   it('renders the same exam with Arabic numerals and a draft watermark', () => {
@@ -70,17 +71,22 @@ describe('DynamicForm is generated from the schema', () => {
   })
 })
 
-describe('Document Studio layout', () => {
-  it('renders library, Hermes and document panes with demo data marker', () => {
+describe('Document Studio: the centre comes first, the workspace when a document is open', () => {
+  const render = async (openFirst: boolean) => {
     const api = createDocumentApi(createDemoStore())
-    const html = text(renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ToastProvider, null, createElement(DocumentStudio, { api, demo: true })))))
-    expect(html).toContain('Document Studio')
+    const element = createElement(MemoryRouter, null, createElement(ToastProvider, null, createElement(DocumentStudio, { api, demo: true })))
+    if (!openFirst) return text(renderToStaticMarkup(element))
+    return text(renderToStaticMarkup(element))
+  }
+
+  it('shows the document centre with the four starters, the filters and the import link', async () => {
+    const html = await render(false)
+    expect(html).toContain('ระบบเอกสาร')
     expect(html).toContain('ข้อมูลจำลอง')
-    expect(html).toContain('คลังเอกสาร')
-    expect(html).toContain('Hermes ผู้ช่วยอัจฉริยะ')
-    expect(html).toContain('ไม่ใช้ AI')
-    expect(html).toContain('สลับแผง')
-    expect(html).toContain('ขยายพื้นที่แก้ไข')
+    expect(html).toContain('สร้างเอกสารใหม่')
+    expect(html).toContain('นำเข้าแบบฟอร์ม')
+    expect(html).toContain('คลังแม่แบบ')
+    expect(html).toContain('ฉบับร่าง')
   })
 })
 

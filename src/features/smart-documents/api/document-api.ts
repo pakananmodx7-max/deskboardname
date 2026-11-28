@@ -13,9 +13,11 @@ import {
   type SmartDocument,
   type SourceFile,
   type SourceFormat,
+  type MappingTargetKind,
   type TemplateVersion,
 } from '../core/index.ts'
-import type { SmartDocStore } from './store.ts'
+import { buildCapabilityRegistry, type TemplateFacts } from '../fidelity/capabilities.ts'
+import type { SmartDocStore, TemplateDraftInput, VerificationInput } from './store.ts'
 
 /**
  * Document API — the one entry point for every document operation, used by
@@ -196,6 +198,45 @@ export function createDocumentApi(store: SmartDocStore) {
     cancel: (documentId: string, reason: string) => store.cancelDocument(documentId, reason),
     deleteDraft: (documentId: string) => store.deleteDraft(documentId),
 
+    /** Import path: a new template whose version 1 stays `draft` (see store.ts). */
+    createTemplateDraft: (input: TemplateDraftInput) => store.createTemplateDraft(input),
+
+    /* ── Template verification (migration 0036) ─────────────────────── */
+    listVerifications: (versionId: string) => store.listVerifications(versionId),
+    recordVerification: (input: VerificationInput) => store.recordVerification(input),
+    canReviewTemplate: (versionId: string) => store.canReviewTemplate(versionId),
+
+    /**
+     * Capability report of a template version: what its structure allows,
+     * with the status of each capability derived from the recorded
+     * evidence. The same rule as smart_doc_verification_status() in 0036 —
+     * a synthetic test never raises a status, and 'verified' needs a
+     * person's sign-off.
+     */
+    async capabilityReport(versionId: string, facts: Omit<TemplateFacts, 'mappings' | 'repeatableBlocks'> & Partial<Pick<TemplateFacts, 'mappings' | 'repeatableBlocks'>>) {
+      const version = await store.getTemplateVersion(versionId)
+      if (!version) throw new DocumentCoreError('not_found', 'ไม่พบแม่แบบ')
+      const records = await store.listVerifications(versionId)
+      // A template built in the system has no anchors: its fields ARE its
+      // slots, so the capability report reads them from the schema instead
+      // of reporting "no field of this kind" for every capability.
+      const mappings =
+        facts.mappings ??
+        (version.mappings.length > 0
+          ? version.mappings
+          : version.renderStrategy === 'native'
+            ? nativeSlots(version)
+            : version.mappings)
+      return buildCapabilityRegistry(
+        {
+          ...facts,
+          mappings,
+          repeatableBlocks: facts.repeatableBlocks ?? version.repeatableBlocks,
+        },
+        records.map((r) => ({ capability: r.capability, kind: r.kind, result: r.result, at: r.reviewedAt, ref: r.note || (r.evidence.case as string) || '' })),
+      )
+    },
+
     async importSourceFile(file: File): Promise<SourceFile> {
       const format = sourceFormatOf(file.name)
       if (!format) throw new DocumentCoreError('validation_failed', 'รองรับเฉพาะไฟล์ Word (.docx), Excel (.xlsx) และ PDF')
@@ -214,3 +255,9 @@ export function createDocumentApi(store: SmartDocStore) {
 }
 
 export type DocumentApi = ReturnType<typeof createDocumentApi>
+
+/** field paths of a native template, as the slots they are */
+function nativeSlots(version: TemplateVersion): { fieldKey: string; formatter: string | null; targetKind: MappingTargetKind }[] {
+  const keys = new Set<string>([...Object.keys(version.fieldSchema.properties ?? {}), ...Object.keys(version.formatters)])
+  return [...keys].map((fieldKey) => ({ fieldKey, formatter: version.formatters[fieldKey] ?? null, targetKind: 'native_slot' as const }))
+}

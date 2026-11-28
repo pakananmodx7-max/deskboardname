@@ -9,7 +9,8 @@
 #                (app_settings / gate), 3 buckets, agent_* tables
 #
 # For each: preflight → 0034 → post-check (+ baseline comparison) →
-# rollback → preflight again (baseline identical) → re-apply → SQL tests.
+# rollback → preflight again (baseline identical) → re-apply → the same
+# cycle for 0035 and 0036 → SQL tests.
 #
 # NEVER point this at Supabase. It creates and drops its own databases and
 # refuses to run against a non-local host. Used by .github/workflows/ci.yml.
@@ -56,7 +57,8 @@ run_scenario() {
     local out bad
     out="$(psql_db -A -F '|' -t -f "$1")"
     bad="$(printf '%s\n' "$out" | awk -F'|' '$2=="required" && $3!="t"')"
-    if [ -n "$bad" ]; then echo "  FAIL $(basename "$1")"; printf '%s\n' "$bad"; exit 1; fi
+    if [ -z "$out" ]; then echo "  FAIL $(basename "$1") produced no rows (the query itself failed)" >&2; exit 1; fi
+    if [ -n "$bad" ]; then echo "  FAIL $(basename "$1")" >&2; printf '%s\n' "$bad" >&2; exit 1; fi
     printf '%s\n' "$out"
   }
   baseline() { printf '%s\n' "$1" | awk -F'|' '$1=="B1"||$1=="P11"{print $5}'; }
@@ -153,6 +155,22 @@ SQL
   if psql_db -f supabase/migrations/0035_smart_doc_staff_directory.sql >/dev/null 2>&1; then echo "  FAIL 0035 ran twice"; exit 1; fi
   echo "  ok 0035: preflight, apply, post-check (+1 bucket only), rollback round-trip, re-apply, second run refused"
 
+  # ── 0036 (template verification evidence): same cycle, no bucket ─────
+  local pre36 base36 post36 after36 again36
+  pre36="$(assert_checks supabase/checks/0036_precheck.sql)"
+  base36="$(baseline "$pre36")"
+  psql_db -f supabase/migrations/0036_smart_doc_template_verification.sql >/dev/null
+  post36="$(assert_checks supabase/checks/0036_postcheck.sql)"
+  after36="$(baseline "$post36")"
+  if [ "$after36" != "$base36" ]; then echo "  FAIL 0036 baseline: expected [$base36] got [$after36]"; exit 1; fi
+  psql_db -f supabase/checks/0036_rollback.sql >/dev/null
+  again36="$(assert_checks supabase/checks/0036_precheck.sql)"
+  if [ "$(baseline "$again36")" != "$base36" ]; then echo "  FAIL 0036 rollback baseline"; exit 1; fi
+  psql_db -f supabase/migrations/0036_smart_doc_template_verification.sql >/dev/null
+  assert_checks supabase/checks/0036_postcheck.sql >/dev/null
+  if psql_db -f supabase/migrations/0036_smart_doc_template_verification.sql >/dev/null 2>&1; then echo "  FAIL 0036 ran twice"; exit 1; fi
+  echo "  ok 0036: preflight, apply, post-check (counts identical), rollback round-trip, re-apply, second run refused"
+
   local out oks
   out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0034_smart_documents_core.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
   printf '%s\n' "$out" | grep -q 'ALL 0034 SMART DOCUMENT TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
@@ -162,6 +180,10 @@ SQL
   printf '%s\n' "$out" | grep -q 'ALL 0035 STAFF DIRECTORY TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
   oks="$(printf '%s\n' "$out" | grep -c 'ok - ' || true)"
   echo "  ok 0035: $oks SQL assertions"
+  out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0036_template_verification.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
+  printf '%s\n' "$out" | grep -q 'ALL 0036 TEMPLATE VERIFICATION TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
+  oks="$(printf '%s\n' "$out" | grep -c 'ok - ' || true)"
+  echo "  ok 0036: $oks SQL assertions"
 }
 
 run_scenario full ""

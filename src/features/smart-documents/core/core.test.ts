@@ -128,7 +128,7 @@ describe('shift_year changes only year/date fields', () => {
     expect((next.activity as JsonObject).name).toBe('กิจกรรมสัปดาห์วิทยาศาสตร์ ประจำปีการศึกษา 2568')
     expect(next.orderNumber).toBe('45/2568')
     const changed = diffData(DEMO_ORDER_2568, next).map((c) => c.path.join('.'))
-    expect(changed).toEqual(['activity.endDate', 'activity.startDate', 'issueDate'])
+    expect(changed).toEqual(['academicYear', 'activity.endDate', 'activity.startDate', 'issueDate'])
   })
 
   it('moves Buddhist-era year fields (x-kind year)', () => {
@@ -155,8 +155,9 @@ describe('validation', () => {
   })
 
   it('validates nested repeatable blocks', () => {
-    const issues = validateData(EXAM, { ...DEMO_EXAM_DRAFT, sections: [{ title: 'x', questions: [{ text: 'q', choices: ['1', '2', '3', '4', '5', '6', '7'] }] }] })
-    expect(issues.some((i) => i.path.join('.') === 'sections.0.questions.0.choices')).toBe(true)
+    const choices = Array.from({ length: 9 }, (_, i) => ({ text: `ตัวเลือก ${i + 1}` }))
+    const issues = validateData(EXAM, { ...DEMO_EXAM_DRAFT, questions: [{ text: 'q', choices }] })
+    expect(issues.some((i) => i.path.join('.') === 'questions.0.choices')).toBe(true)
   })
 })
 

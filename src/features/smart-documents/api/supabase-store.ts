@@ -15,7 +15,7 @@ import {
   type SourceFile,
   type TemplateVersion,
 } from '../core/index.ts'
-import type { CreateDocumentInput, DocumentMetaInput, SmartDocStore, SourceFileInput } from './store.ts'
+import type { CreateDocumentInput, DocumentMetaInput, SmartDocStore, SourceFileInput, TemplateDraftInput, VerificationInput, VerificationRecord } from './store.ts'
 
 /**
  * Supabase implementation over migration 0034 (smart_doc_* tables and
@@ -88,6 +88,11 @@ const mapChangeSet = (r: any): ChangeSet => ({
   actorType: r.actor_type, proposedBy: r.proposed_by, decidedAt: r.decided_at, appliedSeq: r.applied_seq === null ? null : Number(r.applied_seq),
   createdAt: r.created_at,
 })
+const mapVerification = (r: any): VerificationRecord => ({
+  id: r.id, versionId: r.version_id, capability: r.capability, kind: r.kind, result: r.result, renderer: r.renderer,
+  fonts: r.fonts ?? [], evidence: r.evidence ?? {}, sourceFileId: r.source_file_id, reviewerId: r.reviewer_id,
+  reviewedAt: r.reviewed_at, note: r.note ?? '',
+})
 const mapSourceFile = (r: any): SourceFile => ({
   id: r.id, ownerId: r.owner_id, fileName: r.file_name, format: r.format, mimeType: r.mime_type, sizeBytes: Number(r.size_bytes),
   sha256: r.sha256, storagePath: r.storage_path, createdAt: r.created_at,
@@ -147,6 +152,70 @@ export function createSupabaseStore(client: SupabaseClient): SmartDocStore {
       await rpc('smart_doc_delete_draft', { p_document_id: documentId })
     },
     cloneDocument: async (sourceDocumentId, title) => mapDocument(await rpc('smart_doc_clone_document', { p_source_document_id: sourceDocumentId, p_title: title })),
+
+    /**
+     * Import path: a new template plus version 1 in `draft`. Uses only
+     * what 0034 already allows — the insert policy on smart_doc_templates,
+     * smart_doc_create_template_version(), the draft-only update policy on
+     * versions and the mapping insert policy. No new migration, and the
+     * version stays unverified until a person transitions it.
+     */
+    async createTemplateDraft(input: TemplateDraftInput) {
+      const template = mapTemplate(check(await client
+        .from('smart_doc_templates')
+        .insert({ category_key: input.categoryKey, name: input.name, description: input.description, visibility: 'private' })
+        .select('*')
+        .single()))
+      try {
+        const created = mapVersion(await rpc('smart_doc_create_template_version', { p_template_id: template.id, p_copy_from: null }))
+        check(await client
+          .from('smart_doc_template_versions')
+          .update({
+            render_strategy: input.renderStrategy,
+            source_file_id: input.sourceFileId,
+            instrumented_file_id: input.instrumentedFileId,
+            field_schema: input.fieldSchema,
+            repeatable_blocks: input.repeatableBlocks,
+            formatters: input.formatters,
+            notes: input.notes,
+          })
+          .eq('id', created.id)
+          .select('id')
+          .single())
+        if (input.mappings.length) {
+          check(await client.from('smart_doc_field_mappings').insert(input.mappings.map((m, i) => ({
+            version_id: created.id,
+            field_key: m.fieldKey,
+            target_kind: m.targetKind,
+            locator: m.locator,
+            formatter: m.formatter,
+            block_key: m.blockKey,
+            sort_order: m.sortOrder ?? i,
+          }))).select('id'))
+        }
+        const row = check(await client.from('smart_doc_template_versions').select('*, smart_doc_field_mappings(*)').eq('id', created.id).single())
+        return { template, version: mapVersion(row) }
+      } catch (err) {
+        // the template would otherwise be left without a usable version
+        await client.from('smart_doc_templates').delete().eq('id', template.id)
+        throw err
+      }
+    },
+
+    // migration 0036: read through RLS, write only through the RPC (which
+    // refuses a human sign-off from someone without the right to give one)
+    listVerifications: async (versionId) =>
+      check(await client.from('smart_doc_template_verifications').select('*').eq('version_id', versionId).order('reviewed_at', { ascending: false })).map(mapVerification),
+    recordVerification: async (input: VerificationInput) =>
+      mapVerification(await rpc('smart_doc_record_verification', {
+        p_version_id: input.versionId, p_capability: input.capability, p_kind: input.kind, p_result: input.result,
+        p_renderer: input.renderer, p_fonts: input.fonts, p_evidence: input.evidence,
+        p_source_file_id: input.sourceFileId, p_note: input.note,
+      })),
+    async canReviewTemplate(versionId) {
+      const { data } = await client.rpc('smart_doc_can_review_template', { p_version_id: versionId })
+      return data === true
+    },
 
     listSourceFiles: async () => check(await client.from('smart_doc_source_files').select('*').order('created_at', { ascending: false })).map(mapSourceFile),
     async registerSourceFile(input: SourceFileInput) {

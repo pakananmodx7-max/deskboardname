@@ -1,12 +1,14 @@
 import type { DocumentCategory, DocumentTemplate, FieldSchema, JsonObject, TemplateVersion } from '../core/index.ts'
+import { BUILT_IN_TEMPLATES } from '../templates/built-in.ts'
+import { field, group, list, rich } from '../templates/shared.ts'
 
 /**
  * Demo/Preview data only — invented content, no real school records.
- * Five templates of different shapes prove the core is not tied to one
- * document type: an official order (nested committee), a memo (flat), an
- * exam (sections → questions → choices), a worksheet and a lesson plan.
- * All are `native` templates: fidelity rendering from original files is
- * Phase 3.
+ * The built-in templates of the Studio (order, exam, lesson plan, memo —
+ * src/features/smart-documents/templates/built-in.ts) plus a worksheet,
+ * seeded with invented content. Different shapes prove the core is not
+ * tied to one document type. All are `native` templates: rendering from an
+ * original file comes from an imported template (Phase 3 engine).
  */
 
 export const DEMO_USER_ID = 'demo-teacher'
@@ -25,136 +27,13 @@ export const DEMO_CATEGORIES: DocumentCategory[] = [
   { key: 'other', name: 'อื่น ๆ', description: 'แบบฟอร์มประเภทอื่น', sortOrder: 1000 },
 ]
 
-const person: FieldSchema = {
-  type: 'object',
-  title: 'บุคลากร',
-  properties: {
-    name: { type: 'string', title: 'ชื่อ-นามสกุล', 'x-kind': 'person', 'x-order': 1 },
-    position: { type: 'string', title: 'ตำแหน่ง', 'x-order': 2 },
-    role: { type: 'string', title: 'หน้าที่', enum: ['ประธาน', 'รองประธาน', 'กรรมการ', 'กรรมการและเลขานุการ'], 'x-order': 3 },
-  },
-  required: ['name'],
-}
-
-const ORDER_SCHEMA: FieldSchema = {
-  type: 'object',
-  required: ['orderNumber', 'subject', 'issueDate', 'activity', 'groups'],
-  properties: {
-    orderNumber: { type: 'string', title: 'เลขที่คำสั่ง', 'x-placeholder': '123/2569', 'x-order': 1 },
-    subject: { type: 'string', title: 'เรื่อง', maxLength: 300, 'x-order': 2 },
-    activity: {
-      type: 'object',
-      title: 'กิจกรรม',
-      'x-order': 3,
-      required: ['name'],
-      properties: {
-        name: { type: 'string', title: 'ชื่อกิจกรรม', 'x-order': 1 },
-        purpose: { type: 'string', title: 'วัตถุประสงค์', 'x-kind': 'long-text', 'x-order': 2 },
-        startDate: { type: 'string', format: 'date', title: 'วันที่เริ่ม', 'x-order': 3 },
-        endDate: { type: 'string', format: 'date', title: 'วันที่สิ้นสุด', 'x-order': 4 },
-      },
-    },
-    groups: {
-      type: 'array',
-      title: 'คณะกรรมการ / ฝ่ายงาน',
-      'x-order': 4,
-      items: {
-        type: 'object',
-        title: 'ฝ่าย',
-        required: ['name'],
-        properties: {
-          name: { type: 'string', title: 'ชื่อฝ่าย', 'x-order': 1 },
-          duties: { type: 'string', title: 'หน้าที่ของฝ่าย', 'x-kind': 'long-text', 'x-order': 2 },
-          members: { type: 'array', title: 'ผู้ได้รับแต่งตั้ง', items: person, 'x-order': 3 },
-        },
-      },
-    },
-    issueDate: { type: 'string', format: 'date', title: 'สั่ง ณ วันที่', 'x-order': 5 },
-    signer: { type: 'object', title: 'ผู้ลงนาม', 'x-order': 6, properties: { name: { type: 'string', title: 'ชื่อ' }, position: { type: 'string', title: 'ตำแหน่ง' } } },
-  },
-}
-
-const MEMO_SCHEMA: FieldSchema = {
-  type: 'object',
-  required: ['department', 'subject', 'date', 'to', 'body'],
-  properties: {
-    department: { type: 'string', title: 'ส่วนราชการ', 'x-order': 1 },
-    documentNumber: { type: 'string', title: 'ที่', 'x-order': 2 },
-    date: { type: 'string', format: 'date', title: 'วันที่', 'x-order': 3 },
-    subject: { type: 'string', title: 'เรื่อง', 'x-order': 4 },
-    to: { type: 'string', title: 'เรียน', 'x-order': 5 },
-    body: { type: 'string', title: 'ข้อความ', 'x-kind': 'long-text', maxLength: 10000, 'x-order': 6 },
-    signer: { type: 'object', title: 'ผู้ลงนาม', 'x-order': 7, properties: { name: { type: 'string', title: 'ชื่อ' }, position: { type: 'string', title: 'ตำแหน่ง' } } },
-  },
-}
-
-const EXAM_SCHEMA: FieldSchema = {
-  type: 'object',
-  required: ['subject', 'academicYear', 'sections'],
-  properties: {
-    subject: { type: 'string', title: 'รายวิชา', 'x-order': 1 },
-    classroom: { type: 'string', title: 'ชั้น/ห้อง', 'x-order': 2 },
-    semester: { type: 'string', title: 'ภาคเรียน', enum: ['1', '2'], 'x-order': 3 },
-    academicYear: { type: 'integer', title: 'ปีการศึกษา', 'x-kind': 'year', minimum: 2500, maximum: 2700, 'x-order': 4 },
-    examDate: { type: 'string', format: 'date', title: 'วันที่สอบ', 'x-order': 5 },
-    durationMinutes: { type: 'integer', title: 'เวลา (นาที)', minimum: 1, maximum: 600, 'x-order': 6 },
-    sections: {
-      type: 'array',
-      title: 'ตอน',
-      'x-order': 7,
-      items: {
-        type: 'object',
-        title: 'ตอน',
-        required: ['title'],
-        properties: {
-          title: { type: 'string', title: 'ชื่อตอน', 'x-order': 1 },
-          instructions: { type: 'string', title: 'คำชี้แจง', 'x-kind': 'long-text', 'x-order': 2 },
-          questions: {
-            type: 'array',
-            title: 'ข้อสอบ',
-            'x-order': 3,
-            items: {
-              type: 'object',
-              title: 'ข้อ',
-              required: ['text'],
-              properties: {
-                text: { type: 'string', title: 'คำถาม', 'x-kind': 'long-text', 'x-order': 1 },
-                choices: { type: 'array', title: 'ตัวเลือก', items: { type: 'string', title: 'ตัวเลือก' }, maxItems: 6, 'x-order': 2 },
-                score: { type: 'number', title: 'คะแนน', minimum: 0, 'x-order': 3 },
-              },
-            },
-          },
-        },
-      },
-    },
-  },
-}
-
-const WORKSHEET_SCHEMA: FieldSchema = {
-  type: 'object',
-  required: ['title'],
-  properties: {
-    title: { type: 'string', title: 'ชื่อใบงาน', 'x-order': 1 },
-    subject: { type: 'string', title: 'รายวิชา', 'x-order': 2 },
-    objective: { type: 'string', title: 'จุดประสงค์', 'x-kind': 'long-text', 'x-order': 3 },
-    tasks: { type: 'array', title: 'กิจกรรม', 'x-order': 4, items: { type: 'object', title: 'กิจกรรม', properties: { instruction: { type: 'string', title: 'คำสั่ง', 'x-kind': 'long-text' } } } },
-  },
-}
-
-const LESSON_SCHEMA: FieldSchema = {
-  type: 'object',
-  required: ['unit', 'topic'],
-  properties: {
-    subject: { type: 'string', title: 'รายวิชา', 'x-order': 1 },
-    academicYear: { type: 'integer', title: 'ปีการศึกษา', 'x-kind': 'year', 'x-order': 2 },
-    unit: { type: 'string', title: 'หน่วยการเรียนรู้', 'x-order': 3 },
-    topic: { type: 'string', title: 'เรื่อง', 'x-order': 4 },
-    hours: { type: 'integer', title: 'เวลา (ชั่วโมง)', minimum: 1, 'x-order': 5 },
-    objectives: { type: 'array', title: 'จุดประสงค์การเรียนรู้', items: { type: 'string', title: 'จุดประสงค์' }, 'x-order': 6 },
-    activities: { type: 'string', title: 'กิจกรรมการเรียนรู้', 'x-kind': 'long-text', 'x-order': 7 },
-    assessment: { type: 'string', title: 'การวัดและประเมินผล', 'x-kind': 'long-text', 'x-order': 8 },
-  },
-}
+const WORKSHEET_SCHEMA: FieldSchema = group('ใบงาน', {
+  title: field('ชื่อใบงาน', { 'x-section': 'หัวใบงาน', 'x-order': 1 }),
+  subject: field('รายวิชา', { 'x-section': 'หัวใบงาน', 'x-order': 2, 'x-source': { key: 'subjects', select: 'name' } }),
+  classroom: field('ระดับชั้น', { 'x-section': 'หัวใบงาน', 'x-order': 3, 'x-source': { key: 'classrooms', select: 'name' } }),
+  objective: rich('จุดประสงค์', { 'x-section': 'หัวใบงาน', 'x-order': 4 }),
+  tasks: list('กิจกรรม', group('กิจกรรม', { text: rich('คำสั่ง', { 'x-order': 1 }), answerLines: { type: 'integer', title: 'จำนวนบรรทัดตอบ', minimum: 0, maximum: 30, 'x-order': 2, default: 3 } }), { 'x-section': 'กิจกรรม', 'x-order': 10 }),
+}, { required: ['title', 'tasks'] })
 
 interface DemoTemplateSeed {
   template: DocumentTemplate
@@ -177,7 +56,7 @@ function seed(id: string, categoryKey: string, name: string, description: string
       formatters: {},
       dataBindings: {},
       manifestVersion: 1,
-      notes: 'แบบฟอร์มตัวอย่างสำหรับ Preview (ข้อมูลจำลอง)',
+      notes: '',
       mappings: [],
       verifiedAt: T0,
       createdAt: T0,
@@ -186,74 +65,133 @@ function seed(id: string, categoryKey: string, name: string, description: string
   }
 }
 
+/** demo ids keep the names the rest of the demo data uses */
+const DEMO_IDS: Record<string, string> = { order: 'tpl-order', exam: 'tpl-exam', lesson_plan: 'tpl-lesson', memo: 'tpl-memo' }
+
 export const DEMO_TEMPLATES: DemoTemplateSeed[] = [
-  seed('tpl-order', 'official_order', 'คำสั่งแต่งตั้งคณะกรรมการดำเนินงาน', 'คำสั่งโรงเรียน แต่งตั้งคณะกรรมการตามฝ่ายงาน', ORDER_SCHEMA, {
-    repeatableBlocks: [
-      { key: 'groups', path: 'groups', label: 'ฝ่าย' },
-      { key: 'members', path: 'groups[].members', label: 'ผู้ได้รับแต่งตั้ง' },
-    ],
-    formatters: { issueDate: 'date-official', 'activity.startDate': 'date-long', 'activity.endDate': 'date-long', orderNumber: 'document-number' },
-  }),
-  seed('tpl-memo', 'memo', 'บันทึกข้อความ', 'บันทึกข้อความภายในโรงเรียน', MEMO_SCHEMA, { formatters: { date: 'date-official' } }),
-  seed('tpl-exam', 'exam', 'แบบทดสอบปรนัย-อัตนัย', 'ข้อสอบแบ่งตอน มีตัวเลือกและคะแนนรายข้อ', EXAM_SCHEMA, {
-    repeatableBlocks: [
-      { key: 'sections', path: 'sections', label: 'ตอน' },
-      { key: 'questions', path: 'sections[].questions', label: 'ข้อสอบ' },
-    ],
-    formatters: { academicYear: 'buddhist-year', examDate: 'date-long' },
-    dataBindings: { academicYear: { source: 'semester', select: 'academicYear' }, subject: { source: 'subjects', select: 'name' } },
-  }),
-  seed('tpl-worksheet', 'worksheet', 'ใบงาน', 'ใบงานพร้อมกิจกรรมหลายข้อ', WORKSHEET_SCHEMA, { repeatableBlocks: [{ key: 'tasks', path: 'tasks', label: 'กิจกรรม' }] }),
-  seed('tpl-lesson', 'lesson_plan', 'แผนการจัดการเรียนรู้', 'แผนการสอนรายชั่วโมง', LESSON_SCHEMA, { formatters: { academicYear: 'buddhist-year' } }),
+  ...BUILT_IN_TEMPLATES.map((t) =>
+    seed(DEMO_IDS[t.key] ?? `tpl-${t.key}`, t.categoryKey, t.name, t.description, t.schema, { repeatableBlocks: t.repeatableBlocks, formatters: t.formatters }),
+  ),
+  seed('tpl-worksheet', 'worksheet', 'ใบงาน', 'ใบงานพร้อมกิจกรรมหลายข้อและบรรทัดสำหรับตอบ', WORKSHEET_SCHEMA, { repeatableBlocks: [{ key: 'tasks', path: 'tasks', label: 'กิจกรรม' }] }),
 ]
+
+/** a starting document for a built-in template (invented content) */
+export function demoSampleFor(templateId: string): JsonObject {
+  const key = Object.entries(DEMO_IDS).find(([, id]) => id === templateId)?.[0]
+  const built = BUILT_IN_TEMPLATES.find((t) => t.key === key)
+  return built ? structuredClone(built.sample) : {}
+}
+
+const member = (name: string, position: string, grade: string, role: string): JsonObject => (grade ? { name, position, grade, role } : { name, position, role })
 
 /** Last year's order — the "reuse" example (final, year 2568). */
 export const DEMO_ORDER_2568: JsonObject = {
   orderNumber: '45/2568',
+  academicYear: 2568,
   subject: 'แต่งตั้งคณะกรรมการดำเนินงานกิจกรรมวันวิทยาศาสตร์',
+  issueDate: '2025-08-01',
   activity: {
     name: 'กิจกรรมสัปดาห์วิทยาศาสตร์ ประจำปีการศึกษา 2568',
-    purpose: 'เพื่อส่งเสริมให้นักเรียนมีความสนใจและทักษะทางวิทยาศาสตร์',
+    purpose: '- เพื่อส่งเสริมให้นักเรียนมีความสนใจและทักษะทางวิทยาศาสตร์\n- เพื่อเปิดเวทีแสดงผลงานของนักเรียน',
     startDate: '2025-08-18',
     endDate: '2025-08-22',
+    place: 'หอประชุมโรงเรียน',
   },
   groups: [
     {
-      name: 'ฝ่ายอำนวยการ',
-      duties: 'ให้คำปรึกษา อำนวยความสะดวก และแก้ปัญหาในการดำเนินงาน',
+      name: 'คณะกรรมการอำนวยการ',
       members: [
-        { name: 'นายสมมติ ใจดี', position: 'ผู้อำนวยการโรงเรียน', role: 'ประธาน' },
-        { name: 'นางสาวตัวอย่าง รักเรียน', position: 'รองผู้อำนวยการ', role: 'รองประธาน' },
+        member('นายสมมติ ใจดี', 'ผู้อำนวยการโรงเรียน', '', 'ประธานกรรมการ'),
+        member('นางสาวตัวอย่าง รักเรียน', 'รองผู้อำนวยการโรงเรียน', '', 'รองประธานกรรมการ'),
       ],
+      duties: [{ text: 'ให้คำปรึกษา อำนวยความสะดวก และแก้ปัญหาในการดำเนินงาน' }],
+      subs: [],
     },
     {
-      name: 'ฝ่ายจัดกิจกรรม',
-      duties: 'วางแผนและจัดกิจกรรมตามกำหนดการ',
+      name: 'คณะกรรมการฝ่ายจัดกิจกรรม',
       members: [
-        { name: 'นายทดลอง วิทยา', position: 'ครู วิทยฐานะชำนาญการ', role: 'กรรมการ' },
-        { name: 'นางจำลอง สอนดี', position: 'ครู', role: 'กรรมการและเลขานุการ' },
+        member('นายทดลอง วิทยา', 'ครู', 'ครู คศ.2', 'ประธานกรรมการ'),
+        member('นางจำลอง สอนดี', 'ครู', 'ครู คศ.1', 'กรรมการและเลขานุการ'),
+      ],
+      duties: [{ text: 'วางแผนและจัดกิจกรรมตามกำหนดการ' }],
+      subs: [
+        { name: 'ฝ่ายสถานที่', members: [member('นายตัวอย่าง จัดงาน', 'ครู', 'ครู คศ.1', 'ประธานกรรมการ')], duties: [{ text: 'จัดเตรียมสถานที่และเครื่องเสียง' }] },
       ],
     },
   ],
-  issueDate: '2025-08-01',
+  closing: 'ทั้งนี้ ให้ผู้ที่ได้รับการแต่งตั้งปฏิบัติหน้าที่ที่ได้รับมอบหมายอย่างเต็มความสามารถ เพื่อให้เกิดผลดีแก่ทางราชการสืบไป',
   signer: { name: 'นายสมมติ ใจดี', position: 'ผู้อำนวยการโรงเรียน' },
 }
 
 export const DEMO_EXAM_DRAFT: JsonObject = {
+  examTitle: 'แบบทดสอบกลางภาค',
   subject: 'วิทยาศาสตร์ 5',
+  subjectCode: 'ว30105',
   classroom: 'ม.5/1',
   semester: '2',
   academicYear: 2569,
   examDate: '2027-02-15',
-  durationMinutes: 60,
-  sections: [
-    {
-      title: 'ตอนที่ 1 ปรนัย',
-      instructions: 'เลือกคำตอบที่ถูกต้องที่สุดเพียงข้อเดียว',
-      questions: [
-        { text: 'ข้อใดเป็นหน่วยของแรง', choices: ['นิวตัน', 'จูล', 'วัตต์', 'ปาสคาล'], score: 1 },
-        { text: 'น้ำเดือดที่อุณหภูมิกี่องศาเซลเซียส (ที่ความดัน 1 บรรยากาศ)', choices: ['0', '50', '100', '273'], score: 1 },
-      ],
-    },
+  minutes: 60,
+  fullScore: 2,
+  instructions: 'ให้นักเรียนเลือกคำตอบที่ถูกต้องที่สุดเพียงข้อเดียว',
+  questions: [
+    { text: 'ข้อใดเป็นหน่วยของแรง', choices: [{ text: 'นิวตัน' }, { text: 'จูล' }, { text: 'วัตต์' }, { text: 'ปาสคาล' }], answer: 1, score: 1 },
+    { text: 'น้ำเดือดที่อุณหภูมิกี่องศาเซลเซียส (ที่ความดัน 1 บรรยากาศ)', choices: [{ text: '0' }, { text: '50' }, { text: '100' }, { text: '273' }], answer: 3, score: 1 },
+  ],
+  essay: [],
+}
+
+/** A lesson plan in progress — shows optional sections switched on. */
+export const DEMO_LESSON_DRAFT: JsonObject = {
+  planNo: '3',
+  unitName: 'หน่วยการเรียนรู้ที่ 2 พลังงานรอบตัว',
+  topic: 'พลังงานทดแทนในชุมชน',
+  subject: 'วิทยาศาสตร์ 5',
+  learningArea: 'วิทยาศาสตร์และเทคโนโลยี',
+  classroom: 'ม.5/1',
+  academicYear: 2569,
+  semester: '2',
+  teacher: 'นางจำลอง สอนดี',
+  minutes: 50,
+  standards: [{ code: 'ว 2.3', text: 'เข้าใจความหมายของพลังงานและการเปลี่ยนรูปพลังงาน' }],
+  indicators: [{ code: 'ว 2.3 ม.5/1', text: 'อธิบายแหล่งพลังงานทดแทนและการนำไปใช้ในชุมชน' }],
+  essence: 'พลังงานทดแทนเป็นพลังงานที่ใช้แล้วไม่หมดไป และสามารถนำมาใช้ในชุมชนได้หลายรูปแบบ',
+  objectiveK: 'นักเรียนอธิบายประเภทของพลังงานทดแทนได้',
+  objectiveP: 'นักเรียนสำรวจและนำเสนอแหล่งพลังงานทดแทนในชุมชนได้',
+  objectiveA: 'นักเรียนเห็นคุณค่าของการใช้พลังงานอย่างประหยัด',
+  characteristics: ['ใฝ่เรียนรู้', 'มุ่งมั่นในการทำงาน'],
+  competencies: ['ความสามารถในการคิด', 'ความสามารถในการใช้เทคโนโลยี'],
+  local: { topic: 'แหล่งพลังงานในชุมชนตัวอย่าง', competencies: [{ name: 'สำรวจทรัพยากรในชุมชน', behaviors: ['ระบุแหล่งพลังงานในชุมชนได้'] }], resources: ['ศูนย์การเรียนรู้ชุมชน (ตัวอย่าง)'], draft: true },
+  career: null,
+  model: 'การสืบเสาะหาความรู้ 5E',
+  phases: [
+    { name: 'ขั้นสร้างความสนใจ (Engage)', steps: [{ text: 'ครูนำภาพแหล่งพลังงานในชุมชนมาให้นักเรียนร่วมกันคาดเดา', note: '' }] },
+    { name: 'ขั้นสำรวจและค้นหา (Explore)', steps: [{ text: 'นักเรียนแบ่งกลุ่มสำรวจข้อมูลจากใบความรู้', note: '' }] },
+    { name: 'ขั้นประเมิน (Evaluate)', steps: [{ text: 'นักเรียนนำเสนอผลการสำรวจและร่วมกันสรุป', note: '' }] },
+  ],
+  media: ['ใบความรู้พลังงานทดแทน', 'สื่อนำเสนอ'],
+  assessment: [
+    { objective: 'ด้านความรู้ (K)', method: 'ตอบคำถามในใบงาน', tool: 'แบบประเมินใบงาน', criteria: 'ระดับดีขึ้นไป' },
+    { objective: 'ด้านทักษะ (P)', method: 'การนำเสนอผลการสำรวจ', tool: 'แบบประเมินการนำเสนอ', criteria: 'ระดับดีขึ้นไป' },
+  ],
+  rubric: [],
+  reflection: null,
+  attachments: [],
+}
+
+/** A memo in progress — shows the multi-step signing line. */
+export const DEMO_MEMO_DRAFT: JsonObject = {
+  department: 'โรงเรียนตัวอย่างวิทยา',
+  memoNumber: 'ศธ 0000/2569',
+  date: '2026-11-20',
+  subject: 'ส่งแบบทดสอบวัดผลกลางภาคเรียนที่ 2',
+  to: 'ผู้อำนวยการโรงเรียน',
+  body: 'ข้าพเจ้า **นางจำลอง สอนดี** ตำแหน่ง ครู ได้จัดทำแบบทดสอบวัดผลกลางภาคเรียน ตามที่ฝ่ายวิชาการได้ประชุมและมอบหมาย จึงขอส่งรายละเอียดดังนี้',
+  items: [{ text: 'รายวิชา วิทยาศาสตร์ 5 ระดับชั้น ม.5/1' }, { text: 'รายวิชา วิทยาศาสตร์ 6 ระดับชั้น ม.6/1' }],
+  closing: 'จึงเรียนมาเพื่อโปรดทราบและพิจารณา',
+  author: { name: 'นางจำลอง สอนดี', position: 'ครู' },
+  approvals: [
+    { label: 'เพื่อเสนอหัวหน้ากลุ่มสาระฯ', name: 'นายทดลอง วิทยา', position: 'หัวหน้ากลุ่มสาระการเรียนรู้วิทยาศาสตร์', note: '' },
+    { label: 'ข้อเสนอรองผู้อำนวยการ', name: 'นางสาวตัวอย่าง รักเรียน', position: 'รองผู้อำนวยการโรงเรียน', note: '' },
   ],
 }

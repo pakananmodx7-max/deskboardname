@@ -1,11 +1,17 @@
+import type { CapabilityKey, VerificationEvidence } from '../fidelity/capabilities.ts'
+import type { RendererId } from '../fidelity/rendering/contract.ts'
 import type {
   ChangeSet,
   DocumentCategory,
   DocumentCommand,
   DocumentRevision,
   DocumentTemplate,
+  FieldMapping,
+  FieldSchema,
   JsonObject,
   NumeralStyle,
+  RenderStrategy,
+  RepeatableBlock,
   SmartDocument,
   SourceFile,
   SourceFormat,
@@ -46,6 +52,48 @@ export interface SourceFileInput {
   body: Blob
 }
 
+/**
+ * A template imported from a real file, saved as version 1 in `draft`
+ * status. Only a human review can move it on (0034's
+ * smart_doc_transition_template_version), so nothing an import produces
+ * can create documents until someone verifies it.
+ */
+export interface TemplateDraftInput {
+  name: string
+  description: string
+  categoryKey: string
+  renderStrategy: RenderStrategy
+  sourceFileId: string | null
+  instrumentedFileId: string | null
+  fieldSchema: FieldSchema
+  repeatableBlocks: RepeatableBlock[]
+  formatters: Record<string, string>
+  notes: string
+  mappings: Omit<FieldMapping, 'id'>[]
+}
+
+/**
+ * One recorded test or sign-off for a template version (migration 0036).
+ * `kind: 'synthetic_test'` never raises a status — the rule lives in
+ * fidelity/capabilities.ts and in smart_doc_verification_status().
+ */
+export interface VerificationRecord {
+  id: string
+  versionId: string
+  capability: CapabilityKey
+  kind: VerificationEvidence['kind']
+  result: 'pass' | 'fail'
+  renderer: RendererId | 'none'
+  fonts: { family: string; version?: string; sha256?: string }[]
+  evidence: JsonObject
+  sourceFileId: string | null
+  reviewerId: string | null
+  reviewedAt: string
+  note: string
+}
+
+export type VerificationInput = Omit<VerificationRecord, 'id' | 'reviewerId' | 'reviewedAt'>
+
 export interface SmartDocStore {
   readonly mode: 'demo' | 'supabase'
   currentUserId(): Promise<string | null>
@@ -69,6 +117,14 @@ export interface SmartDocStore {
   cancelDocument(documentId: string, reason: string): Promise<SmartDocument>
   deleteDraft(documentId: string): Promise<void>
   cloneDocument(sourceDocumentId: string, title: string | null): Promise<SmartDocument>
+
+  createTemplateDraft(input: TemplateDraftInput): Promise<{ template: DocumentTemplate; version: TemplateVersion }>
+
+  /** Verification evidence of a template version (migration 0036) */
+  listVerifications(versionId: string): Promise<VerificationRecord[]>
+  recordVerification(input: VerificationInput): Promise<VerificationRecord>
+  /** may the current user sign off a human review of this version? */
+  canReviewTemplate(versionId: string): Promise<boolean>
 
   listSourceFiles(): Promise<SourceFile[]>
   registerSourceFile(input: SourceFileInput): Promise<SourceFile>

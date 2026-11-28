@@ -10,7 +10,7 @@ import {
   type SourceFile,
   type TemplateVersion,
 } from '../core/index.ts'
-import type { CreateDocumentInput, DocumentMetaInput, SmartDocStore, SourceFileInput } from './store.ts'
+import type { CreateDocumentInput, DocumentMetaInput, SmartDocStore, SourceFileInput, TemplateDraftInput, VerificationInput, VerificationRecord } from './store.ts'
 
 /**
  * In-memory store for Demo Mode / Vercel Preview. No network, nothing
@@ -36,6 +36,7 @@ export function createMemoryStore(seed: MemorySeed, clock: () => Date = () => ne
   const revisions = new Map<string, DocumentRevision[]>()
   const changeSets = new Map<string, ChangeSet>()
   const sourceFiles: SourceFile[] = []
+  const verifications: VerificationRecord[] = []
   let counter = 0
   const id = (prefix: string) => `${prefix}-${++counter}-${Math.random().toString(36).slice(2, 8)}`
   const now = () => clock().toISOString()
@@ -201,6 +202,53 @@ export function createMemoryStore(seed: MemorySeed, clock: () => Date = () => ne
       addRevision(doc.id, 1, { type: 'clone_from_document', sourceDocumentId: src.id, sourceSeq: src.headSeq }, doc.data, 'user')
       return structuredClone(doc)
     },
+
+    async createTemplateDraft(input: TemplateDraftInput) {
+      const template: DocumentTemplate = {
+        id: id('tpl'),
+        ownerId: uid,
+        categoryKey: input.categoryKey,
+        name: input.name,
+        description: input.description,
+        visibility: 'private',
+        isArchived: false,
+        createdAt: now(),
+        updatedAt: now(),
+      }
+      const version: TemplateVersion = {
+        id: id('tplv'),
+        templateId: template.id,
+        version: 1,
+        // draft: only a human review can verify it, so it cannot create documents yet
+        status: 'draft',
+        renderStrategy: input.renderStrategy,
+        sourceFileId: input.sourceFileId,
+        instrumentedFileId: input.instrumentedFileId,
+        fieldSchema: structuredClone(input.fieldSchema),
+        repeatableBlocks: structuredClone(input.repeatableBlocks),
+        formatters: { ...input.formatters },
+        dataBindings: {},
+        manifestVersion: 1,
+        notes: input.notes,
+        mappings: input.mappings.map((m, i) => ({ ...structuredClone(m), id: id('map'), sortOrder: m.sortOrder ?? i })),
+        verifiedAt: null,
+        createdAt: now(),
+      }
+      templates.set(template.id, template)
+      versions.set(version.id, version)
+      return { template: structuredClone(template), version: structuredClone(version) }
+    },
+
+    listVerifications: async (versionId) => structuredClone(verifications.filter((v) => v.versionId === versionId)),
+    async recordVerification(input: VerificationInput) {
+      if (!versions.has(input.versionId)) throw new DocumentCoreError('not_found', 'ไม่พบแม่แบบ')
+      const row: VerificationRecord = { ...structuredClone(input), id: id('ver'), reviewerId: uid, reviewedAt: now() }
+      verifications.push(row)
+      return structuredClone(row)
+    },
+    // Demo Mode has no school membership; the sign-off is recorded as the
+    // demo user's, and nothing it produces reaches Production.
+    canReviewTemplate: async (versionId) => versions.has(versionId),
 
     listSourceFiles: async () => structuredClone(sourceFiles),
     async registerSourceFile(input: SourceFileInput) {

@@ -1,10 +1,16 @@
-import { formatValue, isObject, orderedProperties, type FieldSchema, type JsonObject, type JsonValue, type NumeralStyle } from '../core/index.ts'
+import { fieldKind, formatValue, isObject, orderedProperties, type FieldSchema, type JsonObject, type JsonValue, type NumeralStyle } from '../core/index.ts'
+import { RichText } from './field-inputs'
+import { isDocumentImage } from './field-values'
 
 /**
  * Live A4 preview for `native` templates: a structural rendering of the
  * data, driven by the schema, the template's formatters and the numeral
- * style. It is NOT the fidelity renderer — preserving an original
- * DOCX/XLSX/PDF layout is Phase 3 (ADR-0002/0003); this view says so.
+ * style.
+ *
+ * It is NOT a rendering of the final file. A template that came from a
+ * DOCX/XLSX/PDF keeps its own layout, and only a renderer (the user's Word,
+ * or a rendering service) produces the real pages — the frame around this
+ * view says which of the two the user is looking at (preview-frame.tsx).
  */
 
 export interface DocumentPreviewProps {
@@ -14,14 +20,16 @@ export interface DocumentPreviewProps {
   formatters: Record<string, string>
   numeralStyle: NumeralStyle
   watermark?: string | null
+  /** 1 = 100%; the frame around the preview owns the control */
+  zoom?: number
 }
 
 /** "groups[].members" style key for formatter lookup (indexes dropped). */
 const formatterKey = (keys: string[]) => keys.join('.')
 
-export function DocumentPreview({ heading, schema, data, formatters, numeralStyle, watermark }: DocumentPreviewProps) {
+export function DocumentPreview({ heading, schema, data, formatters, numeralStyle, watermark, zoom = 1 }: DocumentPreviewProps) {
   return (
-    <div className="overflow-x-auto rounded-xl bg-muted/60 p-3 sm:p-5" data-testid="document-preview">
+    <div className="overflow-x-auto rounded-xl bg-muted/60 p-3 sm:p-5" data-testid="document-preview" style={zoom === 1 ? undefined : { fontSize: `${zoom * 100}%` }}>
       <article
         aria-label="ตัวอย่างเอกสาร"
         className="relative mx-auto min-h-[70vh] w-full max-w-[640px] overflow-hidden bg-white px-[9%] py-[8%] text-[13px] leading-relaxed text-neutral-900 shadow-md ring-1 ring-black/5"
@@ -39,9 +47,6 @@ export function DocumentPreview({ heading, schema, data, formatters, numeralStyl
           ))}
         </div>
       </article>
-      <p className="mx-auto mt-2 max-w-[640px] text-center text-[11px] text-muted-foreground">
-        ตัวอย่างแบบโครงสร้าง — การจัดหน้าตามไฟล์ต้นฉบับ (ครุฑ ระยะขอบ ฟอนต์) จะมาใน Phase 3
-      </p>
     </div>
   )
 }
@@ -83,6 +88,34 @@ function PreviewNode({
   if (schema.type === 'array') {
     const items = Array.isArray(value) ? value : []
     const item = schema.items ?? { type: 'string' }
+    if (fieldKind(schema) === 'multi-select') {
+      return (
+        <p className="break-words">
+          <span className="text-neutral-600">{label}</span>{' '}
+          <span className={empty ? 'text-neutral-400' : ''}>{empty ? '……………' : items.map((v) => String(v)).join(' · ')}</span>
+        </p>
+      )
+    }
+    if (fieldKind(schema) === 'table' && item.type === 'object') {
+      const columns = orderedProperties(item)
+      return (
+        <div className="break-words">
+          <p className="font-semibold">{label}</p>
+          {empty ? <p className="pl-4 text-neutral-400">—</p> : (
+            <table className="mt-1 w-full border-collapse text-[12px]">
+              <thead>
+                <tr>{columns.map(([key, child]) => <th key={key} scope="col" className="border border-neutral-300 bg-neutral-100 px-1.5 py-1 text-left font-semibold">{child.title ?? key}</th>)}</tr>
+              </thead>
+              <tbody>
+                {items.map((entry, i) => (
+                  <tr key={i}>{columns.map(([key, child]) => <td key={key} className="border border-neutral-300 px-1.5 py-1 align-top">{formatValue(isObject(entry) ? entry[key] : undefined, formatters[formatterKey([...keys, key])] ?? (child.format === 'date' ? 'date-long' : undefined), style)}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )
+    }
     return (
       <div>
         <p className="font-semibold">{label}</p>
@@ -110,6 +143,23 @@ function PreviewNode({
     )
   }
 
+  const kind = fieldKind(schema)
+  if (kind === 'rich-text') {
+    return (
+      <div className="break-words">
+        <p className="text-neutral-600">{label}</p>
+        {empty ? <p className="pl-4 text-neutral-400">……………</p> : <RichText value={String(value)} className="space-y-0.5 pl-4" />}
+      </div>
+    )
+  }
+  if (kind === 'image') {
+    return (
+      <div className="break-words">
+        <p className="text-neutral-600">{label}</p>
+        {isDocumentImage(value) ? <img src={`data:${value.mime};base64,${value.data}`} alt={String(value.name)} className="mt-1 max-h-40 rounded border border-neutral-200 object-contain" /> : <p className="pl-4 text-neutral-400">……………</p>}
+      </div>
+    )
+  }
   const formatter = formatters[formatterKey(keys)] ?? (schema['x-kind'] === 'year' ? 'buddhist-year' : schema.format === 'date' ? 'date-long' : undefined)
   return (
     <p className="break-words">

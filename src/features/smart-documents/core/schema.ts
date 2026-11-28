@@ -148,12 +148,28 @@ export function emptyDataFor(schema: FieldSchema): JsonObject {
 export function fieldKind(schema: FieldSchema): FieldKind {
   if (schema['x-kind']) return schema['x-kind']
   if (schema.type === 'object') return 'group'
-  if (schema.type === 'array') return 'list'
+  if (schema.type === 'array') return schema['x-source']?.multiple || (schema.items?.enum && schema.items.type === 'string') ? 'multi-select' : 'list'
   if (schema.type === 'boolean') return 'boolean'
   if (schema.type === 'number' || schema.type === 'integer') return 'number'
   if (schema.format === 'date') return 'date'
   if (schema.enum) return 'choice'
   return 'text'
+}
+
+/** Sections of an object schema in display order: [section title | '', fields]. */
+export function sectionsOf(schema: FieldSchema): { title: string; optionalKey: string | null; fields: [string, FieldSchema][] }[] {
+  const out: { title: string; optionalKey: string | null; fields: [string, FieldSchema][] }[] = []
+  for (const [key, child] of orderedProperties(schema)) {
+    const title = child['x-section'] ?? ''
+    const last = out[out.length - 1]
+    if (last && last.title === title && title !== '') last.fields.push([key, child])
+    else out.push({ title, optionalKey: null, fields: [[key, child]] })
+  }
+  for (const section of out) {
+    const optional = section.fields.filter(([, f]) => f['x-optional'])
+    if (section.title && optional.length === 1 && section.fields.length === 1) section.optionalKey = optional[0][0]
+  }
+  return out
 }
 
 /** Properties of an object schema in display order. */

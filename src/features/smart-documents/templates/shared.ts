@@ -1,0 +1,54 @@
+import type { FieldSchema } from '../core/index.ts'
+
+/**
+ * Pieces shared by the built-in templates. They are DATA, not code paths:
+ * a new document type is a new schema + blocks + formatters, and the engine,
+ * the form, the preview and the numbering stay the same.
+ */
+
+export const COMMITTEE_ROLES = ['ประธานกรรมการ', 'รองประธานกรรมการ', 'กรรมการ', 'กรรมการและเลขานุการ', 'กรรมการและผู้ช่วยเลขานุการ', 'ที่ปรึกษา']
+export const CIVIL_GRADES = ['ครูผู้ช่วย', 'ครู คศ.1', 'ครู คศ.2', 'ครู คศ.3', 'ครู คศ.4', 'ครู คศ.5']
+export const DESIRED_CHARACTERISTICS = ['รักชาติ ศาสน์ กษัตริย์', 'ซื่อสัตย์สุจริต', 'มีวินัย', 'ใฝ่เรียนรู้', 'อยู่อย่างพอเพียง', 'มุ่งมั่นในการทำงาน', 'รักความเป็นไทย', 'มีจิตสาธารณะ']
+export const KEY_COMPETENCIES = ['ความสามารถในการสื่อสาร', 'ความสามารถในการคิด', 'ความสามารถในการแก้ปัญหา', 'ความสามารถในการใช้ทักษะชีวิต', 'ความสามารถในการใช้เทคโนโลยี']
+export const LEARNING_MODELS = [
+  'การเรียนรู้โดยใช้ปัญหาเป็นฐาน (PBL)',
+  'การเรียนรู้โดยใช้โครงงานเป็นฐาน (Project-Based)',
+  'การสืบเสาะหาความรู้ 5E',
+  'Active Learning',
+  'การเรียนรู้โดยใช้เกมเป็นฐาน (Game-Based)',
+  'การเรียนรู้แบบร่วมมือ (Cooperative Learning)',
+  'รูปแบบที่ครูกำหนดเอง',
+]
+
+/** Default phase names per learning model — a starting point the teacher edits. */
+export const MODEL_PHASES: Record<string, string[]> = {
+  'การเรียนรู้โดยใช้ปัญหาเป็นฐาน (PBL)': ['ขั้นนำเข้าสู่บทเรียน', 'ขั้นกำหนดประเด็นปัญหา', 'ขั้นทำความเข้าใจปัญหา', 'ขั้นดำเนินการศึกษาค้นคว้า', 'ขั้นสังเคราะห์ความรู้', 'ขั้นนำเสนอและประเมินผลงาน', 'ขั้นสรุป'],
+  'การเรียนรู้โดยใช้โครงงานเป็นฐาน (Project-Based)': ['ขั้นนำเสนอสถานการณ์', 'ขั้นวางแผนโครงงาน', 'ขั้นลงมือปฏิบัติ', 'ขั้นนำเสนอผลงาน', 'ขั้นประเมินและสะท้อนผล'],
+  'การสืบเสาะหาความรู้ 5E': ['ขั้นสร้างความสนใจ (Engage)', 'ขั้นสำรวจและค้นหา (Explore)', 'ขั้นอธิบายและลงข้อสรุป (Explain)', 'ขั้นขยายความรู้ (Elaborate)', 'ขั้นประเมิน (Evaluate)'],
+  'Active Learning': ['ขั้นนำ', 'ขั้นกิจกรรม', 'ขั้นแลกเปลี่ยนเรียนรู้', 'ขั้นสรุป'],
+  'การเรียนรู้โดยใช้เกมเป็นฐาน (Game-Based)': ['ขั้นนำเข้าสู่เกม', 'ขั้นเล่นเกม', 'ขั้นถอดบทเรียน', 'ขั้นสรุป'],
+  'การเรียนรู้แบบร่วมมือ (Cooperative Learning)': ['ขั้นนำ', 'ขั้นแบ่งกลุ่มและมอบหมายงาน', 'ขั้นทำงานกลุ่ม', 'ขั้นนำเสนอ', 'ขั้นสรุปและประเมิน'],
+  'รูปแบบที่ครูกำหนดเอง': ['ขั้นนำ', 'ขั้นสอน', 'ขั้นสรุป'],
+}
+
+export const field = (title: string, extra: Partial<FieldSchema> = {}): FieldSchema => ({ type: 'string', title, ...extra })
+export const date = (title: string, extra: Partial<FieldSchema> = {}): FieldSchema => ({ type: 'string', format: 'date', title, ...extra })
+export const year = (title: string, extra: Partial<FieldSchema> = {}): FieldSchema => ({ type: 'integer', title, minimum: 2400, maximum: 2700, 'x-kind': 'year', ...extra })
+export const rich = (title: string, extra: Partial<FieldSchema> = {}): FieldSchema => ({ type: 'string', title, 'x-kind': 'rich-text', maxLength: 8000, ...extra })
+export const choice = (title: string, options: string[], extra: Partial<FieldSchema> = {}): FieldSchema => ({ type: 'string', title, enum: options, ...extra })
+export const multi = (title: string, options: string[] | null, extra: Partial<FieldSchema> = {}): FieldSchema => ({
+  type: 'array', title, items: options ? { type: 'string', enum: options } : { type: 'string' }, 'x-kind': 'multi-select', ...extra,
+})
+export const list = (title: string, items: FieldSchema, extra: Partial<FieldSchema> = {}): FieldSchema => ({ type: 'array', title, items, ...extra })
+export const group = (title: string, properties: Record<string, FieldSchema>, extra: Partial<FieldSchema> = {}): FieldSchema => ({ type: 'object', title, properties, ...extra })
+
+/** A person in a committee / signing block. */
+export const personItem = (title: string): FieldSchema =>
+  group(title, {
+    name: field('ชื่อ-นามสกุล', { 'x-kind': 'person', 'x-order': 1, 'x-source': { key: 'staff', select: 'name' } }),
+    position: field('ตำแหน่ง', { 'x-order': 2, 'x-placeholder': 'ครู ชำนาญการพิเศษ' }),
+    grade: choice('วิทยฐานะ / คศ.', CIVIL_GRADES, { 'x-order': 3 }),
+    role: choice('บทบาทในคณะกรรมการ', COMMITTEE_ROLES, { 'x-order': 4 }),
+  }, { required: ['name'] })
+
+export const dutyItem = group('หน้าที่', { text: field('หน้าที่', { 'x-kind': 'long-text', 'x-order': 1 }) }, { required: ['text'] })

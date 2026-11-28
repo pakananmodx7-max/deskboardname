@@ -84,7 +84,7 @@ describe('change sets: Hermes proposes, a person decides', () => {
     const [cs] = await api.listChangeSets('demo-doc-exam')
     const review = await api.reviewChangeSet(cs)
     expect(review.error).toBeNull()
-    expect(review.changes).toEqual([expect.objectContaining({ kind: 'added', path: ['sections', 0, 'questions', 2] })])
+    expect(review.changes).toEqual([expect.objectContaining({ kind: 'added', path: ['questions', 2] })])
     const doc = await api.acceptChangeSet(cs)
     expect(doc.headSeq).toBe(2)
     const [rev] = await api.listRevisions('demo-doc-exam')
@@ -96,8 +96,13 @@ describe('change sets: Hermes proposes, a person decides', () => {
   it('a stale proposal is flagged; one that cannot apply reports why; invalid proposals are refused up front', async () => {
     const api = fresh()
     const [cs] = await api.listChangeSets('demo-doc-exam')
-    await api.executeCommands('demo-doc-exam', [{ type: 'remove_block_item', path: ['sections'], index: 0 }])
-    const review = await api.reviewChangeSet(cs)
+    // any later edit makes the pending proposal stale (it was written against an older revision)
+    await api.executeCommands('demo-doc-exam', [{ type: 'set_field', path: ['fullScore'], value: 5 }])
+    expect((await api.reviewChangeSet(cs)).stale).toBe(true)
+    // a proposal whose target no longer exists reports why instead of being applied
+    const onItem = await api.proposeChangeSet('demo-doc-exam', [{ type: 'update_block_item', path: ['questions'], index: 1, patch: { score: 2 } }], 'แก้ข้อ 2')
+    await api.executeCommands('demo-doc-exam', [{ type: 'remove_block_item', path: ['questions'], index: 1 }])
+    const review = await api.reviewChangeSet(onItem)
     expect(review.stale).toBe(true)
     expect(review.error).not.toBeNull()
     expect(await code(api.proposeChangeSet('demo-doc-exam', [{ type: 'set_field', path: ['academicYear'], value: 'x' }], 'bad'))).toBe('validation_failed')
@@ -155,6 +160,73 @@ describe('supabase store: RPC wiring and error mapping (fake client, no network)
     expect(toCoreError({ code: '42501', message: 'x' }).code).toBe('forbidden')
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: '40001', message: 'เอกสารถูกแก้ไข', hint: 'smart_doc_conflict' } })
     expect(await code(createSupabaseStore({ rpc } as never).finalizeDocument('d', 1))).toBe('conflict')
+  })
+})
+
+describe('template verification evidence (migration 0036 rules)', () => {
+  const schema = { type: 'object' as const, properties: { year: { type: 'string' as const, title: 'ปี' } } }
+  const draft = (api: ReturnType<typeof fresh>) =>
+    api.createTemplateDraft({
+      name: 'คำสั่ง (นำเข้า)', description: 'ทดสอบ', categoryKey: 'official_order', renderStrategy: 'docx-patch',
+      sourceFileId: null, instrumentedFileId: null, fieldSchema: schema, repeatableBlocks: [], formatters: {}, notes: '',
+      mappings: [{ fieldKey: 'year', targetKind: 'docx_bookmark', locator: { name: 'sd_year' }, formatter: null, blockKey: null, sortOrder: 0 }],
+    })
+
+  it('an imported template starts as an unverified draft and cannot create documents', async () => {
+    const api = fresh()
+    const { template, version } = await api.createTemplateDraft({
+      name: 'คำสั่ง (นำเข้า)', description: '', categoryKey: 'official_order', renderStrategy: 'docx-patch',
+      sourceFileId: null, instrumentedFileId: null, fieldSchema: schema, repeatableBlocks: [], formatters: {}, notes: '', mappings: [],
+    })
+    expect(version.status).toBe('draft')
+    expect(await api.latestVerifiedVersion(template.id)).toBeNull()
+    expect(await code(api.createDocument({ templateVersionId: version.id, title: 'x' }))).toBe('version_not_verified')
+  })
+
+  it('a synthetic test never raises a status; a real-file test alone is only partially verified', async () => {
+    const api = fresh()
+    const { version } = await api.createTemplateDraft({
+      name: 'คำสั่ง', description: '', categoryKey: 'official_order', renderStrategy: 'docx-patch',
+      sourceFileId: null, instrumentedFileId: null, fieldSchema: schema, repeatableBlocks: [], formatters: {}, notes: '',
+      mappings: [{ fieldKey: 'year', targetKind: 'docx_bookmark', locator: { name: 'sd_year' }, formatter: null, blockKey: null, sortOrder: 0 }],
+    })
+    const record = (kind: 'synthetic_test' | 'real_file_test' | 'human_review', result: 'pass' | 'fail' = 'pass') =>
+      api.recordVerification({ versionId: version.id, capability: 'edit_text', kind, result, renderer: 'user-word', fonts: [], evidence: {}, sourceFileId: null, note: '' })
+    const statusOf = async () => (await api.capabilityReport(version.id, { sourceFormat: 'docx' })).entries.find((e) => e.key === 'edit_text')!.status
+
+    await record('synthetic_test')
+    expect(await statusOf()).toBe('unverified')
+    await record('real_file_test')
+    expect(await statusOf()).toBe('partially_verified')
+    await record('human_review')
+    expect(await statusOf()).toBe('verified')
+    // a later failure on a real test takes it back down
+    await record('real_file_test', 'fail')
+    expect(await statusOf()).toBe('unverified')
+    expect((await api.listVerifications(version.id)).length).toBe(4)
+  })
+
+  it('a template built in the system reports its fields as its slots (native export included)', async () => {
+    const api = fresh()
+    const version = (await api.latestVerifiedVersion('tpl-order'))!
+    expect(version.renderStrategy).toBe('native')
+    const report = await api.capabilityReport(version.id, { sourceFormat: 'native', profile: 'appointment_order' })
+    const support = (key: string) => report.entries.find((e) => e.key === key)!.support
+    expect(support('edit_text')).toBe('yes')
+    expect(support('change_year')).toBe('yes')
+    expect(support('add_remove_items')).toBe('yes')
+    expect(support('export_docx')).toBe('yes')
+    // nothing was tested yet, so nothing is verified
+    expect(report.fidelity).toBe('unverified')
+  })
+
+  it('the overall status is never "verified" while a capability is still untested', async () => {
+    const api = fresh()
+    const { version } = await draft(api)
+    await api.recordVerification({ versionId: version.id, capability: 'edit_text', kind: 'real_file_test', result: 'pass', renderer: 'user-word', fonts: [], evidence: {}, sourceFileId: null, note: '' })
+    const report = await api.capabilityReport(version.id, { sourceFormat: 'docx' })
+    expect(report.fidelity).toBe('partially_verified')
+    expect(report.pending.join(' ')).toContain('รอทดสอบกับไฟล์จริง')
   })
 })
 

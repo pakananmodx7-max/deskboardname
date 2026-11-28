@@ -1,114 +1,11 @@
-import { Bot, Check, CopyPlus, FileInput, FilePlus2, FileText, History, Search, Sparkles, Undo2, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Bot, Check, CopyPlus, History, Sparkles, Undo2, X } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 
-import { pathLabel, type DocumentCategory, type DocumentRevision, type DocumentTemplate, type SmartDocument } from '../core/index.ts'
+import { pathLabel, type DocumentRevision, type SmartDocument } from '../core/index.ts'
 import type { ChangeSetReview } from '../api/document-api.ts'
 import { commandLabel, statusLabel } from './studio-labels.ts'
-
-// ── Library (left) ───────────────────────────────────────────────────
-
-export function LibraryPanel({
-  categories,
-  templates,
-  documents,
-  selectedId,
-  onSelect,
-  onCreate,
-  onImport,
-}: {
-  categories: DocumentCategory[]
-  templates: DocumentTemplate[]
-  documents: SmartDocument[]
-  selectedId: string | null
-  onSelect: (doc: SmartDocument) => void
-  onCreate: (template: DocumentTemplate) => void
-  onImport: () => void
-}) {
-  const [tab, setTab] = useState<'documents' | 'templates'>('documents')
-  const [category, setCategory] = useState<string>('all')
-  const [query, setQuery] = useState('')
-  const categoryName = useMemo(() => new Map(categories.map((c) => [c.key, c.name])), [categories])
-  const q = query.trim().toLowerCase()
-  const shownTemplates = templates.filter((t) => (category === 'all' || t.categoryKey === category) && (!q || t.name.toLowerCase().includes(q)))
-  const shownDocuments = documents.filter((d) => (category === 'all' || d.categoryKey === category) && (!q || d.title.toLowerCase().includes(q)))
-
-  return (
-    <section aria-label="คลังแบบฟอร์มและเอกสาร" className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">คลังเอกสาร</h2>
-        <Button type="button" variant="outline" size="sm" onClick={onImport}>
-          <FileInput />
-          นำเข้าต้นฉบับ
-        </Button>
-      </div>
-      <div role="tablist" aria-label="ประเภทรายการ" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
-        {(
-          [
-            ['documents', `เอกสารของฉัน (${documents.length})`],
-            ['templates', `คลังแบบฟอร์ม (${templates.length})`],
-          ] as const
-        ).map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-            className={cn('rounded-full px-2 py-1.5 text-xs font-medium transition-colors', tab === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหา" aria-label="ค้นหาเอกสารหรือแบบฟอร์ม" className="pl-9" />
-      </div>
-      <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="หมวดเอกสาร">
-        {[{ key: 'all', name: 'ทั้งหมด' }, ...categories].map((c) => (
-          <button key={c.key} type="button" aria-pressed={category === c.key} onClick={() => setCategory(c.key)}
-            className={cn('shrink-0 rounded-full border px-2.5 py-1 text-xs', category === c.key ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:text-foreground')}>
-            {c.name}
-          </button>
-        ))}
-      </div>
-      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
-        {tab === 'documents' &&
-          (shownDocuments.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">ยังไม่มีเอกสาร — เลือก “คลังแบบฟอร์ม” เพื่อสร้างฉบับร่าง</p>
-          ) : (
-            shownDocuments.map((d) => (
-              <button key={d.id} type="button" onClick={() => onSelect(d)} aria-current={selectedId === d.id || undefined}
-                className={cn('flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors', selectedId === d.id ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-accent')}>
-                <FileText className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{d.title}</span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <StatusBadge status={d.status} />
-                    {categoryName.get(d.categoryKey)}
-                    {d.academicYear && <span>· ปี {d.academicYear}</span>}
-                  </span>
-                </span>
-              </button>
-            ))
-          ))}
-        {tab === 'templates' &&
-          shownTemplates.map((t) => (
-            <div key={t.id} className="rounded-xl border border-border bg-card px-3 py-2.5">
-              <p className="text-sm font-medium">{t.name}</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {categoryName.get(t.categoryKey)} · {t.visibility === 'system' ? 'แบบฟอร์มระบบ' : t.visibility === 'shared' ? 'ใช้ร่วมกัน' : 'ส่วนตัว'}
-              </p>
-              {t.description && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{t.description}</p>}
-              <Button type="button" size="sm" className="mt-2" onClick={() => onCreate(t)}>
-                <FilePlus2 />
-                สร้างฉบับร่าง
-              </Button>
-            </div>
-          ))}
-      </div>
-    </section>
-  )
-}
 
 export function StatusBadge({ status }: { status: SmartDocument['status'] }) {
   return <Badge variant={status === 'draft' ? 'warning' : status === 'final' ? 'success' : 'outline'}>{statusLabel(status)}</Badge>
