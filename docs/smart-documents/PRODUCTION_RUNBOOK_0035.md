@@ -2,9 +2,22 @@
 
 **Version:** 28 Nov 2569 · branch `feature/universal-smart-documents`
 
-**Status:** **not yet installed.** Run only after the owner approves. Claude does not run this on Production.
+**Status:** **installed on Production (28 Nov 2569) — the 0035 file must never be edited again.** Further changes go in a new migration (0036+).
 
 **Requires:** 0034 already installed (✅ 28 Nov 2569). **Never edit the 0034 file.**
+
+## 0. Production install result (run by the owner, 28 Nov 2569)
+
+| Step | Result |
+|---|---|
+| Postcheck | ✅ required 13/13 (P1–P10, P12, P13) — `public=26 storage=3` policies |
+| P11 | `profiles=37 students=372 classrooms=12 assignments=7 submissions=99 smart_doc_templates=0 smart_doc_documents=0 smart_doc_revisions=0 storage_buckets=5 public_tables=45 public_policies=129` |
+| Comparison | Matches the expected values in §2 step 3 exactly: existing data unchanged, `storage_buckets` 4 → 5 |
+| Precheck | The result received was taken **after** the migration: R1–R3 = true; A1–A4 = false because the 0035 tables, functions, bucket and policies already exist (expected after install); B1 equals P11 |
+| Flag | `smart_doc_settings.enabled = false` (P13 / I1) |
+| School members | 0 — step 4 (add yourself as `school_admin`) is still to be done |
+
+> Next time, run the precheck **before** the migration so that B1 is the true pre-install baseline. This time the expected values (computed from the 0034 result) serve as the baseline, and P11 matches them.
 
 ## What 0035 adds
 

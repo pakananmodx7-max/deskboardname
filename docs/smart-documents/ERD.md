@@ -3,7 +3,7 @@
 | ส่วน | สถานะ |
 |---|---|
 | 1. Document Core (`smart_doc_*`) | `supabase/migrations/0034_smart_documents_core.sql` — **ติดตั้งบน Production แล้ว 28 พ.ย. 2569** |
-| 2. Staff Directory / School / Org | `supabase/migrations/0035_smart_doc_staff_directory.sql` — ทดสอบในเครื่อง/CI แล้ว, **ยังไม่รันบน Production** ([RUNBOOK_0035](PRODUCTION_RUNBOOK_0035.md)) |
+| 2. Staff Directory / School / Org | `supabase/migrations/0035_smart_doc_staff_directory.sql` — **ติดตั้งบน Production แล้ว 28 พ.ย. 2569** ([RUNBOOK_0035](PRODUCTION_RUNBOOK_0035.md)) |
 | 3. ทะเบียนเลขที่เอกสาร / ภาระงาน | แผน Phase 8 |
 
 หลักการ: ตารางใหม่ทั้งหมด ไม่ `alter` ตารางเดิม — ตารางเดิมที่ถูกอ้างถึงมีเพียง `profiles` (เป็น FK ปลายทาง)

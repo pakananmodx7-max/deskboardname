@@ -19,7 +19,7 @@
 | [smart-documents/PHASE_1_REPORT.md](smart-documents/PHASE_1_REPORT.md) | ผล Phase 1 — schema, migration, tests, preview, blockers |
 | [smart-documents/PRODUCTION_RUNBOOK_0034.md](smart-documents/PRODUCTION_RUNBOOK_0034.md) | Phase 1.1 — ชุด SQL Production ของ 0034 (ติดตั้งแล้ว) |
 | [smart-documents/PHASE_2_REPORT.md](smart-documents/PHASE_2_REPORT.md) | ผล Phase 2 — ทะเบียนบุคลากร ข้อมูลโรงเรียน โครงสร้างฝ่าย นำเข้า Excel และ Data Source Registry |
-| [smart-documents/PRODUCTION_RUNBOOK_0035.md](smart-documents/PRODUCTION_RUNBOOK_0035.md) | **Phase 2 — ชุด SQL Production ของ 0035 (รออนุมัติ)** |
+| [smart-documents/PRODUCTION_RUNBOOK_0035.md](smart-documents/PRODUCTION_RUNBOOK_0035.md) | Phase 2 — ชุด SQL Production ของ 0035 (ติดตั้งแล้ว) |
 
 ---
 
@@ -209,7 +209,7 @@ Phase 6 ขึ้นกับการปิด blocker ของ ADR-0005
 2. ~~อนุมัติ migration 0034~~ — **ติดตั้งบน Production แล้ว 28 พ.ย. 2569** ([PRODUCTION_RUNBOOK_0034.md](smart-documents/PRODUCTION_RUNBOOK_0034.md))
 3. **ช่องทาง Hermes ในหน้าเว็บ** — ต้องทราบว่า Hermes รันที่ใด ใช้โมเดลใด และรับงานจากช่องทางอื่นนอก Telegram ได้หรือไม่
 4. **รายชื่อบุคลากร** — ระบบนำเข้า Excel พร้อมแล้ว (Phase 2) แต่ยังต้องมีไฟล์จริงและผู้รับผิดชอบยืนยันข้อมูล
-6. **อนุมัติ migration 0035** — ชุด SQL พร้อมใน [PRODUCTION_RUNBOOK_0035.md](smart-documents/PRODUCTION_RUNBOOK_0035.md)
+6. ~~อนุมัติ migration 0035~~ — **ติดตั้งบน Production แล้ว 28 พ.ย. 2569** (เหลือเพิ่มตัวเองเป็น `school_admin`) [PRODUCTION_RUNBOOK_0035.md](smart-documents/PRODUCTION_RUNBOOK_0035.md)
 5. **ผู้มีสิทธิ์** — ใครเป็นผู้ดูแลโรงเรียน ผู้จัดทำเอกสาร และผู้ลงนาม
 
 รายการเต็มอยู่ใน [REQUIRED_INPUTS.md](smart-documents/REQUIRED_INPUTS.md)

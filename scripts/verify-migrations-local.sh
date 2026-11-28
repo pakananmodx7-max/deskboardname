@@ -29,15 +29,19 @@ esac
 
 export PGOPTIONS="${PGOPTIONS:-} -c client_min_messages=warning"
 
-# 0034 is installed on Production (2026-11-28): the file must never change.
-INSTALLED_0034_SHA256="7589b97ba3d731f60f4a79eab8c4cd9b040d80250a68e712906824f8c398733e"
-actual="$(sha256sum supabase/migrations/0034_smart_documents_core.sql | cut -d' ' -f1)"
-if [ "$actual" != "$INSTALLED_0034_SHA256" ]; then
-  echo "FAIL: supabase/migrations/0034_smart_documents_core.sql differs from the version installed on Production." >&2
-  echo "      Never edit an applied migration — add a new one (0035+)." >&2
-  exit 1
-fi
-echo "ok 0034 file matches the version installed on Production"
+# Migrations installed on Production must never change — add a new one instead.
+check_installed() {
+  local file="$1" expected="$2" actual
+  actual="$(sha256sum "$file" | cut -d' ' -f1)"
+  if [ "$actual" != "$expected" ]; then
+    echo "FAIL: $file differs from the version installed on Production." >&2
+    echo "      Never edit an applied migration — add a new one." >&2
+    exit 1
+  fi
+  echo "ok $(basename "$file") matches the version installed on Production"
+}
+check_installed supabase/migrations/0034_smart_documents_core.sql 7589b97ba3d731f60f4a79eab8c4cd9b040d80250a68e712906824f8c398733e  # 2026-11-28
+check_installed supabase/migrations/0035_smart_doc_staff_directory.sql 7b950a5a62c0a9728ac7f4f792474344fc0be091e67f56560a30c630175c0043  # 2026-11-28
 created=()
 cleanup() { for d in "${created[@]:-}"; do [ -n "$d" ] && dropdb --if-exists "$d" >/dev/null 2>&1 || true; done; }
 trap cleanup EXIT

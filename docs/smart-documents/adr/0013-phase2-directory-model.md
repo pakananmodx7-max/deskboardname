@@ -1,7 +1,7 @@
 # ADR-0013: Data model and permissions for the staff directory, school profile and org structure (Phase 2)
 
 **Status:** Accepted · 28 Nov 2569
-**Migration:** `0035_smart_doc_staff_directory.sql` (not yet installed)
+**Migration:** `0035_smart_doc_staff_directory.sql` (installed on Production 28 Nov 2569)
 **Builds on:** ADR-0006 (principles), ADR-0007 (Data Source Registry), ADR-0012 (Phase 1)
 
 ## Context

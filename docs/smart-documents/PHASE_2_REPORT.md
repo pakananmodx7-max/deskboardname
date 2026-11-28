@@ -3,7 +3,7 @@
 28 Nov 2569 · branch `feature/universal-smart-documents`
 
 **Status:**
-- Migration 0035 is ready but **not yet run on Production** (it is waiting for owner approval).
+- Migration 0035 is **installed on Production (28 Nov 2569, run by the owner)**: postcheck 13/13, P11 matches the expected values — see [RUNBOOK_0035 §0](PRODUCTION_RUNBOOK_0035.md).
 - The feature flag is off.
 - Nothing has been merged or deployed to Production.
 - No mock data has been added to Production.
@@ -116,7 +116,7 @@ The directory and Studio stay hidden until the branch's Preview environment vari
 
 | # | Blocker | Who unblocks it |
 |---|---|---|
-| 1 | Approve and run 0035 on Production, then add yourself as `school_admin` (RUNBOOK_0035) | Owner |
+| 1 | ~~Run 0035 on Production~~ ✅ installed 28 Nov 2569 · still to do: add yourself as `school_admin` (RUNBOOK_0035 §2 step 4) | Owner |
 | 2 | Set the Vercel Preview variables for this branch so the directory/Studio appear on Preview | Owner |
 | 3 | The real staff list (Excel), plus a person responsible for verifying it; import shapes have not been tested against the real file | School |
 | 4 | Logo file, address, affiliation and educational service area, the list of deputies/signers | School |
