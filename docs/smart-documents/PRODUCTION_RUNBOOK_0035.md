@@ -15,7 +15,7 @@
 | Comparison | Matches the expected values in §2 step 3 exactly: existing data unchanged, `storage_buckets` 4 → 5 |
 | Precheck | The result received was taken **after** the migration: R1–R3 = true; A1–A4 = false because the 0035 tables, functions, bucket and policies already exist (expected after install); B1 equals P11 |
 | Flag | `smart_doc_settings.enabled = false` (P13 / I1) |
-| School members | 0 — step 4 (add yourself as `school_admin`) is still to be done |
+| School members | ✅ step 4 done: 1 member — the owner's account as `school_admin` |
 
 > Next time, run the precheck **before** the migration so that B1 is the true pre-install baseline. This time the expected values (computed from the 0034 result) serve as the baseline, and P11 matches them.
 

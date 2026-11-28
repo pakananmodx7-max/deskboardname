@@ -116,7 +116,7 @@ The directory and Studio stay hidden until the branch's Preview environment vari
 
 | # | Blocker | Who unblocks it |
 |---|---|---|
-| 1 | ~~Run 0035 on Production~~ ✅ installed 28 Nov 2569 · still to do: add yourself as `school_admin` (RUNBOOK_0035 §2 step 4) | Owner |
+| 1 | ~~Run 0035 on Production~~ ✅ installed 28 Nov 2569 · owner added as `school_admin` ✅ | Owner |
 | 2 | Set the Vercel Preview variables for this branch so the directory/Studio appear on Preview | Owner |
 | 3 | The real staff list (Excel), plus a person responsible for verifying it; import shapes have not been tested against the real file | School |
 | 4 | Logo file, address, affiliation and educational service area, the list of deputies/signers | School |
