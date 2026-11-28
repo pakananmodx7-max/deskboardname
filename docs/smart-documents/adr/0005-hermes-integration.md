@@ -1,6 +1,7 @@
 # ADR-0005: การเชื่อม Hermes เป็นผู้ช่วยกลางของเอกสาร
 
-สถานะ: **Proposed** — ส่วนที่ 1–3 พร้อมใช้เป็นข้อกำหนด; ส่วนที่ 4 (ช่องทางในหน้าเว็บ) มี blocker · 28 พ.ย. 2569
+สถานะ: **Proposed** — ส่วนที่ 1–3 พร้อมใช้เป็นข้อกำหนด; ส่วนที่ 4–5 (ช่องทางในหน้าเว็บ / Oracle VPS) รอตรวจ Hermes runtime จริง
+· 28 พ.ย. 2569 · ปรับครั้งที่ 2 (Phase 0B): เพิ่มส่วนที่ 5
 
 ## บริบท
 
@@ -63,9 +64,124 @@
 แนวทาง: Phase 6 ส่งมอบ A เป็นขั้นต่ำ (ทำได้แน่นอนบนสถาปัตยกรรมปัจจุบัน) และทำ spike ของ B/C
 แผงกลางมี **แถบคำสั่งที่ไม่ใช้ LLM** เสมอ (เช่น "ใช้ฉบับปีที่แล้ว", "เปลี่ยนปีเป็น…") เพื่อให้ใช้งานได้แม้ Hermes ไม่ออนไลน์
 
+## 5. ข้อเสนอ (Phase 0B): Hermes บน Oracle VPS ผ่าน Authenticated Document Job Queue
+
+> **ยังไม่ใช่การตัดสินใจสุดท้าย** — เป็นแนวทางที่ต้องพิสูจน์กับ Hermes runtime จริงก่อน (ดู 5.10)
+> ยังไม่มีโค้ด ตาราง หรือ Edge Function ใด ๆ ของส่วนนี้ใน Phase 0B
+
+### 5.1 ภาพรวม
+
+Hermes ทำงานตลอดเวลาบน Oracle VPS (แทนการรันบนเครื่องครูแต่ละคน) ใช้ MCP Bridge เดิม
+และรับงานได้สองช่องทาง: Telegram (มีอยู่แล้ว) และหน้า Document Workspace ของ Class N (อนาคต)
+ทั้งสองช่องทางกลายเป็น **งาน (job) ในคิวเดียวกัน** ที่ผูกกับผู้ใช้ที่สั่ง
+
+```
+ ครู (เว็บ Class N) ──enqueue (session ของครู)──┐
+                                                ▼
+ ครู (Telegram) ──▶ Hermes ──enqueue (ผูกบัญชีแล้ว)──▶ ┌──────────────────────────┐
+                                                     │ agent_jobs (Supabase)     │
+                                                     │ RLS: ครูเห็นงานของตนเอง     │
+                                                     └────────────┬─────────────┘
+                                                                  │ claim (lease)
+ Oracle VPS ┌──────────────────────────────────────┐              │
+            │ Hermes Worker ── MCP Bridge (เดิม) ───┼── HTTPS ─────▶ Edge Function
+            │ ไม่มี service role key                 │               agent-job-tools
+            │ มีแค่ worker credential (จำกัดสิทธิ์)     │               ├ ตรวจ worker + job + lease + scope
+            └──────────────────────────────────────┘               ├ ทำงาน "ในนามครูผู้สั่ง" ใต้ RLS
+                                                                    └ Document Command API → change set
+ ผลลัพธ์: change set (รออนุมัติ) + สถานะงาน ──Realtime──▶ หน้าเว็บ  ·  ──Hermes──▶ Telegram
+```
+
+### 5.2 Authenticated Document Job Queue
+
+| ส่วน | ข้อเสนอ |
+|---|---|
+| ตาราง | `agent_jobs`: `id`, `school_id`, `document_id`, `requested_by` (profile), `channel` (web/telegram), `kind`, `instruction`, `base_seq`, `status`, `idempotency_key`, `attempts`, `claimed_by`, `lease_expires_at`, `result`, `change_set_id`, `error`, timestamps |
+| การสร้างงาน | ผ่าน RPC `enqueue_document_job()` ด้วย session ของครูเท่านั้น; ตรวจ flag, สิทธิ์แก้เอกสาร, ขนาดคำสั่ง, โควตาต่อผู้ใช้ |
+| สิทธิ์อ่าน | ครูเห็นเฉพาะงานของตนเอง (RLS); worker ไม่อ่านตารางตรง |
+| สถานะ | `queued → claimed → running → awaiting_approval → completed` / `failed` / `cancelled` / `expired` |
+| อายุ | งานค้างเกินกำหนดเป็น `expired`; ผู้สั่งยกเลิกงานที่ยังไม่เสร็จได้ |
+
+### 5.3 Hermes Worker
+
+- process บน VPS ที่ **ดึงงาน** (polling/long-poll) ผ่าน Edge Function `agent-job-tools` เท่านั้น
+- ไม่ต้องเปิด port ขาเข้าบน VPS (ขาออก HTTPS อย่างเดียว) → ลดพื้นผิวการโจมตี
+- credential ของ worker: secret แยกต่อ worker, หมุนได้, เก็บใน secret store ของ VPS
+  ทำได้เพียง claim / report / เรียก tool ภายใต้งานที่ตน claim อยู่
+- **ไม่มี `service_role` key และไม่มี connection string ของฐานข้อมูลบน VPS**
+- Telegram ใช้ worker เดียวกัน: ข้อความจาก Telegram ต้องผูกกับบัญชี Class N ก่อน (ขั้นตอน link บัญชีครั้งเดียว ทำในเว็บ)
+
+### 5.4 Scoped Tool Permissions
+
+- แต่ละ `kind` ของงานมี **allowlist ของ tool** (เช่น `shift_year` → `get_document`, `propose_document_changes` เฉพาะ field ชนิดปี/วันที่)
+- Edge Function ตรวจทุกการเรียก: worker ถูกต้อง → งานเป็นของ worker นี้และ lease ยังไม่หมด → tool อยู่ใน allowlist ของงาน → เอกสารตรงกับงาน
+- **การทำงานในนามผู้ใช้:** Edge Function ทำคำสั่งด้วยสิทธิ์ของ `requested_by` ภายใต้ RLS เดิม
+  (วิธีที่ต้องพิสูจน์: ใช้ transaction ที่ `set local role authenticated` + ตั้ง `request.jwt.claims` เป็นของผู้สั่ง
+  หรือ RPC แบบ security definer ที่รับ `actor_id` และตรวจสิทธิ์ด้วยฟังก์ชันเดียวกับ RLS)
+  ไม่ใช้ service role อ่าน/เขียนข้อมูลแบบไม่ตรวจสิทธิ์ผู้ใช้
+- tool ประเภท write ทุกตัวสร้างได้เพียง **change set** — finalize/ออกเลข/ลบ/ตั้งแม่แบบ verified อยู่นอก allowlist เสมอ
+
+### 5.5 Document Revision Checking
+
+- งานบันทึก `base_seq` ตอนสร้าง; change set ที่ Hermes เสนอผูกกับ `base_seq` นั้น
+- ถ้าเอกสารมี revision ใหม่ระหว่างทำงาน: change set เป็น `superseded` หรือถูก rebase อัตโนมัติเฉพาะเมื่อไม่ชน field เดียวกัน แล้วแจ้งผู้ใช้
+- ผู้ใช้เห็นความต่างเทียบกับ **ฉบับปัจจุบัน** เสมอก่อนยอมรับ
+
+### 5.6 User Approval
+
+- ผลของงานคือ change set สถานะ `pending` → ผู้ใช้ยอมรับ/ปฏิเสธในหน้าเอกสาร (หรือในอนาคตผ่าน Telegram ด้วยปุ่มที่ผูกบัญชี)
+- งานแบบอ่านอย่างเดียว (ค้นหา, สรุป) ไม่ต้องอนุมัติ
+- ไม่มีโหมด "อนุมัติอัตโนมัติ" ในระยะแรก
+
+### 5.7 Job Status และ Result Delivery
+
+| ช่องทาง | การส่งผล |
+|---|---|
+| เว็บ | Supabase Realtime บนแถวงานของผู้ใช้ → แผง Hermes แสดงสถานะและปุ่มเปิด change set |
+| Telegram | Hermes ส่งข้อความสรุป + ลิงก์ไปหน้าเอกสาร (ไม่ส่งเนื้อหาเอกสารเต็มทาง Telegram) |
+| ทั้งสอง | `result` เก็บสรุปสั้นและ id ของ change set; รายละเอียดอยู่ในเอกสาร |
+
+### 5.8 Retry และ Idempotency
+
+- `idempotency_key` (unique ต่อผู้ใช้) ตอน enqueue → กดซ้ำ/เน็ตกระตุกไม่เกิดงานซ้ำ
+- claim ด้วย `for update skip locked` + `lease_expires_at`; worker ตายกลางทาง lease หมดแล้วงานกลับเข้าคิว
+- จำกัด `attempts` (เช่น 3) แล้วเป็น `failed` พร้อมเหตุผล
+- การเรียก tool ที่เขียนข้อมูลส่ง `(job_id, step_key)` → unique → retry ไม่สร้าง change set ซ้ำ
+
+### 5.9 Audit Log
+
+- `agent_job_events` แบบเพิ่มอย่างเดียว: enqueue, claim, เรียก tool (ชื่อ, hash ของ args, ผล), complete/fail, การอนุมัติ/ปฏิเสธ
+- ระบุผู้กระทำ: ผู้ใช้ / worker id; revision ของเอกสารมี `actor_type = agent` และอ้าง `job_id`
+- ไม่เก็บเนื้อหาเอกสารหรือข้อมูลนักเรียนซ้ำใน log เกินจำเป็น; กำหนดระยะเก็บรักษา
+
+### 5.10 สิ่งที่ต้องตรวจกับ Hermes runtime จริงก่อนเลือก
+
+| # | คำถาม | ผลต่อการออกแบบ |
+|---|---|---|
+| R1 | Hermes ทำงานเป็น process ตลอดเวลาบน VPS ได้หรือไม่ และรองรับงานพร้อมกันกี่งาน | จำนวน worker, lease |
+| R2 | Hermes รับงานจากแหล่งอื่นนอก Telegram ได้หรือไม่ (poll HTTP, webhook, ตั้งเวลา) | ต้องเขียน worker ครอบ Hermes หรือไม่ |
+| R3 | MCP Bridge ส่งบริบทต่อการเรียก (เช่น `job_id`) ได้หรือไม่ | รูปแบบ tool ที่รับ job |
+| R4 | ปัจจุบัน bridge login เป็นครูคนเดียว — บน VPS ที่ให้บริการหลายครูต้องเปลี่ยนเป็น worker credential | ขอบเขตงานแก้ bridge |
+| R5 | ใช้โมเดลใด ผู้ให้บริการใด ข้อมูลออกนอกประเทศหรือไม่ | นโยบายข้อมูลนักเรียน/ข้อสอบ |
+| R6 | การจัดการ secret และการอัปเดตบน VPS | การหมุน credential |
+| R7 | Telegram ผูกกับบัญชี Class N อย่างไร | ขั้นตอน link บัญชี |
+| R8 | การ "ทำในนามผู้ใช้" ใต้ RLS (5.4) ทำได้จริงใน Supabase Edge Function | ถ้าไม่ได้ ต้องใช้ RPC ที่รับ actor_id |
+
+### 5.11 เทียบกับทางเลือกเดิม
+
+| | A กระจกกิจกรรม | **B' Job Queue + Worker บน VPS** | C Gateway ตรง |
+|---|---|---|---|
+| ต้องมี server | ไม่ | VPS (มีแล้ว) | ใช่ + endpoint ขาเข้า |
+| ใช้จากหน้าเว็บ | ดูผลอย่างเดียว | สั่งงานได้ | แชตเต็มรูป |
+| ความปลอดภัย | สูง | สูง (ไม่มี port ขาเข้า, สิทธิ์ตามงาน) | ต้องเปิด endpoint ขาเข้า |
+| Retry/Audit | ไม่ต้อง | มีในตัว | ต้องทำเพิ่ม |
+| ความเสี่ยงหลัก | ประสบการณ์ใช้งานจำกัด | ต้องพิสูจน์ R1–R8 | พื้นผิวการโจมตี |
+
+แนวโน้ม: **B'** เป็นเป้าหมาย, **A** เป็นทางสำรองที่ทำได้แน่นอน — ตัดสินหลังตรวจ R1–R8
+
 ## Blocker ที่ต้องได้คำตอบก่อน Phase 6
 
-1. Hermes รันที่ใดในการใช้งานจริง (เครื่องครูแต่ละคน หรือ server กลาง)
+1. Hermes รันที่ใดในการใช้งานจริง (เครื่องครูแต่ละคน หรือ server กลาง) — ข้อมูลล่าสุด: อาจเป็น Oracle VPS (ดูส่วนที่ 5)
 2. Hermes รับงานจากช่องทางอื่นนอก Telegram ได้หรือไม่ (webhook, ตั้งเวลา, API)
 3. ครูทุกคนมี Hermes ของตัวเอง หรือโรงเรียนใช้ตัวเดียวร่วมกัน
 4. ยอมรับได้หรือไม่ถ้าระยะแรกสนทนาใน Telegram แล้วเห็นผลในหน้าเอกสาร (ทางเลือก A)

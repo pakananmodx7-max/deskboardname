@@ -42,3 +42,18 @@ export class TeacherRegistrationDisabledError extends Error {
     this.name = 'TeacherRegistrationDisabledError'
   }
 }
+
+/**
+ * Universal Smart Document Studio (docs/SMART_DOCUMENT_BUILDER_PLAN.md).
+ * OFF by default, and nothing in the app reads it yet: Phase 0B only
+ * reserves the switch. The module's routes and menu entry will be added
+ * behind this flag from Phase 1 on.
+ *
+ * Set VITE_ENABLE_SMART_DOCUMENTS=true only on the staging Preview
+ * (branch-scoped Vercel variable). The build guard
+ * scripts/check-deploy-env.mjs refuses a Production build with this flag
+ * on until Phase 8. The database will carry its own flag
+ * (app_settings 'enable_smart_documents', default false) once the
+ * module has tables.
+ */
+export const ENABLE_SMART_DOCUMENTS: boolean = parseBooleanFlag(import.meta.env.VITE_ENABLE_SMART_DOCUMENTS, false)

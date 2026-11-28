@@ -18,6 +18,13 @@ interface ImportMetaEnv {
    * (default off). The database flag must also be on — see
    * src/lib/feature-flags.ts. */
   readonly VITE_ENABLE_TEACHER_REGISTRATION?: string
+  /** "true" turns on the Universal Smart Document Studio (default off).
+   * See src/lib/feature-flags.ts. */
+  readonly VITE_ENABLE_SMART_DOCUMENTS?: string
+  /** Which deployment this build is: "staging" shows the STAGING banner.
+   * Unset in Production. Checked at build time by
+   * scripts/check-deploy-env.mjs. See src/lib/app-environment.ts. */
+  readonly VITE_APP_ENV?: string
 }
 
 interface ImportMeta {
