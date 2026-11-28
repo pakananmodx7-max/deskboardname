@@ -2,7 +2,7 @@
 
 แผนแม่บท (ฉบับปรับปรุงครั้งที่ 2) · โรงเรียนสักงามวิทยา · 28 พ.ย. 2569
 
-> **สถานะ:** Phase 0A อนุมัติในหลักการ · Phase 0B ฝั่ง repo เสร็จ รอ Supabase Staging — ยังไม่มี feature code, ยังไม่มี migration, ยังไม่ deploy Production
+> **สถานะ:** Phase 0A อนุมัติในหลักการ · Phase 0B ปรับแล้ว (ใช้ Supabase เดิม ไม่มี Staging — ADR-0011) · **Phase 1 เขียนเสร็จบน branch** — migration 0034 เตรียมไว้ **ยังไม่รันบน Production**, feature flag ปิด, ไม่ deploy Production
 > Branch ทำงาน: `feature/universal-smart-documents`
 > ห้าม push/merge เข้า Production branch `claude/classroom-management-ui-prototype-m8jk44`
 
@@ -12,10 +12,11 @@
 |---|---|
 | [smart-documents/adr/](smart-documents/adr/README.md) | Architecture Decision Records (ADR-0001 … 0010) |
 | [smart-documents/ERD.md](smart-documents/ERD.md) | Database ERD เบื้องต้น |
-| [smart-documents/STAGING_PLAN.md](smart-documents/STAGING_PLAN.md) | แผน Supabase Staging และการแยกสภาพแวดล้อม |
+| [smart-documents/ENVIRONMENT_PLAN.md](smart-documents/ENVIRONMENT_PLAN.md) | สภาพแวดล้อมพัฒนา (ไม่มี Staging) และ runbook รัน migration 0034 |
 | [smart-documents/ACCEPTANCE_CRITERIA.md](smart-documents/ACCEPTANCE_CRITERIA.md) | เกณฑ์ตรวจรับของแต่ละ Phase |
 | [smart-documents/REQUIRED_INPUTS.md](smart-documents/REQUIRED_INPUTS.md) | ข้อมูลและไฟล์ต้นฉบับที่ต้องใช้เพิ่ม |
-| [smart-documents/PHASE_0B_REPORT.md](smart-documents/PHASE_0B_REPORT.md) | ผล Phase 0B และสิ่งที่เจ้าของต้องตั้งค่า |
+| [smart-documents/PHASE_0B_REPORT.md](smart-documents/PHASE_0B_REPORT.md) | ผล Phase 0B (รวมฉบับปรับ) |
+| [smart-documents/PHASE_1_REPORT.md](smart-documents/PHASE_1_REPORT.md) | ผล Phase 1 — schema, migration, tests, preview, blockers |
 
 ---
 
@@ -110,6 +111,8 @@
 | 0008 | แยกการพัฒนา: branch ใหม่, Supabase Staging, feature flag ปิดเป็นค่าเริ่มต้น | Accepted |
 | 0009 | Template Versioning + แม่แบบที่ "ตรวจสอบแล้ว" เก็บในฐานข้อมูล ไม่ใช่ในความจำของ agent | Accepted |
 | 0010 | เลขไทย/อารบิกและวันที่เป็นชั้น formatter; ข้อมูลเก็บรูปแบบกลาง | Accepted |
+| 0011 | ใช้ Supabase Project เดิมชุดเดียว; Preview เป็น Demo Mode เสมอ; ทดสอบ DB ด้วย PostgreSQL ในเครื่อง (แทนที่ข้อ 2–3 ของ 0008) | Accepted |
+| 0012 | แบบข้อมูล Phase 1: ตาราง `smart_doc_*` 11 ตาราง, เขียนผ่าน RPC, สิทธิ์ owner/share/admin, agent จำกัดสิทธิ์ | Accepted (รอตรวจ migration) |
 
 ---
 
@@ -158,8 +161,8 @@
 | Phase | ชื่อ | ผลลัพธ์หลัก |
 |---|---|---|
 | **0A** | Architecture Revision | แผนฉบับนี้, ADR, ERD, แผน staging, เกณฑ์ตรวจรับ (**อนุมัติในหลักการ**) |
-| **0B** | Staging & Development Isolation | Supabase staging, Preview ชี้ staging, feature flag, CI ตรวจ test/lint/build (**ฝั่ง repo เสร็จ · รอเจ้าของตั้งค่า**) |
-| **1** | Universal Document Core | ตารางหลัก, Command API, Document State, Validation, revisions — ยังไม่มี UI เฉพาะทาง |
+| **0B** | Staging & Development Isolation | ~~Supabase staging~~ → ใช้ Supabase เดิม (ADR-0011); Preview = Demo Mode; feature flag; CI (**เสร็จ**) |
+| **1** | Universal Document Core | ตาราง `smart_doc_*`, Command API, Document State, Validation, revisions, change sets, audit, Data Source Registry, โครง UI Document Studio (**เขียนเสร็จ · migration รออนุมัติ**) |
 | **2** | Staff Directory & Data Source Registry | ทะเบียนบุคลากร + ประวัติตำแหน่ง + นำเข้า Excel; registry ของแหล่งข้อมูล |
 | **3** | Template Fidelity Proof of Concept | ทดสอบ engine กับเอกสารจริง, Visual Regression, เลือก engine ขั้นสุดท้าย (ปิด ADR-0003) |
 | **4** | Dynamic Document Workspace | หน้า 3 แผง, Dynamic Form, ตัวอย่างเอกสาร, ส่งออก, เปลี่ยนปี/วันที่แบบไม่ใช้ LLM |
@@ -168,7 +171,7 @@
 | **7** | New Template Import & Intelligence | นำเข้าแบบฟอร์มใหม่, วิเคราะห์โครงสร้าง, ตรวจสอบแล้วจดจำเป็น template version |
 | **8** | Document Registry, Workload & Production Readiness | ทะเบียนเลขที่เอกสาร, ภาระงาน, security review, แผน migration Production |
 
-ลำดับขึ้นต่อกัน: 0B ต้องเสร็จก่อนมี migration ใด ๆ · Phase 3 ต้องเสร็จก่อน Phase 4 (เพราะกำหนด engine) ·
+ลำดับขึ้นต่อกัน: migration ทุกไฟล์ผ่าน `scripts/verify-migrations-local.sh` ก่อน และรันบน Production เมื่อเจ้าของอนุมัติเท่านั้น · Phase 3 ต้องเสร็จก่อน Phase 4 (เพราะกำหนด engine) ·
 Phase 6 ขึ้นกับการปิด blocker ของ ADR-0005
 
 ---
@@ -177,9 +180,9 @@ Phase 6 ขึ้นกับการปิด blocker ของ ADR-0005
 
 | # | ความเสี่ยง | ระดับ | แนวทางลด |
 |---|---|---|---|
-| 1 | push/merge เข้า Production branch โดยไม่ตั้งใจ | สูง | ทำงานบน `feature/universal-smart-documents` เท่านั้น; ขอเปิด branch protection ([STAGING_PLAN](smart-documents/STAGING_PLAN.md)) |
-| 2 | Preview ชี้ฐานข้อมูล Production | สูง | แยกค่า env ตาม scope; ตรวจ project ref ตอน build; แบนเนอร์ STAGING |
-| 3 | migration รันบน Production ก่อนเวลา | สูง | ทุก migration ผ่าน staging + precheck/postcheck/rollback; Production ทำใน Phase 8 เท่านั้นโดยเจ้าของ |
+| 1 | push/merge เข้า Production branch โดยไม่ตั้งใจ | สูง | ทำงานบน `feature/universal-smart-documents` เท่านั้น; ขอเปิด branch protection ([ENVIRONMENT_PLAN](smart-documents/ENVIRONMENT_PLAN.md)) |
+| 2 | Preview อ่าน/เขียนข้อมูล Production | สูง | build guard หยุด Preview ที่มี Supabase key; Preview ใช้ข้อมูลจำลองเท่านั้น; แบนเนอร์ PREVIEW |
+| 3 | ไม่มี Staging: migration รันครั้งแรกบน Production | สูง | replay + RLS tests + rollback round-trip ในเครื่อง/CI; precheck/postcheck; backup ก่อนรัน; DB flag ปิดจนพร้อม; รันโดยเจ้าของหลังอนุมัติเท่านั้น |
 | 4 | รูปแบบเอกสารเพี้ยนจากต้นฉบับ | สูง | Hybrid + Visual Regression กับเอกสารจริงก่อนเลือก engine |
 | 5 | PDF ที่ตรงต้นฉบับต้องใช้ layout engine จริง (อาจต้องมีบริการแปลงไฟล์นอก Supabase) | สูง | ตัดสินใน Phase 3; ประเมินค่าใช้จ่าย ความเป็นส่วนตัว และทางเลือกที่ไม่ต้องมี server เพิ่ม |
 | 6 | Hermes เข้าถึงจากเบราว์เซอร์ไม่ได้ | สูง | spike ใน Phase 6; ระบบต้องใช้งานได้ครบโดยไม่มี Hermes |
@@ -192,7 +195,7 @@ Phase 6 ขึ้นกับการปิด blocker ของ ADR-0005
 | 13 | แก้เอกสารเดียวกันพร้อมกัน (ผู้ใช้กับ Hermes) | กลาง | revision ลำดับเดียว + optimistic lock |
 | 14 | เลขที่เอกสารซ้ำ | กลาง | ออกเลขใน RPC + lock + unique constraint (Phase 8) |
 | 15 | Bundle ใหญ่ขึ้น | กลาง | lazy route + dynamic import ของ engine |
-| 16 | Supabase free tier หยุดโปรเจกต์ staging เมื่อไม่ใช้งาน | ต่ำ | ระบุใน STAGING_PLAN; ปลุกก่อนทดสอบ |
+| 16 | ผลทดสอบในเครื่องไม่ครอบคลุม GoTrue/PostgREST/Storage API | กลาง | ระบุใน ADR-0011; postcheck ตรวจ grant/policy จริงหลังรัน; ทดสอบผ่านเว็บหลังเปิด flag เฉพาะผู้ทดสอบ |
 | 17 | Vercel token ที่เคยวางในแชต | สูง | เจ้าของลบ token นั้นใน Vercel |
 
 ---
@@ -200,7 +203,7 @@ Phase 6 ขึ้นกับการปิด blocker ของ ADR-0005
 ## 7. Blockers ปัจจุบัน
 
 1. **เอกสารต้นฉบับจริง** — ยังไม่ได้รับไฟล์ DOCX/XLSX/PDF ของโรงเรียน; Phase 3 เริ่มไม่ได้
-2. **Supabase Staging** — ต้องให้เจ้าของสร้างโปรเจกต์และกำหนดค่า env ใน Vercel
+2. **อนุมัติ migration 0034** — ต้องให้เจ้าของตรวจและอนุมัติก่อนรันบน Production ([ENVIRONMENT_PLAN §4](smart-documents/ENVIRONMENT_PLAN.md))
 3. **ช่องทาง Hermes ในหน้าเว็บ** — ต้องทราบว่า Hermes รันที่ใด ใช้โมเดลใด และรับงานจากช่องทางอื่นนอก Telegram ได้หรือไม่
 4. **รายชื่อบุคลากร** — ต้องมีไฟล์ Excel และผู้รับผิดชอบยืนยันข้อมูล
 5. **ผู้มีสิทธิ์** — ใครเป็นผู้ดูแลโรงเรียน ผู้จัดทำเอกสาร และผู้ลงนาม

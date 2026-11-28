@@ -62,6 +62,9 @@ export interface DocumentCenterViewProps extends Omit<DocumentActions, 'onToggle
   /** The teacher's KrunameClass folder on Google Drive (Phase 2). */
   storage: StorageState
   storageActions: StorageActions
+  /** Optional entry card shown under the header (Smart Document Studio,
+   * only when its feature flag is on). Nothing is rendered when absent. */
+  studioEntry?: React.ReactNode
   /** Tests / previews. */
   initialUi?: Partial<DocumentCenterUiState>
   initialDriveFolderId?: string | null
@@ -194,6 +197,7 @@ export function DocumentCenterView({
   now: nowProp,
   storage,
   storageActions,
+  studioEntry = null,
   ...actions
 }: DocumentCenterViewProps) {
   const [ui, dispatch] = useReducer(documentCenterUiReducer, { ...INITIAL_UI_STATE, ...initialUi })
@@ -423,6 +427,7 @@ export function DocumentCenterView({
           />
         </div>
       </header>
+      {studioEntry}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_16.5rem]">
         <div className="min-w-0 space-y-6">

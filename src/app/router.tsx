@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 
 import { ProtectedRoute } from '@/components/auth/protected-route'
@@ -8,7 +9,7 @@ import { TeacherLayout } from '@/layouts/teacher-layout'
 import { SemesterProvider } from '@/features/semester/semester-context'
 import { StartupGate } from '@/features/startup/startup-gate'
 import { AuthProvider } from '@/lib/auth-context'
-import { ENABLE_TEACHER_REGISTRATION } from '@/lib/feature-flags'
+import { ENABLE_SMART_DOCUMENTS, ENABLE_TEACHER_REGISTRATION } from '@/lib/feature-flags'
 import { ForgotPasswordPage } from '@/pages/auth/forgot-password-page'
 import { LoginPage } from '@/pages/auth/login-page'
 import { ResetPasswordPage } from '@/pages/auth/reset-password-page'
@@ -49,6 +50,22 @@ import { SubjectClassroomAssignmentDetailPage } from '@/pages/teacher/subjects/s
 import { SubjectClassroomWorkspacePage } from '@/pages/teacher/subjects/subject-classroom-workspace-page'
 import { SubjectDetailPage } from '@/pages/teacher/subjects/subject-detail-page'
 import { SubjectsPage } from '@/pages/teacher/subjects/subjects-page'
+
+// Universal Smart Document Studio: a separate, lazily loaded chunk that is
+// only routed when VITE_ENABLE_SMART_DOCUMENTS is on (off by default).
+const DocumentStudioPage = lazy(() => import('@/pages/teacher/documents/document-studio-page'))
+const smartDocumentRoutes = ENABLE_SMART_DOCUMENTS
+  ? [
+      {
+        path: 'documents/studio',
+        element: (
+          <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">กำลังโหลด Document Studio…</p>}>
+            <DocumentStudioPage />
+          </Suspense>
+        ),
+      },
+    ]
+  : []
 
 const router = createBrowserRouter([
   {
@@ -185,6 +202,7 @@ const router = createBrowserRouter([
       { path: 'ai', element: <Navigate to="/teacher/hermes" replace /> },
       { path: 'integrations', element: <IntegrationsPage /> },
       { path: 'documents', element: <DocumentCenterPage /> },
+      ...smartDocumentRoutes,
       // พื้นที่ทำงานของฉัน — the teacher's private notes, links and tasks
       // (0033_teacher_workspace.sql). Teacher-only: <ProtectedRoute> above
       // keeps students out and RLS limits every row to its owner.

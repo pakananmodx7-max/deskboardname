@@ -1,0 +1,170 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { DocumentCoreError, type JsonObject } from '../core/index.ts'
+import { DEMO_CATEGORIES, DEMO_TEMPLATES, DEMO_USER_ID } from '../demo/demo-templates.ts'
+import { createDemoStore } from '../demo/demo-store.ts'
+import { createAppDataSources } from './app-data-sources.ts'
+import { createDocumentApi, sha256Hex, sourceFormatOf } from './document-api.ts'
+import { createMemoryStore } from './memory-store.ts'
+import { createSupabaseStore, toCoreError } from './supabase-store.ts'
+
+const fresh = () => createDocumentApi(createDemoStore())
+const code = async (p: Promise<unknown>) => {
+  try {
+    await p
+    return 'ok'
+  } catch (err) {
+    return (err as DocumentCoreError).code
+  }
+}
+
+describe('draft lifecycle (demo store mirrors migration 0034 rules)', () => {
+  it('create → edit → conflict → finalize → locked → cancel', async () => {
+    const api = fresh()
+    const version = await api.latestVerifiedVersion('tpl-memo')
+    const doc = await api.createDocument({ templateVersionId: version!.id, title: 'บันทึกขออนุญาต' })
+    expect(doc).toMatchObject({ status: 'draft', headSeq: 1, ownerId: DEMO_USER_ID })
+
+    const edited = await api.executeCommands(doc.id, [{ type: 'set_field', path: ['subject'], value: 'ขออนุญาตพานักเรียนไปทัศนศึกษา' }])
+    expect(edited.headSeq).toBe(2)
+    expect(await code(api.executeCommands(doc.id, [{ type: 'set_field', path: ['to'], value: 'x' }], 1))).toBe('conflict')
+
+    // incomplete draft cannot be finalized
+    expect(await code(api.finalize(doc.id))).toBe('validation_failed')
+    await api.executeCommands(doc.id, [
+      { type: 'set_field', path: ['department'], value: 'กลุ่มสาระวิทยาศาสตร์' },
+      { type: 'set_field', path: ['date'], value: '2026-12-01' },
+      { type: 'set_field', path: ['to'], value: 'ผู้อำนวยการโรงเรียน' },
+      { type: 'set_field', path: ['body'], value: 'ด้วยกลุ่มสาระ…' },
+    ])
+    const final = await api.finalize(doc.id)
+    expect(final.status).toBe('final')
+    expect(await code(api.executeCommands(doc.id, [{ type: 'set_field', path: ['to'], value: 'x' }]))).toBe('not_draft')
+    expect(await code(api.deleteDraft(doc.id))).toBe('not_draft')
+    expect((await api.cancel(doc.id, 'ออกใหม่')).status).toBe('cancelled')
+
+    const history = await api.listRevisions(doc.id)
+    expect(history.map((r) => r.seq)).toEqual([3, 2, 1])
+    expect(history[0].command.type).toBe('batch')
+  })
+
+  it('restores an earlier revision as a new revision (history is append-only)', async () => {
+    const api = fresh()
+    const doc = (await api.listDocuments()).find((d) => d.id === 'demo-doc-exam')!
+    await api.executeCommands(doc.id, [{ type: 'set_field', path: ['subject'], value: 'เปลี่ยนชื่อ' }])
+    const restored = await api.restoreRevision(doc.id, 1)
+    expect(restored.data.subject).toBe('วิทยาศาสตร์ 5')
+    expect(restored.headSeq).toBe(3)
+  })
+
+  it('a draft can be deleted by its owner', async () => {
+    const api = fresh()
+    const doc = await api.createDocument({ templateVersionId: 'tpl-worksheet-v1', title: 'ใบงาน' })
+    await api.deleteDraft(doc.id)
+    expect((await api.listDocuments()).some((d) => d.id === doc.id)).toBe(false)
+  })
+})
+
+describe('reuse last year\'s document (no LLM)', () => {
+  it('clones a final order into a new draft and moves only year/date fields', async () => {
+    const api = fresh()
+    const draft = await api.reuseDocument('demo-doc-order-2568', { title: 'คำสั่งแต่งตั้ง สัปดาห์วิทยาศาสตร์ 2569', shiftYears: 1 })
+    expect(draft).toMatchObject({ status: 'draft', sourceDocumentId: 'demo-doc-order-2568', academicYear: '2569' })
+    expect(draft.data.issueDate).toBe('2026-08-01')
+    expect((draft.data.groups as JsonObject[]).length).toBe(2)
+    const original = (await api.load('demo-doc-order-2568')).document
+    expect(original.status).toBe('final')
+    expect(original.data.issueDate).toBe('2025-08-01')
+  })
+})
+
+describe('change sets: Hermes proposes, a person decides', () => {
+  it('reviews, accepts and attributes the seeded agent proposal', async () => {
+    const api = fresh()
+    const [cs] = await api.listChangeSets('demo-doc-exam')
+    const review = await api.reviewChangeSet(cs)
+    expect(review.error).toBeNull()
+    expect(review.changes).toEqual([expect.objectContaining({ kind: 'added', path: ['sections', 0, 'questions', 2] })])
+    const doc = await api.acceptChangeSet(cs)
+    expect(doc.headSeq).toBe(2)
+    const [rev] = await api.listRevisions('demo-doc-exam')
+    expect(rev).toMatchObject({ actorType: 'agent', changeSetId: cs.id })
+    expect((await api.listChangeSets('demo-doc-exam'))[0].status).toBe('accepted')
+  })
+
+  it('a stale proposal is flagged; one that cannot apply reports why; invalid proposals are refused up front', async () => {
+    const api = fresh()
+    const [cs] = await api.listChangeSets('demo-doc-exam')
+    await api.executeCommands('demo-doc-exam', [{ type: 'remove_block_item', path: ['sections'], index: 0 }])
+    const review = await api.reviewChangeSet(cs)
+    expect(review.stale).toBe(true)
+    expect(review.error).not.toBeNull()
+    expect(await code(api.proposeChangeSet('demo-doc-exam', [{ type: 'set_field', path: ['academicYear'], value: 'x' }], 'bad'))).toBe('validation_failed')
+    const ok = await api.proposeChangeSet('demo-doc-exam', [{ type: 'shift_year', delta: 1 }], 'ปีหน้า')
+    expect((await api.rejectChangeSet(ok.id)).status).toBe('rejected')
+  })
+
+  it('finalizing supersedes pending proposals', async () => {
+    const store = createDemoStore()
+    const api = createDocumentApi(store)
+    await api.finalize('demo-doc-exam')
+    expect((await api.listChangeSets('demo-doc-exam'))[0].status).toBe('superseded')
+  })
+})
+
+describe('template versioning in the demo store', () => {
+  it('only verified versions create documents', async () => {
+    const draftVersion = { ...DEMO_TEMPLATES[1].version, id: 'tpl-memo-v2', version: 2, status: 'draft' as const, verifiedAt: null }
+    const store = createMemoryStore({ userId: 'u', categories: DEMO_CATEGORIES, templates: [DEMO_TEMPLATES[1], { template: DEMO_TEMPLATES[1].template, version: draftVersion }] })
+    const api = createDocumentApi(store)
+    expect(await code(api.createDocument({ templateVersionId: 'tpl-memo-v2', title: 'x' }))).toBe('version_not_verified')
+    expect((await api.latestVerifiedVersion(DEMO_TEMPLATES[1].template.id))?.version).toBe(1)
+  })
+})
+
+describe('source files', () => {
+  it('accepts docx/xlsx/pdf up to 20 MB and records SHA-256', async () => {
+    const api = fresh()
+    expect(sourceFormatOf('คำสั่ง.DOCX')).toBe('docx')
+    expect(sourceFormatOf('a.doc')).toBeNull()
+    const file = new File(['hello'], 'แบบฟอร์ม.pdf', { type: 'application/pdf' })
+    const saved = await api.importSourceFile(file)
+    expect(saved).toMatchObject({ format: 'pdf', mimeType: 'application/pdf', sizeBytes: 5, sha256: await sha256Hex(file) })
+    expect(saved.sha256).toBe('2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824')
+    expect(await code(api.importSourceFile(new File(['x'], 'a.exe')))).toBe('validation_failed')
+    expect(await code(api.importSourceFile(new File([], 'empty.docx')))).toBe('validation_failed')
+  })
+})
+
+describe('supabase store: RPC wiring and error mapping (fake client, no network)', () => {
+  it('sends commits through smart_doc_commit_revision with base_seq and maps the row', async () => {
+    const row = { id: 'd1', owner_id: 'u', template_version_id: 'v', category_key: 'memo', title: 't', status: 'draft', data: {}, numeral_style: 'thai', academic_year: null, semester: null, source_document_id: null, head_seq: '3', finalized_at: null, cancelled_at: null, created_at: 'x', updated_at: 'x' }
+    const rpc = vi.fn().mockResolvedValue({ data: row, error: null })
+    const store = createSupabaseStore({ rpc } as never)
+    const doc = await store.commitRevision('d1', 2, { type: 'set_field', path: ['a'], value: 1 }, { a: 1 })
+    expect(rpc).toHaveBeenCalledWith('smart_doc_commit_revision', { p_document_id: 'd1', p_base_seq: 2, p_command: { type: 'set_field', path: ['a'], value: 1 }, p_data_after: { a: 1 }, p_change_set_id: null })
+    expect(doc.headSeq).toBe(3)
+  })
+
+  it('maps server hints to core error codes', async () => {
+    expect(toCoreError({ code: '40001', message: 'x', hint: 'smart_doc_conflict' }).code).toBe('conflict')
+    expect(toCoreError({ code: 'P0001', message: 'x', hint: 'smart_doc_disabled' }).code).toBe('disabled')
+    expect(toCoreError({ code: '22023', message: 'x', hint: 'smart_doc_not_draft' }).code).toBe('not_draft')
+    expect(toCoreError({ code: '42501', message: 'x' }).code).toBe('forbidden')
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: '40001', message: 'เอกสารถูกแก้ไข', hint: 'smart_doc_conflict' } })
+    expect(await code(createSupabaseStore({ rpc } as never).finalizeDocument('d', 1))).toBe('conflict')
+  })
+})
+
+describe('app data sources (demo mode)', () => {
+  it('reads existing demo classrooms, subjects, semesters and students — read-only', async () => {
+    const registry = createAppDataSources('demo')
+    expect(registry.list().map((s) => s.key)).toEqual(['semester', 'classrooms', 'subjects', 'students'])
+    const rooms = await registry.get('classrooms')!.search({})
+    expect(rooms.length).toBeGreaterThan(0)
+    const students = await registry.get('students')!.search({ filters: { classroomId: rooms[0].id }, limit: 5 })
+    expect(students.length).toBe(5)
+    expect(await registry.get('students')!.search({})).toEqual([])
+    expect((await registry.get('semester')!.search({}))[0].value).toHaveProperty('academicYear')
+  })
+})

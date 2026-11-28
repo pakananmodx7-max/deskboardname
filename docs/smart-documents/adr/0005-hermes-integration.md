@@ -179,6 +179,13 @@ Hermes ทำงานตลอดเวลาบน Oracle VPS (แทนกา
 
 แนวโน้ม: **B'** เป็นเป้าหมาย, **A** เป็นทางสำรองที่ทำได้แน่นอน — ตัดสินหลังตรวจ R1–R8
 
+## 6. สิ่งที่ Phase 1 เตรียมไว้แล้ว (ยังไม่เชื่อม Hermes runtime)
+
+- Document API กลาง (`src/features/smart-documents/api/document-api.ts`) — Manual Editor ใช้อยู่แล้ว; Edge Function ของ Hermes จะเรียกชุดเดียวกัน
+- Command vocabulary + `COMMAND_CATALOG` (JSON-Schema-shaped, ระบุ `agentAllowed`) ใน `core/command-catalog.ts`
+- reducer/validator เป็น TypeScript ล้วน import แบบ relative `.ts` (มี test ยืนยัน) จึงใช้ใน Deno ได้
+- ฐานข้อมูลรู้จัก agent ผ่าน JWT claim `smart_doc_actor = 'agent'`: เสนอ change set ได้ แต่ยอมรับ/finalize/ลบ/รับรองแบบฟอร์มไม่ได้ (มี SQL test)
+
 ## Blocker ที่ต้องได้คำตอบก่อน Phase 6
 
 1. Hermes รันที่ใดในการใช้งานจริง (เครื่องครูแต่ละคน หรือ server กลาง) — ข้อมูลล่าสุด: อาจเป็น Oracle VPS (ดูส่วนที่ 5)

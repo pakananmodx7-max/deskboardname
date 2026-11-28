@@ -20,6 +20,11 @@
 
 ## Phase 0B — Staging & Development Isolation
 
+> **ปรับตาม ADR-0011 (28 พ.ย. 2569):** ไม่มี Supabase Staging — เกณฑ์ที่ใช้แทนอยู่ในหัวข้อ "Phase 0B (ฉบับปรับ)" ด้านล่าง
+> เกณฑ์เดิมด้านล่างนี้เก็บไว้เป็นประวัติ
+
+
+
 - [ ] มี Supabase staging ที่สร้างจาก migration 0001–0033 และผ่าน postcheck
 - [ ] Preview ของ branch นี้เข้าสู่ระบบด้วยบัญชีทดสอบและอ่าน/เขียนข้อมูล staging ได้
 - [ ] Preview แสดงแบนเนอร์ STAGING; build ล้มเหลวถ้า Preview ชี้โปรเจกต์ Production
@@ -29,9 +34,18 @@
 - [ ] CI รัน lint/test/build บน pull request
 - [ ] Production branch มี branch protection
 
+## Phase 0B (ฉบับปรับ) — Single Supabase project
+
+- [x] Preview ทำงานใน Demo Mode เสมอ: build guard หยุด Preview ที่มี Supabase key (unit tests + build log จริง)
+- [x] Production build ที่เปิด Smart Documents หรือประกาศตัวเป็น preview ถูกหยุด
+- [x] Feature flag UI ปิดเป็นค่าเริ่มต้น; DB flag มากับ 0034 และปิดเป็นค่าเริ่มต้น
+- [x] ทดสอบฐานข้อมูลด้วย PostgreSQL 16 + shim (Docker ไม่พร้อม) และระบุข้อจำกัดใน ADR-0011
+- [x] ลบเครื่องมือ staging ที่ไม่ใช้แล้ว; ตัวกัน Production เดิมยังอยู่ครบ
+- [ ] Branch protection ของ Production branch (เจ้าของ)
+
 ## Phase 1 — Universal Document Core
 
-- [ ] migration ของตารางแม่แบบและเอกสารรันบน staging พร้อม precheck/postcheck/rollback (ทดสอบ rollback แล้ว)
+- [ ] migration ของตารางแม่แบบและเอกสารพร้อม precheck/postcheck/rollback (ทดสอบ rollback แล้ว) — *ฉบับปรับ: ทดสอบบน PostgreSQL ในเครื่อง/CI; รันบน Production เมื่ออนุมัติ*
 - [ ] Command API ครบชุดตาม ADR-0004 และเป็นทางเดียวที่แก้ `documents.data`
 - [ ] reducer และ validator เป็นโค้ดชุดเดียวที่รันได้ทั้งเบราว์เซอร์และ Edge Function
 - [ ] ทุก command ถูกบันทึกเป็น revision พร้อมผู้กระทำ; ย้อนสถานะจาก revision ได้

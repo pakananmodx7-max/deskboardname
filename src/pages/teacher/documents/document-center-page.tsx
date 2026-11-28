@@ -7,9 +7,11 @@ import { downloadName, readFavorites, sourcePath, writeFavorites, type DocumentI
 import type { DriveConnection } from '@/features/document-center/document-center-ui'
 import { DocumentCenterView, type StorageActions } from '@/features/document-center/document-center-view'
 import { storageStateFromError, type StorageState } from '@/features/document-center/drive-storage-model'
+import { StudioEntryCard } from '@/features/smart-documents/ui/studio-entry-card'
 import { downloadBlob } from '@/lib/export/download-blob'
 import { useAuth } from '@/lib/auth-context'
 import { dataMode } from '@/lib/data-mode'
+import { ENABLE_SMART_DOCUMENTS } from '@/lib/feature-flags'
 import { toFriendlyErrorMessage } from '@/lib/errors'
 import { downloadDocumentFile, getDocumentFileUrl, listTeacherDocuments } from '@/services/document-center-service'
 import { createDriveFolder, downloadDriveItem, getDriveOverview, renameDriveItem, trashDriveItem, uploadDriveFile, type DriveOverview } from '@/services/drive-storage-service'
@@ -213,6 +215,7 @@ export function DocumentCenterPage() {
 
   return (
     <DocumentCenterView
+      studioEntry={ENABLE_SMART_DOCUMENTS ? <StudioEntryCard /> : null}
       storage={storage.state}
       storageActions={storageActions}
       data={data}

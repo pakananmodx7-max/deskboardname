@@ -1,5 +1,11 @@
 # Phase 0B — Staging & Development Isolation: รายงานผล
 
+> **ฉบับปรับ 28 พ.ย. 2569 (ADR-0011):** เจ้าของตัดสินใจใช้ Supabase Project เดิม ไม่สร้าง Staging
+> - ขั้น S3–S12 (สร้าง/ตั้งค่า staging) **ยกเลิก**; สคริปต์ staging ถูกลบ
+> - Preview ทำงาน Demo Mode เสมอ — build guard หยุด Preview ที่มี Supabase key
+> - การทดสอบฐานข้อมูลใช้ PostgreSQL ในเครื่อง/CI; ขั้นตอนรัน migration บน Production อยู่ใน [ENVIRONMENT_PLAN.md](ENVIRONMENT_PLAN.md)
+> - เนื้อหาด้านล่างคือรายงานฉบับเดิม เก็บไว้เป็นประวัติ
+
 วันที่ 28 พ.ย. 2569 · branch `feature/universal-smart-documents` · commit งานหลัก `be1dbb2`
 สถานะ: **ฝั่ง repo เสร็จและตรวจแล้ว — รอเจ้าของสร้าง Supabase Staging และตั้งค่า Vercel (ขั้น S3–S13)**
 

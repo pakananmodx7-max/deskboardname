@@ -11,11 +11,18 @@ describe('parseAppEnvironment', () => {
     expect(parseAppEnvironment(undefined)).toBe('production')
     expect(parseAppEnvironment('')).toBe('production')
     expect(parseAppEnvironment('prod')).toBe('production')
+    expect(parseAppEnvironment('staging')).toBe('production')
   })
 
-  it('recognises staging and development', () => {
-    expect(parseAppEnvironment(' Staging ')).toBe('staging')
+  it('recognises preview and development', () => {
+    expect(parseAppEnvironment(' Preview ')).toBe('preview')
     expect(parseAppEnvironment('development')).toBe('development')
+  })
+
+  it('falls back to the Vercel environment when VITE_APP_ENV is unset', () => {
+    expect(parseAppEnvironment(undefined, 'preview')).toBe('preview')
+    expect(parseAppEnvironment(undefined, 'production')).toBe('production')
+    expect(parseAppEnvironment('production', 'preview')).toBe('production')
   })
 })
 
@@ -32,12 +39,10 @@ describe('EnvironmentBanner', () => {
     expect(renderToStaticMarkup(createElement(EnvironmentBanner, { environment: 'production' }))).toBe('')
   })
 
-  it('labels staging and shows which Supabase project it uses', () => {
-    const html = renderToStaticMarkup(
-      createElement(EnvironmentBanner, { environment: 'staging', supabaseUrl: 'https://stagstagstagstag5678.supabase.co' }),
-    )
-    expect(html).toContain('STAGING')
-    expect(html).toContain('stagstagstagstag5678')
+  it('labels a demo-mode preview', () => {
+    const html = renderToStaticMarkup(createElement(EnvironmentBanner, { environment: 'preview', mode: 'demo' }))
+    expect(html).toContain('PREVIEW')
+    expect(html).toContain('ข้อมูลจำลอง')
     expect(html).toContain('pointer-events-none')
   })
 })

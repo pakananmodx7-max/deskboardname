@@ -12,8 +12,10 @@
 | [0005](0005-hermes-integration.md) | การเชื่อม Hermes | Proposed — มี blocker |
 | [0006](0006-staff-directory.md) | Staff Directory และสิทธิ์ระดับโรงเรียน | Accepted |
 | [0007](0007-data-source-registry.md) | Data Source Registry | Accepted |
-| [0008](0008-development-isolation.md) | การแยกสภาพแวดล้อมพัฒนา | Accepted |
+| [0008](0008-development-isolation.md) | การแยกสภาพแวดล้อมพัฒนา | Accepted — ข้อ 2–3 ถูกแทนที่โดย 0011 |
 | [0009](0009-template-versioning.md) | Template Versioning และแม่แบบที่ตรวจสอบแล้ว | Accepted |
 | [0010](0010-numerals-and-dates.md) | เลขไทย/อารบิก และวันที่ | Accepted |
+| [0011](0011-single-supabase-project.md) | ใช้ Supabase Project เดิมชุดเดียว (ไม่มี Staging) | Accepted |
+| [0012](0012-phase1-data-model.md) | แบบข้อมูลและสิทธิ์ของ Phase 1 | Accepted (รอตรวจ migration) |
 
 การเปลี่ยน ADR ที่ `Accepted` ให้เขียน ADR ใหม่ที่ระบุว่าแทนที่ฉบับใด ไม่แก้ฉบับเดิมย้อนหลัง

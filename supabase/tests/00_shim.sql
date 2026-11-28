@@ -15,7 +15,7 @@
 -- passes here proves the SQL is valid and ordered correctly; it does not
 -- prove behaviour that depends on GoTrue or the Storage API. The real
 -- check is the replay on the Supabase staging project
--- (docs/smart-documents/STAGING_PLAN.md).
+-- (docs/smart-documents/ENVIRONMENT_PLAN.md).
 --
 -- Used by scripts/verify-migrations-local.sh.
 
@@ -53,20 +53,35 @@ create table if not exists auth.users (
   updated_at timestamptz not null default now()
 );
 
+-- Like Supabase: the claims arrive either as the full JSON in
+-- request.jwt.claims or as individual request.jwt.claim.* settings.
 create or replace function auth.uid() returns uuid
 language sql stable
-as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+as $$
+  select coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+  )::uuid
+$$;
 
 create or replace function auth.role() returns text
 language sql stable
-as $$ select nullif(current_setting('request.jwt.claim.role', true), '') $$;
+as $$
+  select coalesce(
+    nullif(current_setting('request.jwt.claim.role', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'
+  )
+$$;
 
 create or replace function auth.jwt() returns jsonb
 language sql stable
 as $$
-  select jsonb_build_object(
-    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
-    'role', nullif(current_setting('request.jwt.claim.role', true), '')
+  select coalesce(
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb,
+    jsonb_build_object(
+      'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+      'role', nullif(current_setting('request.jwt.claim.role', true), '')
+    )
   )
 $$;
 
@@ -141,6 +156,7 @@ returns void
 language plpgsql
 as $$
 begin
+  perform set_config('request.jwt.claims', '', false);
   perform set_config('request.jwt.claim.sub', coalesce(p_user::text, ''), false);
   perform set_config('request.jwt.claim.role', p_role, false);
 end;
@@ -153,5 +169,21 @@ as $$
 begin
   perform set_config('request.jwt.claim.sub', '', false);
   perform set_config('request.jwt.claim.role', '', false);
+  perform set_config('request.jwt.claims', '', false);
+end;
+$$;
+
+-- Simulates a trusted server component acting for p_user with extra
+-- claims (e.g. {"smart_doc_actor": "agent"}). Browser sessions cannot do
+-- this on Supabase: their claims come from a signed JWT.
+create or replace function public.set_test_claims(p_user uuid, p_extra jsonb default '{}'::jsonb)
+returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claim.sub', '', false);
+  perform set_config('request.jwt.claim.role', '', false);
+  perform set_config('request.jwt.claims',
+    (jsonb_build_object('sub', p_user, 'role', 'authenticated') || coalesce(p_extra, '{}'::jsonb))::text, false);
 end;
 $$;

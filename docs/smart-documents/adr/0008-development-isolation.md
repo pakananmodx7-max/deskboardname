@@ -1,6 +1,6 @@
 # ADR-0008: การแยกสภาพแวดล้อมพัฒนา
 
-สถานะ: Accepted · 28 พ.ย. 2569 · รายละเอียดขั้นตอนอยู่ใน [STAGING_PLAN](../STAGING_PLAN.md)
+สถานะ: Accepted · 28 พ.ย. 2569 · **ข้อ 2 (Supabase Staging) และข้อ 3 (Preview → Staging) ถูกแทนที่โดย [ADR-0011](0011-single-supabase-project.md)** — ข้ออื่นยังใช้
 
 ## บริบท
 

@@ -1,25 +1,27 @@
 /**
- * Which deployment this build belongs to, from VITE_APP_ENV.
+ * Which deployment this build belongs to.
  *
- * Production leaves it unset ('production' is assumed), so nothing changes
- * for current users. The staging Preview sets VITE_APP_ENV=staging, which
- * shows the STAGING banner (src/features/environment/environment-banner.tsx).
- * Whether a staging build really points at the staging Supabase project is
- * checked before the build by scripts/check-deploy-env.mjs, not here.
+ * VITE_APP_ENV wins when set; otherwise VITE_VERCEL_ENV (which Vercel fills
+ * in for Vite projects when system variables are exposed). Production
+ * leaves both at "production" or unset, so nothing changes for current
+ * users. A preview build shows the PREVIEW banner
+ * (src/features/environment/environment-banner.tsx). Whether a Preview is
+ * really in demo mode is enforced before the build by
+ * scripts/check-deploy-env.mjs (ADR-0011).
  */
-export type AppEnvironment = 'production' | 'staging' | 'development'
+export type AppEnvironment = 'production' | 'preview' | 'development'
 
-export function parseAppEnvironment(raw: string | undefined | null): AppEnvironment {
-  const value = raw?.trim().toLowerCase()
-  if (value === 'staging' || value === 'development') return value
+export function parseAppEnvironment(raw: string | undefined | null, vercelEnv?: string | null): AppEnvironment {
+  for (const candidate of [raw, vercelEnv]) {
+    const value = candidate?.trim().toLowerCase()
+    if (value === 'preview' || value === 'development' || value === 'production') return value
+  }
   return 'production'
 }
 
-export const appEnvironment: AppEnvironment = parseAppEnvironment(import.meta.env.VITE_APP_ENV)
+export const appEnvironment: AppEnvironment = parseAppEnvironment(import.meta.env.VITE_APP_ENV, import.meta.env.VITE_VERCEL_ENV)
 
-/** Project ref of the Supabase URL this build talks to (public: it is in
- * every request the browser makes). Shown on the staging banner so a
- * tester can see which database they are using. */
+/** Project ref of a Supabase URL (public: it is in every request the browser makes). */
 export function supabaseProjectRef(url: string | undefined | null): string | null {
   if (!url) return null
   try {

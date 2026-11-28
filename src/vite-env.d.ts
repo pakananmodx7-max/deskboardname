@@ -21,10 +21,12 @@ interface ImportMetaEnv {
   /** "true" turns on the Universal Smart Document Studio (default off).
    * See src/lib/feature-flags.ts. */
   readonly VITE_ENABLE_SMART_DOCUMENTS?: string
-  /** Which deployment this build is: "staging" shows the STAGING banner.
-   * Unset in Production. Checked at build time by
-   * scripts/check-deploy-env.mjs. See src/lib/app-environment.ts. */
+  /** Which deployment this build is ("preview" shows the PREVIEW banner).
+   * Unset in Production. See src/lib/app-environment.ts. */
   readonly VITE_APP_ENV?: string
+  /** Filled in by Vercel for Vite projects (production | preview |
+   * development) when system environment variables are exposed. */
+  readonly VITE_VERCEL_ENV?: string
 }
 
 interface ImportMeta {
