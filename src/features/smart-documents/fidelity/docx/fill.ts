@@ -100,6 +100,8 @@ function fillScope(scope: XmlNode[], manifest: DocxManifest, blockKey: string | 
         for (const c of clones) insertBefore(container, c, units[0])
         fillScope(clones, manifest, block.key, child, `${path}${path ? '.' : ''}${block.key}[${i + 1}]`, part, report, found)
       })
+      // a block with no items is switched off, not broken: its anchors exist in the template
+      if (items.length === 0) markPresent(units, manifest, block.key, found)
       for (const u of units) removeNode(u)
       // an anchor that sat outside the removed units (content control wrapper) stays as an empty wrapper
     }
@@ -120,6 +122,17 @@ function fillScope(scope: XmlNode[], manifest: DocxManifest, blockKey: string | 
         if (p && paragraphRuns(p).every((r) => !r.children.some((c) => isElement(c, 'w:t') || isElement(c, 'w:drawing')))) removeNode(p)
       }
     }
+  }
+}
+
+function markPresent(units: XmlNode[], manifest: DocxManifest, blockKey: string, found: Set<string>): void {
+  for (const f of manifest.fields) {
+    if ((f.block ?? null) === blockKey && findAnchors(units, f).length > 0) found.add(`f:${f.block ?? ''}:${f.key}:${f.bookmark ?? f.tag}`)
+  }
+  for (const b of manifest.blocks) {
+    if ((b.parent ?? null) !== blockKey || findAnchors(units, b).length === 0) continue
+    found.add(`b:${b.key}`)
+    markPresent(units, manifest, b.key, found)
   }
 }
 

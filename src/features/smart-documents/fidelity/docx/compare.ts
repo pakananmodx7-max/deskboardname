@@ -77,16 +77,30 @@ function comparePart(part: string, before: ParagraphInfo[], after: ParagraphInfo
   out.paragraphs.after += after.length
   let pi = 0
   let pj = 0
+  // inside a gap, paragraphs that differ only in their numbers ("9." → "11." after an insertion) are the
+  // same paragraph renumbered: pair those first, so an inserted item is not compared with its neighbour
+  const loose = (t: string) => t.replace(/[0-9๐-๙\s]/g, '')
   const gap = (ai: number, bj: number) => {
-    // paragraphs between two aligned pairs: pair them up in order as "text changed", the surplus is added/removed
-    const k = Math.min(ai - pi, bj - pj)
-    for (let x = 0; x < k; x++) {
-      const b = before[pi + x]
-      const a = after[pj + x]
-      out.textChanged.push({ part, indexBefore: b.index, indexAfter: a.index, before: b.text, after: a.text, formatSame: sameLook(b, a) })
+    const b = before.slice(pi, ai)
+    const a = after.slice(pj, bj)
+    const inner = align(b.map((p) => loose(p.text)), a.map((p) => loose(p.text)))
+    let x = 0
+    let y = 0
+    const rest = (bx: number, ay: number) => {
+      // what is left between two renumbered pairs: equal counts = edited in place, otherwise removed / added
+      const k = bx - x === ay - y ? bx - x : 0
+      for (let n = 0; n < k; n++) out.textChanged.push({ part, indexBefore: b[x + n].index, indexAfter: a[y + n].index, before: b[x + n].text, after: a[y + n].text, formatSame: sameLook(b[x + n], a[y + n]) })
+      for (let n = x + k; n < bx; n++) out.removed.push({ part, index: b[n].index, text: b[n].text })
+      for (let n = y + k; n < ay; n++) out.added.push({ part, index: a[n].index, text: a[n].text, formatKnown: known(a[n]) })
     }
-    for (let x = pi + k; x < ai; x++) out.removed.push({ part, index: before[x].index, text: before[x].text })
-    for (let x = pj + k; x < bj; x++) out.added.push({ part, index: after[x].index, text: after[x].text, formatKnown: known(after[x]) })
+    for (const [bx, ay] of inner) {
+      rest(bx, ay)
+      if (b[bx].text === a[ay].text) out.paragraphs.unchanged++
+      else out.textChanged.push({ part, indexBefore: b[bx].index, indexAfter: a[ay].index, before: b[bx].text, after: a[ay].text, formatSame: sameLook(b[bx], a[ay]) })
+      x = bx + 1
+      y = ay + 1
+    }
+    rest(b.length, a.length)
   }
   for (const [ai, bj] of pairs) {
     gap(ai, bj)

@@ -6,11 +6,12 @@ import type { JsonObject } from '../../core/index.ts'
  * kind of form means adding a profile and, if wanted, a check set; the core
  * is not touched.
  */
-export type DocumentProfile = 'appointment_order' | 'memo' | 'exam' | 'official_letter' | 'unknown'
+export type DocumentProfile = 'appointment_order' | 'memo' | 'exam' | 'lesson_plan' | 'official_letter' | 'unknown'
 
 export function detectDocumentProfile(lines: string[]): { profile: DocumentProfile; reason: string } {
   const head = lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 25)
   const text = head.join('\n')
+  if (/แผนการจัดการเรียนรู้/.test(text) && /(รหัสวิชา|ชั้น|เวลา|ผู้สอน|หน่วยการเรียนรู้)/.test(text)) return { profile: 'lesson_plan', reason: 'มีหัว "แผนการจัดการเรียนรู้" และข้อมูลรายวิชา/ชั้น/เวลา' }
   if (/^บันทึกข้อความ/m.test(text) || (/^ส่วนราชการ/m.test(text) && /^เรื่อง/m.test(text))) return { profile: 'memo', reason: 'มีหัว "บันทึกข้อความ"/"ส่วนราชการ"' }
   if (/(แบบทดสอบ|ข้อสอบ|แบบวัดผล)/.test(text) && /(คะแนน|เวลา|รายวิชา|ชั้น)/.test(text)) return { profile: 'exam', reason: 'มีหัวแบบทดสอบและช่องรายวิชา/คะแนน/เวลา' }
   if (/^(คำสั่ง|ประกาศ)/m.test(text) && /(แต่งตั้ง|มอบหมาย)/.test(text)) return { profile: 'appointment_order', reason: 'ขึ้นต้นด้วยคำสั่ง/ประกาศ และมีคำว่าแต่งตั้ง/มอบหมาย' }

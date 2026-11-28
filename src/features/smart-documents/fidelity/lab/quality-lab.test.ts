@@ -8,7 +8,11 @@ import { describe, expect, it } from 'vitest'
 
 import { fillDocx } from '../docx/fill.ts'
 import { instrumentDocx } from '../docx/instrument.ts'
+import { createFontMeasurer } from '../layout/measure.ts'
+import { preflightDocxLayout } from '../layout/preflight.ts'
+import { checkPageBounds, checkSignatureBlock } from '../layout/render-checks.ts'
 import { fillPdfForm } from '../pdf/fill.ts'
+import { createHarfBuzzShaper } from '../pdf/shaping.ts'
 import { buildOrderDocx, MOCK_GROUPS } from '../testing/docx-fixtures.ts'
 import { ORDER_ANCHORS, ORDER_MANIFEST, orderData } from '../testing/fixture-templates.ts'
 import { buildScoreXlsx } from '../testing/xlsx-fixtures.ts'
@@ -52,10 +56,20 @@ describe.skipIf(!enabled)('Fidelity Lab — layout quality, export, Excel (real 
 
     const longer = structuredClone(MOCK_GROUPS)
     longer[0].members[1] = { name: 'นางสาวสมมติกาญจน์', surname: 'จำลอง', position: 'ครู ชำนาญการพิเศษ', role: 'กรรมการ' }
-    const a = render((await fillDocx(instrumented, ORDER_MANIFEST, orderData({ groups: longer }))).bytes, 'q-order-long-name.docx', out)
+    const longerBytes = (await fillDocx(instrumented, ORDER_MANIFEST, orderData({ groups: longer }))).bytes
+    const a = render(longerBytes, 'q-order-long-name.docx', out)
     const tooLong = structuredClone(MOCK_GROUPS)
     tooLong[0].members[1] = { name: 'ว่าที่ร้อยตรีหญิงสมมติกาญจน์ธนพรรณ', surname: 'จำลองวงศ์ตระกูลยาวเป็นพิเศษมาก', position: 'รองผู้อำนวยการโรงเรียน ชำนาญการพิเศษ', role: 'กรรมการและเลขานุการ' }
-    const b = render((await fillDocx(instrumented, ORDER_MANIFEST, orderData({ groups: tooLong }))).bytes, 'q-order-too-long.docx', out)
+    const tooLongBytes = (await fillDocx(instrumented, ORDER_MANIFEST, orderData({ groups: tooLong }))).bytes
+    const b = render(tooLongBytes, 'q-order-too-long.docx', out)
+    // PREFLIGHT (no renderer): real font metrics through HarfBuzz must predict what LibreOffice then shows
+    const font = (f: string) => new Uint8Array(readFileSync(join(process.env.FIDELITY_FONT_DIR!, f)))
+    const measure = createFontMeasurer(createHarfBuzzShaper(await import('harfbuzzjs')), { 'TH SarabunPSK': { regular: font('THSarabun.ttf'), bold: font('THSarabun Bold.ttf'), italic: font('THSarabun Italic.ttf'), boldItalic: font('THSarabun BoldItalic.ttf') } })
+    const predicted = { original: (await preflightDocxLayout(original, { measure })).findings, within: (await preflightDocxLayout(longerBytes, { measure })).findings, beyond: (await preflightDocxLayout(tooLongBytes, { measure })).findings }
+    report.preflight = { original: predicted.original.length, withinColumn: predicted.within.length, beyondColumn: predicted.beyond.map((f) => ({ rule: f.rule, measured: f.measured })) }
+    expect(predicted.original).toEqual([])
+    expect(predicted.within).toEqual([])
+    expect(predicted.beyond.map((f) => f.rule)).toContain('column_overflow')
     report.longNames = {
       withinColumn: { misalignedRoles: misalignedRoles(a.lines, count(longer)), formatDifferent: compareLayout(base.lines, a.lines).formatDifferent.length },
       beyondColumn: { misalignedRoles: misalignedRoles(b.lines, count(tooLong)), formatDifferent: compareLayout(base.lines, b.lines).formatDifferent.length },
@@ -77,7 +91,10 @@ describe.skipIf(!enabled)('Fidelity Lab — layout quality, export, Excel (real 
       const signer = r.lines.find((l) => l.text.startsWith('(นายสมมติ'))
       const position = r.lines.filter((l) => l.text === 'ผู้อำนวยการโรงเรียนตัวอย่างวิทยา').pop()
       const date = r.lines.find((l) => l.text.startsWith('สั่ง ณ วันที่'))
-      rows[n] = { pages: r.pages.length, datePage: date?.page, signerPage: signer?.page, positionPage: position?.page, misalignedRoles: misalignedRoles(r.lines, count(groups)) }
+      const signing = checkSignatureBlock(r.lines)
+      const bounds = checkPageBounds(r.lines, r.pages.map(() => ({ width: 595.3, height: 841.9 })))
+      expect(bounds).toEqual([])
+      rows[n] = { signatureFindings: signing.map((f) => f.rule), pages: r.pages.length, datePage: date?.page, signerPage: signer?.page, positionPage: position?.page, misalignedRoles: misalignedRoles(r.lines, count(groups)) }
       expect(misalignedRoles(r.lines, count(groups))).toBe(0)
       expect(signer?.page).toBe(position?.page)
     }

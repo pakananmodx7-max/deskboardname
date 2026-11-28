@@ -10,7 +10,8 @@
 
 | เอกสาร | เนื้อหา |
 |---|---|
-| [smart-documents/adr/](smart-documents/adr/README.md) | Architecture Decision Records (ADR-0001 … 0016) |
+| [smart-documents/adr/](smart-documents/adr/README.md) | Architecture Decision Records (ADR-0001 … 0018) |
+| [smart-documents/COMPONENT_REGISTRY.md](smart-documents/COMPONENT_REGISTRY.md) | Document Components: Committee, Exam, **Lesson Plan** (+ Package, Local Curriculum Registry) |
 | [smart-documents/ERD.md](smart-documents/ERD.md) | Database ERD เบื้องต้น |
 | [smart-documents/ENVIRONMENT_PLAN.md](smart-documents/ENVIRONMENT_PLAN.md) | สภาพแวดล้อมพัฒนา (ไม่มี Staging) และ runbook รัน migration 0034 |
 | [smart-documents/ACCEPTANCE_CRITERIA.md](smart-documents/ACCEPTANCE_CRITERIA.md) | เกณฑ์ตรวจรับของแต่ละ Phase |
@@ -27,6 +28,10 @@
 | [smart-documents/phase3/REAL_DOCUMENT_ANALYSIS.md](smart-documents/phase3/REAL_DOCUMENT_ANALYSIS.md) | ผลวิเคราะห์เอกสารจริง (ไม่มีข้อมูลบุคคล) |
 | [smart-documents/phase3/RENDERING_ARCHITECTURE.md](smart-documents/phase3/RENDERING_ARCHITECTURE.md) | สถาปัตยกรรมบริการแปลงไฟล์ ฟอนต์ ความปลอดภัย (ข้อเสนอ) |
 | [smart-documents/phase3/IMPLEMENTATION_PLAN.md](smart-documents/phase3/IMPLEMENTATION_PLAN.md) | แผนดำเนินงานที่เสนอหลัง PoC |
+| [smart-documents/phase3/PHASE_4_INTERFACE_CONTRACT.md](smart-documents/phase3/PHASE_4_INTERFACE_CONTRACT.md) | **สัญญาอินเทอร์เฟซของ Phase 4 (10 ส่วน) และกติกาการส่งออก** |
+| [smart-documents/phase3/TEMPLATE_VERIFICATION_STATUS.md](smart-documents/phase3/TEMPLATE_VERIFICATION_STATUS.md) | ทะเบียนสถานะการตรวจสอบแม่แบบ และรายการ Pending Verification |
+| [smart-documents/phase3/FONT_PROVENANCE.md](smart-documents/phase3/FONT_PROVENANCE.md) | แหล่งที่มา รุ่น checksum และสัญญาอนุญาตของฟอนต์ (ไฟล์ฟอนต์ไม่อยู่ใน repo) |
+| [smart-documents/phase3/PDF_THAI_TEXT_COMPARISON.md](smart-documents/phase3/PDF_THAI_TEXT_COMPARISON.md) | คุณภาพข้อความไทยใน PDF: engine เดิม / HarfBuzz / LibreOffice |
 
 ---
 
@@ -126,7 +131,9 @@
 | 0013 | แบบข้อมูลทะเบียนบุคลากร/โรงเรียน/ฝ่ายงาน (Phase 2) | Accepted (0035 ติดตั้งแล้ว) |
 | 0014 | Fidelity Engine: แก้ OOXML โดยตรง, จุดยึดแบบ bookmark/content control, block ซ้อน, เลขคำนวณ, PDF จัดประเภทก่อน, ชุดทดสอบสองชั้น | Accepted (แนวทาง) · Fidelity บนไฟล์จริงรอ .docx |
 | 0015 | ส่งออก DOCX เป็นหลัก; Word→PDF ด้วย LibreOffice บน VPS (ข้อเสนอ); มาตรฐานฟอนต์ TH SarabunPSK 16 pt ไม่แทนฟอนต์อัตโนมัติ | Proposed / Accepted (ฟอนต์) |
-| 0016 | โหมด A–E บน engine เดียว; ตัวตรวจ deterministic → Change Set; School Adaptation จากข้อมูล Phase 2; Template Learning ในฐานข้อมูล | Accepted |
+| 0016 | โหมด A–E บน engine เดียว; ตัวตรวจ deterministic → Change Set; School Adaptation จากข้อมูล Phase 2 (รวมลบลายเซ็น/ตราจากไฟล์ + ประตูส่งออก); Template Learning ในฐานข้อมูล | Accepted |
+| 0017 | แผนการจัดการเรียนรู้เป็น Document Component ตัวที่สาม; หัวข้อเปิด/ปิดได้ เลขจัดใหม่เอง; Learning Model เป็นข้อมูล; Local Curriculum Registry (ไม่ hardcode หลักสูตร); Lesson Plan Package | Accepted · ฐานข้อมูล Proposed |
+| 0018 | Global Numbering Engine; Layout Overflow Detection (แจ้งเตือน ไม่ลดฟอนต์เอง); Font Policy; Template Capability Registry (Unverified / Partially / Verified / Limited); Renderer เปลี่ยนได้; Progressive Verification; Phase 4 Contract | Accepted |
 
 ---
 
@@ -178,15 +185,15 @@
 | **0B** | Staging & Development Isolation | ~~Supabase staging~~ → ใช้ Supabase เดิม (ADR-0011); Preview = Demo Mode; feature flag; CI (**เสร็จ**) |
 | **1** | Universal Document Core | ตาราง `smart_doc_*`, Command API, Document State, Validation, revisions, change sets, audit, Data Source Registry, โครง UI Document Studio (**เสร็จ · 0034 ติดตั้งแล้ว**) |
 | **2** | Staff Directory & Data Source Registry | ทะเบียนบุคลากร + ประวัติตำแหน่ง + นำเข้า Excel; registry ของแหล่งข้อมูล (**เสร็จ · 0035 ติดตั้งแล้ว**) |
-| **3** | Universal Template Fidelity Engine | Engine DOCX/XLSX/PDF, Field Mapping, Repeatable Blocks, Visual Regression, ตัวตรวจ deterministic (Repair), School Adaptation, โหมด A–E, Intent/โครงข้อมูลสำหรับ Hermes (**PoC เสร็จ · ผ่านกับเอกสารจำลองและ "เปลี่ยนปี" บน PDF จริง · รอไฟล์ .docx จริงเพื่อปิด Phase**) |
-| **4** | Dynamic Document Workspace | หน้า 3 แผง, นำเข้า+ติดจุดยึด, ตัวอย่างเอกสาร, ส่งออกจากต้นฉบับ, หน้าตรวจทาน (Before/After, Change Summary 4 กลุ่ม, Validation Report), ตัวเลือกโหมด A–E (**ยังไม่เริ่ม — รอเจ้าของตรวจคุณภาพการจัดวาง**) |
-| **5** | Committee Builder & Exam Builder | สอง component แรกบน Engine กลาง; Smart Staff Mapping; จัดรายชื่อตามฝ่ายงานปัจจุบัน |
-| **6** | Hermes Document Integration | **พัฒนาความสามารถด้านเอกสารของ Hermes (ยังไม่มีในปัจจุบัน):** สำรวจ runtime/MCP Bridge จริง → Document Tools ตาม Intent Catalog → ช่องทางรับบริบทจากหน้า Class N → ค้นคว้า/ร่าง/เติมหน้าที่/ตรวจ ด้วย Gemini Flash (เปลี่ยน provider ได้) → Change Set เสมอ |
+| **3** | Universal Template Fidelity Engine | Engine DOCX/XLSX/PDF, Field Mapping, Repeatable Blocks, Global Numbering, Overflow Detection, Font Policy, Capability Registry, Visual Regression, ตัวตรวจ deterministic, School Adaptation, โหมด A–E, Intent สำหรับ Hermes, Phase 4 Contract (**แนวทางได้รับอนุมัติ · ผ่านกับ DOCX จริง 1 ฉบับ + PDF จริง 6 ฉบับตามขอบเขตของแต่ละรูปแบบ · แม่แบบที่เหลือรับรองแบบค่อยเป็นค่อยไป — ดู TEMPLATE_VERIFICATION_STATUS**) |
+| **4** | Dynamic Document Workspace | ตาม [Phase 4 Interface Contract](smart-documents/phase3/PHASE_4_INTERFACE_CONTRACT.md): นำเข้า+ติดจุดยึด, ฟอร์ม+บล็อก+เลขอัตโนมัติ, ตัวอย่าง, Validation Report, หน้าตรวจทาน Change Set, School Adaptation + ประตูส่งออก, สถานะการตรวจสอบแม่แบบ, **Dynamic Lesson Plan Form** (**พร้อมเริ่มเมื่อเจ้าของอนุมัติ — ไม่ต้องรอเอกสารทุกประเภท**) |
+| **5** | Committee Builder, Exam Builder & **Lesson Plan Builder** | สาม component บน Engine กลาง; Smart Staff Mapping; จัดรายชื่อตามฝ่ายงานปัจจุบัน; Learning Models; Lesson Plan Package; Local Curriculum Registry (ต้องมี migration — ขออนุมัติก่อน) |
+| **6** | Hermes Document Integration | **พัฒนาความสามารถด้านเอกสารของ Hermes (ยังไม่มีในปัจจุบัน):** สำรวจ runtime/MCP Bridge จริง → Document Tools ตาม Intent Catalog → ช่องทางรับบริบทจากหน้า Class N → ค้นคว้า/ร่าง/เติมหน้าที่/ตรวจ ด้วย Gemini Flash (เปลี่ยน provider ได้) → Change Set เสมอ · **Hermes Lesson Plan Assistant** (ร่างสาระสำคัญ/KPA/กิจกรรม/Rubric, เชื่อมหลักสูตรท้องถิ่น, ตรวจความสอดคล้อง — ไม่สร้างรหัสตัวชี้วัด/สมรรถนะทางการ) |
 | **7** | New Template Import & Intelligence | นำเข้าแบบฟอร์มใหม่ (รวมของโรงเรียนอื่น), วิเคราะห์โครงสร้าง, บันทึกสิ่งที่ยืนยันแล้ว (mapping, โครงสร้างฝ่าย, หน้าที่มาตรฐาน, กฎแทนที่, การจับคู่ตำแหน่ง) เป็น template version ใช้ซ้ำปีถัดไป |
 | **8** | Document Registry, Workload & Production Readiness | ทะเบียนเลขที่เอกสาร, ภาระงาน, บริการแปลง PDF บน VPS, security review, แผน migration Production |
 
 ลำดับขึ้นต่อกัน: migration ทุกไฟล์ผ่าน `scripts/verify-migrations-local.sh` ก่อน และรันบน Production เมื่อเจ้าของอนุมัติเท่านั้น · Phase 3 ต้องเสร็จก่อน Phase 4 (เพราะกำหนด engine) ·
-Phase 6 เริ่มด้วยการสำรวจความสามารถจริงของ Hermes และ MCP Bridge (ADR-0005 §0) · **Phase 4 ยังไม่เริ่มจนกว่า Phase 3 จะผ่านกับไฟล์ .docx จริงและเจ้าของตรวจคุณภาพการจัดวางแล้ว**
+Phase 6 เริ่มด้วยการสำรวจความสามารถจริงของ Hermes และ MCP Bridge (ADR-0005 §0) · **Phase 4 เริ่มได้โดยไม่ต้องรอเอกสารทุกประเภท** (แม่แบบที่ยังไม่มีไฟล์จริงมีสถานะ Pending/Unverified และรับรองเพิ่มผ่าน Class N) — รอคำอนุมัติเริ่มจากเจ้าของ
 
 ---
 

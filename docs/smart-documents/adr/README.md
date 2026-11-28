@@ -21,5 +21,7 @@
 | [0014](0014-fidelity-engine.md) | Template Fidelity Engine — จุดยึด การเติมข้อมูล ชุดทดสอบ | Accepted (แนวทาง) · Fidelity บนไฟล์จริงรอ .docx |
 | [0015](0015-rendering-service-and-fonts.md) | Rendering Service และมาตรฐานฟอนต์ (TH SarabunPSK 16 pt) | Proposed (บริการ) · Accepted (ฟอนต์) |
 | [0016](0016-document-modes-repair-adaptation.md) | Working Modes, Repair, School Adaptation, Template Learning | Accepted |
+| [0017](0017-lesson-plan-and-local-curriculum.md) | Smart Lesson Plan เป็น Document Component และ Local Curriculum Registry | Accepted (แนวทาง) · ฐานข้อมูล Proposed |
+| [0018](0018-phase3-hardening.md) | Phase 3 Hardening: Numbering, Overflow Detection, Font Policy, Capability Registry, Renderer, Phase 4 Contract | Accepted |
 
 การเปลี่ยน ADR ที่ `Accepted` ให้เขียน ADR ใหม่ที่ระบุว่าแทนที่ฉบับใด ไม่แก้ฉบับเดิมย้อนหลัง

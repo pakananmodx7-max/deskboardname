@@ -11,6 +11,46 @@
 >
 > ไม่มีการแก้ Production, ไม่มี migration ใหม่, feature flag ปิด, ไม่ merge · **ยังไม่เริ่ม Phase 4**
 
+## 00. รอบที่ 3 — Final Hardening & Phase 4 Readiness (28 พ.ย. 2569)
+
+เจ้าของอนุมัติแนวทาง Hybrid Document Engine และการรักษาไฟล์ต้นฉบับโดยตรงแล้ว รอบนี้เก็บงาน 7 ข้อก่อนเข้า Phase 4 และรับข้อกำหนด Smart Lesson Plan
+
+### ส่วนที่ผ่าน
+
+| ข้อ | ผล | หลักฐาน |
+|---|---|---|
+| 1. Global Numbering Engine | ✅ ตัวนับข้ามเซลล์/ตาราง/บล็อก, เริ่มใหม่ต่อตอน, ลำดับการอ่าน, เลขไทย/อารบิก/ก ข ค ง — ใช้กับข้อสอบ ตัวเลือก คณะกรรมการ ฝ่ายหลัก/ย่อย รายชื่อ หน้าที่ | CI 13 tests · **ไฟล์ Word จริง**: 20 ข้อใน 5 บล็อก 3 เซลล์ → เพิ่ม/ลดแล้วเลขไม่ซ้ำและต่อเนื่อง; เติมค่าเดิมยังเหมือนต้นฉบับทุกพิกเซล |
+| 2. Layout Overflow Detection | ✅ ชื่อเกินคอลัมน์, บทบาทตกบรรทัด, ตารางกว้างเกินหน้า (ก่อน render); ส่วนลงนามแยกหน้า, เนื้อหาล้นขอบ, จำนวนหน้า (หลัง render); ข้อความ PDF เกินพื้นที่ · ไม่ลดขนาดฟอนต์เอง | CI 10 tests · ห้องทดลอง: ผลทำนายจาก metrics ฟอนต์จริงตรงกับ LibreOffice |
+| 3. Font Policy | ✅ แจ้งเตือน + ทางเลือก 3 ทาง; ไม่ดาวน์โหลด/แจกจ่ายฟอนต์ที่ไม่มีสิทธิ์; บันทึกแหล่งที่มา/รุ่น/checksum/สัญญาอนุญาตของ TH SarabunPSK | [FONT_PROVENANCE](FONT_PROVENANCE.md) · ไฟล์ฟอนต์ไม่อยู่ใน GitHub |
+| 4. Template Capability Registry | ✅ 11 ความสามารถ + Fidelity Verification Status; Unverified / Partially Verified / Verified / Limited Support; ไม่มีการระบุ 100% | CI 5 tests · [TEMPLATE_VERIFICATION_STATUS](TEMPLATE_VERIFICATION_STATUS.md) |
+| 5. Rendering Architecture | ✅ สัญญา `DocumentRenderer` (เปลี่ยน renderer ได้); DOCX เส้นทางหลัก; HarfBuzz; flatten; LibreOffice เป็นตัวเลือก | `rendering/contract.ts` · ยังไม่ติดตั้ง VPS |
+| 6. Progressive Verification | ✅ เอกสารที่ยังไม่ได้รับ = Pending Verification; ขั้นตอนรับรองทีละแม่แบบผ่าน Class N | ทะเบียนสถานะ |
+| 7. Phase 4 Interface Contract | ✅ 10 สัญญา เป็น types ที่ compile ผ่าน + กติกาการส่งออก | [PHASE_4_INTERFACE_CONTRACT](PHASE_4_INTERFACE_CONTRACT.md) |
+| Smart Lesson Plan (ข้อกำหนดเพิ่ม) | ✅ บันทึกใน Master Plan, [Component Registry](../COMPONENT_REGISTRY.md), [ADR-0017](../adr/0017-lesson-plan-and-local-curriculum.md), Acceptance Criteria · ✅ กรณีทดสอบความยืดหยุ่น: หัวข้อเปิด/ปิด เลขจัดใหม่เอง โดยไม่แก้ core | CI 6 tests · PDF จริง 19 หน้า: รู้จำโปรไฟล์, เปลี่ยนปี 0 พิกเซลนอกช่อง |
+
+### ส่วนที่ยังต้องทดสอบ / ยังไม่ผ่าน
+
+| เรื่อง | สถานะ | ต้องมี |
+|---|---|---|
+| คำสั่งแต่งตั้งบนไฟล์ Word จริง (รายชื่อแบบ tab, เพิ่ม/ลด/ย้ายกรรมการ) | Pending | ไฟล์ .docx |
+| School Adaptation บนไฟล์ Word จริงของโรงเรียนอื่น (ลบลายเซ็น/ตรา, แทนตรา) | Pending — ผ่านกับไฟล์จำลอง | ไฟล์ .docx + ไฟล์ตราความละเอียดสูง |
+| Excel | Pending Verification | ไฟล์ .xlsx จริง |
+| แผนการจัดการเรียนรู้เป็นแม่แบบจริง | Limited Support (มีแต่ PDF) | ไฟล์ .docx |
+| เทียบ LibreOffice กับ PDF ที่ Word สร้าง | ยังไม่ได้ทำ | .docx + PDF คู่กัน |
+| ผู้ใช้ของโรงเรียนเปิดใน Word/พิมพ์ แล้วยืนยัน | ยังไม่มี → ไม่มีแม่แบบใดเป็น Verified | คน |
+| "ข้อสอบยาวเกินพื้นที่" แบบตรวจล่วงหน้า | ตรวจได้หลัง render เท่านั้น | renderer |
+| ตัววัดฟอนต์ในเบราว์เซอร์ (preflight ในแอป) | ยังไม่มี | ตัดสินวิธีส่งไฟล์ฟอนต์ให้เบราว์เซอร์ |
+| ฟอนต์สัญลักษณ์ของช่องติ๊ก (Wingdings 2 / Segoe UI Symbol) | ไม่มีในเครื่อง render | ตัดสินตาม Font Policy |
+
+### ความพร้อมเริ่ม Phase 4
+
+**พร้อมเริ่มได้โดยไม่ต้องรอเอกสารทุกประเภท** ด้วยเหตุผล:
+1. Engine, ตัวนับ, ตัวตรวจ, ประตูส่งออก และสัญญาอินเทอร์เฟซครบ — Phase 4 เป็นงานหน้าจอบนสัญญาที่มีอยู่
+2. แม่แบบรับรองแบบค่อยเป็นค่อยไป: นำเข้าแล้วใช้งานได้พร้อมป้ายสถานะ และยกระดับเมื่อมีไฟล์จริง/การยืนยันของคน
+3. ทุกอย่างยังอยู่หลัง feature flag (ปิด) บน branch `feature/universal-smart-documents`
+
+สิ่งที่ Phase 4 ต้องขออนุมัติแยก: migration เก็บหลักฐานการตรวจสอบแม่แบบ และ (ก่อน Phase 5) migration ของ Local Curriculum Registry — ยังไม่เขียนทั้งสองอย่าง
+
 ## 0. รอบที่ 2 — หลังได้รับไฟล์ Word จริงและข้อกำหนดยืนยัน (28 พ.ย. 2569)
 
 > **สถานะยังเหมือนเดิม: Phase 3 ยังไม่ปิด** — มีหลักฐานจากไฟล์ Word จริง 1 ฉบับแล้ว แต่ยังขาดไฟล์ .docx ของคำสั่งแต่งตั้ง, ไฟล์ Excel จริง,

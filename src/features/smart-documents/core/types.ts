@@ -92,6 +92,27 @@ export interface RepeatableBlock {
   label?: string
   /** Anchor of the prototype range in the source file (Phase 3). */
   anchor?: JsonObject
+  /** How the items of this block are numbered (fidelity/numbering.ts). Default: 1, 2, 3 … restarting in each parent item. */
+  numbering?: BlockNumbering
+}
+
+export type NumberStyle = 'decimal' | 'thai-letter' | 'lower-alpha' | 'upper-alpha'
+
+export interface BlockNumbering {
+  /** counter name; blocks that share a counter (in the same scope) continue each other's numbers. Default: the block key */
+  counter?: string
+  /**
+   * where the counter starts again: "parent" (default) = in every item of the enclosing block,
+   * "document" = never (one sequence for the whole document), or the key of an enclosing block
+   * (e.g. the section block: numbers restart in each section)
+   */
+  restart?: 'parent' | 'document' | (string & {})
+  /** position among the blocks that share the counter — the reading order, which a table laid out in columns may not follow. Default: declaration order */
+  order?: number
+  /** first number of the sequence (default 1) */
+  start?: number
+  /** 1 2 3 · ก ข ค ง · a b c · A B C (digits follow the document's numeral style) */
+  style?: NumberStyle
 }
 
 export interface DataBinding {
