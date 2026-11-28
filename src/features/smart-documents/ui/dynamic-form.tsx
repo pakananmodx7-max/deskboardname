@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, Trash2, Users } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -7,12 +7,14 @@ import { NativeSelect } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 
+import { personField, itemsFromPeople } from './people-items'
 import {
   emptyDataFor,
   fieldKind,
   isObject,
   orderedProperties,
   type DataPath,
+  type DataSourceRecord,
   type DocumentCommand,
   type FieldSchema,
   type JsonObject,
@@ -27,19 +29,24 @@ import {
  * Text is committed on blur so typing does not create a revision per key.
  */
 
+/** Opens the staff picker; `apply` receives the chosen people (Data Source Registry records). */
+export type PickPeople = (apply: (people: DataSourceRecord[]) => void) => void
+
 export interface DynamicFormProps {
   schema: FieldSchema
   data: JsonObject
   disabled?: boolean
   issues?: ValidationIssue[]
   onCommand: (command: DocumentCommand) => void
+  /** When given, lists of people get "เพิ่มจากทะเบียนบุคลากร". */
+  onPickPeople?: PickPeople
 }
 
-export function DynamicForm({ schema, data, disabled, issues = [], onCommand }: DynamicFormProps) {
+export function DynamicForm({ schema, data, disabled, issues = [], onCommand, onPickPeople }: DynamicFormProps) {
   return (
     <div className="space-y-4" data-testid="dynamic-form">
       {orderedProperties(schema).map(([key, child]) => (
-        <FieldEditor key={key} name={key} schema={child} value={data[key]} path={[key]} disabled={disabled} issues={issues} onCommand={onCommand} required={schema.required?.includes(key)} />
+        <FieldEditor key={key} name={key} schema={child} value={data[key]} path={[key]} disabled={disabled} issues={issues} onCommand={onCommand} required={schema.required?.includes(key)} onPickPeople={onPickPeople} />
       ))}
     </div>
   )
@@ -54,11 +61,12 @@ interface FieldEditorProps {
   required?: boolean
   issues: ValidationIssue[]
   onCommand: (command: DocumentCommand) => void
+  onPickPeople?: PickPeople
 }
 
 const samePath = (a: DataPath, b: DataPath) => a.length === b.length && a.every((p, i) => p === b[i])
 
-function FieldEditor({ name, schema, value, path, disabled, required, issues, onCommand }: FieldEditorProps) {
+function FieldEditor({ name, schema, value, path, disabled, required, issues, onCommand, onPickPeople }: FieldEditorProps) {
   const id = useId()
   const kind = fieldKind(schema)
   const label = schema.title ?? name
@@ -70,14 +78,14 @@ function FieldEditor({ name, schema, value, path, disabled, required, issues, on
       <fieldset className="space-y-3 rounded-xl border border-border p-3">
         <legend className="px-1 text-sm font-semibold text-foreground">{label}</legend>
         {orderedProperties(schema).map(([key, child]) => (
-          <FieldEditor key={key} name={key} schema={child} value={obj[key]} path={[...path, key]} disabled={disabled} issues={issues} onCommand={onCommand} required={schema.required?.includes(key)} />
+          <FieldEditor key={key} name={key} schema={child} value={obj[key]} path={[...path, key]} disabled={disabled} issues={issues} onCommand={onCommand} required={schema.required?.includes(key)} onPickPeople={onPickPeople} />
         ))}
       </fieldset>
     )
   }
 
   if (kind === 'list') {
-    return <ListEditor label={label} schema={schema} value={Array.isArray(value) ? value : []} path={path} disabled={disabled} issues={issues} onCommand={onCommand} />
+    return <ListEditor label={label} schema={schema} value={Array.isArray(value) ? value : []} path={path} disabled={disabled} issues={issues} onCommand={onCommand} onPickPeople={onPickPeople} />
   }
 
   return (
@@ -170,6 +178,7 @@ function ListEditor({
   disabled,
   issues,
   onCommand,
+  onPickPeople,
 }: {
   label: string
   schema: FieldSchema
@@ -178,6 +187,7 @@ function ListEditor({
   disabled?: boolean
   issues: ValidationIssue[]
   onCommand: (command: DocumentCommand) => void
+  onPickPeople?: PickPeople
 }) {
   const item = schema.items ?? { type: 'string' }
   const itemLabel = item.title ?? 'รายการ'
@@ -192,10 +202,29 @@ function ListEditor({
           {label} <span className="font-normal text-muted-foreground">({value.length})</span>
         </h4>
         {!disabled && (
-          <Button type="button" variant="outline" size="sm" disabled={atMax} onClick={() => onCommand({ type: 'add_block_item', path, item: newItem })}>
-            <Plus />
-            เพิ่ม{itemLabel}
-          </Button>
+          <div className="flex flex-wrap gap-1.5">
+            {onPickPeople && personField(item) && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={atMax}
+                onClick={() =>
+                  onPickPeople((people) => {
+                    const items = itemsFromPeople(item, people)
+                    if (items.length) onCommand({ type: 'batch', commands: items.map((it) => ({ type: 'add_block_item', path, item: it })) })
+                  })
+                }
+              >
+                <Users />
+                เพิ่มจากทะเบียนบุคลากร
+              </Button>
+            )}
+            <Button type="button" variant="outline" size="sm" disabled={atMax} onClick={() => onCommand({ type: 'add_block_item', path, item: newItem })}>
+              <Plus />
+              เพิ่ม{itemLabel}
+            </Button>
+          </div>
         )}
       </div>
       {issue && <p className="text-xs text-destructive">{issue.message}</p>}
@@ -224,7 +253,7 @@ function ListEditor({
                 </div>
               )}
             </div>
-            <FieldEditor name={itemLabel} schema={{ ...item, title: item.type === 'object' ? undefined : itemLabel }} value={entry} path={[...path, index]} disabled={disabled} issues={issues} onCommand={onCommand} />
+            <FieldEditor name={itemLabel} schema={{ ...item, title: item.type === 'object' ? undefined : itemLabel }} value={entry} path={[...path, index]} disabled={disabled} issues={issues} onCommand={onCommand} onPickPeople={onPickPeople} />
           </li>
         ))}
       </ol>

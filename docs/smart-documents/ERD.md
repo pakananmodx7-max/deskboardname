@@ -2,8 +2,8 @@
 
 | ส่วน | สถานะ |
 |---|---|
-| 1. Document Core (`smart_doc_*`) | **เขียนแล้ว** ใน `supabase/migrations/0034_smart_documents_core.sql` — ทดสอบบน PostgreSQL ในเครื่อง/CI, **ยังไม่รันบน Production** |
-| 2. Staff Directory | แผน Phase 2 |
+| 1. Document Core (`smart_doc_*`) | `supabase/migrations/0034_smart_documents_core.sql` — **ติดตั้งบน Production แล้ว 28 พ.ย. 2569** |
+| 2. Staff Directory / School / Org | `supabase/migrations/0035_smart_doc_staff_directory.sql` — ทดสอบในเครื่อง/CI แล้ว, **ยังไม่รันบน Production** ([RUNBOOK_0035](PRODUCTION_RUNBOOK_0035.md)) |
 | 3. ทะเบียนเลขที่เอกสาร / ภาระงาน | แผน Phase 8 |
 
 หลักการ: ตารางใหม่ทั้งหมด ไม่ `alter` ตารางเดิม — ตารางเดิมที่ถูกอ้างถึงมีเพียง `profiles` (เป็น FK ปลายทาง)
@@ -148,59 +148,92 @@ Storage: bucket `smart-doc-sources` (private, 20 MB, docx/xlsx/pdf) — path ต
 | `smart_doc_finalize_document(doc, base_seq)` / `smart_doc_cancel_document` / `smart_doc_delete_draft` | owner เท่านั้น; agent ไม่ได้ |
 | `smart_doc_clone_document(source, title)` | ผู้ที่อ่านเอกสารต้นทางได้ |
 
-## 2. Staff Directory (แผน Phase 2)
+## 2. Staff Directory, School Profile, Org Structure (migration 0035)
 
 ```mermaid
 erDiagram
-    profiles |o--o| staff_members : "เชื่อมบัญชี (optional)"
-    schools ||--o{ school_members : "มี"
-    profiles ||--o{ school_members : "เป็นสมาชิก"
-    schools ||--o{ staff_members : "มี"
-    schools ||--o{ org_units : "มี"
-    org_units |o--o{ org_units : "ฝ่ายย่อย"
-    staff_members ||--o{ staff_org_assignments : "อยู่ในฝ่าย"
-    org_units ||--o{ staff_org_assignments : "มีบุคลากร"
-    staff_members ||--o{ staff_position_history : "ประวัติตำแหน่ง"
-    learning_areas |o--o{ staff_members : "กลุ่มสาระ"
+    smart_doc_schools ||--o{ smart_doc_school_members : "สมาชิก (school_admin/editor/viewer)"
+    profiles ||--o{ smart_doc_school_members : "เป็นสมาชิก"
+    smart_doc_schools ||--o{ smart_doc_org_units : "ฝ่าย/งาน"
+    smart_doc_org_units |o--o{ smart_doc_org_units : "งานย่อย (≤ 8 ระดับ)"
+    smart_doc_schools ||--o{ smart_doc_learning_areas : "กลุ่มสาระ"
+    smart_doc_schools ||--o{ smart_doc_staff : "บุคลากร"
+    profiles |o--o| smart_doc_staff : "เชื่อมบัญชี (optional)"
+    smart_doc_learning_areas |o--o{ smart_doc_staff : "กลุ่มสาระ"
+    smart_doc_staff ||--o{ smart_doc_staff_assignments : "อยู่ในฝ่าย"
+    smart_doc_org_units ||--o{ smart_doc_staff_assignments : "มีบุคลากร"
+    smart_doc_staff ||--o{ smart_doc_staff_history : "ประวัติตำแหน่ง (append-only)"
+    smart_doc_staff ||--o{ smart_doc_school_signers : "ผู้ลงนาม"
+    smart_doc_schools ||--o{ smart_doc_staff_imports : "ประวัติการนำเข้า"
+    smart_doc_schools ||--o{ smart_doc_directory_audit : "audit (append-only)"
 
-    staff_members {
+    smart_doc_schools {
+        uuid id PK
+        text name
+        text logo_path "smart-doc-assets/<school_id>/..."
+        text address
+        text affiliation
+        jsonb letterhead
+        int current_academic_year
+        smallint current_semester
+    }
+    smart_doc_staff {
         uuid id PK
         uuid school_id FK
-        uuid profile_id FK "nullable"
-        text prefix
+        uuid profile_id FK "nullable, unique"
+        text prefix "รวมยศ"
         text first_name
         text last_name
+        text name_key "generated, unique ต่อโรงเรียน"
         text position
+        smallint civil_grade "คศ. 1–5 (ข้าราชการเท่านั้น)"
         text academic_standing
-        smallint civil_grade
+        text staff_type
+        uuid learning_area_id FK
         text work_status
+        text employee_code "unique ต่อโรงเรียน"
     }
-    staff_position_history {
-        uuid id PK
-        uuid staff_id FK
-        text position
-        text academic_standing
-        smallint civil_grade
-        date effective_from
-        date effective_to
-    }
-    org_units {
-        uuid id PK
-        uuid school_id FK
-        uuid parent_id FK
-        text name
-        text kind
-    }
-    staff_org_assignments {
+    smart_doc_staff_assignments {
         uuid id PK
         uuid staff_id FK
         uuid org_unit_id FK
-        text role_label
+        text role_in_unit
         boolean is_primary
+        date started_on
+        date ended_on
+    }
+    smart_doc_staff_history {
+        uuid id PK
+        uuid staff_id FK
+        date effective_on
+        text position
+        smallint civil_grade
+        text academic_standing
+        text note
+    }
+    smart_doc_school_signers {
+        uuid id PK
+        uuid school_id FK
+        uuid staff_id FK
+        text role "director/deputy_director/acting_director/authorized_signer"
+        boolean is_default
     }
 ```
 
-ชื่อตารางจริงจะใช้ prefix `smart_doc_` (เช่น `smart_doc_staff_members`) และเพิ่ม `school_id` ให้ตาราง Phase 1 แบบ nullable
+**สิทธิ์:**
+- ทุก policy ต้องผ่าน `smart_doc_is_staff()` (flag ของ 0034) ก่อน แล้วจึงดู `smart_doc_school_role(school_id)`:
+  - `viewer`: อ่านได้
+  - `editor`: แก้ไขได้ และดู audit ได้
+  - `school_admin`: ทำได้ทุกอย่าง และจัดการสมาชิกได้
+- นักเรียนและครูที่ไม่ใช่สมาชิกมองไม่เห็นข้อมูลเลย
+- `staff`, `history`, `imports` และ `audit` เขียนได้ผ่าน RPC เท่านั้น:
+  - `smart_doc_save_staff`
+  - `smart_doc_delete_staff`
+  - `smart_doc_import_staff`
+  - `smart_doc_find_profile`
+- RPC เหล่านี้ใช้ validator ฝั่งเซิร์ฟเวอร์ `smart_doc_validate_staff`
+
+รายละเอียด: [ADR-0013](adr/0013-phase2-directory-model.md)
 
 ## 3. ทะเบียนเอกสาร / ภาระงาน (แผน Phase 8)
 

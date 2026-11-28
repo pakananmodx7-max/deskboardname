@@ -54,6 +54,7 @@ import { SubjectsPage } from '@/pages/teacher/subjects/subjects-page'
 // Universal Smart Document Studio: a separate, lazily loaded chunk that is
 // only routed when VITE_ENABLE_SMART_DOCUMENTS is on (off by default).
 const DocumentStudioPage = lazy(() => import('@/pages/teacher/documents/document-studio-page'))
+const DocumentDirectoryPage = lazy(() => import('@/pages/teacher/documents/document-directory-page'))
 const smartDocumentRoutes = ENABLE_SMART_DOCUMENTS
   ? [
       {
@@ -61,6 +62,14 @@ const smartDocumentRoutes = ENABLE_SMART_DOCUMENTS
         element: (
           <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">กำลังโหลด Document Studio…</p>}>
             <DocumentStudioPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'documents/directory',
+        element: (
+          <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">กำลังโหลดทะเบียนบุคลากร…</p>}>
+            <DocumentDirectoryPage />
           </Suspense>
         ),
       },

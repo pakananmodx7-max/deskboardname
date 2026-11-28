@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowLeftRight, CheckCircle2, Maximize2, Minimize2, Trash2, XCircle } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, CheckCircle2, Maximize2, Minimize2, Trash2, Users, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -11,6 +11,8 @@ import { cn } from '@/lib/utils'
 import {
   DocumentCoreError,
   validateForSave,
+  type DataSourceRecord,
+  type DataSourceRegistry,
   type DocumentCategory,
   type DocumentCommand,
   type DocumentRevision,
@@ -23,7 +25,9 @@ import {
 import type { ChangeSetReview, DocumentApi, LoadedDocument } from '../api/document-api.ts'
 import { DocumentPreview } from './document-preview'
 import { DynamicForm } from './dynamic-form'
+import { clearStaffSelection, readStaffSelection } from '../directory/ui/selection'
 import { ImportSourceDialog } from './import-source-dialog'
+import { StaffPickerDialog } from './staff-picker-dialog'
 import { HermesPanel, HistoryPanel, LibraryPanel, StatusBadge } from './studio-panels'
 
 /**
@@ -36,7 +40,7 @@ import { HermesPanel, HistoryPanel, LibraryPanel, StatusBadge } from './studio-p
 type Pane = 'library' | 'hermes' | 'document'
 type DocTab = 'preview' | 'edit' | 'history'
 
-export function DocumentStudio({ api, demo }: { api: DocumentApi; demo: boolean }) {
+export function DocumentStudio({ api, demo, registry }: { api: DocumentApi; demo: boolean; registry?: DataSourceRegistry }) {
   const { toast } = useToast()
   const [categories, setCategories] = useState<DocumentCategory[]>([])
   const [templates, setTemplates] = useState<DocumentTemplate[]>([])
@@ -55,6 +59,11 @@ export function DocumentStudio({ api, demo }: { api: DocumentApi; demo: boolean 
   const [swapped, setSwapped] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  // staff picker (Data Source Registry); a selection made in the directory pre-selects people
+  const [picker, setPicker] = useState<{ apply: (people: DataSourceRecord[]) => void; initial: string[] } | null>(null)
+  const pickPeople = registry?.get('staff')
+    ? (apply: (people: DataSourceRecord[]) => void) => setPicker({ apply, initial: readStaffSelection() })
+    : undefined
 
   const refreshLists = useCallback(async () => {
     const [c, t, d, f] = await Promise.all([api.listCategories(), api.listTemplates(), api.listDocuments(), api.listSourceFiles()])
@@ -177,7 +186,9 @@ export function DocumentStudio({ api, demo }: { api: DocumentApi; demo: boolean 
       watermark={doc?.status === 'draft' ? 'ฉบับร่าง' : doc?.status === 'cancelled' ? 'ยกเลิก' : null}
     />
   )
-  const form = loaded && <DynamicForm schema={loaded.version.fieldSchema} data={loaded.document.data} disabled={!isDraft || busy} issues={issues} onCommand={sendCommand} />
+  const form = loaded && (
+    <DynamicForm schema={loaded.version.fieldSchema} data={loaded.document.data} disabled={!isDraft || busy} issues={issues} onCommand={sendCommand} onPickPeople={pickPeople} />
+  )
   const history = doc && <HistoryPanel revisions={revisions} headSeq={doc.headSeq} canRestore={isDraft} busy={busy} onRestore={(seq) => void run(() => api.restoreRevision(doc.id, seq), `กู้คืนฉบับ #${seq} แล้ว`)} />
 
   const documentPane = (
@@ -261,6 +272,13 @@ export function DocumentStudio({ api, demo }: { api: DocumentApi; demo: boolean 
             <p className="text-xs text-muted-foreground">สร้างเอกสารจากแบบฟอร์ม · ใช้เอกสารเดิมซ้ำ · ประวัติทุกการแก้ไข{demo ? ' · ข้อมูลจำลอง' : ''}</p>
           </div>
         </div>
+        <div className="flex items-center gap-2">
+          {registry?.get('staff') && (
+            <Button asChild variant="outline" size="sm">
+              <Link to="/teacher/documents/directory"><Users />ทะเบียนบุคลากร</Link>
+            </Button>
+          )}
+        </div>
         <div className="hidden items-center gap-2 lg:flex">
           <Button type="button" variant="outline" size="sm" onClick={() => setSwapped((s) => !s)} aria-pressed={swapped}>
             <ArrowLeftRight />
@@ -305,6 +323,19 @@ export function DocumentStudio({ api, demo }: { api: DocumentApi; demo: boolean 
           </div>
         ))}
       </div>
+
+      {picker && registry && (
+        <StaffPickerDialog
+          open
+          onOpenChange={(open) => !open && setPicker(null)}
+          registry={registry}
+          initialSelected={picker.initial}
+          onPick={(people) => {
+            picker.apply(people)
+            clearStaffSelection()
+          }}
+        />
+      )}
 
       <ImportSourceDialog
         open={importOpen}

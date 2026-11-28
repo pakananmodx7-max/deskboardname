@@ -1,7 +1,7 @@
 # Migration 0034 — ชุด SQL พร้อมใช้บน Supabase Production
 
 ฉบับปรับ 28 พ.ย. 2569 (หลังตรวจ schema Production: **ไม่มี `public.app_settings`**)
-สถานะ: **พร้อมให้เจ้าของอนุมัติ — ยังไม่เคยรันบน Production**
+สถานะ: **ติดตั้งบน Production แล้ว (28 พ.ย. 2569) — ไฟล์ 0034 ห้ามแก้ไขอีก** · การเปลี่ยนแปลงต่อไปต้องเป็น migration ใหม่ (0035+)
 branch `feature/universal-smart-documents`
 
 ## 0. สิ่งที่เปลี่ยนจากฉบับก่อน
@@ -27,6 +27,16 @@ branch `feature/universal-smart-documents`
   ทางเลือก: ปิด "Allow new users to sign up" ใน Dashboard → Authentication → Sign In / Providers (ถ้าไม่ต้องการให้ใครสมัคร) หรืออนุมัติรัน 0028 แยกต่างหาก
 - ตาราง `agent_action_requests`, `agent_activity_log`, `agent_connections`, `agent_link_codes` ไม่ได้มาจาก repo นี้ (ตรวจทุก branch) — 0034 ไม่แตะตารางเหล่านี้
 - Production มี 33 ตาราง; repo 0001–0033 สร้าง 32 ตาราง → นอกจาก `app_settings` อาจขาดอีก 2 ตาราง — preflight แถว `I1` จะบอกชื่อ (0034 ไม่ขึ้นกับตารางเหล่านั้น)
+
+## 0.0 ผลการติดตั้งบน Production (เจ้าของรัน 28 พ.ย. 2569)
+
+| ขั้น | ผล |
+|---|---|
+| Preflight | ✅ required 10/10 |
+| Migration | ✅ "Success. No rows returned" |
+| Postcheck | ✅ required 15/15 |
+| P11 | `profiles=37 students=372 classrooms=12 assignments=7 submissions=99 workspace_tasks=1 storage_buckets=4 public_tables=33 public_policies=102` — ตรงกับ B1 ทุกค่า ยกเว้น `storage_buckets` +1 ตามที่คาด |
+| Feature flag | `smart_doc_settings.enabled = false` (ยังปิด) |
 
 ## 0.1 ผล Preflight บน Production (เจ้าของรัน 28 พ.ย. 2569)
 

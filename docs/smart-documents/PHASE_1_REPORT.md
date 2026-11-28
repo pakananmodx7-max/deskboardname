@@ -1,7 +1,7 @@
 # Phase 1 — Universal Document Core: รายงานผล (รวม Phase 0B ฉบับปรับ)
 
 วันที่ 28 พ.ย. 2569 · branch `feature/universal-smart-documents` · commit งานหลัก `2cb505e`
-สถานะ: **โค้ดและ migration เสร็จบน branch · migration 0034 ยังไม่รันบน Production · feature flag ปิด · ไม่ได้ merge/deploy Production**
+สถานะ: **Migration 0034 ติดตั้งบน Production แล้ว (28 พ.ย. 2569; postcheck ผ่าน 15/15, P11 ตรง B1) · feature flag ปิด · ไม่ได้ merge/deploy Production** — รายละเอียด: [PRODUCTION_RUNBOOK_0034.md §0.0](PRODUCTION_RUNBOOK_0034.md)
 
 ## 1. Commit
 

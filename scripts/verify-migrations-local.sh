@@ -28,6 +28,16 @@ case "$host" in
 esac
 
 export PGOPTIONS="${PGOPTIONS:-} -c client_min_messages=warning"
+
+# 0034 is installed on Production (2026-11-28): the file must never change.
+INSTALLED_0034_SHA256="7589b97ba3d731f60f4a79eab8c4cd9b040d80250a68e712906824f8c398733e"
+actual="$(sha256sum supabase/migrations/0034_smart_documents_core.sql | cut -d' ' -f1)"
+if [ "$actual" != "$INSTALLED_0034_SHA256" ]; then
+  echo "FAIL: supabase/migrations/0034_smart_documents_core.sql differs from the version installed on Production." >&2
+  echo "      Never edit an applied migration — add a new one (0035+)." >&2
+  exit 1
+fi
+echo "ok 0034 file matches the version installed on Production"
 created=()
 cleanup() { for d in "${created[@]:-}"; do [ -n "$d" ] && dropdb --if-exists "$d" >/dev/null 2>&1 || true; done; }
 trap cleanup EXIT
@@ -120,11 +130,34 @@ SQL
   done
   echo "  ok earlier post-checks still pass"
 
+  # ── 0035 (staff directory): same cycle ──────────────────────────────
+  local pre35 base35 post35 after35 expected35
+  pre35="$(assert_checks supabase/checks/0035_precheck.sql)"
+  base35="$(baseline "$pre35")"
+  psql_db -f supabase/migrations/0035_smart_doc_staff_directory.sql >/dev/null
+  post35="$(assert_checks supabase/checks/0035_postcheck.sql)"
+  after35="$(baseline "$post35")"
+  expected35="$(printf '%s' "$base35" | awk '{
+    for (i = 1; i <= NF; i++) { split($i, kv, "="); if (kv[1] == "storage_buckets") kv[2]++; $i = kv[1] "=" kv[2] }
+    print }')"
+  if [ "$after35" != "$expected35" ]; then echo "  FAIL 0035 baseline: expected [$expected35] got [$after35]"; exit 1; fi
+  psql_db -f supabase/checks/0035_rollback.sql >/dev/null
+  psql_db -c "set storage.allow_delete_query = 'true'; delete from storage.buckets where id = 'smart-doc-assets'" >/dev/null
+  if [ "$(baseline "$(assert_checks supabase/checks/0035_precheck.sql)")" != "$base35" ]; then echo "  FAIL 0035 rollback baseline"; exit 1; fi
+  psql_db -f supabase/migrations/0035_smart_doc_staff_directory.sql >/dev/null
+  assert_checks supabase/checks/0035_postcheck.sql >/dev/null
+  if psql_db -f supabase/migrations/0035_smart_doc_staff_directory.sql >/dev/null 2>&1; then echo "  FAIL 0035 ran twice"; exit 1; fi
+  echo "  ok 0035: preflight, apply, post-check (+1 bucket only), rollback round-trip, re-apply, second run refused"
+
   local out oks
   out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0034_smart_documents_core.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
   printf '%s\n' "$out" | grep -q 'ALL 0034 SMART DOCUMENT TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
   oks="$(printf '%s\n' "$out" | grep -c 'ok - ' || true)"
-  echo "  ok $oks SQL assertions"
+  echo "  ok 0034: $oks SQL assertions"
+  out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0035_staff_directory.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
+  printf '%s\n' "$out" | grep -q 'ALL 0035 STAFF DIRECTORY TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
+  oks="$(printf '%s\n' "$out" | grep -c 'ok - ' || true)"
+  echo "  ok 0035: $oks SQL assertions"
 }
 
 run_scenario full ""

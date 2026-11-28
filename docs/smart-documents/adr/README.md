@@ -16,6 +16,7 @@
 | [0009](0009-template-versioning.md) | Template Versioning และแม่แบบที่ตรวจสอบแล้ว | Accepted |
 | [0010](0010-numerals-and-dates.md) | เลขไทย/อารบิก และวันที่ | Accepted |
 | [0011](0011-single-supabase-project.md) | ใช้ Supabase Project เดิมชุดเดียว (ไม่มี Staging) | Accepted |
-| [0012](0012-phase1-data-model.md) | แบบข้อมูลและสิทธิ์ของ Phase 1 | Accepted (รอตรวจ migration) |
+| [0012](0012-phase1-data-model.md) | แบบข้อมูลและสิทธิ์ของ Phase 1 | Accepted (0034 ติดตั้งแล้ว) |
+| [0013](0013-phase2-directory-model.md) | แบบข้อมูลและสิทธิ์ของทะเบียนบุคลากร/โรงเรียน (Phase 2) | Accepted (รอติดตั้ง 0035) |
 
 การเปลี่ยน ADR ที่ `Accepted` ให้เขียน ADR ใหม่ที่ระบุว่าแทนที่ฉบับใด ไม่แก้ฉบับเดิมย้อนหลัง
