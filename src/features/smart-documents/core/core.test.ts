@@ -160,6 +160,16 @@ describe('validation', () => {
   })
 })
 
+describe('validation parity with the server (shared fixture)', () => {
+  const file = new URL('../../../../supabase/tests/fixtures/smart_doc_validation_cases.json', import.meta.url)
+  const cases = JSON.parse(readFileSync(file, 'utf8')) as { name: string; schema: FieldSchema; data: JsonObject; draft: boolean; final: boolean }[]
+  it('has enough cases', () => expect(cases.length).toBeGreaterThanOrEqual(30))
+  it.each(cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
+    expect(validateForSave(c.schema, c.data, false).length === 0, 'draft').toBe(c.draft)
+    expect(validateForSave(c.schema, c.data, true).length === 0, 'final').toBe(c.final)
+  })
+})
+
 describe('numerals and Thai dates (ADR-0010)', () => {
   it('converts digits both ways', () => {
     expect(toThaiDigits('123/2569')).toBe('๑๒๓/๒๕๖๙')

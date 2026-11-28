@@ -141,6 +141,25 @@ as $$ select reverse(split_part(reverse(storage.filename(name)), '.', 1)) $$;
 grant execute on function storage.foldername(text), storage.filename(text), storage.extension(text)
   to anon, authenticated, service_role;
 
+-- Like Supabase (2026): DELETE on storage tables is rejected unless the
+-- session sets storage.allow_delete_query (only the Storage API does), so
+-- a migration or rollback that deletes storage rows fails here too.
+create or replace function storage.protect_delete()
+returns trigger
+language plpgsql
+as $$
+begin
+  if coalesce(current_setting('storage.allow_delete_query', true), '') <> 'true' then
+    raise exception 'Direct deletion from storage tables is not allowed. Use the Storage API instead.';
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists protect_buckets_delete on storage.buckets;
+create trigger protect_buckets_delete before delete on storage.buckets for each statement execute function storage.protect_delete();
+drop trigger if exists protect_objects_delete on storage.objects;
+create trigger protect_objects_delete before delete on storage.objects for each statement execute function storage.protect_delete();
+
 -- ── realtime ──────────────────────────────────────────────────────────
 do $$
 begin

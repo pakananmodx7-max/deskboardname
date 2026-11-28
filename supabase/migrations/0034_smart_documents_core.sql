@@ -20,6 +20,11 @@
 --     ON CONFLICT DO NOTHING)
 --   - nothing for students: every policy requires a teacher/admin profile
 --
+-- Server-side validation: every RPC that writes document data checks it
+-- against the template version's field schema (smart_doc_validate_data);
+-- finalize requires every required field. Agents (JWT claim
+-- smart_doc_actor = 'agent') can only propose change sets.
+--
 -- Feature flag: every policy and RPC goes through smart_doc_is_staff(), which
 -- is false while app_settings.enable_smart_documents is false. With the flag
 -- off (the default) the new tables are inert: nobody can read or write them
@@ -27,6 +32,19 @@
 --
 -- Design: docs/smart-documents/adr/ (0001 core, 0002 fidelity, 0004 command
 -- API, 0009 versioning, 0012 Phase 1 data model).
+
+-- All-or-nothing: if any statement fails, nothing of 0034 remains.
+begin;
+
+-- Refuse to run twice (migration history: 0034 must not be applied yet).
+do $$
+begin
+  if to_regclass('public.smart_doc_documents') is not null
+     or exists (select 1 from public.app_settings where key = 'enable_smart_documents') then
+    raise exception '0034 is already applied (smart_doc objects exist). Nothing was changed.';
+  end if;
+end;
+$$;
 
 create extension if not exists pgcrypto;
 
@@ -106,6 +124,236 @@ begin
   return auth.uid();
 end;
 $$;
+
+-- =====================================================================
+-- 2b. Server-side validation of document data against the template's
+--     field schema (the same JSON Schema subset as
+--     src/features/smart-documents/core/schema.ts — parity is tested with
+--     supabase/tests/fixtures/smart_doc_validation_cases.json).
+--     Drafts may leave required fields empty; type/shape errors and
+--     fields the schema does not declare are never accepted.
+-- =====================================================================
+
+create or replace function public.smart_doc_is_iso_date(p_value text)
+returns boolean
+language plpgsql
+immutable
+set search_path = public, pg_temp
+as $$
+declare
+  v_parts text[];
+begin
+  if p_value !~ '^\d{4}-\d{2}-\d{2}$' then
+    return false;
+  end if;
+  v_parts := string_to_array(p_value, '-');
+  if v_parts[1]::integer < 1000 then
+    return false;
+  end if;
+  perform make_date(v_parts[1]::integer, v_parts[2]::integer, v_parts[3]::integer);
+  return true;
+exception when others then
+  return false;
+end;
+$$;
+
+create or replace function public.smart_doc_validate_node(
+  p_schema jsonb, p_value jsonb, p_path text, p_complete boolean, p_depth integer)
+returns text[]
+language plpgsql
+immutable
+set search_path = public, pg_temp
+as $$
+declare
+  v_issues text[] := '{}';
+  v_type text := p_schema ->> 'type';
+  v_vtype text := jsonb_typeof(p_value);
+  v_label text := coalesce(p_schema ->> 'title', nullif(p_path, ''), 'เอกสาร');
+  v_props jsonb := coalesce(p_schema -> 'properties', '{}'::jsonb);
+  v_key text;
+  v_child jsonb;
+  v_item jsonb;
+  v_index integer := 0;
+  v_len integer;
+  v_num numeric;
+  v_sep text := case when p_path = '' then '' else '.' end;
+begin
+  if p_depth > 32 then
+    return array[format('%s: ข้อมูลซ้อนลึกเกินไป', v_label)];
+  end if;
+  if p_value is null or v_vtype = 'null' then
+    return v_issues; -- presence is checked by "required"
+  end if;
+
+  if v_type = 'object' then
+    if v_vtype is distinct from 'object' then
+      return array[format('%s: ต้องเป็นกลุ่มข้อมูล', v_label)];
+    end if;
+    if p_complete then
+      for v_key in select jsonb_array_elements_text(coalesce(p_schema -> 'required', '[]'::jsonb)) loop
+        v_item := p_value -> v_key;
+        if v_item is null or v_item = 'null'::jsonb or v_item = '""'::jsonb or v_item = '[]'::jsonb then
+          v_issues := v_issues || format('กรุณากรอก %s', coalesce(v_props -> v_key ->> 'title', v_key));
+        end if;
+      end loop;
+    end if;
+    for v_key in select jsonb_object_keys(p_value) loop
+      if not v_props ? v_key then
+        v_issues := v_issues || format('%s%s%s: ไม่มีช่องนี้ในแบบฟอร์ม', p_path, v_sep, v_key);
+      end if;
+    end loop;
+    for v_key, v_child in select key, value from jsonb_each(v_props) loop
+      v_issues := v_issues || public.smart_doc_validate_node(v_child, p_value -> v_key, p_path || v_sep || v_key, p_complete, p_depth + 1);
+    end loop;
+    return v_issues;
+  end if;
+
+  if v_type = 'array' then
+    if v_vtype is distinct from 'array' then
+      return array[format('%s: ต้องเป็นรายการ', v_label)];
+    end if;
+    v_len := jsonb_array_length(p_value);
+    if p_schema ? 'minItems' and v_len < (p_schema ->> 'minItems')::integer then
+      v_issues := v_issues || format('%s: ต้องมีอย่างน้อย %s รายการ', v_label, p_schema ->> 'minItems');
+    end if;
+    if p_schema ? 'maxItems' and v_len > (p_schema ->> 'maxItems')::integer then
+      v_issues := v_issues || format('%s: มีได้ไม่เกิน %s รายการ', v_label, p_schema ->> 'maxItems');
+    end if;
+    if p_schema ? 'items' then
+      for v_item in select value from jsonb_array_elements(p_value) loop
+        v_issues := v_issues || public.smart_doc_validate_node(p_schema -> 'items', v_item, p_path || '[' || v_index || ']', p_complete, p_depth + 1);
+        v_index := v_index + 1;
+      end loop;
+    end if;
+    return v_issues;
+  end if;
+
+  if v_type = 'string' then
+    if v_vtype is distinct from 'string' then
+      return array[format('%s: ต้องเป็นข้อความ', v_label)];
+    end if;
+    v_len := char_length(p_value #>> '{}');
+    if p_schema ? 'minLength' and v_len < (p_schema ->> 'minLength')::integer then
+      v_issues := v_issues || format('%s: ต้องยาวอย่างน้อย %s ตัวอักษร', v_label, p_schema ->> 'minLength');
+    end if;
+    if p_schema ? 'maxLength' and v_len > (p_schema ->> 'maxLength')::integer then
+      v_issues := v_issues || format('%s: ยาวได้ไม่เกิน %s ตัวอักษร', v_label, p_schema ->> 'maxLength');
+    end if;
+    if p_schema ->> 'format' = 'date' and (p_value #>> '{}') <> '' and not public.smart_doc_is_iso_date(p_value #>> '{}') then
+      v_issues := v_issues || format('%s: วันที่ไม่ถูกต้อง', v_label);
+    end if;
+  elsif v_type in ('number', 'integer') then
+    if v_vtype is distinct from 'number' then
+      return array[format('%s: ต้องเป็นตัวเลข', v_label)];
+    end if;
+    v_num := (p_value #>> '{}')::numeric;
+    if v_type = 'integer' and v_num <> trunc(v_num) then
+      v_issues := v_issues || format('%s: ต้องเป็นจำนวนเต็ม', v_label);
+    end if;
+    if p_schema ? 'minimum' and v_num < (p_schema ->> 'minimum')::numeric then
+      v_issues := v_issues || format('%s: ต้องไม่น้อยกว่า %s', v_label, p_schema ->> 'minimum');
+    end if;
+    if p_schema ? 'maximum' and v_num > (p_schema ->> 'maximum')::numeric then
+      v_issues := v_issues || format('%s: ต้องไม่เกิน %s', v_label, p_schema ->> 'maximum');
+    end if;
+  elsif v_type = 'boolean' then
+    if v_vtype is distinct from 'boolean' then
+      v_issues := v_issues || format('%s: ต้องเป็นใช่/ไม่ใช่', v_label);
+    end if;
+  else
+    return array[format('%s: ชนิดข้อมูลในแบบฟอร์มไม่รองรับ', v_label)];
+  end if;
+
+  if p_schema ? 'enum' and not (p_schema -> 'enum') @> jsonb_build_array(p_value) then
+    v_issues := v_issues || format('%s: ค่าไม่อยู่ในตัวเลือก', v_label);
+  end if;
+  return v_issues;
+end;
+$$;
+
+-- Issues for a whole document ('{}' = valid). p_complete = finalizing.
+create or replace function public.smart_doc_validate_data(p_schema jsonb, p_data jsonb, p_complete boolean)
+returns text[]
+language sql
+immutable
+set search_path = public, pg_temp
+as $$
+  select case
+    when jsonb_typeof(p_data) is distinct from 'object' then array['ข้อมูลเอกสารต้องเป็นกลุ่มข้อมูล']
+    else public.smart_doc_validate_node(p_schema, p_data, '', p_complete, 0)
+  end
+$$;
+
+-- Is a template's field schema usable? Checked when a version leaves draft.
+create or replace function public.smart_doc_validate_schema(p_schema jsonb, p_path text default '', p_depth integer default 0)
+returns text[]
+language plpgsql
+immutable
+set search_path = public, pg_temp
+as $$
+declare
+  v_issues text[] := '{}';
+  v_type text := p_schema ->> 'type';
+  v_key text;
+  v_child jsonb;
+begin
+  if p_depth > 32 then
+    return array['โครงสร้างแบบฟอร์มซ้อนลึกเกินไป'];
+  end if;
+  if jsonb_typeof(p_schema) is distinct from 'object' then
+    return array[format('%s: โครงสร้างแบบฟอร์มต้องเป็น object', coalesce(nullif(p_path, ''), 'ระดับบนสุด'))];
+  end if;
+  if v_type is null or v_type not in ('object', 'array', 'string', 'number', 'integer', 'boolean') then
+    v_issues := v_issues || format('%s: ชนิดข้อมูลไม่รองรับ (%s)', coalesce(nullif(p_path, ''), 'ระดับบนสุด'), coalesce(v_type, 'ไม่ระบุ'));
+  end if;
+  if p_path = '' and v_type is distinct from 'object' then
+    v_issues := v_issues || 'ระดับบนสุดต้องเป็น object'::text;
+  end if;
+  if v_type = 'object' then
+    for v_key, v_child in select key, value from jsonb_each(coalesce(p_schema -> 'properties', '{}'::jsonb)) loop
+      if v_key !~ '^[A-Za-z][A-Za-z0-9_]*$' then
+        v_issues := v_issues || format('ชื่อช่องไม่ถูกต้อง: %s', v_key);
+      end if;
+      v_issues := v_issues || public.smart_doc_validate_schema(v_child, p_path || '.' || v_key, p_depth + 1);
+    end loop;
+    for v_key in select jsonb_array_elements_text(coalesce(p_schema -> 'required', '[]'::jsonb)) loop
+      if not coalesce(p_schema -> 'properties', '{}'::jsonb) ? v_key then
+        v_issues := v_issues || format('ช่องบังคับ %s ไม่มีในโครงสร้าง', v_key);
+      end if;
+    end loop;
+  elsif v_type = 'array' then
+    if p_schema -> 'items' is null then
+      v_issues := v_issues || format('%s: รายการต้องระบุ items', p_path);
+    else
+      v_issues := v_issues || public.smart_doc_validate_schema(p_schema -> 'items', p_path || '[]', p_depth + 1);
+    end if;
+  end if;
+  return v_issues;
+end;
+$$;
+
+create or replace function public.smart_doc_assert_valid_data(p_schema jsonb, p_data jsonb, p_complete boolean)
+returns void
+language plpgsql
+immutable
+set search_path = public, pg_temp
+as $$
+declare
+  v_issues text[] := public.smart_doc_validate_data(p_schema, p_data, p_complete);
+begin
+  if cardinality(v_issues) > 0 then
+    raise exception '%', v_issues[1]
+      using errcode = '22023', hint = 'smart_doc_validation_failed',
+            detail = array_to_string(v_issues[1:10], ' | ');
+  end if;
+end;
+$$;
+
+-- Not callable through the API on their own (used inside the RPCs below).
+revoke all on function public.smart_doc_is_iso_date(text), public.smart_doc_validate_node(jsonb, jsonb, text, boolean, integer),
+  public.smart_doc_validate_data(jsonb, jsonb, boolean), public.smart_doc_validate_schema(jsonb, text, integer),
+  public.smart_doc_assert_valid_data(jsonb, jsonb, boolean)
+from public, anon, authenticated;
 
 -- =====================================================================
 -- 3. Tables
@@ -554,6 +802,15 @@ begin
   if new.template_id is distinct from old.template_id or new.version is distinct from old.version then
     raise exception 'เปลี่ยนแบบฟอร์มหรือเลขเวอร์ชันไม่ได้' using errcode = '42501';
   end if;
+  -- A version may only point at source files the caller can already read
+  -- (otherwise referencing another teacher's file id would expose it).
+  if auth.uid() is not null and (
+       (new.source_file_id is not null and new.source_file_id is distinct from old.source_file_id
+        and not public.smart_doc_can_read_source_file(new.source_file_id))
+    or (new.instrumented_file_id is not null and new.instrumented_file_id is distinct from old.instrumented_file_id
+        and not public.smart_doc_can_read_source_file(new.instrumented_file_id))) then
+    raise exception 'ไม่พบไฟล์ต้นฉบับ หรือคุณไม่มีสิทธิ์ใช้ไฟล์นี้' using errcode = '42501';
+  end if;
   return new;
 end;
 $$;
@@ -736,6 +993,11 @@ begin
     raise exception 'เปลี่ยนสถานะจาก % เป็น % ไม่ได้', v_ver.status, p_to using errcode = '22023';
   end if;
 
+  if p_to in ('in_review', 'verified') and cardinality(public.smart_doc_validate_schema(v_ver.field_schema)) > 0 then
+    raise exception 'โครงสร้างแบบฟอร์มไม่ถูกต้อง: %', (public.smart_doc_validate_schema(v_ver.field_schema))[1]
+      using errcode = '22023', hint = 'smart_doc_validation_failed';
+  end if;
+
   if p_to = 'verified' then
     if public.smart_doc_actor_type() = 'agent' then
       raise exception 'ผู้ช่วยอัตโนมัติรับรองแบบฟอร์มไม่ได้' using errcode = '42501';
@@ -798,6 +1060,7 @@ begin
   if jsonb_typeof(coalesce(p_data, '{}'::jsonb)) is distinct from 'object' or coalesce(pg_column_size(p_data), 0) > 1048576 then
     raise exception 'ข้อมูลเอกสารไม่ถูกต้องหรือใหญ่เกินไป' using errcode = '22023';
   end if;
+  perform public.smart_doc_assert_valid_data(v_ver.field_schema, coalesce(p_data, '{}'::jsonb), false);
 
   insert into public.smart_doc_documents (owner_id, template_version_id, category_key, title, data, academic_year, semester, numeral_style, head_seq)
   values (v_uid, v_ver.id, v_tpl.category_key, btrim(p_title), coalesce(p_data, '{}'::jsonb), p_academic_year, p_semester, coalesce(p_numeral_style, 'thai'), 1)
@@ -831,7 +1094,13 @@ declare
   v_doc public.smart_doc_documents;
   v_cs public.smart_doc_change_sets;
   v_seq bigint;
+  v_schema jsonb;
 begin
+  -- An agent never writes directly: it proposes a change set and a person
+  -- applies it (ADR-0004/0005).
+  if public.smart_doc_actor_type() = 'agent' then
+    raise exception 'ผู้ช่วยอัตโนมัติแก้เอกสารโดยตรงไม่ได้ — ใช้ข้อเสนอการแก้ไข' using errcode = '42501';
+  end if;
   if coalesce(public.smart_doc_document_access(p_document_id), '') not in ('owner', 'editor') then
     raise exception 'ไม่พบเอกสาร หรือคุณไม่มีสิทธิ์แก้ไข' using errcode = '42501';
   end if;
@@ -848,23 +1117,25 @@ begin
   if jsonb_typeof(p_data_after) is distinct from 'object' or pg_column_size(p_data_after) > 1048576 then
     raise exception 'ข้อมูลเอกสารไม่ถูกต้องหรือใหญ่เกินไป' using errcode = '22023';
   end if;
+  if pg_column_size(p_command) > 1048576 then
+    raise exception 'คำสั่งใหญ่เกินไป' using errcode = '22023';
+  end if;
+  select field_schema into v_schema from public.smart_doc_template_versions where id = v_doc.template_version_id;
+  perform public.smart_doc_assert_valid_data(v_schema, p_data_after, false);
 
   if p_change_set_id is not null then
     select * into v_cs from public.smart_doc_change_sets where id = p_change_set_id and document_id = p_document_id for update;
     if not found or v_cs.status <> 'pending' then
       raise exception 'ข้อเสนอการแก้ไขนี้ไม่อยู่ในสถานะรออนุมัติ' using errcode = '22023';
     end if;
-    -- accepting an agent proposal is a human decision
-    if public.smart_doc_actor_type() = 'agent' then
-      raise exception 'ผู้ช่วยอัตโนมัติอนุมัติข้อเสนอเองไม่ได้' using errcode = '42501';
-    end if;
   end if;
 
   v_seq := v_doc.head_seq + 1;
   insert into public.smart_doc_revisions (document_id, seq, command, data_after, actor_type, actor_id, change_set_id)
-  values (p_document_id, v_seq, p_command, p_data_after,
-          case when p_change_set_id is not null then v_cs.actor_type else public.smart_doc_actor_type() end,
-          v_uid, p_change_set_id);
+  -- The server cannot replay the commands, so the revision is attributed to
+  -- the person who committed it; change_set_id links it to the proposal
+  -- (and to who proposed it). Nobody can make data look agent-written.
+  values (p_document_id, v_seq, p_command, p_data_after, 'user', v_uid, p_change_set_id);
 
   update public.smart_doc_documents set data = p_data_after, head_seq = v_seq
   where id = p_document_id
@@ -903,6 +1174,9 @@ begin
   end if;
   if jsonb_typeof(p_commands) is distinct from 'array' or jsonb_array_length(p_commands) = 0 then
     raise exception 'ต้องมีคำสั่งอย่างน้อยหนึ่งรายการ' using errcode = '22023';
+  end if;
+  if pg_column_size(p_commands) > 1048576 then
+    raise exception 'ข้อเสนอการแก้ไขใหญ่เกินไป' using errcode = '22023';
   end if;
   insert into public.smart_doc_change_sets (document_id, base_seq, commands, summary, actor_type, proposed_by)
   values (p_document_id, p_base_seq, p_commands, coalesce(p_summary, ''), public.smart_doc_actor_type(), v_uid)
@@ -945,6 +1219,9 @@ declare
   v_doc public.smart_doc_documents;
 begin
   perform public.smart_doc_require_staff();
+  if public.smart_doc_actor_type() = 'agent' then
+    raise exception 'ผู้ช่วยอัตโนมัติแก้ข้อมูลเอกสารโดยตรงไม่ได้' using errcode = '42501';
+  end if;
   if coalesce(public.smart_doc_document_access(p_document_id), '') not in ('owner', 'editor') then
     raise exception 'ไม่พบเอกสาร หรือคุณไม่มีสิทธิ์แก้ไข' using errcode = '42501';
   end if;
@@ -983,6 +1260,8 @@ begin
   if p_base_seq is distinct from v_doc.head_seq then
     raise exception 'เอกสารถูกแก้ไขโดยผู้อื่นแล้ว กรุณาโหลดฉบับล่าสุด' using errcode = '40001', hint = 'smart_doc_conflict';
   end if;
+  perform public.smart_doc_assert_valid_data(
+    (select field_schema from public.smart_doc_template_versions where id = v_doc.template_version_id), v_doc.data, true);
   update public.smart_doc_change_sets set status = 'superseded', decided_at = now()
   where document_id = p_document_id and status = 'pending';
   update public.smart_doc_documents set status = 'final', finalized_at = now(), finalized_by = v_uid
@@ -1064,6 +1343,7 @@ begin
   if v_ver.status = 'retired' then
     raise exception 'แบบฟอร์มเวอร์ชันของเอกสารนี้เลิกใช้แล้ว' using errcode = '22023', hint = 'smart_doc_version_retired';
   end if;
+  perform public.smart_doc_assert_valid_data(v_ver.field_schema, v_src.data, false);
 
   insert into public.smart_doc_documents (owner_id, template_version_id, category_key, title, data, academic_year, semester, numeral_style, source_document_id, head_seq)
   values (v_uid, v_src.template_version_id, v_src.category_key, coalesce(nullif(btrim(p_title), ''), v_src.title || ' (สำเนา)'),
@@ -1256,7 +1536,14 @@ grant execute on function
   public.smart_doc_delete_draft(uuid), public.smart_doc_clone_document(uuid, text)
 to authenticated;
 
-revoke execute on function public.smart_doc_require_staff(), public.smart_doc_log(text, text, uuid, uuid, jsonb) from authenticated;
+-- Supabase also grants EXECUTE on new functions to authenticated directly:
+-- take it back from everything that is internal.
+revoke all on function
+  public.smart_doc_require_staff(), public.smart_doc_log(text, text, uuid, uuid, jsonb), public.smart_doc_audit_trigger(),
+  public.smart_doc_templates_guard(), public.smart_doc_versions_guard(), public.smart_doc_field_mappings_guard(),
+  public.smart_doc_shares_guard(), public.smart_doc_append_only()
+from authenticated;
+revoke all on sequence public.smart_doc_audit_log_id_seq from anon, authenticated;
 
 -- =====================================================================
 -- 10. Storage: private bucket for original source files
@@ -1302,3 +1589,5 @@ create policy smart_doc_sources_delete on storage.objects
     and (storage.foldername(name))[1] = auth.uid()::text
     and not exists (select 1 from public.smart_doc_source_files f where f.storage_path = name)
   );
+
+commit;

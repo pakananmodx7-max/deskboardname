@@ -79,7 +79,7 @@ describe('reuse last year\'s document (no LLM)', () => {
 })
 
 describe('change sets: Hermes proposes, a person decides', () => {
-  it('reviews, accepts and attributes the seeded agent proposal', async () => {
+  it('reviews and accepts the seeded agent proposal; the revision is the person\'s, linked to the proposal', async () => {
     const api = fresh()
     const [cs] = await api.listChangeSets('demo-doc-exam')
     const review = await api.reviewChangeSet(cs)
@@ -88,7 +88,8 @@ describe('change sets: Hermes proposes, a person decides', () => {
     const doc = await api.acceptChangeSet(cs)
     expect(doc.headSeq).toBe(2)
     const [rev] = await api.listRevisions('demo-doc-exam')
-    expect(rev).toMatchObject({ actorType: 'agent', changeSetId: cs.id })
+    expect(rev).toMatchObject({ actorType: 'user', changeSetId: cs.id })
+    expect(cs.actorType).toBe('agent')
     expect((await api.listChangeSets('demo-doc-exam'))[0].status).toBe('accepted')
   })
 
@@ -147,6 +148,7 @@ describe('supabase store: RPC wiring and error mapping (fake client, no network)
   })
 
   it('maps server hints to core error codes', async () => {
+    expect(toCoreError({ code: '22023', message: 'x', hint: 'smart_doc_validation_failed' }).code).toBe('validation_failed')
     expect(toCoreError({ code: '40001', message: 'x', hint: 'smart_doc_conflict' }).code).toBe('conflict')
     expect(toCoreError({ code: 'P0001', message: 'x', hint: 'smart_doc_disabled' }).code).toBe('disabled')
     expect(toCoreError({ code: '22023', message: 'x', hint: 'smart_doc_not_draft' }).code).toBe('not_draft')

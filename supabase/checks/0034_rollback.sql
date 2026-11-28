@@ -5,12 +5,17 @@
 --
 -- It DELETES all Smart Documents data (templates, documents, revisions,
 -- audit log). It refuses to run while the smart-doc-sources bucket still
--- holds files: remove them through the Storage dashboard/API first
--- (deleting storage.objects rows directly would orphan the files).
--- It also refuses while the feature flag is ON — switch it off first.
+-- holds files, and while the feature flag is ON.
 --
--- Afterwards run 0034_precheck.sql: H3–H7 must be true again and H8 must
--- equal the original baseline.
+-- Storage: Supabase blocks DELETE on storage.* tables from SQL (only the
+-- Storage API may delete, so files are never orphaned). This script
+-- therefore does NOT delete the bucket row. After it succeeds, delete the
+-- now-empty bucket "smart-doc-sources" in Dashboard → Storage (⋯ → Delete
+-- bucket). Until then the bucket is empty and no policy grants access to it.
+--
+-- Afterwards run 0034_precheck.sql: H3, H4, H6, H7 must be true again
+-- (H5 too once the bucket is deleted) and H8 must equal the original
+-- baseline (storage_buckets stays +1 until the bucket is deleted).
 
 begin;
 
@@ -26,11 +31,10 @@ begin
 end;
 $$;
 
--- storage
+-- storage policies (the empty bucket itself: delete it in the Dashboard)
 drop policy if exists smart_doc_sources_insert on storage.objects;
 drop policy if exists smart_doc_sources_select on storage.objects;
 drop policy if exists smart_doc_sources_delete on storage.objects;
-delete from storage.buckets where id = 'smart-doc-sources';
 
 -- RPCs
 drop function if exists public.smart_doc_clone_document(uuid, text);
@@ -76,6 +80,11 @@ drop function if exists public.smart_doc_actor_type();
 drop function if exists public.smart_doc_is_admin();
 drop function if exists public.smart_doc_is_staff();
 drop function if exists public.smart_doc_enabled();
+drop function if exists public.smart_doc_assert_valid_data(jsonb, jsonb, boolean);
+drop function if exists public.smart_doc_validate_schema(jsonb, text, integer);
+drop function if exists public.smart_doc_validate_data(jsonb, jsonb, boolean);
+drop function if exists public.smart_doc_validate_node(jsonb, jsonb, text, boolean, integer);
+drop function if exists public.smart_doc_is_iso_date(text);
 
 -- the flag row 0034 added (no other app_settings row is touched)
 delete from public.app_settings where key = 'enable_smart_documents';

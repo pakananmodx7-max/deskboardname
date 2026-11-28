@@ -125,15 +125,14 @@ export function createMemoryStore(seed: MemorySeed, clock: () => Date = () => ne
     async commitRevision(documentId, baseSeq, command, dataAfter, changeSetId) {
       const doc = draftDoc(documentId)
       if (baseSeq !== doc.headSeq) throw new DocumentCoreError('conflict', 'เอกสารถูกแก้ไขโดยผู้อื่นแล้ว กรุณาโหลดฉบับล่าสุด')
-      let actor: 'user' | 'agent' = 'user'
       if (changeSetId) {
         const cs = changeSets.get(changeSetId)
         if (!cs || cs.documentId !== documentId || cs.status !== 'pending') throw new DocumentCoreError('invalid_command', 'ข้อเสนอการแก้ไขนี้ไม่อยู่ในสถานะรออนุมัติ')
-        actor = cs.actorType
         changeSets.set(changeSetId, { ...cs, status: 'accepted', decidedAt: now(), appliedSeq: doc.headSeq + 1 })
       }
       const seq = doc.headSeq + 1
-      addRevision(documentId, seq, command, dataAfter, actor, changeSetId ?? null)
+      // like the server: the person who commits is the actor; changeSetId links the proposal
+      addRevision(documentId, seq, command, dataAfter, 'user', changeSetId ?? null)
       return save({ ...doc, data: structuredClone(dataAfter), headSeq: seq })
     },
 

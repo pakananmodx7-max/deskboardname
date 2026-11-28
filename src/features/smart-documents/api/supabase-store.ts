@@ -42,6 +42,7 @@ const HINT_CODES: Record<string, CoreErrorCode> = {
   smart_doc_not_draft: 'not_draft',
   smart_doc_version_not_verified: 'version_not_verified',
   smart_doc_version_locked: 'forbidden',
+  smart_doc_validation_failed: 'validation_failed',
 }
 
 export function toCoreError(error: PgError): DocumentCoreError {

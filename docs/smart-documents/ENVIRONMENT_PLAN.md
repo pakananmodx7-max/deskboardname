@@ -73,7 +73,10 @@ Rollback (`supabase/checks/0034_rollback.sql`):
 
 - ปฏิเสธถ้า flag เปิดอยู่ หรือ bucket `smart-doc-sources` ยังมีไฟล์ (ลบไฟล์ผ่าน Storage ก่อน)
 - ลบเฉพาะ object ของ 0034 และแถว `enable_smart_documents`
-- ทดสอบแล้วในเครื่อง: หลัง rollback ค่า H8 กลับมาตรงกับก่อนรันทุกตัว
+- **ไม่ลบ bucket ด้วย SQL** (Supabase ห้าม DELETE ตาราง storage จาก SQL) — ลบ bucket ว่างใน Dashboard → Storage หลัง rollback
+- ทดสอบแล้วในเครื่อง (shim จำลองข้อห้ามของ Supabase): หลัง rollback + ลบ bucket ค่า H8 กลับมาตรงกับก่อนรันทุกตัว
+
+**ขั้นตอนฉบับพร้อมใช้: [PRODUCTION_RUNBOOK_0034.md](PRODUCTION_RUNBOOK_0034.md)**
 
 ## 5. ทดสอบในเครื่อง / CI
 

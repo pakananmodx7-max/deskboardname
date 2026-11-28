@@ -20,6 +20,7 @@ export function isIsoDate(value: string): boolean {
   const m = ISO_DATE.exec(value)
   if (!m) return false
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  if (y < 1000) return false
   const date = new Date(Date.UTC(y, mo - 1, d))
   return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d
 }
@@ -28,18 +29,32 @@ function label(schema: FieldSchema, path: DataPath): string {
   return schema.title ?? String(path[path.length - 1] ?? 'เอกสาร')
 }
 
+/**
+ * Same rules as the server (smart_doc_validate_data in migration 0034);
+ * parity is tested with supabase/tests/fixtures/smart_doc_validation_cases.json.
+ * Fields the schema does not declare are invalid.
+ */
 export function validateData(schema: FieldSchema, data: JsonValue | undefined): ValidationIssue[] {
   const issues: ValidationIssue[] = []
-  walk(schema, data, [], issues)
+  if (!isObject(data as JsonValue)) return [{ path: [], kind: 'invalid', message: 'ข้อมูลเอกสารต้องเป็นกลุ่มข้อมูล' }]
+  walk(schema, data, [], issues, 0)
   return issues
 }
 
-function walk(schema: FieldSchema, value: JsonValue | undefined, path: DataPath, issues: ValidationIssue[]): void {
+const MAX_DEPTH = 32
+
+function walk(schema: FieldSchema, value: JsonValue | undefined, path: DataPath, issues: ValidationIssue[], depth: number): void {
+  if (depth > MAX_DEPTH) return void issues.push({ path, kind: 'invalid', message: 'ข้อมูลซ้อนลึกเกินไป' })
   if (value === undefined || value === null) return // presence is checked by "required"
   const name = label(schema, path)
   switch (schema.type) {
     case 'object': {
       if (!isObject(value)) return void issues.push({ path, kind: 'invalid', message: `${name}: ต้องเป็นกลุ่มข้อมูล` })
+      for (const key of Object.keys(value)) {
+        if (!schema.properties || !Object.prototype.hasOwnProperty.call(schema.properties, key)) {
+          issues.push({ path: [...path, key], kind: 'invalid', message: `${key}: ไม่มีช่องนี้ในแบบฟอร์ม` })
+        }
+      }
       for (const key of schema.required ?? []) {
         const v = value[key]
         if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) {
@@ -48,7 +63,7 @@ function walk(schema: FieldSchema, value: JsonValue | undefined, path: DataPath,
         }
       }
       for (const [key, child] of Object.entries(schema.properties ?? {})) {
-        walk(child, value[key], [...path, key], issues)
+        walk(child, value[key], [...path, key], issues, depth + 1)
       }
       return
     }
@@ -60,7 +75,7 @@ function walk(schema: FieldSchema, value: JsonValue | undefined, path: DataPath,
       if (schema.maxItems !== undefined && value.length > schema.maxItems) {
         issues.push({ path, kind: 'invalid', message: `${name}: มีได้ไม่เกิน ${schema.maxItems} รายการ` })
       }
-      if (schema.items) value.forEach((item, i) => walk(schema.items as FieldSchema, item, [...path, i], issues))
+      if (schema.items) value.forEach((item, i) => walk(schema.items as FieldSchema, item, [...path, i], issues, depth + 1))
       return
     }
     case 'string': {

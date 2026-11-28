@@ -123,6 +123,10 @@ Production branch `claude/classroom-management-ui-prototype-m8jk44` ยังอ
 
 ## 7. Remaining Blockers
 
+> **อัปเดต Phase 1.1:** blocker 2 (migration) → ชุด SQL พร้อมใน [PRODUCTION_RUNBOOK_0034.md](PRODUCTION_RUNBOOK_0034.md) รออนุมัติ ·
+> blocker 3 (allowlist) → **ไม่ทำ** ตามที่เจ้าของตัดสิน (ผู้ใช้คนเดียว, ใช้ flag ส่วนกลาง) ·
+> blocker 4 (server-side validation) → **ปิดแล้ว**
+
 | # | Blocker | ใครปลดล็อก | ผลกระทบ |
 |---|---|---|---|
 | 1 | ตั้งตัวแปร Vercel: **Settings → Environment Variables → Add** · Environment: **Preview** · Branch: `feature/universal-smart-documents` · `VITE_ENABLE_SMART_DOCUMENTS=true` และ `VITE_APP_ENV=preview` → Redeploy | เจ้าของ | เห็น Studio บน Preview |

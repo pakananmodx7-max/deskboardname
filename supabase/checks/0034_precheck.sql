@@ -3,7 +3,7 @@
 -- SQL editor of the target project and keep the result: post-check row
 -- P11 must show the same baseline counts.
 --
--- Every row H1–H7 must be ok = true before applying 0034.
+-- Every row H1–H7 and H9 must be ok = true before applying 0034.
 
 select 'H1' as n, 'migration 0033 applied (workspace tables exist)' as check_name,
   (select count(*) from pg_tables where schemaname = 'public' and tablename in ('workspace_notes', 'workspace_links', 'workspace_tasks')) = 3 as ok,
@@ -33,6 +33,16 @@ select 'H6', 'no smart_doc storage policy yet',
 union all
 select 'H7', 'feature-flag key not used yet',
   not exists (select 1 from public.app_settings where key = 'enable_smart_documents'), null
+union all
+select 'H9', 'migration history: no Supabase CLI record of a 0034 / smart_doc migration',
+  case when to_regclass('supabase_migrations.schema_migrations') is null then true
+       else (xpath('/row/n/text()', query_to_xml(
+              $q$select count(*) as n from supabase_migrations.schema_migrations
+                 where version like '0034%' or coalesce(name, '') ilike '%smart_doc%'$q$, false, true, '')))[1]::text = '0'
+  end,
+  case when to_regclass('supabase_migrations.schema_migrations') is null
+       then 'no CLI history table (migrations are applied in the SQL Editor — expected for this project)'
+       else 'CLI history table present' end
 union all
 select 'H8', 'baseline counts (copy this line; P11 must match)', null,
   format('profiles=%s students=%s classrooms=%s assignments=%s submissions=%s app_settings=%s storage_buckets=%s public_policies=%s',

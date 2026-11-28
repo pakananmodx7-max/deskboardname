@@ -17,6 +17,7 @@
 | [smart-documents/REQUIRED_INPUTS.md](smart-documents/REQUIRED_INPUTS.md) | ข้อมูลและไฟล์ต้นฉบับที่ต้องใช้เพิ่ม |
 | [smart-documents/PHASE_0B_REPORT.md](smart-documents/PHASE_0B_REPORT.md) | ผล Phase 0B (รวมฉบับปรับ) |
 | [smart-documents/PHASE_1_REPORT.md](smart-documents/PHASE_1_REPORT.md) | ผล Phase 1 — schema, migration, tests, preview, blockers |
+| [smart-documents/PRODUCTION_RUNBOOK_0034.md](smart-documents/PRODUCTION_RUNBOOK_0034.md) | **Phase 1.1 — ชุด SQL Production ของ 0034 พร้อมลำดับการรันและผลการตรวจ** |
 
 ---
 
@@ -203,7 +204,7 @@ Phase 6 ขึ้นกับการปิด blocker ของ ADR-0005
 ## 7. Blockers ปัจจุบัน
 
 1. **เอกสารต้นฉบับจริง** — ยังไม่ได้รับไฟล์ DOCX/XLSX/PDF ของโรงเรียน; Phase 3 เริ่มไม่ได้
-2. **อนุมัติ migration 0034** — ต้องให้เจ้าของตรวจและอนุมัติก่อนรันบน Production ([ENVIRONMENT_PLAN §4](smart-documents/ENVIRONMENT_PLAN.md))
+2. **อนุมัติ migration 0034** — ชุด SQL พร้อมแล้ว รอเจ้าของรันใน SQL Editor ([PRODUCTION_RUNBOOK_0034.md](smart-documents/PRODUCTION_RUNBOOK_0034.md))
 3. **ช่องทาง Hermes ในหน้าเว็บ** — ต้องทราบว่า Hermes รันที่ใด ใช้โมเดลใด และรับงานจากช่องทางอื่นนอก Telegram ได้หรือไม่
 4. **รายชื่อบุคลากร** — ต้องมีไฟล์ Excel และผู้รับผิดชอบยืนยันข้อมูล
 5. **ผู้มีสิทธิ์** — ใครเป็นผู้ดูแลโรงเรียน ผู้จัดทำเอกสาร และผู้ลงนาม

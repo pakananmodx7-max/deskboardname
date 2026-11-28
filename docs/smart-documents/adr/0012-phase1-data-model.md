@@ -61,10 +61,20 @@
 ### 6. Agent (Hermes) ในระดับฐานข้อมูล
 
 - `actor_type = 'agent'` เมื่อ JWT มี claim `smart_doc_actor = 'agent'` (เบราว์เซอร์เพิ่ม claim เองไม่ได้)
-- agent: เสนอ change set ได้ · ยอมรับข้อเสนอ, finalize, cancel, ลบ, รับรองแบบฟอร์ม **ไม่ได้**
-- revision ที่มาจากข้อเสนอของ agent ถูกบันทึกเป็น `agent` แม้คนเป็นผู้กดยอมรับ
+- agent: เสนอ change set / สร้างหรือ clone ฉบับร่างได้ · commit โดยตรง, แก้ meta, ยอมรับข้อเสนอ, finalize, cancel, ลบ, รับรองแบบฟอร์ม **ไม่ได้**
+- (ปรับใน Phase 1.1) revision ที่เกิดจากการยอมรับข้อเสนอบันทึกเป็น `user` = ผู้กดยอมรับ และอ้าง `change_set_id`
+  (ผู้เสนอดูได้จาก change set) — เพราะ server ไม่ได้ replay คำสั่งเอง จึงไม่ให้ใครทำให้ข้อมูลดูเหมือน agent เขียน
 
-### 7. Validation — ข้อจำกัดที่ทราบ
+### 7. Validation (ปิดช่องโหว่แล้วใน Phase 1.1)
+
+- **Server-side:** ทุก RPC ที่เขียน `data` (`create_document`, `commit_revision`, `clone_document`) ตรวจกับ `field_schema`
+  ด้วย `smart_doc_validate_data` (PL/pgSQL); `finalize_document` ตรวจแบบครบทุกช่องบังคับ;
+  เวอร์ชันแบบฟอร์มต้องมี schema ถูกต้องก่อนออกจาก draft (`smart_doc_validate_schema`)
+- กฎเดียวกับ TypeScript (`core/schema.ts`) — ทดสอบด้วยชุดกรณีเดียวกัน `supabase/tests/fixtures/smart_doc_validation_cases.json` ทั้งสองฝั่ง
+- ช่องที่ schema ไม่ได้ประกาศถือว่าไม่ถูกต้อง (กันการแอบเก็บข้อมูลนอกแบบฟอร์ม)
+- ข้อจำกัดที่ยังมี: server ไม่ replay คำสั่ง (ตรวจผลลัพธ์ ไม่ใช่ที่มา) — ผลลัพธ์จึงถูกต้องตาม schema เสมอ แต่ความตรงกันระหว่าง command กับ data เป็นความรับผิดชอบของ client/Edge Function
+
+#### บันทึกเดิม (ก่อน Phase 1.1)
 
 - reducer + JSON Schema validator อยู่ใน TypeScript (`src/features/smart-documents/core/`) ใช้ได้ทั้งเบราว์เซอร์และ Deno
 - **Phase 1 ฝั่งฐานข้อมูลตรวจเฉพาะโครง** (object, ขนาด ≤ 1 MB, คำสั่งมี `type`) ไม่ได้ตรวจ `data` เทียบ schema

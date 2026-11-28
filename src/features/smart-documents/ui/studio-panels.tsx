@@ -247,7 +247,7 @@ export function HistoryPanel({
                 <span className="font-semibold tabular-nums">#{r.seq}</span> {commandLabel(r.command)}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                {r.actorType === 'agent' ? 'Hermes (ผู้ใช้อนุมัติ)' : r.actorType === 'system' ? 'ระบบ' : 'ผู้ใช้'} · {new Date(r.createdAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}
+                {r.actorType === 'agent' ? 'Hermes' : r.actorType === 'system' ? 'ระบบ' : r.changeSetId ? 'ผู้ใช้ (ยอมรับข้อเสนอ)' : 'ผู้ใช้'} · {new Date(r.createdAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}
               </p>
             </div>
             {canRestore && r.seq !== headSeq && (

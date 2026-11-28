@@ -360,7 +360,12 @@ begin
   insert into smart_doc_test.ids values ('cs_agent', v_cs.id);
   perform smart_doc_test.expect_error(
     format($q$select public.smart_doc_commit_revision(%L, 3, '{"type":"apply_change_set"}', '{"title":"x"}', %L)$q$, v_doc, v_cs.id),
-    '%อนุมัติข้อเสนอเองไม่ได้%');
+    '%ผู้ช่วยอัตโนมัติ%');
+  perform smart_doc_test.expect_error(
+    format($q$select public.smart_doc_commit_revision(%L, 3, '{"type":"set_field"}', '{"title":"agent direct"}')$q$, v_doc),
+    '%แก้เอกสารโดยตรงไม่ได้%');
+  perform smart_doc_test.expect_error(
+    format($q$select public.smart_doc_update_document_meta(%L, 'agent title', null, null, 'thai')$q$, v_doc), '%ผู้ช่วยอัตโนมัติ%');
   perform smart_doc_test.expect_error(format($q$select public.smart_doc_finalize_document(%L, 3)$q$, v_doc), '%ผู้ช่วยอัตโนมัติ%');
   perform smart_doc_test.expect_error(format($q$select public.smart_doc_delete_draft(%L)$q$, v_doc), '%ผู้ช่วยอัตโนมัติ%');
 end $$;
@@ -376,8 +381,11 @@ begin
   v_res := public.smart_doc_commit_revision(v_doc, 3, '{"type":"apply_change_set"}', '{"title":"แก้โดย B","year":2571}', v_cs);
   perform smart_doc_test.ok(v_res.head_seq = 4, 'owner accepts agent change set');
   perform smart_doc_test.ok((select status = 'accepted' and applied_seq = 4 from public.smart_doc_change_sets where id = v_cs), 'change set marked accepted');
-  perform smart_doc_test.ok((select actor_type from public.smart_doc_revisions where document_id = v_doc and seq = 4) = 'agent',
-    'accepted revision attributed to agent');
+  perform smart_doc_test.ok(
+    (select r.actor_type = 'user' and r.actor_id = auth.uid() and r.change_set_id = v_cs and c.actor_type = 'agent'
+     from public.smart_doc_revisions r join public.smart_doc_change_sets c on c.id = r.change_set_id
+     where r.document_id = v_doc and r.seq = 4),
+    'accepted revision: committed by the person, linked to the agent proposal');
 
   v_rej := public.smart_doc_reject_change_set((public.smart_doc_propose_change_set(v_doc, 4, '[{"type":"set_field"}]', 'x')).id);
   perform smart_doc_test.ok(v_rej.status = 'rejected', 'change set rejected');
@@ -444,7 +452,8 @@ begin
   perform smart_doc_test.expect_error(
     $q$insert into public.smart_doc_source_files (file_name, format, mime_type, size_bytes, sha256, storage_path)
        values ('x.pdf', 'pdf', 'application/pdf', 1, repeat('b', 64), 'b0000000-0000-0000-0000-00000000000b/x.pdf')$q$, '%path_owner%');
-  -- registered file cannot be removed from storage
+  -- registered file cannot be removed from storage (simulating the Storage API session)
+  perform set_config('storage.allow_delete_query', 'true', true);
   delete from storage.objects where bucket_id = 'smart-doc-sources' and name = 'a0000000-0000-0000-0000-00000000000a/f1.docx';
   perform smart_doc_test.ok(found is false, 'registered source object cannot be deleted');
   insert into smart_doc_test.ids values ('file_a', v_file);
@@ -455,6 +464,88 @@ do $$ begin
   perform smart_doc_test.ok((select count(*) from storage.objects where bucket_id = 'smart-doc-sources') = 0, 'teacher B cannot see A''s source object');
   perform smart_doc_test.ok((select count(*) from public.smart_doc_source_files) = 0, 'teacher B cannot see A''s source file row');
 end $$;
+
+-- ── 9b. server-side validation ───────────────────────────────────────
+select set_test_user('a0000000-0000-0000-0000-00000000000a');
+do $$
+declare
+  v_doc public.smart_doc_documents;
+  v_v1 uuid := (select id from smart_doc_test.ids where key = 'v1_a');
+  v_tpl uuid;
+  v_bad uuid;
+begin
+  -- create_document validates the initial data
+  perform smart_doc_test.expect_error(format($q$select public.smart_doc_create_document(%L, 'bad', '{"year":"2569"}')$q$, v_v1), '%ต้องเป็นตัวเลข%');
+  perform smart_doc_test.expect_error(format($q$select public.smart_doc_create_document(%L, 'bad', '{"hack":true}')$q$, v_v1), '%ไม่มีช่องนี้%');
+  v_doc := public.smart_doc_create_document(v_v1, 'validation', '{}');
+  -- commit validates the result, whatever the client claims
+  perform smart_doc_test.expect_error(
+    format($q$select public.smart_doc_commit_revision(%L, 1, '{"type":"set_field"}', '{"items":[{"q":5}]}')$q$, v_doc.id), '%ต้องเป็นข้อความ%');
+  perform smart_doc_test.expect_error(
+    format($q$select public.smart_doc_commit_revision(%L, 1, '{"type":"set_field"}', '{"items":[{"q":"x","evil":"<script>"}]}')$q$, v_doc.id), '%ไม่มีช่องนี้%');
+  perform smart_doc_test.ok((select head_seq from public.smart_doc_documents where id = v_doc.id) = 1, 'rejected commits leave the document unchanged');
+  -- an incomplete draft cannot be finalized, even by calling the RPC directly
+  perform smart_doc_test.expect_error(format($q$select public.smart_doc_finalize_document(%L, 1)$q$, v_doc.id), '%กรุณากรอก%');
+  v_doc := public.smart_doc_commit_revision(v_doc.id, 1, '{"type":"set_field"}', '{"title":"ครบแล้ว"}');
+  perform smart_doc_test.ok((public.smart_doc_finalize_document(v_doc.id, 2)).status = 'final', 'complete draft finalizes');
+
+  -- a broken field schema cannot leave draft
+  insert into public.smart_doc_templates (category_key, name) values ('other', 'schema check') returning id into v_tpl;
+  v_bad := (public.smart_doc_create_template_version(v_tpl)).id;
+  update public.smart_doc_template_versions set field_schema = '{"type":"object","properties":{"x":{"type":"date"}}}' where id = v_bad;
+  perform smart_doc_test.expect_error(format($q$select public.smart_doc_transition_template_version(%L, 'in_review')$q$, v_bad), '%โครงสร้างแบบฟอร์มไม่ถูกต้อง%');
+  update public.smart_doc_template_versions set field_schema = '{"type":"object","required":["missing"],"properties":{}}' where id = v_bad;
+  perform smart_doc_test.expect_error(format($q$select public.smart_doc_transition_template_version(%L, 'in_review')$q$, v_bad), '%ช่องบังคับ%');
+  insert into smart_doc_test.ids values ('tpl_schema_a', v_tpl), ('v_schema_a', v_bad);
+end $$;
+
+-- a version may not point at another teacher's source file
+select set_test_user('b0000000-0000-0000-0000-00000000000b');
+do $$
+declare
+  v_tpl uuid;
+  v_ver uuid;
+  v_file uuid := (select id from smart_doc_test.ids where key = 'file_a');
+begin
+  insert into public.smart_doc_templates (category_key, name) values ('memo', 'steal file') returning id into v_tpl;
+  v_ver := (public.smart_doc_create_template_version(v_tpl)).id;
+  perform smart_doc_test.expect_error(
+    format($q$update public.smart_doc_template_versions set render_strategy = 'docx-patch', source_file_id = %L where id = %L$q$, v_file, v_ver),
+    '%ไม่มีสิทธิ์ใช้ไฟล์นี้%');
+  perform smart_doc_test.ok(not public.smart_doc_can_read_source_file(v_file), 'teacher B still cannot read A''s source file');
+end $$;
+
+select set_test_user('a0000000-0000-0000-0000-00000000000a');
+do $$
+declare
+  v_ver uuid := (select id from smart_doc_test.ids where key = 'v_schema_a');
+begin
+  update public.smart_doc_template_versions set render_strategy = 'docx-patch', source_file_id = (select id from smart_doc_test.ids where key = 'file_a') where id = v_ver;
+  perform smart_doc_test.ok(found, 'owner can attach their own source file');
+end $$;
+
+-- validation parity with the TypeScript validator (same fixture file)
+reset role;
+\set cases `cat supabase/tests/fixtures/smart_doc_validation_cases.json`
+select set_config('smart_doc_test.cases', :'cases', false);
+do $$
+declare
+  c jsonb;
+  v_draft boolean;
+  v_final boolean;
+  n integer := 0;
+begin
+  for c in select value from jsonb_array_elements(current_setting('smart_doc_test.cases')::jsonb) loop
+    v_draft := cardinality(public.smart_doc_validate_data(c -> 'schema', c -> 'data', false)) = 0;
+    v_final := cardinality(public.smart_doc_validate_data(c -> 'schema', c -> 'data', true)) = 0;
+    if v_draft is distinct from (c ->> 'draft')::boolean or v_final is distinct from (c ->> 'final')::boolean then
+      raise exception 'FAILED: validation case "%" draft=% final=% (expected %/%)', c ->> 'name', v_draft, v_final, c ->> 'draft', c ->> 'final';
+    end if;
+    n := n + 1;
+  end loop;
+  perform smart_doc_test.ok(n >= 30, format('server validator matches %s shared validation cases', n));
+end $$;
+set role authenticated;
 
 -- ── 10. isolation: existing tables untouched ─────────────────────────
 reset role;

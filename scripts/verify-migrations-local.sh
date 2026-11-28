@@ -85,6 +85,9 @@ echo "  ok post-check; existing counts unchanged (+1 app_settings row, +1 bucket
 
 echo "== rollback 0034 and re-check"
 psql_db -f supabase/checks/0034_rollback.sql >/dev/null
+# The rollback leaves the empty bucket (SQL may not delete storage rows);
+# simulate the owner's Dashboard step "Delete bucket" (Storage API).
+psql_db -c "set storage.allow_delete_query = 'true'; delete from storage.buckets where id = 'smart-doc-sources'" >/dev/null
 again="$(assert_checks supabase/checks/0034_precheck.sql)"
 if [ "$(baseline "$again")" != "$base_before" ]; then
   echo "  FAIL rollback did not restore baseline: [$base_before] vs [$(baseline "$again")]"; exit 1
