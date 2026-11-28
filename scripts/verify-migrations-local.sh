@@ -3,9 +3,10 @@
 # Supabase shim in supabase/tests/00_shim.sql), in two scenarios:
 #
 #   A. full    — every migration 0001–0033 replayed (the repo's history)
-#   B. prod    — shaped like Production as inspected on 2026-11-28:
-#                0028 never applied (no public.app_settings) and extra
-#                tables created outside this repo (agent_* stand-ins)
+#   B. prod    — full replay, then reshaped to Production as reported by
+#                the preflight on 2026-11-28 (supabase/tests/fixtures/
+#                production_shape_2026_11_28.sql): no 0012 tables, no 0028
+#                (app_settings / gate), 3 buckets, agent_* tables
 #
 # For each: preflight → 0034 → post-check (+ baseline comparison) →
 # rollback → preflight again (baseline identical) → re-apply → SQL tests.
@@ -61,11 +62,8 @@ run_scenario() {
   echo "  applied $count migration files${skip:+ (skipped: $skip)}"
 
   if [ "$name" = "prod" ]; then
-    # stand-ins for tables that exist on Production but not in this repo
-    psql_db -c "create table public.agent_action_requests (id uuid primary key default gen_random_uuid());
-                create table public.agent_activity_log (id bigserial primary key);
-                create table public.agent_connections (id uuid primary key default gen_random_uuid());
-                create table public.agent_link_codes (code text primary key);" >/dev/null
+    psql_db -f supabase/tests/fixtures/production_shape_2026_11_28.sql >/dev/null
+    echo "  reshaped to Production (2026-11-28 preflight)"
   fi
 
   # synthetic rows in existing tables so the baseline is not all zeros
@@ -130,5 +128,5 @@ SQL
 }
 
 run_scenario full ""
-run_scenario prod "0028"
+run_scenario prod ""
 echo "== done"

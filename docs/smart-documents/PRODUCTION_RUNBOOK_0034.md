@@ -28,6 +28,22 @@ branch `feature/universal-smart-documents`
 - ตาราง `agent_action_requests`, `agent_activity_log`, `agent_connections`, `agent_link_codes` ไม่ได้มาจาก repo นี้ (ตรวจทุก branch) — 0034 ไม่แตะตารางเหล่านี้
 - Production มี 33 ตาราง; repo 0001–0033 สร้าง 32 ตาราง → นอกจาก `app_settings` อาจขาดอีก 2 ตาราง — preflight แถว `I1` จะบอกชื่อ (0034 ไม่ขึ้นกับตารางเหล่านั้น)
 
+## 0.1 ผล Preflight บน Production (เจ้าของรัน 28 พ.ย. 2569)
+
+| แถว | ผล |
+|---|---|
+| R1–R5, A1–A5 | ✅ true ทั้ง 10 แถว |
+| I1 | ขาด `student_calendar_entries`, `teacher_student_notifications` (0012), `app_settings` (0028) |
+| I2 | `agent_action_requests`, `agent_activity_log`, `agent_connections`, `agent_link_codes` (นอก repo) |
+| I3 | app_settings=missing, is_teacher_registration_enabled()=missing, handle_new_user gated=no |
+| I4 | 33 tables, 33 with RLS, 102 policies |
+| B1 | `profiles=37 students=372 classrooms=12 assignments=7 submissions=99 workspace_tasks=1 storage_buckets=3 public_tables=33 public_policies=102` |
+
+**P11 ที่ต้องได้หลัง migration:**
+`profiles=37 students=372 classrooms=12 assignments=7 submissions=99 workspace_tasks=1 storage_buckets=4 public_tables=33 public_policies=102`
+
+ทดสอบซ้ำในเครื่องด้วย DB ที่ปรับให้มีรูปร่างเดียวกับผลนี้ (`supabase/tests/fixtures/production_shape_2026_11_28.sql`) — ผ่านทุกขั้น
+
 ## 1. ไฟล์ (ตามลำดับ)
 
 | # | ไฟล์ | ชนิด | บรรทัด | SHA-256 |
