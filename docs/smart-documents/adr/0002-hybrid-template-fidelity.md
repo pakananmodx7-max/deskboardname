@@ -1,6 +1,6 @@
 # ADR-0002: Hybrid Template Architecture เพื่อรักษารูปแบบต้นฉบับ
 
-สถานะ: Accepted (หลักการ) · รายละเอียด engine อยู่ใน [ADR-0003](0003-rendering-engine-selection.md) · 28 พ.ย. 2569
+สถานะ: Accepted (หลักการ) · การนำไปทำ: [ADR-0014](0014-fidelity-engine.md) — จุดยึดหลักที่ใช้จริงคือ **bookmark** (content control เป็นแบบที่สอง) · 28 พ.ย. 2569
 
 ## บริบท
 

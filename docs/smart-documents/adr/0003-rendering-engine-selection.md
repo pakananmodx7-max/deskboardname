@@ -1,6 +1,7 @@
 # ADR-0003: การเลือก Rendering Engine
 
-สถานะ: **Proposed** — ตัดสินเมื่อจบ Phase 3 ด้วยผลทดสอบกับเอกสารจริง · 28 พ.ย. 2569
+สถานะ: **ตัดสินแล้วบางส่วน (Phase 3):** Fill engine = แบบ A ทั้ง DOCX และ XLSX → [ADR-0014](0014-fidelity-engine.md) · PDF conversion = D ตอนนี้ และเสนอ A → [ADR-0015](0015-rendering-service-and-fonts.md) · Preview (C) ตัดสินใน Phase 4
+หมายเหตุ: การพิสูจน์กับ**ไฟล์ .docx จริง**ยังไม่เสร็จ (ได้รับเฉพาะ PDF) · 28 พ.ย. 2569
 
 ## บริบท
 

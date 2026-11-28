@@ -9,7 +9,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "fidelity:lab": "FIDELITY_LAB=1 vitest run src/features/smart-documents/fidelity/lab"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",
@@ -32,14 +33,19 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
+    "@expo-google-fonts/sarabun": "^0.4.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.13.3",
     "@types/pdfmake": "^0.3.3",
+    "@types/pngjs": "^6.0.5",
     "@types/qrcode": "1.5.5",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.0",
+    "fontkit": "^3.0.0",
     "oxlint": "^1.79.0",
+    "pngjs": "^7.0.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
     "vite": "^8.2.2",

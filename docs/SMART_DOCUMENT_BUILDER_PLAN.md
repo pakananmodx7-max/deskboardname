@@ -10,7 +10,7 @@
 
 | เอกสาร | เนื้อหา |
 |---|---|
-| [smart-documents/adr/](smart-documents/adr/README.md) | Architecture Decision Records (ADR-0001 … 0010) |
+| [smart-documents/adr/](smart-documents/adr/README.md) | Architecture Decision Records (ADR-0001 … 0016) |
 | [smart-documents/ERD.md](smart-documents/ERD.md) | Database ERD เบื้องต้น |
 | [smart-documents/ENVIRONMENT_PLAN.md](smart-documents/ENVIRONMENT_PLAN.md) | สภาพแวดล้อมพัฒนา (ไม่มี Staging) และ runbook รัน migration 0034 |
 | [smart-documents/ACCEPTANCE_CRITERIA.md](smart-documents/ACCEPTANCE_CRITERIA.md) | เกณฑ์ตรวจรับของแต่ละ Phase |
@@ -20,6 +20,13 @@
 | [smart-documents/PRODUCTION_RUNBOOK_0034.md](smart-documents/PRODUCTION_RUNBOOK_0034.md) | Phase 1.1 — ชุด SQL Production ของ 0034 (ติดตั้งแล้ว) |
 | [smart-documents/PHASE_2_REPORT.md](smart-documents/PHASE_2_REPORT.md) | ผล Phase 2 — ทะเบียนบุคลากร ข้อมูลโรงเรียน โครงสร้างฝ่าย นำเข้า Excel และ Data Source Registry |
 | [smart-documents/PRODUCTION_RUNBOOK_0035.md](smart-documents/PRODUCTION_RUNBOOK_0035.md) | Phase 2 — ชุด SQL Production ของ 0035 (ติดตั้งแล้ว) |
+| [smart-documents/phase3/PHASE_3_REPORT.md](smart-documents/phase3/PHASE_3_REPORT.md) | **ผล Phase 3 — Template Fidelity Engine (PoC): สถานะ, ผลประเมิน 6 ด้าน, สิ่งที่ยังไม่ผ่าน** |
+| [smart-documents/phase3/TECHNOLOGY_COMPARISON.md](smart-documents/phase3/TECHNOLOGY_COMPARISON.md) | เปรียบเทียบไลบรารี/แนวทาง DOCX, XLSX, PDF, Rendering |
+| [smart-documents/phase3/FIDELITY_TEST_SUITE.md](smart-documents/phase3/FIDELITY_TEST_SUITE.md) | ชุดทดสอบ Fidelity และกรณีทดสอบ T1–T18 |
+| [smart-documents/phase3/CAPABILITIES_AND_LIMITATIONS.md](smart-documents/phase3/CAPABILITIES_AND_LIMITATIONS.md) | ขีดความสามารถที่รองรับและข้อจำกัดที่ทราบ |
+| [smart-documents/phase3/REAL_DOCUMENT_ANALYSIS.md](smart-documents/phase3/REAL_DOCUMENT_ANALYSIS.md) | ผลวิเคราะห์เอกสารจริง (ไม่มีข้อมูลบุคคล) |
+| [smart-documents/phase3/RENDERING_ARCHITECTURE.md](smart-documents/phase3/RENDERING_ARCHITECTURE.md) | สถาปัตยกรรมบริการแปลงไฟล์ ฟอนต์ ความปลอดภัย (ข้อเสนอ) |
+| [smart-documents/phase3/IMPLEMENTATION_PLAN.md](smart-documents/phase3/IMPLEMENTATION_PLAN.md) | แผนดำเนินงานที่เสนอหลัง PoC |
 
 ---
 
@@ -106,16 +113,20 @@
 |---|---|---|
 | 0001 | Core เป็นกลางต่อประเภทเอกสาร; ความสามารถเฉพาะทางเป็น Document Component | Accepted |
 | 0002 | Hybrid: ไฟล์ต้นฉบับ + Manifest; แก้เฉพาะตำแหน่งที่ map; ห้าม regenerate ทั้งฉบับ | Accepted |
-| 0003 | เลือก Rendering Engine หลังทดสอบกับเอกสารจริงใน Phase 3 | Proposed (รอ POC) |
+| 0003 | เลือก Rendering Engine | ตัดสินใน 0014/0015 (preview รอ Phase 4) |
 | 0004 | Command API + Document State + Validation ชุดเดียวสำหรับ Hermes และ Manual Editor | Accepted |
-| 0005 | ใช้ Hermes เดิมผ่าน tool layer เดิม ไม่สร้าง agent ใหม่; ช่องทางแชตในหน้าเว็บรอ spike | Proposed (มี blocker) |
+| 0005 | ใช้ Hermes Agent Runtime เดิม (Gemini Flash + MCP Bridge เดิม) ไม่สร้าง runtime ซ้ำ; ความสามารถด้านเอกสารเป็นเป้าหมายของ Phase 6; ออกแบบให้เปลี่ยน LLM provider ได้ | Proposed (สำรวจ runtime ก่อนออกแบบขั้นสุดท้าย) |
 | 0006 | Staff Directory เป็นตารางใหม่; ไม่แตะ `profiles`/RLS เดิม; โครงสร้างรองรับหลายโรงเรียน | Accepted |
 | 0007 | Data Source Registry เป็นทางเดียวที่ template/Hermes ดึงข้อมูลระบบ | Accepted |
 | 0008 | แยกการพัฒนา: branch ใหม่, Supabase Staging, feature flag ปิดเป็นค่าเริ่มต้น | Accepted |
 | 0009 | Template Versioning + แม่แบบที่ "ตรวจสอบแล้ว" เก็บในฐานข้อมูล ไม่ใช่ในความจำของ agent | Accepted |
 | 0010 | เลขไทย/อารบิกและวันที่เป็นชั้น formatter; ข้อมูลเก็บรูปแบบกลาง | Accepted |
 | 0011 | ใช้ Supabase Project เดิมชุดเดียว; Preview เป็น Demo Mode เสมอ; ทดสอบ DB ด้วย PostgreSQL ในเครื่อง (แทนที่ข้อ 2–3 ของ 0008) | Accepted |
-| 0012 | แบบข้อมูล Phase 1: ตาราง `smart_doc_*` 11 ตาราง, เขียนผ่าน RPC, สิทธิ์ owner/share/admin, agent จำกัดสิทธิ์ | Accepted (รอตรวจ migration) |
+| 0012 | แบบข้อมูล Phase 1: ตาราง `smart_doc_*`, เขียนผ่าน RPC, สิทธิ์ owner/share/admin, agent จำกัดสิทธิ์ | Accepted (0034 ติดตั้งแล้ว) |
+| 0013 | แบบข้อมูลทะเบียนบุคลากร/โรงเรียน/ฝ่ายงาน (Phase 2) | Accepted (0035 ติดตั้งแล้ว) |
+| 0014 | Fidelity Engine: แก้ OOXML โดยตรง, จุดยึดแบบ bookmark/content control, block ซ้อน, เลขคำนวณ, PDF จัดประเภทก่อน, ชุดทดสอบสองชั้น | Accepted (แนวทาง) · Fidelity บนไฟล์จริงรอ .docx |
+| 0015 | ส่งออก DOCX เป็นหลัก; Word→PDF ด้วย LibreOffice บน VPS (ข้อเสนอ); มาตรฐานฟอนต์ TH SarabunPSK 16 pt ไม่แทนฟอนต์อัตโนมัติ | Proposed / Accepted (ฟอนต์) |
+| 0016 | โหมด A–E บน engine เดียว; ตัวตรวจ deterministic → Change Set; School Adaptation จากข้อมูล Phase 2; Template Learning ในฐานข้อมูล | Accepted |
 
 ---
 
@@ -165,17 +176,17 @@
 |---|---|---|
 | **0A** | Architecture Revision | แผนฉบับนี้, ADR, ERD, แผน staging, เกณฑ์ตรวจรับ (**อนุมัติในหลักการ**) |
 | **0B** | Staging & Development Isolation | ~~Supabase staging~~ → ใช้ Supabase เดิม (ADR-0011); Preview = Demo Mode; feature flag; CI (**เสร็จ**) |
-| **1** | Universal Document Core | ตาราง `smart_doc_*`, Command API, Document State, Validation, revisions, change sets, audit, Data Source Registry, โครง UI Document Studio (**เขียนเสร็จ · migration รออนุมัติ**) |
-| **2** | Staff Directory & Data Source Registry | ทะเบียนบุคลากร + ประวัติตำแหน่ง + นำเข้า Excel; registry ของแหล่งข้อมูล |
-| **3** | Template Fidelity Proof of Concept | ทดสอบ engine กับเอกสารจริง, Visual Regression, เลือก engine ขั้นสุดท้าย (ปิด ADR-0003) |
-| **4** | Dynamic Document Workspace | หน้า 3 แผง, Dynamic Form, ตัวอย่างเอกสาร, ส่งออก, เปลี่ยนปี/วันที่แบบไม่ใช้ LLM |
-| **5** | Committee Builder & Exam Builder | สอง component แรกบน Engine กลาง |
-| **6** | Hermes Document Integration | document tools ใน tool layer เดิม, ข้อเสนอการแก้ไข, ช่องทางในหน้า workspace |
-| **7** | New Template Import & Intelligence | นำเข้าแบบฟอร์มใหม่, วิเคราะห์โครงสร้าง, ตรวจสอบแล้วจดจำเป็น template version |
-| **8** | Document Registry, Workload & Production Readiness | ทะเบียนเลขที่เอกสาร, ภาระงาน, security review, แผน migration Production |
+| **1** | Universal Document Core | ตาราง `smart_doc_*`, Command API, Document State, Validation, revisions, change sets, audit, Data Source Registry, โครง UI Document Studio (**เสร็จ · 0034 ติดตั้งแล้ว**) |
+| **2** | Staff Directory & Data Source Registry | ทะเบียนบุคลากร + ประวัติตำแหน่ง + นำเข้า Excel; registry ของแหล่งข้อมูล (**เสร็จ · 0035 ติดตั้งแล้ว**) |
+| **3** | Universal Template Fidelity Engine | Engine DOCX/XLSX/PDF, Field Mapping, Repeatable Blocks, Visual Regression, ตัวตรวจ deterministic (Repair), School Adaptation, โหมด A–E, Intent/โครงข้อมูลสำหรับ Hermes (**PoC เสร็จ · ผ่านกับเอกสารจำลองและ "เปลี่ยนปี" บน PDF จริง · รอไฟล์ .docx จริงเพื่อปิด Phase**) |
+| **4** | Dynamic Document Workspace | หน้า 3 แผง, นำเข้า+ติดจุดยึด, ตัวอย่างเอกสาร, ส่งออกจากต้นฉบับ, หน้าตรวจทาน (Before/After, Change Summary 4 กลุ่ม, Validation Report), ตัวเลือกโหมด A–E (**ยังไม่เริ่ม — รอเจ้าของตรวจคุณภาพการจัดวาง**) |
+| **5** | Committee Builder & Exam Builder | สอง component แรกบน Engine กลาง; Smart Staff Mapping; จัดรายชื่อตามฝ่ายงานปัจจุบัน |
+| **6** | Hermes Document Integration | **พัฒนาความสามารถด้านเอกสารของ Hermes (ยังไม่มีในปัจจุบัน):** สำรวจ runtime/MCP Bridge จริง → Document Tools ตาม Intent Catalog → ช่องทางรับบริบทจากหน้า Class N → ค้นคว้า/ร่าง/เติมหน้าที่/ตรวจ ด้วย Gemini Flash (เปลี่ยน provider ได้) → Change Set เสมอ |
+| **7** | New Template Import & Intelligence | นำเข้าแบบฟอร์มใหม่ (รวมของโรงเรียนอื่น), วิเคราะห์โครงสร้าง, บันทึกสิ่งที่ยืนยันแล้ว (mapping, โครงสร้างฝ่าย, หน้าที่มาตรฐาน, กฎแทนที่, การจับคู่ตำแหน่ง) เป็น template version ใช้ซ้ำปีถัดไป |
+| **8** | Document Registry, Workload & Production Readiness | ทะเบียนเลขที่เอกสาร, ภาระงาน, บริการแปลง PDF บน VPS, security review, แผน migration Production |
 
 ลำดับขึ้นต่อกัน: migration ทุกไฟล์ผ่าน `scripts/verify-migrations-local.sh` ก่อน และรันบน Production เมื่อเจ้าของอนุมัติเท่านั้น · Phase 3 ต้องเสร็จก่อน Phase 4 (เพราะกำหนด engine) ·
-Phase 6 ขึ้นกับการปิด blocker ของ ADR-0005
+Phase 6 เริ่มด้วยการสำรวจความสามารถจริงของ Hermes และ MCP Bridge (ADR-0005 §0) · **Phase 4 ยังไม่เริ่มจนกว่า Phase 3 จะผ่านกับไฟล์ .docx จริงและเจ้าของตรวจคุณภาพการจัดวางแล้ว**
 
 ---
 
@@ -205,9 +216,10 @@ Phase 6 ขึ้นกับการปิด blocker ของ ADR-0005
 
 ## 7. Blockers ปัจจุบัน
 
-1. **เอกสารต้นฉบับจริง** — ยังไม่ได้รับไฟล์ DOCX/XLSX/PDF ของโรงเรียน; Phase 3 เริ่มไม่ได้
+1. **ไฟล์ Word (.docx) ต้นฉบับ** — ได้รับคำสั่ง 4 ฉบับเป็น **PDF** (28 พ.ย. 2569) ใช้วิเคราะห์โครงสร้างและทดสอบ "เปลี่ยนปี" ได้ แต่การเพิ่ม/ลดรายชื่อและการพิสูจน์ Fidelity เต็มรูปแบบต้องใช้ไฟล์ .docx; ยังไม่ได้รับไฟล์ข้อสอบและ Excel
 2. ~~อนุมัติ migration 0034~~ — **ติดตั้งบน Production แล้ว 28 พ.ย. 2569** ([PRODUCTION_RUNBOOK_0034.md](smart-documents/PRODUCTION_RUNBOOK_0034.md))
-3. **ช่องทาง Hermes ในหน้าเว็บ** — ต้องทราบว่า Hermes รันที่ใด ใช้โมเดลใด และรับงานจากช่องทางอื่นนอก Telegram ได้หรือไม่
+3. **Hermes** — ยืนยันแล้ว: มี Hermes Agent Runtime + Gemini Flash + MCP Bridge เดิม; ความสามารถด้านเอกสารยังไม่มี (เป้าหมาย Phase 6); ยังต้องสำรวจ: รันที่ใด, รับงานนอก Telegram ได้หรือไม่, วิธีตั้ง provider
+7. **ฟอนต์** — มาตรฐาน TH SarabunPSK 16 pt; เครื่องทดลองติดตั้งแล้วจาก mirror สาธารณะ — ต้องยืนยันชุดไฟล์ที่โรงเรียนใช้ และตัดสินว่าเก็บฟอนต์ไว้ที่ใด; ฟอนต์ Microsoft (Angsana/Cordia New) ที่ปนในเอกสารจริง render ในระบบไม่ได้
 4. **รายชื่อบุคลากร** — ระบบนำเข้า Excel พร้อมแล้ว (Phase 2) แต่ยังต้องมีไฟล์จริงและผู้รับผิดชอบยืนยันข้อมูล
 6. ~~อนุมัติ migration 0035~~ — **ติดตั้งบน Production แล้ว 28 พ.ย. 2569** และเพิ่มเจ้าของเป็น `school_admin` แล้ว [PRODUCTION_RUNBOOK_0035.md](smart-documents/PRODUCTION_RUNBOOK_0035.md)
 5. **ผู้มีสิทธิ์** — ใครเป็นผู้ดูแลโรงเรียน ผู้จัดทำเอกสาร และผู้ลงนาม
