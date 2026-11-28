@@ -40,7 +40,20 @@ describe("today's deployments keep building", () => {
   it('the Smart Documents preview branch (demo mode, flag on) passes', () => {
     const r = run({ VERCEL_ENV: 'preview', VITE_SUPABASE_URL: prodUrl, VITE_APP_ENV: 'preview', VITE_ENABLE_SMART_DOCUMENTS: 'true' })
     expect(r.ok).toBe(true)
-    expect(r.summary.smart_documents_flag).toBe('on')
+    expect(r.summary.smart_documents_flag).toBe('on (set explicitly)')
+  })
+
+  it('a Preview needs no variable: a demo build reports the module on by default', () => {
+    const r = run({ VERCEL_ENV: 'preview', VITE_SUPABASE_URL: prodUrl, VITE_APP_ENV: 'preview' })
+    expect(r.ok).toBe(true)
+    expect(r.summary.data_mode).toBe('demo')
+    expect(r.summary.smart_documents_flag).toBe('on (default for a demo build)')
+  })
+
+  it('a real-mode build keeps it off by default, and an explicit false hides it anywhere', () => {
+    const real = { VERCEL_ENV: 'preview', VITE_SUPABASE_URL: prodUrl, VITE_SUPABASE_PUBLISHABLE_KEY: 'k' }
+    expect(run(real).summary.smart_documents_flag).toBe('off (default for a real-mode build)')
+    expect(run({ VERCEL_ENV: 'preview', VITE_APP_ENV: 'preview', VITE_ENABLE_SMART_DOCUMENTS: 'false' }).summary.smart_documents_flag).toBe('off (set explicitly)')
   })
 
   it('a local build with no environment passes', () => {

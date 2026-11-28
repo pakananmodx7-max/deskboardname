@@ -1,9 +1,14 @@
-import { ArrowRight, Bot, FileStack } from 'lucide-react'
+import { ArrowRight, Bot, FileInput, FileStack } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-/** Entry card in the existing Document Center (only rendered when the flag is on). */
+/**
+ * Entry card in the existing Document Center (only rendered when the flag
+ * is on). It is the only way into the module: the sidebar keeps its single
+ * "ระบบเอกสาร" item, so no new main menu entry is added.
+ */
 export function StudioEntryCard() {
   return (
+    <div className="space-y-2" data-testid="smart-documents-entry-block">
     <Link
       to="/teacher/documents/studio"
       data-testid="smart-documents-entry"
@@ -24,5 +29,13 @@ export function StudioEntryCard() {
       </span>
       <ArrowRight className="size-4 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
     </Link>
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground">
+      <Link to="/teacher/documents/import" className="inline-flex items-center gap-1 font-medium text-primary hover:underline" data-testid="smart-documents-import-link">
+        <FileInput className="size-3.5" aria-hidden="true" />
+        นำเข้าแบบฟอร์ม (Word / Excel / PDF)
+      </Link>
+      <Link to="/teacher/documents/directory" className="font-medium text-primary hover:underline">ทะเบียนบุคลากร</Link>
+    </p>
+    </div>
   )
 }

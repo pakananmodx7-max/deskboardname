@@ -49,12 +49,29 @@ export class TeacherRegistrationDisabledError extends Error {
  * and the Document Center shows no entry point, so the app is exactly
  * as before.
  *
- * Set VITE_ENABLE_SMART_DOCUMENTS=true only on the preview branch (demo
- * data; branch-scoped Vercel variable). The build guard
- * scripts/check-deploy-env.mjs refuses a Production build with this flag
- * on until the owner approves it. The database has its own flag
- * (smart_doc_settings 'enabled', default false — migration 0034; it does not
- * use app_settings, which Production lacks):
- * with it off every smart_doc_ table and RPC is closed.
+ * **Default:** on in a DEMO build (no Supabase env vars — every Vercel
+ * Preview, and local dev without a project), off as soon as Supabase is
+ * configured. A demo build has no Supabase client at all: the Studio reads
+ * in-memory demo stores, so trying it cannot touch the database and does
+ * not need the database flag. A real-mode build (Production) therefore
+ * keeps the module hidden until the owner sets the variable explicitly,
+ * and scripts/check-deploy-env.mjs still refuses a Vercel Production build
+ * with VITE_ENABLE_SMART_DOCUMENTS=true until Phase 8.
+ *
+ * VITE_ENABLE_SMART_DOCUMENTS always wins when it is set: `false` hides the
+ * module even in a demo build.
+ *
+ * The database has its own, independent flag (smart_doc_settings 'enabled',
+ * default false — migration 0034; it does not use app_settings, which
+ * Production lacks): with it off every smart_doc_ table and RPC is closed,
+ * whatever this build-time flag says.
  */
-export const ENABLE_SMART_DOCUMENTS: boolean = parseBooleanFlag(import.meta.env.VITE_ENABLE_SMART_DOCUMENTS, false)
+export function resolveSmartDocumentsFlag(raw: string | boolean | undefined | null, supabaseConfigured: boolean): boolean {
+  return parseBooleanFlag(raw, !supabaseConfigured)
+}
+
+/** Same rule as isSupabaseConfigured in lib/supabase.ts, read here without
+ * importing that module (which creates the client on import). */
+const supabaseConfigured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
+
+export const ENABLE_SMART_DOCUMENTS: boolean = resolveSmartDocumentsFlag(import.meta.env.VITE_ENABLE_SMART_DOCUMENTS, supabaseConfigured)

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { EnvironmentBanner } from '@/features/environment/environment-banner'
 import { parseAppEnvironment, supabaseProjectRef } from '@/lib/app-environment'
-import { ENABLE_SMART_DOCUMENTS, parseBooleanFlag } from '@/lib/feature-flags'
+import { ENABLE_SMART_DOCUMENTS, parseBooleanFlag, resolveSmartDocumentsFlag } from '@/lib/feature-flags'
 
 describe('parseAppEnvironment', () => {
   it('treats unset or unknown values as production (current deployments unchanged)', () => {
@@ -48,8 +48,22 @@ describe('EnvironmentBanner', () => {
 })
 
 describe('Smart Documents feature flag', () => {
-  it('is off by default', () => {
-    expect(ENABLE_SMART_DOCUMENTS).toBe(false)
+  it('defaults to ON in a demo build and OFF once Supabase is configured', () => {
+    // a demo build (no Supabase env vars) can be tried without any variable
+    // and without the database flag: it has no Supabase client at all
+    expect(resolveSmartDocumentsFlag(undefined, false)).toBe(true)
+    // a real-mode build keeps the module hidden until the owner opts in
+    expect(resolveSmartDocumentsFlag(undefined, true)).toBe(false)
+  })
+
+  it('an explicit value always wins', () => {
+    expect(resolveSmartDocumentsFlag('false', false)).toBe(false)
+    expect(resolveSmartDocumentsFlag('true', true)).toBe(true)
+    expect(resolveSmartDocumentsFlag('off', false)).toBe(false)
     expect(parseBooleanFlag(undefined, false)).toBe(false)
+  })
+
+  it('the app under test runs as a demo build, so the module is routed', () => {
+    expect(ENABLE_SMART_DOCUMENTS).toBe(true)
   })
 })

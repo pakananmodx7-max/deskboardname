@@ -58,8 +58,12 @@ export function evaluateDeployEnvironment(env) {
   const url = clean(env.VITE_SUPABASE_URL)
   const hasKey = clean(env.VITE_SUPABASE_PUBLISHABLE_KEY) !== null
   const ref = supabaseProjectRef(url)
-  const smartDocs = isTrue(env.VITE_ENABLE_SMART_DOCUMENTS)
   const supabaseConfigured = url !== null && hasKey
+  // Same rule as resolveSmartDocumentsFlag() in src/lib/feature-flags.ts:
+  // unset means ON for a demo build (no Supabase env vars) and OFF once
+  // Supabase is configured.
+  const smartDocsRaw = clean(env.VITE_ENABLE_SMART_DOCUMENTS)
+  const smartDocs = smartDocsRaw === null ? !supabaseConfigured : isTrue(smartDocsRaw)
 
   const errors = []
 
@@ -90,7 +94,7 @@ export function evaluateDeployEnvironment(env) {
     data_mode: supabaseConfigured ? 'supabase' : 'demo',
     supabase_project_ref: ref ?? (url ? '(unrecognised URL)' : '(unset)'),
     publishable_key: hasKey ? 'set' : 'unset',
-    smart_documents_flag: smartDocs ? 'on' : 'off',
+    smart_documents_flag: `${smartDocs ? 'on' : 'off'}${smartDocsRaw === null ? ` (default for a ${supabaseConfigured ? 'real-mode' : 'demo'} build)` : ' (set explicitly)'}`,
   }
 
   return { ok: errors.length === 0, errors, summary }
