@@ -55,7 +55,14 @@ grant execute on all functions in schema smart_doc_test to anon, authenticated;
 -- Teacher A, Teacher B, Teacher C, Admin, Student.
 reset role;
 select clear_test_user();
-update public.app_settings set value = 'true' where key = 'enable_teacher_registration';
+-- Production has no app_settings (0028 never applied); on a full replay it
+-- exists and gates teacher sign-up, so open it for the fixtures.
+do $$
+begin
+  if to_regclass('public.app_settings') is not null then
+    execute $q$update public.app_settings set value = 'true' where key = 'enable_teacher_registration'$q$;
+  end if;
+end $$;
 insert into auth.users (id, email, raw_user_meta_data) values
   ('a0000000-0000-0000-0000-00000000000a', 'sd.teacher.a@example.com', '{}'),
   ('b0000000-0000-0000-0000-00000000000b', 'sd.teacher.b@example.com', '{}'),
@@ -71,12 +78,12 @@ select 'profiles' as t, count(*) as n from public.profiles
 union all select 'students', count(*) from public.students
 union all select 'classrooms', count(*) from public.classrooms
 union all select 'assignments', count(*) from public.assignments
-union all select 'app_settings_other', count(*) from public.app_settings where key <> 'enable_smart_documents';
+union all select 'storage_buckets', count(*) from storage.buckets;
 
 -- ── 1. feature flag off (default) ────────────────────────────────────
 do $$ begin
-  perform smart_doc_test.ok((select value::text from public.app_settings where key = 'enable_smart_documents') = 'false',
-    'flag row exists and defaults to false');
+  perform smart_doc_test.ok((select value::text from public.smart_doc_settings where key = 'enabled') = 'false',
+    'flag row exists in smart_doc_settings and defaults to false');
 end $$;
 
 set role authenticated;
@@ -88,10 +95,12 @@ do $$ begin
     $q$insert into public.smart_doc_templates (category_key, name) values ('memo', 'x')$q$, '%row-level security%');
   perform smart_doc_test.expect_error(
     $q$select public.smart_doc_create_document(gen_random_uuid(), 'x')$q$, '%ยังไม่เปิดใช้งาน%');
+  perform smart_doc_test.expect_error($q$update public.smart_doc_settings set value = 'true'$q$, '%permission denied%');
+  perform smart_doc_test.expect_error($q$select * from public.smart_doc_settings$q$, '%permission denied%');
 end $$;
 
 reset role;
-update public.app_settings set value = 'true' where key = 'enable_smart_documents';
+update public.smart_doc_settings set value = 'true' where key = 'enabled';
 
 -- ── 2. anon and students see nothing ─────────────────────────────────
 set role anon;
@@ -558,7 +567,7 @@ do $$ begin
        when 'students' then (select count(*) from public.students)
        when 'classrooms' then (select count(*) from public.classrooms)
        when 'assignments' then (select count(*) from public.assignments)
-       when 'app_settings_other' then (select count(*) from public.app_settings where key <> 'enable_smart_documents')
+       when 'storage_buckets' then (select count(*) from storage.buckets)
      end) = 0,
     'existing tables have the same row counts after all smart_doc operations');
   perform smart_doc_test.ok(

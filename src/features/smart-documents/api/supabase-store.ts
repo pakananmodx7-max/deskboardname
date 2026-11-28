@@ -24,7 +24,7 @@ import type { CreateDocumentInput, DocumentMetaInput, SmartDocStore, SourceFileI
  * base_seq. Nothing here bypasses RLS and no service key is involved.
  *
  * Not used anywhere until migration 0034 is applied AND both feature flags
- * are on (VITE_ENABLE_SMART_DOCUMENTS and app_settings.enable_smart_documents).
+ * are on (VITE_ENABLE_SMART_DOCUMENTS and smart_doc_settings.enabled).
  */
 
 export const SOURCE_BUCKET = 'smart-doc-sources'

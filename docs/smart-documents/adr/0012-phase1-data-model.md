@@ -8,12 +8,13 @@
 ### 1. Namespace
 
 ทุกอย่างใหม่ใช้ prefix `smart_doc_` (ตาราง ฟังก์ชัน policy) และ bucket `smart-doc-sources`
-ไม่มีการ `alter`/`drop`/`update`/`delete` ของ object หรือข้อมูลเดิม ยกเว้นเพิ่มแถว `app_settings.enable_smart_documents`
+ไม่มีการ `alter`/`drop`/`update`/`delete` ของ object หรือข้อมูลเดิม ยกเว้นเพิ่มแถว `smart_doc_settings.enabled`
 
-### 2. ตาราง (11)
+### 2. ตาราง (12)
 
 | ตาราง | หน้าที่ |
 |---|---|
+| `smart_doc_settings` | feature flag ของโมดูล (`enabled`) — ไม่มี policy, แก้ได้จาก SQL Editor เท่านั้น (แทน `app_settings` ที่ Production ไม่มี) |
 | `smart_doc_categories` | หมวดเอกสาร 10 หมวด (ข้อมูลอ้างอิง แก้ผ่าน migration เท่านั้น) |
 | `smart_doc_source_files` | ไฟล์ต้นฉบับ DOCX/XLSX/PDF + SHA-256 (แก้ไม่ได้) |
 | `smart_doc_templates` | ตัวตนของแบบฟอร์ม + การมองเห็น `private`/`shared`/`system` |

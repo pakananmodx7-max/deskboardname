@@ -29,7 +29,7 @@
 - [ ] Preview ของ branch นี้เข้าสู่ระบบด้วยบัญชีทดสอบและอ่าน/เขียนข้อมูล staging ได้
 - [ ] Preview แสดงแบนเนอร์ STAGING; build ล้มเหลวถ้า Preview ชี้โปรเจกต์ Production
 - [ ] Production ยังใช้ค่า env เดิมและทำงานปกติ (ตรวจหลังแยกตัวแปร)
-- [ ] `VITE_ENABLE_SMART_DOCUMENTS` และ `app_settings.enable_smart_documents` มีค่าเริ่มต้นปิด
+- [ ] `VITE_ENABLE_SMART_DOCUMENTS` และ `smart_doc_settings.enabled` (เดิม app_settings) มีค่าเริ่มต้นปิด
 - [ ] staging มีเฉพาะข้อมูลสังเคราะห์
 - [ ] CI รัน lint/test/build บน pull request
 - [ ] Production branch มี branch protection

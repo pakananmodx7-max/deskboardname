@@ -126,6 +126,8 @@ erDiagram
     }
 ```
 
+`smart_doc_settings (key, value, updated_at)` — feature flag ของโมดูล (`enabled`), ไม่มี FK, ไม่มี policy
+
 `smart_doc_audit_log` (append-only) ไม่มี FK โดยเจตนา เพื่อให้บันทึกอยู่ต่อแม้ข้อมูลต้นทางถูกลบ:
 `id`, `occurred_at`, `actor_id`, `actor_type`, `action` (เช่น `document.status`), `resource_type`, `resource_id`, `resource_owner_id`, `details`
 

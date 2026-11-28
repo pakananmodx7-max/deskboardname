@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Replay every migration in supabase/migrations/ on a DISPOSABLE local
-# PostgreSQL 16 (with the Supabase shim in supabase/tests/00_shim.sql),
-# run the committed pre/post-checks, prove the 0034 rollback round-trips,
-# and run the Smart Documents SQL regression test.
+# Verify migration 0034 on DISPOSABLE local PostgreSQL 16 databases (with the
+# Supabase shim in supabase/tests/00_shim.sql), in two scenarios:
 #
-# NEVER point this at Supabase. It creates and drops its own database and
-# refuses to run against a non-local host.
+#   A. full    — every migration 0001–0033 replayed (the repo's history)
+#   B. prod    — shaped like Production as inspected on 2026-11-28:
+#                0028 never applied (no public.app_settings) and extra
+#                tables created outside this repo (agent_* stand-ins)
 #
-# Usage:
-#   PGHOST=localhost PGPORT=5432 PGUSER=postgres scripts/verify-migrations-local.sh
-# (PGPASSWORD if needed.) Used by .github/workflows/ci.yml.
+# For each: preflight → 0034 → post-check (+ baseline comparison) →
+# rollback → preflight again (baseline identical) → re-apply → SQL tests.
+#
+# NEVER point this at Supabase. It creates and drops its own databases and
+# refuses to run against a non-local host. Used by .github/workflows/ci.yml.
 #
 # Limits: the shim is not Supabase. It proves SQL validity, ordering, RLS
 # and RPC behaviour in plain PostgreSQL; it does not exercise GoTrue,
@@ -25,38 +27,49 @@ case "$host" in
 esac
 
 export PGOPTIONS="${PGOPTIONS:-} -c client_min_messages=warning"
-
-db="classn_migration_replay_$$"
-psql_db() { psql -v ON_ERROR_STOP=1 -q -X -d "$db" "$@"; }
-rows() { psql_db -A -F '|' -t -f "$1"; }
-# Fail if any row of a check file has ok = false (3rd column "f").
-assert_checks() {
-  local file="$1" out falses
-  out="$(rows "$file")"
-  falses="$(printf '%s\n' "$out" | awk -F'|' '$3=="f"')"
-  if [ -n "$falses" ]; then echo "  FAIL $(basename "$file")"; printf '%s\n' "$falses"; exit 1; fi
-  printf '%s\n' "$out"
-}
-baseline() { printf '%s\n' "$1" | awk -F'|' '$1=="H8"||$1=="P11"{print $4}'; }
-
-cleanup() { dropdb --if-exists "$db" >/dev/null 2>&1 || true; }
+created=()
+cleanup() { for d in "${created[@]:-}"; do [ -n "$d" ] && dropdb --if-exists "$d" >/dev/null 2>&1 || true; done; }
 trap cleanup EXIT
 
-createdb "$db"
-echo "== shim"
-psql_db -f supabase/tests/00_shim.sql >/dev/null 2>&1
+run_scenario() {
+  local name="$1" skip="$2"
+  local db="classn_verify_${name}_$$"
+  created+=("$db")
+  psql_db() { psql -v ON_ERROR_STOP=1 -q -X -d "$db" "$@"; }
+  # Fail if a required row has ok = false. Columns: step|kind|ok|check|detail
+  assert_checks() {
+    local out bad
+    out="$(psql_db -A -F '|' -t -f "$1")"
+    bad="$(printf '%s\n' "$out" | awk -F'|' '$2=="required" && $3!="t"')"
+    if [ -n "$bad" ]; then echo "  FAIL $(basename "$1")"; printf '%s\n' "$bad"; exit 1; fi
+    printf '%s\n' "$out"
+  }
+  baseline() { printf '%s\n' "$1" | awk -F'|' '$1=="B1"||$1=="P11"{print $5}'; }
 
-echo "== migrations before 0034"
-count=0
-for f in supabase/migrations/*.sql; do
-  case "$(basename "$f")" in 0034_*|0035_*|0036_*|0037_*|0038_*|0039_*) continue ;; esac
-  psql_db -f "$f" >/dev/null
-  count=$((count + 1))
-done
-echo "  applied $count migration files"
+  echo "===== scenario $name ====="
+  createdb "$db"
+  psql_db -f supabase/tests/00_shim.sql >/dev/null 2>&1
 
-echo "== synthetic rows in existing tables (so the baseline is not all zeros)"
-psql_db >/dev/null <<'SQL'
+  local count=0
+  for f in supabase/migrations/*.sql; do
+    local base; base="$(basename "$f")"
+    case "$base" in 0034_*|0035_*|0036_*|0037_*|0038_*|0039_*) continue ;; esac
+    if [ -n "$skip" ] && [[ " $skip " == *" ${base:0:4} "* ]]; then continue; fi
+    psql_db -f "$f" >/dev/null
+    count=$((count + 1))
+  done
+  echo "  applied $count migration files${skip:+ (skipped: $skip)}"
+
+  if [ "$name" = "prod" ]; then
+    # stand-ins for tables that exist on Production but not in this repo
+    psql_db -c "create table public.agent_action_requests (id uuid primary key default gen_random_uuid());
+                create table public.agent_activity_log (id bigserial primary key);
+                create table public.agent_connections (id uuid primary key default gen_random_uuid());
+                create table public.agent_link_codes (code text primary key);" >/dev/null
+  fi
+
+  # synthetic rows in existing tables so the baseline is not all zeros
+  psql_db >/dev/null <<'SQL'
 insert into auth.users (id, email, raw_app_meta_data) values
   ('11111111-0000-0000-0000-000000000001', 'baseline.teacher@example.com', '{"krunameclass_allow_teacher": "true"}');
 insert into public.classrooms (id, teacher_id, name, academic_year, semester)
@@ -64,53 +77,58 @@ insert into public.classrooms (id, teacher_id, name, academic_year, semester)
 insert into public.students (id, first_name, last_name, created_by)
   values ('11111111-0000-0000-0000-0000000000a1', 'ทดสอบ', 'ฐานข้อมูล', '11111111-0000-0000-0000-000000000001');
 SQL
-echo "  ok"
 
-echo "== 0034 pre-check"
-pre="$(assert_checks supabase/checks/0034_precheck.sql)"
-base_before="$(baseline "$pre")"
-echo "  ok ($base_before)"
+  local pre base_before post base_after expected again
+  pre="$(assert_checks supabase/checks/0034_precheck.sql)"
+  base_before="$(baseline "$pre")"
+  echo "  ok preflight"
+  printf '%s\n' "$pre" | awk -F'|' '$2=="info"{printf "     %s %s: %s\n", $1, $4, $5}'
+  echo "     B1 $base_before"
 
-echo "== apply 0034"
-psql_db -f supabase/migrations/0034_smart_documents_core.sql >/dev/null
-post="$(assert_checks supabase/checks/0034_postcheck.sql)"
-base_after="$(baseline "$post")"
-expected="$(printf '%s' "$base_before" | awk '{
-  for (i = 1; i <= NF; i++) { split($i, kv, "="); if (kv[1] == "app_settings" || kv[1] == "storage_buckets") kv[2]++; $i = kv[1] "=" kv[2] }
-  print }')"
-if [ "$base_after" != "$expected" ]; then
-  echo "  FAIL baseline changed: expected [$expected] got [$base_after]"; exit 1
-fi
-echo "  ok post-check; existing counts unchanged (+1 app_settings row, +1 bucket)"
+  psql_db -f supabase/migrations/0034_smart_documents_core.sql >/dev/null
+  post="$(assert_checks supabase/checks/0034_postcheck.sql)"
+  base_after="$(baseline "$post")"
+  expected="$(printf '%s' "$base_before" | awk '{
+    for (i = 1; i <= NF; i++) { split($i, kv, "="); if (kv[1] == "storage_buckets") kv[2]++; $i = kv[1] "=" kv[2] }
+    print }')"
+  if [ "$base_after" != "$expected" ]; then
+    echo "  FAIL baseline changed: expected [$expected] got [$base_after]"; exit 1
+  fi
+  echo "  ok 0034 applied; post-check passed; existing tables/policies/rows unchanged (+1 bucket)"
 
-echo "== rollback 0034 and re-check"
-psql_db -f supabase/checks/0034_rollback.sql >/dev/null
-# The rollback leaves the empty bucket (SQL may not delete storage rows);
-# simulate the owner's Dashboard step "Delete bucket" (Storage API).
-psql_db -c "set storage.allow_delete_query = 'true'; delete from storage.buckets where id = 'smart-doc-sources'" >/dev/null
-again="$(assert_checks supabase/checks/0034_precheck.sql)"
-if [ "$(baseline "$again")" != "$base_before" ]; then
-  echo "  FAIL rollback did not restore baseline: [$base_before] vs [$(baseline "$again")]"; exit 1
-fi
-echo "  ok rollback restores the exact pre-0034 state"
+  psql_db -f supabase/checks/0034_rollback.sql >/dev/null
+  # The rollback leaves the empty bucket (SQL may not delete storage rows);
+  # simulate the owner's Dashboard step "Delete bucket" (Storage API).
+  psql_db -c "set storage.allow_delete_query = 'true'; delete from storage.buckets where id = 'smart-doc-sources'" >/dev/null
+  again="$(assert_checks supabase/checks/0034_precheck.sql)"
+  if [ "$(baseline "$again")" != "$base_before" ]; then
+    echo "  FAIL rollback did not restore baseline: [$base_before] vs [$(baseline "$again")]"; exit 1
+  fi
+  echo "  ok rollback restores the exact pre-0034 state"
 
-echo "== re-apply 0034 and later migrations"
-for f in supabase/migrations/*.sql; do
-  case "$(basename "$f")" in 0034_*|0035_*|0036_*|0037_*|0038_*|0039_*) psql_db -f "$f" >/dev/null ;; esac
-done
-assert_checks supabase/checks/0034_postcheck.sql >/dev/null
-echo "  ok"
+  psql_db -f supabase/migrations/0034_smart_documents_core.sql >/dev/null
+  assert_checks supabase/checks/0034_postcheck.sql >/dev/null
+  if psql_db -f supabase/migrations/0034_smart_documents_core.sql >/dev/null 2>&1; then
+    echo "  FAIL 0034 ran twice"; exit 1
+  fi
+  echo "  ok re-applied; a second run is refused"
 
-echo "== earlier post-checks still pass"
-for f in supabase/checks/00{30,31,32,33}_postcheck.sql; do
-  assert_checks "$f" >/dev/null
-  echo "  ok $(basename "$f")"
-done
+  for f in supabase/checks/00{30,31,32,33}_postcheck.sql; do
+    if [ -n "$skip" ] && [[ " $skip " == *" $(basename "$f" | cut -c1-4) "* ]]; then continue; fi
+    out="$(psql_db -A -F '|' -t -f "$f")"
+    if printf '%s\n' "$out" | awk -F'|' '{for(i=1;i<=NF;i++) if($i=="f"){found=1}} END{exit !found}'; then
+      echo "  FAIL $(basename "$f") after 0034"; printf '%s\n' "$out"; exit 1
+    fi
+  done
+  echo "  ok earlier post-checks still pass"
 
-echo "== smart documents regression test"
-out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0034_smart_documents_core.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
-oks="$(printf '%s\n' "$out" | grep -c 'ok - ' || true)"
-printf '%s\n' "$out" | grep -q 'ALL 0034 SMART DOCUMENT TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
-echo "  ok $oks assertions"
+  local out oks
+  out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0034_smart_documents_core.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
+  printf '%s\n' "$out" | grep -q 'ALL 0034 SMART DOCUMENT TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
+  oks="$(printf '%s\n' "$out" | grep -c 'ok - ' || true)"
+  echo "  ok $oks SQL assertions"
+}
 
+run_scenario full ""
+run_scenario prod "0028"
 echo "== done"

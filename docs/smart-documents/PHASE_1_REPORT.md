@@ -71,7 +71,7 @@ Production branch `claude/classroom-management-ui-prototype-m8jk44` ยังอ
 |---|---|
 | ไฟล์ | `0034_smart_documents_core.sql` |
 | สถานะ | **เตรียมไว้ ยังไม่รันบน Production** — รออนุมัติ |
-| สิ่งที่เพิ่ม | 11 ตาราง, 27 policy (public) + 3 policy (storage), 1 bucket, ฟังก์ชัน `smart_doc_*`, แถว `app_settings.enable_smart_documents = false` |
+| สิ่งที่เพิ่ม | 11 ตาราง, 27 policy (public) + 3 policy (storage), 1 bucket, ฟังก์ชัน `smart_doc_*`, แถว `smart_doc_settings.enabled = false` |
 | สิ่งที่ไม่แตะ | ตาราง/แถว/policy/ฟังก์ชันเดิมทั้งหมด |
 | Rollback | `0034_rollback.sql` — ปฏิเสธถ้า flag เปิดหรือ bucket มีไฟล์; ทดสอบแล้วว่าคืนสภาพเดิมตรงทุกตัวนับ |
 | ขั้นตอนรัน | [ENVIRONMENT_PLAN.md §4](ENVIRONMENT_PLAN.md) |

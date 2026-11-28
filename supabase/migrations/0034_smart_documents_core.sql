@@ -9,15 +9,20 @@
 --   tables    smart_doc_categories, smart_doc_source_files, smart_doc_templates,
 --             smart_doc_template_versions, smart_doc_field_mappings,
 --             smart_doc_template_shares, smart_doc_documents, smart_doc_document_shares,
---             smart_doc_revisions, smart_doc_change_sets, smart_doc_audit_log
+--             smart_doc_revisions, smart_doc_change_sets, smart_doc_audit_log,
+--             smart_doc_settings (the module's own feature flag)
 --   bucket    smart-doc-sources (private) + its storage.objects policies
---   setting   app_settings 'enable_smart_documents' = false (new row only)
 --   functions smart_doc_* (helpers, RPCs, triggers)
+--
+-- Depends only on: public.profiles (id, role), public.set_updated_at()
+-- (0001), auth.uid()/auth.jwt(), storage.buckets/objects/foldername()
+-- (Supabase). It does NOT use public.app_settings (0028), which is not
+-- present on Production — see docs/smart-documents/PRODUCTION_RUNBOOK_0034.md.
 --
 -- What it does NOT do:
 --   - no ALTER/DROP of any existing table, column, policy or function
---   - no UPDATE/DELETE of any existing row (the app_settings insert is
---     ON CONFLICT DO NOTHING)
+--   - no INSERT/UPDATE/DELETE of any existing table's rows (the only
+--     write outside smart_doc_* is the new bucket row in storage.buckets)
 --   - nothing for students: every policy requires a teacher/admin profile
 --
 -- Server-side validation: every RPC that writes document data checks it
@@ -26,7 +31,7 @@
 -- smart_doc_actor = 'agent') can only propose change sets.
 --
 -- Feature flag: every policy and RPC goes through smart_doc_is_staff(), which
--- is false while app_settings.enable_smart_documents is false. With the flag
+-- is false while smart_doc_settings 'enabled' is false. With the flag
 -- off (the default) the new tables are inert: nobody can read or write them
 -- through the API.
 --
@@ -36,12 +41,28 @@
 -- All-or-nothing: if any statement fails, nothing of 0034 remains.
 begin;
 
--- Refuse to run twice (migration history: 0034 must not be applied yet).
+-- Refuse to run twice, and fail fast (with a clear message) if anything
+-- 0034 depends on is missing. Nothing is changed when this block raises.
 do $$
+declare
+  v_missing text[] := '{}';
 begin
-  if to_regclass('public.smart_doc_documents') is not null
-     or exists (select 1 from public.app_settings where key = 'enable_smart_documents') then
+  if to_regclass('public.smart_doc_documents') is not null or to_regclass('public.smart_doc_settings') is not null then
     raise exception '0034 is already applied (smart_doc objects exist). Nothing was changed.';
+  end if;
+  if to_regclass('public.profiles') is null then
+    v_missing := v_missing || 'public.profiles'::text;
+  elsif not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'role') then
+    v_missing := v_missing || 'public.profiles.role'::text;
+  end if;
+  if to_regprocedure('public.set_updated_at()') is null then v_missing := v_missing || 'public.set_updated_at()'::text; end if;
+  if to_regprocedure('auth.uid()') is null then v_missing := v_missing || 'auth.uid()'::text; end if;
+  if to_regprocedure('auth.jwt()') is null then v_missing := v_missing || 'auth.jwt()'::text; end if;
+  if to_regclass('storage.buckets') is null then v_missing := v_missing || 'storage.buckets'::text; end if;
+  if to_regclass('storage.objects') is null then v_missing := v_missing || 'storage.objects'::text; end if;
+  if to_regprocedure('storage.foldername(text)') is null then v_missing := v_missing || 'storage.foldername(text)'::text; end if;
+  if cardinality(v_missing) > 0 then
+    raise exception '0034 cannot run: missing %. Nothing was changed.', array_to_string(v_missing, ', ');
   end if;
 end;
 $$;
@@ -49,11 +70,21 @@ $$;
 create extension if not exists pgcrypto;
 
 -- =====================================================================
--- 1. Feature flag (new row only)
+-- 1. Feature flag — the module's own settings table (no dependency on
+--    public.app_settings). Readable/writable only from the SQL Editor
+--    (service role / postgres) and SECURITY DEFINER functions.
 -- =====================================================================
 
-insert into public.app_settings (key, value)
-values ('enable_smart_documents', 'false'::jsonb)
+create table if not exists public.smart_doc_settings (
+  key text primary key check (key ~ '^[a-z][a-z0-9_]{1,60}$'),
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.smart_doc_settings enable row level security;
+-- Deliberately no policies: anon/authenticated can neither read nor write.
+revoke all on table public.smart_doc_settings from anon, authenticated;
+
+insert into public.smart_doc_settings (key, value) values ('enabled', 'false'::jsonb)
 on conflict (key) do nothing;
 
 create or replace function public.smart_doc_enabled()
@@ -63,11 +94,14 @@ stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select coalesce((select value::text = 'true' from public.app_settings where key = 'enable_smart_documents'), false)
+  select coalesce((select value::text = 'true' from public.smart_doc_settings where key = 'enabled'), false)
 $$;
 
 comment on function public.smart_doc_enabled() is
-  'Smart Documents feature flag (app_settings.enable_smart_documents). Fails closed.';
+  'Smart Documents feature flag (smart_doc_settings.enabled). Fails closed.';
+
+create trigger set_smart_doc_settings_updated_at before update on public.smart_doc_settings
+  for each row execute function public.set_updated_at();
 
 -- =====================================================================
 -- 2. Identity helpers (read profiles; never modify them)

@@ -13,16 +13,18 @@
 -- now-empty bucket "smart-doc-sources" in Dashboard → Storage (⋯ → Delete
 -- bucket). Until then the bucket is empty and no policy grants access to it.
 --
--- Afterwards run 0034_precheck.sql: H3, H4, H6, H7 must be true again
--- (H5 too once the bucket is deleted) and H8 must equal the original
--- baseline (storage_buckets stays +1 until the bucket is deleted).
+-- Afterwards run 0034_precheck.sql: every 'required' row must be true again
+-- (A3 once the bucket is deleted) and B1 must equal the original line
+-- (storage_buckets stays +1 until the bucket is deleted).
 
 begin;
 
 do $$
 begin
-  if exists (select 1 from public.app_settings where key = 'enable_smart_documents' and value::text = 'true') then
-    raise exception 'Rollback refused: turn the feature flag off first (app_settings.enable_smart_documents = false).';
+  if to_regclass('public.smart_doc_settings') is not null then
+    if exists (select 1 from public.smart_doc_settings where key = 'enabled' and value::text = 'true') then
+      raise exception 'Rollback refused: turn the feature flag off first (smart_doc_settings.enabled = false).';
+    end if;
   end if;
   if exists (select 1 from storage.objects where bucket_id = 'smart-doc-sources') then
     raise exception 'Rollback refused: bucket smart-doc-sources still has % file(s). Empty it via Storage first.',
@@ -86,7 +88,8 @@ drop function if exists public.smart_doc_validate_data(jsonb, jsonb, boolean);
 drop function if exists public.smart_doc_validate_node(jsonb, jsonb, text, boolean, integer);
 drop function if exists public.smart_doc_is_iso_date(text);
 
--- the flag row 0034 added (no other app_settings row is touched)
-delete from public.app_settings where key = 'enable_smart_documents';
+-- the module's own settings table (0034 wrote nothing to any existing table
+-- except the bucket row, which is deleted in the Dashboard)
+drop table if exists public.smart_doc_settings;
 
 commit;

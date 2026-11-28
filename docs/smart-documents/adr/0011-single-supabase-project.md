@@ -20,7 +20,7 @@
    - Docker ไม่พร้อมใน environment ที่ใช้พัฒนา จึงยังไม่ใช้ Supabase Local (`supabase start`) — ใช้ได้ภายหลังโดยไม่ต้องเปลี่ยนไฟล์ migration
 3. **Preview = Demo Mode เสมอ:** build guard (`scripts/check-deploy-env.mjs`) หยุด Preview build ใดก็ตามที่มี `VITE_SUPABASE_PUBLISHABLE_KEY`
    Preview ของ branch นี้ใช้ข้อมูลจำลองใน memory (`createDemoStore`) เท่านั้น
-4. **Feature flag สองชั้นยังคงเดิม:** UI `VITE_ENABLE_SMART_DOCUMENTS` (ปิด) + DB `app_settings.enable_smart_documents` (ปิด, มากับ 0034)
+4. **Feature flag สองชั้นยังคงเดิม:** UI `VITE_ENABLE_SMART_DOCUMENTS` (ปิด) + DB `smart_doc_settings.enabled` (ปิด, มากับ 0034)
    guard ไม่ยอมให้ Production build เปิด flag UI จนกว่าจะตั้ง `ALLOW_SMART_DOCUMENTS_IN_PRODUCTION=true` โดยตั้งใจ
 5. **Production migration:** รันโดยเจ้าของเท่านั้น หลังอนุมัติ ตามลำดับ precheck → migration → postcheck มี rollback ที่ทดสอบแล้ว
 6. **ยกเลิก:** สคริปต์ staging (`supabase/staging/*`, `supabase/checks/assert_staging.sql`) และตัวแปร `STAGING_SUPABASE_PROJECT_REF`, `VITE_APP_ENV=staging`

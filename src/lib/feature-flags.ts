@@ -53,7 +53,8 @@ export class TeacherRegistrationDisabledError extends Error {
  * data; branch-scoped Vercel variable). The build guard
  * scripts/check-deploy-env.mjs refuses a Production build with this flag
  * on until the owner approves it. The database has its own flag
- * (app_settings 'enable_smart_documents', default false — migration 0034):
+ * (smart_doc_settings 'enabled', default false — migration 0034; it does not
+ * use app_settings, which Production lacks):
  * with it off every smart_doc_ table and RPC is closed.
  */
 export const ENABLE_SMART_DOCUMENTS: boolean = parseBooleanFlag(import.meta.env.VITE_ENABLE_SMART_DOCUMENTS, false)
