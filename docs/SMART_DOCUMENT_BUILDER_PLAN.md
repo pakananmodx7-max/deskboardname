@@ -2,7 +2,7 @@
 
 แผนแม่บท (ฉบับปรับปรุงครั้งที่ 2) · โรงเรียนสักงามวิทยา · 28 พ.ย. 2569
 
-> **สถานะ: เอกสารออกแบบเท่านั้น** — ยังไม่มี feature code, ยังไม่มี migration, ยังไม่ deploy
+> **สถานะ:** Phase 0A อนุมัติในหลักการ · Phase 0B ฝั่ง repo เสร็จ รอ Supabase Staging — ยังไม่มี feature code, ยังไม่มี migration, ยังไม่ deploy Production
 > Branch ทำงาน: `feature/universal-smart-documents`
 > ห้าม push/merge เข้า Production branch `claude/classroom-management-ui-prototype-m8jk44`
 
@@ -15,6 +15,7 @@
 | [smart-documents/STAGING_PLAN.md](smart-documents/STAGING_PLAN.md) | แผน Supabase Staging และการแยกสภาพแวดล้อม |
 | [smart-documents/ACCEPTANCE_CRITERIA.md](smart-documents/ACCEPTANCE_CRITERIA.md) | เกณฑ์ตรวจรับของแต่ละ Phase |
 | [smart-documents/REQUIRED_INPUTS.md](smart-documents/REQUIRED_INPUTS.md) | ข้อมูลและไฟล์ต้นฉบับที่ต้องใช้เพิ่ม |
+| [smart-documents/PHASE_0B_REPORT.md](smart-documents/PHASE_0B_REPORT.md) | ผล Phase 0B และสิ่งที่เจ้าของต้องตั้งค่า |
 
 ---
 
@@ -156,8 +157,8 @@
 
 | Phase | ชื่อ | ผลลัพธ์หลัก |
 |---|---|---|
-| **0A** | Architecture Revision | แผนฉบับนี้, ADR, ERD, แผน staging, เกณฑ์ตรวจรับ (**กำลังส่งมอบ**) |
-| **0B** | Staging & Development Isolation | Supabase staging, Preview ชี้ staging, feature flag, CI ตรวจ test/lint/build |
+| **0A** | Architecture Revision | แผนฉบับนี้, ADR, ERD, แผน staging, เกณฑ์ตรวจรับ (**อนุมัติในหลักการ**) |
+| **0B** | Staging & Development Isolation | Supabase staging, Preview ชี้ staging, feature flag, CI ตรวจ test/lint/build (**ฝั่ง repo เสร็จ · รอเจ้าของตั้งค่า**) |
 | **1** | Universal Document Core | ตารางหลัก, Command API, Document State, Validation, revisions — ยังไม่มี UI เฉพาะทาง |
 | **2** | Staff Directory & Data Source Registry | ทะเบียนบุคลากร + ประวัติตำแหน่ง + นำเข้า Excel; registry ของแหล่งข้อมูล |
 | **3** | Template Fidelity Proof of Concept | ทดสอบ engine กับเอกสารจริง, Visual Regression, เลือก engine ขั้นสุดท้าย (ปิด ADR-0003) |
