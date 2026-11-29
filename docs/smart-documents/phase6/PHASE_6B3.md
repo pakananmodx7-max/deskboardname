@@ -1,5 +1,7 @@
 # Phase 6B.3 — Actual Hermes Runtime Integration Readiness
 
+> **อัปเดต:** ผลตรวจบน VPS ยืนยันว่า bridge เรียก `/functions/v1/hermes-agent` (Bearer token + `X-Telegram-User-Id`), `SERVER_VERSION` 0.2.0 = heartbeat `bridge-0.2.0` — ความต่างในข้อ 1 ปิดแล้ว แผนติดตั้งสุดท้ายอยู่ใน [PHASE_6B_INSTALL.md](PHASE_6B_INSTALL.md)
+
 29 พ.ย. 2569 · Runtime เป้าหมาย: **Hermes v0.23.0 ใน Docker บน Hostinger VPS** (MCP server `classn`, 11 เครื่องมือ, Gemini Flash) · Windows ไม่ใช่เป้าหมายแล้ว · ไม่มีการติดตั้งใด ๆ ในรอบนี้
 
 ## 1. ความต่างที่เหลือ — หลักฐานจาก repo (ยังต้องยืนยันด้วยซอร์สบน VPS)
