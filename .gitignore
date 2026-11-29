@@ -25,3 +25,7 @@ dist-ssr
 
 # packaged bridge archives (mcp-bridge: npm run package)
 classn-bridge-*.tgz
+
+# Python bytecode caches (e.g. from running the diagnostics scripts)
+__pycache__/
+*.pyc
