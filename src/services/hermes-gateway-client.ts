@@ -246,3 +246,85 @@ export async function revokeAgentConnection(connectionId: string): Promise<boole
   const { data, error } = await getSupabaseClient().rpc('agent_revoke_connection', { p_connection_id: connectionId })
   return !error && data === true
 }
+
+// ── Requests proposed through hermes-agent (the Telegram runtime) ─────
+// hermes-agent (deployed, not in this repository) stores every write its
+// agent proposes in agent_action_requests and executes it only when the
+// teacher approves with their own session AND the exact args_hash of the
+// request (so the approval is bound to what the teacher was shown). These
+// helpers need nothing beyond what Production already has.
+
+export interface AgentRequest {
+  id: string
+  toolName: string
+  summary: string
+  argsHash: string
+  createdAt: string
+  expiresAt: string
+  /** what hermes-agent stored for the teacher to read — shown as data, never executed */
+  details: { label: string; value: string }[]
+}
+
+const flatten = (value: unknown, prefix = '', out: { label: string; value: string }[] = []): { label: string; value: string }[] => {
+  if (out.length >= 12) return out
+  if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) {
+    out.push({ label: prefix || 'ค่า', value: String(value).slice(0, 160) })
+  } else if (Array.isArray(value)) {
+    value.slice(0, 6).forEach((v, i) => flatten(v, `${prefix}[${i + 1}]`, out))
+    if (value.length > 6) out.push({ label: prefix, value: `… อีก ${value.length - 6} รายการ` })
+  } else if (isObject(value)) {
+    for (const [k, v] of Object.entries(value)) flatten(v, prefix ? `${prefix}.${k}` : k, out)
+  }
+  return out
+}
+
+export function parseAgentRequest(row: unknown): AgentRequest | null {
+  if (!isObject(row) || !text(row.id) || !/^[0-9a-f]{64}$/.test(text(row.args_hash))) return null
+  return {
+    id: text(row.id),
+    toolName: text(row.tool_name),
+    summary: text(row.summary).slice(0, 500),
+    argsHash: text(row.args_hash),
+    createdAt: text(row.created_at),
+    expiresAt: text(row.expires_at),
+    details: flatten(isObject(row.preview) ? row.preview : {}),
+  }
+}
+
+/** Pending requests of the signed-in teacher made through hermes-agent (RLS: own rows only). */
+export async function listAgentRequests(): Promise<AgentRequest[] | null> {
+  if (!isSupabaseConfigured) return null
+  const base = () =>
+    getSupabaseClient()
+      .from('agent_action_requests')
+      .select('id, tool_name, summary, preview, args_hash, created_at, expires_at')
+      .eq('status', 'pending')
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false })
+      .limit(20)
+  try {
+    // once migration 0038 is installed, its own requests (channel <> 'legacy') are shown by PendingApprovals instead
+    let result = await base().eq('channel', 'legacy')
+    if (result.error) result = await base()
+    if (result.error) return null
+    return ((result.data ?? []) as unknown[]).map(parseAgentRequest).filter((r): r is AgentRequest => r !== null)
+  } catch {
+    return null
+  }
+}
+
+/** Executes the request through hermes-agent as THIS teacher, once, bound to the args the teacher saw. */
+export async function approveAgentRequest(request: Pick<AgentRequest, 'id' | 'argsHash'>): Promise<GatewayReply<{ status: string }>> {
+  if (!isSupabaseConfigured) return { ok: false, code: 'not_available', message: GENERIC }
+  try {
+    return await parseInvoke<{ status: string }>(await getSupabaseClient().functions.invoke('hermes-agent', { body: { action: 'approve', requestId: request.id, argsHash: request.argsHash } }))
+  } catch {
+    return { ok: false, code: 'network_error', message: GENERIC }
+  }
+}
+
+export async function rejectAgentRequest(requestId: string): Promise<boolean> {
+  if (!isSupabaseConfigured) return false
+  const { data, error } = await getSupabaseClient().rpc('agent_reject_request', { p_request_id: requestId })
+  return !error && (data === 'rejected' || data === 'expired')
+}

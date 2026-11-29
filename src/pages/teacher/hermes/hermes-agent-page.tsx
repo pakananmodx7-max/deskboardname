@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Disclosure } from '@/components/ui/disclosure'
 import { HERMES_READ_TOOLS, HERMES_WRITE_TOOLS, type HermesToolInfo } from '@/features/hermes/hermes-status'
 import { AgentConnections } from '@/features/hermes/agent-connections'
+import { AgentRequests } from '@/features/hermes/agent-requests'
 import { PendingApprovals } from '@/features/hermes/pending-approvals'
 
 function CapabilityRow({ tool }: { tool: HermesToolInfo }) {
@@ -71,6 +72,7 @@ export function HermesAgentPage() {
       </Card>
 
       {/* Phase 6B: appears only where the gateway (migration 0038 + hermes-gateway) is installed */}
+      <AgentRequests />
       <PendingApprovals />
       <AgentConnections />
 

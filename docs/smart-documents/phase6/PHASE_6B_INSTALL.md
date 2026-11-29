@@ -1,102 +1,68 @@
-# Phase 6B — แผนติดตั้ง Production (ปิด Phase 6B)
+# Phase 6B — ผลตรวจซอร์สและแผนติดตั้งสุดท้าย
 
-29 พ.ย. 2569 · Runtime: Hermes v0.23.0 ใน Docker บน Hostinger VPS (x86_64, 2 vCPU, RAM ว่าง 6.1 GiB, ดิสก์ว่าง 88 GB) · MCP `classn` 11 เครื่องมือ → `hermes-agent` · Gemini Flash · Cron 0
+29 พ.ย. 2569 · Runtime: Hermes v0.23.0 ใน Docker บน Hostinger VPS · MCP `classn` 11 เครื่องมือ → Edge Function `hermes-agent` · Gemini 3.6 Flash · Cron 0
 
-**ยังไม่ได้รับอนุมัติให้รันขั้นใด** — เอกสารนี้ให้ตรวจก่อน ทุกขั้นมีเงื่อนไขหยุดและวิธีย้อนกลับ
+ตรวจจาก: `hermes-agent/index.ts` และ `teacher-agent-tools/index.ts` ที่ deploy อยู่จริง — **ยังไม่ใช่ซอร์สทั้งหมด** (ข้อ 2) จึงยังไม่สรุปว่าปลอดภัยทั้งระบบ
 
-## 0. ผลการตรวจขั้นสุดท้าย
+## 1. ข้อค้นพบหลัก — แผนเปลี่ยนไปเป็นแบบง่ายลง
 
-| รายการ | ผล |
+`hermes-agent` มีสิ่งที่ Phase 6B สร้างไว้อยู่แล้วสำหรับ Telegram: ตรวจ connection token + Telegram id, อ่านข้อมูลด้วย JWT ของครูผ่าน RLS, เครื่องมือเขียนกลายเป็นคำขอรออนุมัติ, อนุมัติด้วย session ของครูและ `args_hash` ของคำขอ, ทำครั้งเดียว, หมดอายุ, log, rate limit, kill switch
+
+ดังนั้นเพื่อ**ปิด 6B**:
+
+- **ใช้การอนุมัติของ `hermes-agent` เดิม** — ไม่เพิ่ม `classn-proposals` และ**ไม่ deploy `teacher-agent-tools` ทับ** (ตัวที่ deploy อยู่ตรงกับ repo ก่อน 6B ทุกบรรทัด และหน้าให้คะแนนของเว็บใช้อยู่)
+- สิ่งเดียวที่ขาดคือ**หน้าเว็บสำหรับอนุมัติคำขอของ `hermes-agent`** — เพิ่มแล้วในรอบนี้ (การ์ด "คำขอจาก Hermes ทาง Telegram" ในหน้า Hermes: อ่านคำขอของตัวเองผ่าน RLS, อนุมัติด้วย `approve` + `args_hash`, ปฏิเสธด้วย `agent_reject_request`) — ใช้ของที่ Production มีอยู่แล้ว **ไม่ต้องใช้ migration**
+- **Migration 0038 และ `hermes-gateway` ย้ายไปเป็นงานของ 6C** (คิวงานของผู้ช่วยลอยในเว็บ + worker) — `hermes-agent` ไม่มีคิวงาน
+
+**แก้ข้อความที่เคยรายงาน:** รอบก่อนผมบอกว่า `classn-proposals` ใช้ token เดิมได้ (23/23) — **ไม่ถูกต้องกับ token จริง** token ของ `hermes-agent` เป็นรูปแบบ `cna_…` แต่ bridge/gateway ของ repo รับเฉพาะ hex 64 ตัว การทดสอบใช้ token แบบ hex จึงไม่ได้พิสูจน์กรณีจริง เมื่อไม่ใช้ `classn-proposals` แล้วข้อนี้ไม่มีผล แต่ไม่ควรใช้ bridge/gateway ของ repo กับ token เดิมโดยไม่แก้
+
+## 2. ไฟล์ที่ยังขาด (ต้องได้ก่อนเปิดเครื่องมือเขียนใด ๆ)
+
+| ไฟล์ | ทำไมต้องดู |
 |---|---|
-| bridge บน VPS เรียกอะไร | **ยืนยันแล้ว**: `/functions/v1/hermes-agent` ส่ง `Authorization: Bearer <token>` + `X-Telegram-User-Id`; `teacher-agent-tools` อยู่ในโหมด Legacy; heartbeat `bridge-0.2.0` = `SERVER_VERSION` 0.2.0 ของ bridge — ความต่างทั้งสามข้อของรอบก่อนจึงปิดแล้ว |
-| ความเข้ากันได้ของ `classn-proposals` | **เข้ากันได้** — ใช้ token เดิมกับฟังก์ชัน `agent_authenticate` ตัวเดียวกัน ส่งผ่าน header ของตัวเอง (`x-agent-token`, `x-agent-telegram-id`) ไปที่ `teacher-agent-tools` ใหม่ ไม่ยุ่งกับ `hermes-agent` · ทดสอบ 23/23 รวมกรณีใช้ token เดิมโดยไม่มีอะไรถูกยกเลิก |
-| 0038 กับ `hermes-agent` | **อยู่ร่วมกันได้** — คำขอของระบบเดิมเป็น `legacy` และไม่ถูกแตะ; ฟังก์ชัน `agent_*` เดิมไม่ถูกแก้ (SQL test 131 ข้อ) |
-| ทรัพยากร | พอ — สิ่งที่เพิ่มบน VPS คือ process ของ bridge ตัวที่สอง (Node ~50–80 MB ตามขนาด bridge เดิม) ไม่มีบริการใหม่ ไม่เพิ่ม VPS |
-| **ซอร์ส `hermes-agent` ที่ deploy อยู่** | **ยังไม่ได้ตรวจ — ยังไม่ได้รับซอร์ส** จึงยังตอบไม่ได้ว่าบังคับ data scope อย่างไร และใช้ service role อ่านข้อมูลข้าม RLS หรือไม่ สิ่งที่รู้: bridge ส่ง token + Telegram id ซึ่งตรงกับ `agent_authenticate` (เรียกได้เฉพาะ service role) — ดังนั้น `hermes-agent` ใช้ service role อย่างน้อยตอนตรวจ token |
-| **Local API ของ Hermes** | **ยังไม่ได้ตรวจ** — "platform api_server เชื่อมต่อภายใน" และ Dashboard พอร์ต 4860 ไม่ได้บอกพอร์ต/การยืนยันตัวตนของ API server; ไม่ถือว่า Dashboard คือ API server · ใช้เฉพาะ worker ของ 6C จึงไม่ขวางขั้น 1–9 |
-| Docker network / resource limits ของ container | **ยังไม่ได้ตรวจ** — คำสั่งอยู่ในข้อ A |
-| Vercel Preview ของ branch นี้ | **ตรวจจากที่นี่ไม่ได้** (การเชื่อมต่อ Vercel ไม่มีสิทธิ์ใน team ของโปรเจกต์) — ขั้น 6 ต้องใช้ |
+| `supabase/functions/_shared/hermes/crypto.ts` | `signAgentJwt`: claim (`role`, `aud`), อายุ, และ token ที่ไม่ใช่ hex ถูกตรวจอย่างไร (`isConnectionToken`) |
+| `supabase/functions/hermes-agent/proposals.ts` | `buildProposal` ได้ client ที่มีสิทธิ์ครู — ต้องยืนยันว่า**อ่านอย่างเดียว** และเก็บค่าก่อนเปลี่ยนไว้ให้ครูเห็นหรือไม่ |
+| `supabase/functions/hermes-agent/secretary-tools.ts` | อ่าน/เขียนโน้ต งาน ปฏิทิน Kanban — ต้องยืนยันว่าไม่สร้าง admin client เอง |
+| `supabase/functions/_shared/hermes/catalog.ts` | เครื่องมือใดเป็น `write`, การจำกัดความถี่, `redactArgs` |
+| `supabase/functions/_shared/hermes/secretary.ts` | schema และการตรวจ idempotency key ของเครื่องมือเลขา |
+| สำเนาที่ deploy ของ `_shared/agent-context.ts`, `_shared/supabase-admin.ts`, `_shared/tool-schema.ts`, `_shared/cors.ts`, `teacher-agent-tools/tools/*.ts` | ยืนยันว่าตรงกับ repo (`hermes-agent` นำ handler เขียนคะแนนของ `teacher-agent-tools` มาใช้ตอนอนุมัติ) |
 
-**ซอร์ส `hermes-agent` ขวางอะไร:** ขั้นติดตั้ง 1–9 **ไม่แตะ** `hermes-agent` และไม่ขึ้นกับการทำงานภายในของมัน แต่ถ้าพบว่า `hermes-agent` อ่านข้อมูลด้วย service role โดยไม่จำกัดขอบเขตที่ครูคนนั้น นั่นเป็นความเสี่ยงของระบบเดิมที่ควรแก้ก่อนเปิดใช้ต่อ — แนะนำส่งซอร์สให้ตรวจก่อนขั้น 1 (ใช้เวลาตรวจไม่นาน)
+ทั้งหมดอยู่ในโฟลเดอร์ที่ได้จาก `supabase functions download hermes-agent` (หรือปุ่มดาวน์โหลดใน Dashboard) — ส่งทั้งโฟลเดอร์ หลังตรวจด้วยคำสั่งในข้อ 5 ขั้น 1 ว่าไม่มี key
 
-## A. ตรวจก่อนติดตั้ง (อ่านอย่างเดียว)
+นอกจากนี้: ค่า (ไม่ใช่ secret) ของ `HERMES_AGENT_ENABLED`, `HERMES_AGENT_DISABLED_TOOLS`, `HERMES_AGENT_APPROVAL_TTL_MINUTES` และบอกว่ามี `HERMES_AGENT_JWT_SECRET` ตั้งอยู่หรือไม่ (ห้ามส่งค่า)
 
-บน VPS (`<hermes>` = ชื่อ container):
+## 3. ผลตรวจ 7 ประเด็น
 
-```bash
-# network mode, พอร์ตที่เปิดสู่ host, และเพดาน CPU/RAM ของ container
-docker inspect <hermes> --format 'network={{.HostConfig.NetworkMode}} ports={{json .HostConfig.PortBindings}} memory={{.HostConfig.Memory}} nanocpus={{.HostConfig.NanoCpus}} restart={{.HostConfig.RestartPolicy.Name}}'
-```
+| # | ประเด็น | ยืนยันได้จาก entry point | ยังยืนยันไม่ได้ (ต้องใช้ไฟล์ข้อ 2) |
+|---|---|---|---|
+| 1 | Service role และ data scope | service role ใช้เฉพาะ: ตรวจ token (`agent_authenticate`), ฟังก์ชัน `agent_*` และ log, และอ่านสถานะคำขอโดย**กรอง `teacher_id` ของครูที่ยืนยันแล้ว**; การอ่านข้อมูลชั้นเรียนไปทาง client ที่ใช้ JWT ของครู → RLS ทำงาน | `proposals.ts`, `secretary-tools.ts` ไม่ได้สร้าง admin client เอง |
+| 2 | `signAgentJwt` | JWT ของครูเจ้าของ connection, ลงนามด้วย `HERMES_AGENT_JWT_SECRET`, สร้างในฟังก์ชันและ**ไม่ถูกส่งออก**; การที่ Hermes อ่านข้อมูลได้แปลว่าโปรเจกต์รับลายเซ็น HS256 นี้ | อายุ, claim และว่ามีอะไรบอกฐานข้อมูลว่าเป็น agent หรือไม่ — JWT ที่เป็น `authenticated` ของครูมีสิทธิ์**เขียน**ทุกอย่างที่ครูเขียนได้ในช่วงอายุของมัน ความปลอดภัยจึงขึ้นกับว่าโค้ดไม่เขียนด้วย client นี้ (ข้อ 1) |
+| 3 | Approval bypass | agent ถือเฉพาะ token `cna_…` ซึ่ง `requireTeacherContext` ไม่รับ จึงเรียก `approve` ไม่ได้; การอนุมัติผูกกับ `args_hash` และทำครั้งเดียว (`agent_begin_execution` ล็อกแถว); kill switch กันการอนุมัติ | — · **ข้อควรระวังนอกระบบนี้:** `teacher-agent-tools` ยังเขียนตรงสำหรับใครก็ตามที่ถือ session ของครู → bridge บน Windows ที่ถือรหัสผ่านครูต้องปลดออก และ**เปลี่ยนรหัสผ่านครู** |
+| 4 | Revision conflict | ตอนอนุมัติ**ไม่มีการตรวจว่าข้อมูลเปลี่ยนไปหลังเสนอ** มีแค่ตรวจว่า args ไม่เปลี่ยน → ถ้าครูแก้คะแนนเองหลัง Hermes เสนอ การอนุมัติจะเขียนทับ | `buildProposal` เก็บค่าเดิมไว้ใน preview หรือไม่ · **แนะนำ: เพิ่มการตรวจนี้ใน `hermes-agent` ก่อนเปิดเครื่องมือเขียนคะแนน** (ใช้วิธีเดียวกับ `plan.ts` ของ repo) |
+| 5 | Idempotency / เขียนซ้ำ | key = ที่ส่งมา หรือ hash(connection, tool, args); `agent_create_request` คืนคำขอเดิมเมื่อซ้ำ และปฏิเสธ key เดิมที่ args ต่าง; อนุมัติซ้ำ → `not_pending`; การเขียนคะแนนเป็น upsert | ข้อสังเกต: key ถาวร → ข้อเสนอเดิมทุกประการหลังถูกตัดสินแล้วจะได้แถวเดิมกลับ เสนอใหม่ไม่ได้ (ไม่อันตราย แต่ควรรู้) |
+| 6 | 0038 กับระบบเดิม | เข้ากันได้: คอลัมน์ใหม่มีค่าเริ่มต้น (`legacy`), trigger ใหม่ไม่แตะแถว `legacy`, ฟังก์ชัน `agent_*` ไม่ถูกแก้, `hermes-agent` อ่านเฉพาะ `id/status/summary/expires_at` ของผล (SQL test 131 ข้อ) | — (และ 0038 ย้ายไป 6C แล้ว) |
+| 7 | token เดิมกับ `classn-proposals` | **ไม่เข้ากัน** (รูปแบบ `cna_…` vs hex) — ไม่ใช้ `classn-proposals` แล้ว | — |
 
-```bash
-# พอร์ตที่ฟังอยู่ในcontainer (หา API server จริง) — ถ้าไม่มี ss ให้ใช้บรรทัดที่สอง
-docker exec <hermes> sh -c 'ss -ltnp 2>/dev/null || cat /proc/net/tcp'
-```
+## 4. ทดสอบในรอบนี้
 
-```bash
-# ค่าตั้ง api_server (ค่าลับถูกซ่อน)
-docker exec <hermes> sh -c "grep -n -A6 'api_server' /opt/data/config.yaml" | sed -E 's/((key|token|secret)[a-z_]*:).*/\1 <redacted>/I'
-```
+- การ์ดอนุมัติคำขอของ `hermes-agent`: unit test (ต้องมี `args_hash` จึงแสดง, รายละเอียดถูกจำกัดจำนวน) และ Chromium บน iPhone 13 ด้วยข้อมูลจำลอง — ไม่มีการเลื่อนแนวนอน
+- **ยังไม่ได้ทดสอบกับ `hermes-agent` จริง** (ไม่มีซอร์สครบให้รันในเครื่อง) — ขั้น 5–6 ในข้อ 5 คือการทดสอบจริง
 
-```bash
-# ชื่อ (ไม่ใช่ค่า) ของตัวแปร environment ที่เกี่ยวกับ API server
-docker exec <hermes> sh -c 'env | cut -d= -f1 | grep -iE "api|server|hermes" | sort'
-```
-
-ใน Supabase Dashboard → Edge Functions → `hermes-agent`: ดาวน์โหลดซอร์ส (และของ `teacher-agent-tools`) เก็บไว้ จดสถานะ **Verify JWT** ของทั้งสอง แล้วส่งซอร์ส `hermes-agent` ให้ตรวจ หลังตรวจว่าไม่มี key ในไฟล์:
-
-```bash
-grep -rnE 'sb_secret_|eyJhbGci|[0-9a-f]{64}' hermes-agent/ | head -3
-```
-
-ต้องไม่มีผลลัพธ์ — ถ้ามี ให้ลบค่านั้นก่อนส่ง
-
-ใน Vercel: เปิด Deployments ของโปรเจกต์ดูว่า branch `feature/universal-smart-documents` มี Preview หรือไม่ และ Preview ใช้ `VITE_SUPABASE_URL` ของโปรเจกต์จริงหรือไม่ (Settings → Environment Variables → ดูว่าตัวแปรนี้ตั้งให้ Preview ด้วย)
-
-## B. ติดตั้ง — ทีละขั้น หยุดทันทีเมื่อเงื่อนไขหยุดเกิด
+## 5. ขั้นตอน — หยุดทันทีเมื่อเงื่อนไขหยุดเกิด
 
 | # | ทำ | ผ่านเมื่อ | หยุดเมื่อ | ย้อนกลับ |
 |---|---|---|---|---|
-| 1 Backup | (ก) Dashboard: ดาวน์โหลดซอร์ส `teacher-agent-tools` และ `hermes-agent` · (ข) VPS: `docker exec <hermes> tar --exclude=node_modules --exclude='.env*' -czf - -C /opt/data classn-bridge > ~/classn-bridge-backup.tgz` และ `docker exec <hermes> cat /opt/data/config.yaml > ~/hermes-config-backup.yaml && chmod 600 ~/hermes-config-backup.yaml` | มีไฟล์สำรองครบ 4 ชิ้น | ดาวน์โหลดซอร์สฟังก์ชันไม่ได้ | — |
-| 2 Precheck | SQL Editor: `supabase/checks/0038_precheck.sql` | ทุกแถว `required` = `true` · จดบรรทัด `B1` | แถว `required` ใดเป็น `false` → ส่งผลมาให้ตรวจ | ไม่มีอะไรเปลี่ยน |
-| 3 Migration | SQL Editor: `supabase/migrations/0038_hermes_gateway.sql` | รันจบ ไม่มี error | error ใด ๆ → ไฟล์อยู่ใน transaction เดียว ไม่มีอะไรถูกเปลี่ยน | — |
-| 4 Postcheck | SQL Editor: `supabase/checks/0038_postcheck.sql` | ทุกแถว `required` = `true` · `P9` = `B1` · `P5`, `P6` ยืนยันว่าสวิตช์และเครื่องมือเขียนปิด | ไม่ตรงข้อใด | `supabase/checks/0038_rollback.sql` |
-| 5 Edge Functions | `supabase functions deploy hermes-gateway --no-verify-jwt` แล้ว `supabase functions deploy teacher-agent-tools --no-verify-jwt` · ทันทีหลัง deploy: ให้คะแนนในเว็บ Production 1 ช่อง และใช้ตารางตรวจงาน 1 ช่อง | ทั้งสองบันทึกได้ตามปกติ · Telegram ถาม "ฉันมีห้องเรียนกี่ห้อง" ตอบได้ (ใช้ `hermes-agent` ซึ่งไม่ถูกแตะ) | หน้าให้คะแนนบันทึกไม่ได้ | deploy โฟลเดอร์ `teacher-agent-tools` ที่สำรองไว้กลับ; `supabase functions delete hermes-gateway` |
-| 6 Approval UI | เปิดหน้า Hermes บน Vercel Preview ของ branch นี้ (ข้อ A) ด้วยบัญชีครู → ปุ่ม **"ตรวจการจำกัดสิทธิ์ของผู้ช่วย"** | ขึ้น "ผ่าน" · การ์ด "การเชื่อมต่อ Hermes" แสดง connection เดิม 1 รายการ | ขึ้น "ไม่ผ่าน" หรือไม่มี Preview → หยุด ไม่เปิดสวิตช์ | ไม่มีอะไรเปลี่ยน |
-| 7 `classn-proposals` + token | (ก) บนเครื่องที่มี repo: `cd mcp-bridge && npm run package` → ส่ง `classn-bridge-0.1.0.tgz` ไป VPS · (ข) `docker cp classn-bridge-0.1.0.tgz <hermes>:/opt/data/` แล้ว `docker exec <hermes> sh -c 'mkdir -p /opt/data/classn-proposals && tar -xzf /opt/data/classn-bridge-0.1.0.tgz -C /opt/data/classn-proposals'` · (ค) **ตรวจ token ก่อนแก้ config:** `docker exec -e CLASSN_BRIDGE_TOOLS=proposals -e SUPABASE_URL=… -e SUPABASE_ANON_KEY=… -e CLASSN_AGENT_TOKEN=… -e CLASSN_AGENT_TELEGRAM_ID=… <hermes> node /opt/data/classn-proposals/classn-bridge/dist/index.js probe` · (ง) เพิ่มหัวข้อ `classn-proposals` (ด้านล่าง) **ต่อท้าย** `mcp_servers` โดยไม่แก้ `classn` → `docker restart <hermes>` | (ค) พิมพ์ `server accepts this token: yes` และ `read check: list_classrooms answered` · หลัง restart log มี `TOKEN mode … registered 6 tools` และ Hermes เห็นเครื่องมือ 17 ตัว (11 + 6) | (ค) ตอบ `no` → **หยุด** อย่าแก้ config (token เดิมไม่ถูกแตะ) · หลัง restart `classn` หายหรือ Telegram ไม่ตอบ | ลบหัวข้อ `classn-proposals` แล้ว `docker restart <hermes>`; ถ้าจำเป็นคืน `~/hermes-config-backup.yaml` |
-| 8 Approval ด้วยข้อมูลทดสอบ | เตรียมในเว็บ: ห้อง "ทดสอบ Hermes" + นักเรียนสมมติ 1 คน (**ไม่ผูกบัญชีนักเรียน** → ไม่มีการแจ้งเตือน) + งาน 1 ชิ้น · เปิด: `update public.hermes_settings set enabled = true; update public.hermes_tools set enabled = true where name = 'mark_submission_status';` · Telegram: "ทำเครื่องหมายว่านักเรียนสมมติส่งงานทดสอบแล้ว" | Hermes ตอบว่า**รออนุมัติ** · เว็บยังไม่เปลี่ยน · แผงอนุมัติแสดงก่อน→หลัง · กดอนุมัติ → สถานะเปลี่ยน · ทำซ้ำแล้วกด**ปฏิเสธ** → ไม่เปลี่ยน · ปิดสวิตช์หลัก → คำสั่งเดิมถูกปฏิเสธ | Hermes บอกว่า "บันทึกแล้ว" ทั้งที่ยังไม่อนุมัติ หรือข้อมูลเปลี่ยนก่อนอนุมัติ → ปิดสวิตช์ทันที แล้วส่ง log | `update public.hermes_settings set enabled = false;` |
-| 9 Regression ของ Telegram | ถาม 4 อย่างที่ใช้ประจำผ่าน `classn` เดิม: ห้องเรียน · งานค้างส่ง · โน้ต (`search_notes`) · ปฏิทิน/งาน (`list_calendar_events` / `list_my_tasks`) | ตอบได้เหมือนก่อนติดตั้ง | เครื่องมือเดิมใดหายหรือผิด | ลบ `classn-proposals` + restart (ขั้น 7) |
+| 1 Backup **(อนุมัติแล้ว)** | Dashboard → Edge Functions → ดาวน์โหลด `hermes-agent` และ `teacher-agent-tools` · บน VPS: `docker exec <hermes> tar --exclude=node_modules --exclude='.env*' -czf - -C /opt/data classn-bridge > ~/classn-bridge-backup.tgz` · ตรวจว่าไม่มี key ก่อนส่ง: `grep -rnE 'sb_secret_|eyJhbGci|cna_[A-Za-z0-9]{8,}' hermes-agent/ \| head -3` | มีไฟล์ครบ และคำสั่งตรวจไม่พิมพ์อะไร | คำสั่งตรวจพิมพ์ผล → ลบค่านั้นก่อนส่ง | — |
+| 2 Precheck 0038 **(อนุมัติแล้ว, อ่านอย่างเดียว)** | SQL Editor: วาง [`supabase/checks/0038_precheck.sql`](../../../supabase/checks/0038_precheck.sql) → Run → ส่งผลกลับ | ทุกแถว `required` = `true` | แถวใดเป็น `false` → ส่งผลให้ตรวจ | ไม่มีอะไรเปลี่ยน |
+| 3 ตรวจซอร์สที่ขาด | ส่งโฟลเดอร์ `hermes-agent` ที่ดาวน์โหลด (ข้อ 2) | ผมยืนยันประเด็น 1, 2, 4 ได้ | พบการเขียนด้วย client ของ agent หรือ admin client ในเส้นทางของ agent → แก้ก่อน | — |
+| 4 หน้าเว็บสำหรับอนุมัติ | เปิด Vercel Preview ของ branch นี้ (ต้องใช้ Supabase จริง) → หน้า Hermes → การ์ด "คำขอจาก Hermes ทาง Telegram" และ "การเชื่อมต่อ Hermes" | การ์ดแสดง (0 คำขอ) และเห็น connection เดิม 1 รายการ | ไม่มี Preview → หยุด (ต้อง merge ซึ่งยังไม่อนุมัติ) | ไม่มีอะไรเปลี่ยน |
+| 5 ทดสอบการอนุมัติด้วยข้อมูลทดสอบ | เตรียมในเว็บ: ห้อง "ทดสอบ Hermes" + นักเรียนสมมติ 1 คน (ไม่ผูกบัญชีนักเรียน) + งาน 1 ชิ้น · เปิด**เครื่องมือเดียว** `mark_submission_status` โดยเอาออกจาก `HERMES_AGENT_DISABLED_TOOLS` (Dashboard → Edge Functions → Secrets) · Telegram: "ทำเครื่องหมายว่านักเรียนสมมติส่งงานทดสอบแล้ว" | Hermes ตอบ**รออนุมัติ** · เว็บยังไม่เปลี่ยน · การ์ดแสดงคำขอ → อนุมัติ → สถานะเปลี่ยน · ทำซ้ำแล้ว**ปฏิเสธ** → ไม่เปลี่ยน · ตั้ง `HERMES_AGENT_ENABLED=false` → คำสั่งถูกปฏิเสธ | Hermes บอก "บันทึกแล้ว" ก่อนอนุมัติ หรือข้อมูลเปลี่ยนก่อนอนุมัติ → ตั้ง `HERMES_AGENT_ENABLED=false` ทันที | ใส่ `mark_submission_status` กลับใน `HERMES_AGENT_DISABLED_TOOLS` |
+| 6 Regression ของ Telegram | ถามห้องเรียน · งานค้างส่ง · โน้ต · ปฏิทิน/งาน/Kanban | ตอบได้เหมือนเดิมทั้ง 11 เครื่องมือ | เครื่องมือใดหาย/ผิด | ย้อนค่า secret ของขั้น 5 |
 
-ค่าตั้งของขั้น 7 (ง) — ต่อท้าย `mcp_servers:` ห้ามแก้ `classn`:
+**ไม่เปิดเครื่องมือเขียนคะแนน** (`set_assignment_scores_bulk`) จนกว่าประเด็น 4 (revision conflict) จะได้รับการแก้ใน `hermes-agent`
 
-```yaml
-  classn-proposals:
-    command: /usr/local/bin/node
-    args:
-      - /opt/data/classn-proposals/classn-bridge/dist/index.js
-    env:
-      SUPABASE_URL: <ค่าเดียวกับของ classn>
-      SUPABASE_ANON_KEY: <ค่าเดียวกับของ classn>
-      CLASSN_AGENT_TOKEN: <ค่าเดียวกับ CLASSN_AGENT_TOKEN ของ classn>
-      CLASSN_AGENT_TELEGRAM_ID: <Telegram user id เดียวกับที่ classn ส่งใน X-Telegram-User-Id>
-      CLASSN_BRIDGE_TOOLS: proposals
-```
+แผนนี้ไม่แตะ: `classn`, connection token, `hermes-agent` (ยกเว้นค่า secret ในขั้น 5 ที่คุณเปลี่ยนเอง), Gemini Flash, Hermes เวอร์ชัน · ไม่รัน migration · ไม่ deploy ฟังก์ชัน · ไม่ใช้ `--replace-existing-connection` · ไม่สร้าง cron
 
-หลังผ่านขั้น 9: เปิดเครื่องมือเขียนตัวอื่น**ทีละตัว** ด้วยคำสั่งแบบขั้น 8 และทดสอบแต่ละตัวด้วยข้อมูลทดสอบก่อนใช้กับห้องจริง
+## 6. เข้าสู่ Phase 6C
 
-สิ่งที่แผนนี้**ไม่ทำ**: ไม่แก้ `classn`, `hermes-agent`, token เดิม, โมเดล, Hermes เวอร์ชัน · ไม่ใช้ `link` / `--replace-existing-connection` · ไม่สร้าง cron · ไม่ติดตั้ง worker · ไม่เปิดพอร์ตใหม่
-
-## C. เตรียม Phase 6C
-
-ผู้ช่วยลอยในเว็บต้องส่งงานจากเว็บไปถึง Hermes บน VPS — ทางที่ออกแบบไว้คือ worker ข้าง container Hermes (คุยกับ API server ผ่าน loopback ของ container, ออก HTTPS ไปหา `hermes-gateway`) เงื่อนไขก่อนเริ่ม:
-
-1. ขั้น B ผ่านครบ (ยืนยันการเชื่อมต่อและการอนุมัติบน runtime จริง)
-2. ผลตรวจ API server จริงจากข้อ A (พอร์ต, path, วิธียืนยันตัวตน) — ถ้า API server ยังไม่เปิด การเปิดต้องแก้ค่าตั้ง Hermes ซึ่งต้องอนุมัติแยก
-3. ตัดสินว่า worker รันใต้สิทธิ์และ secret ของตัวเอง (container แยก `--network container:<hermes>` ตามที่เตรียมใน `hermes-worker/Dockerfile`) — ไม่มีบริการใหม่สู่อินเทอร์เน็ต
-
-## D. สิ่งที่ต้องการจากคุณตอนนี้
-
-1. ซอร์ส `hermes-agent` (ข้อ A) — ตรวจ data scope และการใช้ service role
-2. ผล 4 คำสั่งของข้อ A บน VPS
-3. สถานะ Verify JWT ของสองฟังก์ชัน และคำตอบเรื่อง Vercel Preview
-4. อนุมัติแผน B (ทั้งชุดหรือทีละขั้น) — ขั้น 8 จะเรียก Gemini Flash ที่ตั้งไว้
+ปิด 6B เมื่อขั้น 1–6 ผ่าน จากนั้น 6C (ผู้ช่วยลอยในเว็บ) ต้องใช้: migration 0038 (คิวงาน) + `hermes-gateway` + worker ข้าง container Hermes + ผลตรวจ API server จริงจาก `hermes_vps_readiness.py` — ทุกข้อขออนุมัติแยกตอนเริ่ม 6C
