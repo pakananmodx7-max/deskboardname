@@ -1,8 +1,9 @@
 import { isObject, type JsonObject, type JsonValue } from '../core/index.ts'
-import { examItems, examTotals, fillTokens, itemScore, matchingOrder, numberRange, partsOf, type ExamItem } from '../exam/model.ts'
+import { examItems, examLayoutOf, examTotals, fillTokens, itemScore, leftColumnShare, matchingOrder, numberRange, partsOf, type ExamItem } from '../exam/model.ts'
 import { b, Blanks, cell, center, createReader, gap, image, p, pageOf, richLines, richParagraphs, row, str, t, table, type LayoutContext } from './helpers.ts'
 import { imageDataOf } from './image-data.ts'
-import { PAGE_CM, type Block, type LayoutDocument, type PageSize, type ParagraphBlock, type Run, type TableBlock, type TableRow } from './model.ts'
+import { blocksCm } from './estimate.ts'
+import { CELL_PADDING_PT, PAGE_CM, type Block, type ImageBlock, type LayoutDocument, type PageSize, type ParagraphBlock, type Run, type TableBlock, type TableRow } from './model.ts'
 
 /**
  * แบบทดสอบ / ข้อสอบ (Phase 5B, ADR-0024).
@@ -22,6 +23,7 @@ import { PAGE_CM, type Block, type LayoutDocument, type PageSize, type Paragraph
 const THAI_LETTERS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ', 'ช', 'ซ']
 const INDENT = 0.9
 const COLUMN_GAP = 0.8
+const PT_CM = 0.03528
 
 const list = (v: JsonValue | undefined): JsonObject[] => (Array.isArray(v) ? v.filter(isObject) : [])
 const trim = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''))
@@ -42,15 +44,16 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
   const data = ctx.data
   const size: PageSize = data.paperSize === 'Letter' ? 'Letter' : 'A4'
   const textWidth = PAGE_CM[size].width - ctx.style.marginsCm.left - ctx.style.marginsCm.right
-  const twoColumns = data.columns === 2 || data.columns === '2'
-  const columnWidth = twoColumns ? (textWidth - COLUMN_GAP) / 2 : textWidth
+  const layoutKind = examLayoutOf(data)
+  const school = layoutKind === 'school-table'
+  const twoColumns = layoutKind === 'columns'
   const totals = examTotals(data)
-  const school = ctx.school.name?.trim()
+  const schoolName = ctx.school.name?.trim()
 
   // ── header ──
   if (ctx.school.logo) blocks.push(image('school-logo', 2, 'center', 2))
-  if (!school) blanks.note('ชื่อโรงเรียน (School Profile)')
-  blocks.push(center(school ? b(school) : [gap(40)]))
+  if (!schoolName) blanks.note('ชื่อโรงเรียน (School Profile)')
+  blocks.push(center(schoolName ? b(schoolName) : [gap(40)]))
   blocks.push(center([r.run('examTitle', 'ชื่อแบบทดสอบ', { gap: 50, bold: true }), ...(ctx.variant ? [b(` ชุด ${ctx.variant.label}`)] : [])]))
   const examType = r.text('examType')
   if (examType && !r.text('examTitle').includes(examType)) blocks.push(center(examType))
@@ -82,7 +85,7 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
     instructions.forEach((l, i) => blocks.push(p(`${r.digits(String(i + 1))}. ${l.text}`, { leftCm: 1.4, hangingCm: 0.6, align: 'justify' })))
   } else blanks.note('คำชี้แจง')
 
-  // ── questions: from here on, one or two columns ──
+  // ── questions ──
   const columnsFrom = blocks.length
   const items = examItems(data)
   const parts = partsOf(data)
@@ -95,20 +98,33 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
     if (!parts.length) parts.push({ index: 0, title: '', instructions: '', passages: [], items: [placeholder.item] })
   }
 
+  // the room a question has: a column of the school table, a newspaper column, or the whole text width
+  const pad = CELL_PADDING_PT.ruled
+  const share = leftColumnShare(data)
+  const tableWidths = [textWidth * share, textWidth * (1 - share)]
+  const columnWidth = school ? Math.min(...tableWidths) - (pad.left + pad.right) * PT_CM : twoColumns ? (textWidth - COLUMN_GAP) / 2 : textWidth
+  const narrow = school || twoColumns
+  // school paper: the question bold, choices one to a line under it (as in the school's own exams)
+  const indent = school ? 0.6 : INDENT
+  const dots = (widthCm: number) => Math.max(8, Math.floor(widthCm / 0.115))
+
   const head = (q: ExamItem, before: Run[] = [], after: Run[] = []): ParagraphBlock[] => {
     const no = `${r.digits(String(q.number))}.`
-    const lines = richParagraphs(str(q.item.text), { leftCm: INDENT, align: 'justify' })
+    const lines = richParagraphs(str(q.item.text), { leftCm: indent, align: school ? 'left' : 'justify' })
+    const bold = (runs: Run[]) => (school ? runs.map((x) => (x.blank ? x : { ...x, bold: true })) : runs)
     if (lines.length === 0) {
       blanks.note('โจทย์')
-      return [p([...before, t(`${no} `), gap(twoColumns ? 40 : 90), ...after], { leftCm: INDENT, hangingCm: INDENT, beforePt: 4, keepNext: true })]
+      return [p([...before, ...bold([t(`${no} `)]), gap(dots(columnWidth - indent) - 6), ...after], { leftCm: indent, hangingCm: indent, beforePt: school ? 2 : 4, keepNext: true })]
     }
-    lines[0] = { ...lines[0], runs: [...before, t(`${no} `), ...lines[0].runs.map((x) => ({ ...x, text: r.digits(x.text) })), ...after], leftCm: INDENT, hangingCm: INDENT, beforePt: 4, keepNext: true }
+    const runs = (x: ParagraphBlock) => bold(x.runs.map((run) => ({ ...run, text: r.digits(run.text) })))
+    lines[0] = { ...lines[0], runs: [...before, ...bold([t(`${no} `)]), ...runs(lines[0]), ...after], leftCm: indent, hangingCm: indent, beforePt: school ? 2 : 4, keepNext: true }
+    for (let i = 1; i < lines.length; i++) lines[i] = { ...lines[i], runs: runs(lines[i]), keepNext: true }
     return lines
   }
   const extras = (q: { image?: JsonValue; table?: JsonValue }, left: number): Block[] => {
     const out: Block[] = []
     const picture = imageDataOf(q.image)
-    if (picture) out.push({ kind: 'image', asset: 'data', data: picture, heightCm: twoColumns ? 3.5 : 5, maxWidthCm: columnWidth - left, align: 'center', afterPt: 4 })
+    if (picture) out.push({ kind: 'image', asset: 'data', data: picture, heightCm: narrow ? 3.5 : 5, maxWidthCm: columnWidth - left, align: 'center', afterPt: 4 })
     const grid = typeof q.table === 'string' && q.table.trim() ? gridTable(q.table, Math.min(columnWidth - left, 12), left, r.digits) : null
     if (grid) out.push(grid)
     return out
@@ -118,14 +134,19 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
     return q.kind === 'essay' || q.kind === 'matching' ? [t(` (${r.digits(trim(score))} คะแนน)`)] : []
   }
 
+  /** one question with what must stay with it (its part's title, its passage), as blocks */
+  const units: Block[][] = []
   for (const part of parts) {
     const partItems = items.filter((q) => q.part === part.index)
-    if (part.title) blocks.push(p(b(r.digits(part.title)), { beforePt: 8, keepNext: true }))
+    let lead: Block[] = []
+    if (part.title) lead.push(p(b(r.digits(part.title)), { beforePt: school ? 4 : 8, keepNext: true }))
     const partNote = fillTokens(part.instructions, totals)
-    if (partNote) blocks.push(...richParagraphs(r.digits(partNote), { leftCm: INDENT, align: 'justify', keepNext: true }))
+    if (partNote) lead.push(...richParagraphs(r.digits(partNote), { leftCm: school ? 0 : INDENT, align: 'justify', keepNext: true }))
     const printed = new Set<string>()
 
     for (const q of partItems) {
+      const unit: Block[] = lead
+      lead = []
       // a passage is printed once, above the first of its questions
       const passageId = str(q.item.passage)
       const passage = passageId ? part.passages.find((x) => str(x.id) === passageId) : undefined
@@ -134,74 +155,77 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
         const numbers = partItems.filter((x) => str(x.item.passage) === passageId).map((x) => x.number)
         const title = str(passage.title) || 'อ่านข้อความต่อไปนี้ แล้วตอบคำถาม'
         const range = /ข้อ\s*[\d๐-๙]/.test(title) ? '' : ` (ใช้ตอบคำถามข้อ ${numberRange(numbers)})`
-        blocks.push(p([b(r.digits(title)), t(r.digits(range))], { beforePt: 6, keepNext: true }))
-        blocks.push(...richParagraphs(r.digits(str(passage.text)), { leftCm: INDENT, firstLineCm: 1, align: 'justify' }))
-        blocks.push(...extras(passage, INDENT))
+        unit.push(p([b(r.digits(title)), t(r.digits(range))], { beforePt: 6, keepNext: true }))
+        unit.push(...richParagraphs(r.digits(str(passage.text)), { leftCm: school ? 0 : INDENT, firstLineCm: 1, align: 'justify', keepNext: true }))
+        unit.push(...extras(passage, school ? 0 : INDENT))
       }
 
       if (q.kind === 'true-false') {
         // "........ ๑. ข้อความ" — the student writes ถูก/ผิด (✓/✗) in the gap
-        blocks.push(...head(q, [gap(10), t(' ')]))
-        blocks.push(...extras(q.item, INDENT))
-        continue
-      }
-      if (q.kind === 'fill') {
+        unit.push(...head(q, [gap(10), t(' ')]))
+        unit.push(...extras(q.item, indent))
+      } else if (q.kind === 'fill') {
         const prompt = str(q.item.text)
         const no = `${r.digits(String(q.number))}. `
         if (!prompt) blanks.note('โจทย์')
         // "____" in the question is where the answer goes; without one the gap follows the question
         const pieces = prompt.split(/_{3,}/)
-        const runs: Run[] = [t(no)]
+        const runs: Run[] = [school ? b(no) : t(no)]
         pieces.forEach((piece, i) => {
-          if (piece) runs.push(t(r.digits(piece)))
+          if (piece) runs.push(school ? b(r.digits(piece)) : t(r.digits(piece)))
           if (i < pieces.length - 1) runs.push(gap(20))
         })
         if (pieces.length === 1) runs.push(t(' '), gap(24))
-        blocks.push(p(runs, { leftCm: INDENT, hangingCm: INDENT, beforePt: 4 }))
-        blocks.push(...extras(q.item, INDENT))
-        continue
-      }
-
-      blocks.push(...head(q, [], scoreNote(q)))
-      blocks.push(...extras(q.item, INDENT))
-
-      if (q.kind === 'choice') {
-        const choices = list(q.item.choices)
-        if (!choices.length) continue
-        const width = columnWidth - INDENT
-        const choiceCell = (c: JsonObject | undefined, i: number) => {
-          if (!c) return cell('')
-          const text = str(c.text)
-          if (!text) blanks.note('ตัวเลือก')
-          return cell(p([t(`${THAI_LETTERS[i] ?? r.digits(String(i + 1))}. `), text ? t(r.digits(text)) : gap(twoColumns ? 16 : 30)], { leftCm: 0.7, hangingCm: 0.7 }))
+        unit.push(p(runs, { leftCm: indent, hangingCm: indent, beforePt: school ? 2 : 4 }))
+        unit.push(...extras(q.item, indent))
+      } else {
+        unit.push(...head(q, [], scoreNote(q)))
+        unit.push(...extras(q.item, indent))
+        if (q.kind === 'choice') {
+          const choices = list(q.item.choices)
+          const choiceRun = (c: JsonObject, i: number): Run[] => {
+            const text = str(c.text)
+            if (!text) blanks.note('ตัวเลือก')
+            return [t(`${THAI_LETTERS[i] ?? r.digits(String(i + 1))}. `), text ? t(r.digits(text)) : gap(narrow ? 16 : 30)]
+          }
+          if (school) {
+            // one choice to a line, every line kept with the next so a question and its choices stay together
+            choices.forEach((c, i) => unit.push(p(choiceRun(c, i), { leftCm: 0.7, hangingCm: 0.7, keepNext: i < choices.length - 1 })))
+          } else if (choices.length) {
+            const width = columnWidth - INDENT
+            // short choices two to a row; long ones (relative to the column) one per row
+            const long = choices.some((c) => str(c.text).length > (narrow ? 14 : 34))
+            const rows: TableRow[] = []
+            if (long) choices.forEach((c, i) => rows.push(row([cell(p(choiceRun(c, i), { leftCm: 0.7, hangingCm: 0.7 }), { span: 2 })])))
+            else for (let i = 0; i < choices.length; i += 2) rows.push(row([cell(p(choiceRun(choices[i], i), { leftCm: 0.7, hangingCm: 0.7 })), choices[i + 1] ? cell(p(choiceRun(choices[i + 1], i + 1), { leftCm: 0.7, hangingCm: 0.7 })) : cell('')]))
+            unit.push({ ...table([width / 2, width / 2], rows, 'none', { leftCm: INDENT }), keepTogether: true })
+          }
+        } else if (q.kind === 'matching') {
+          const pairs = list(q.item.pairs)
+          const order = matchingOrder(q.item, ctx.variant ? hashLabel(ctx.variant.label) : 0)
+          const width = columnWidth - indent
+          const rows = pairs.map((pair, i) => {
+            const right = pairs[order[i]]
+            const leftText = str(pair.left)
+            const rightText = str(right?.right)
+            if (!leftText || !rightText) blanks.note('คู่ของข้อจับคู่')
+            return row([
+              cell(p([gap(6), t(` ${r.digits(String(i + 1))}) `), leftText ? t(r.digits(leftText)) : gap(16)], { leftCm: 0.3 })),
+              cell(p([t(`${THAI_LETTERS[i] ?? r.digits(String(i + 1))}. `), rightText ? t(r.digits(rightText)) : gap(16)], { leftCm: 0.7, hangingCm: 0.7 })),
+            ])
+          })
+          if (rows.length) unit.push({ ...table([width * 0.55, width * 0.45], rows, 'none', { leftCm: indent }), keepTogether: true })
+        } else if (q.kind === 'essay') {
+          const lines = typeof q.item.lines === 'number' ? Math.max(0, Math.min(30, q.item.lines)) : 4
+          for (let i = 0; i < lines; i++) unit.push(p([gap(dots(columnWidth - indent))], { leftCm: indent }))
         }
-        // short choices two to a row; long ones (relative to the column) one per row
-        const long = choices.some((c) => str(c.text).length > (twoColumns ? 14 : 34))
-        const rows: TableRow[] = []
-        if (long) choices.forEach((c, i) => rows.push(row([cell(choiceCell(c, i).blocks, { span: 2 })])))
-        else for (let i = 0; i < choices.length; i += 2) rows.push(row([choiceCell(choices[i], i), choiceCell(choices[i + 1], i + 1)]))
-        blocks.push({ ...table([width / 2, width / 2], rows, 'none', { leftCm: INDENT }), keepTogether: true })
-      } else if (q.kind === 'matching') {
-        const pairs = list(q.item.pairs)
-        const order = matchingOrder(q.item, ctx.variant ? hashLabel(ctx.variant.label) : 0)
-        const width = columnWidth - INDENT
-        const rows = pairs.map((pair, i) => {
-          const right = pairs[order[i]]
-          const leftText = str(pair.left)
-          const rightText = str(right?.right)
-          if (!leftText || !rightText) blanks.note('คู่ของข้อจับคู่')
-          return row([
-            cell(p([gap(6), t(` ${r.digits(String(i + 1))}) `), leftText ? t(r.digits(leftText)) : gap(16)], { leftCm: 0.3 })),
-            cell(p([t(`${THAI_LETTERS[i] ?? r.digits(String(i + 1))}. `), rightText ? t(r.digits(rightText)) : gap(16)], { leftCm: 0.7, hangingCm: 0.7 })),
-          ])
-        })
-        if (rows.length) blocks.push({ ...table([width * 0.55, width * 0.45], rows, 'none', { leftCm: INDENT }), keepTogether: true })
-      } else if (q.kind === 'essay') {
-        const lines = typeof q.item.lines === 'number' ? Math.max(0, Math.min(30, q.item.lines)) : 4
-        for (let i = 0; i < lines; i++) blocks.push(p([gap(twoColumns ? 70 : 150)], { leftCm: INDENT }))
       }
+      units.push(unit)
     }
   }
+
+  if (school) blocks.push(...schoolTables(units, blocks, { ctx, size, textWidth, tableWidths, columnWidth, borders: data.tableBorders !== false }))
+  else blocks.push(...units.flat())
 
   const title = r.text('examTitle')
   const page = pageOf(ctx)
@@ -215,6 +239,59 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
     pageNumbers: true,
     blanks: blanks.labels,
   }
+}
+
+/**
+ * The school's exam table: one real Word table per page, two columns, the
+ * questions running down the left column and then the right one, then on to
+ * the next page's table — so the reading order is the school's own, and no
+ * table has to break across a page (which would send the left column on to
+ * the next page before the right one is read).
+ *
+ * How much fits in a column is ESTIMATED from the text (layouts/estimate.ts)
+ * with a safety margin; a question is never split between columns unless it
+ * is taller than a whole column on its own.
+ */
+function schoolTables(units: Block[][], header: Block[], o: { ctx: LayoutContext; size: PageSize; textWidth: number; tableWidths: number[]; columnWidth: number; borders: boolean }): Block[] {
+  const { style } = o.ctx
+  const pad = CELL_PADDING_PT.ruled
+  const page = PAGE_CM[o.size].height - style.marginsCm.top - style.marginsCm.bottom
+  const SAFETY = 0.96
+  const framing = (pad.top + pad.bottom) * PT_CM
+  const firstPage = page - blocksCm(header, style, o.textWidth)
+  const capacity = (pageIndex: number) => ((pageIndex === 0 ? firstPage : page) - framing) * SAFETY
+  const heights = units.map((u) => blocksCm(u, style, o.columnWidth))
+
+  const pages: Block[][][] = []
+  let pageIndex = 0
+  let column = 0
+  let used = 0
+  let current: Block[][] = [[], []]
+  units.forEach((unit, i) => {
+    const room = capacity(pageIndex)
+    // a question goes on in the next column (or page) when it does not fit — unless the column is still empty
+    if (used > 0 && used + heights[i] > room) {
+      if (column === 0) column = 1
+      else {
+        pages.push(current)
+        current = [[], []]
+        pageIndex++
+        column = 0
+      }
+      used = 0
+    }
+    current[column].push(...unit)
+    used += heights[i]
+  })
+  pages.push(current)
+
+  const out: Block[] = []
+  pages.forEach((columns, i) => {
+    if (i > 0) out.push({ kind: 'page-break' })
+    // a column of the last page may be empty: it keeps its frame, like the school's own exams
+    out.push(table(o.tableWidths, [row(columns.map((blocks) => ({ blocks: blocks.length ? blocks as (ParagraphBlock | ImageBlock | TableBlock)[] : [p('')] })))], o.borders ? 'grid' : 'open'))
+  })
+  return out
 }
 
 /** a set's label as a number: the right column of a matching question differs from set to set */

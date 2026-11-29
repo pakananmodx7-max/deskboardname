@@ -139,7 +139,9 @@ export const DEMO_EXAM_DRAFT: JsonObject = {
   instructions: '- ข้อสอบมีทั้งหมด {จำนวนข้อ} ข้อ คะแนนเต็ม {คะแนนเต็ม} คะแนน\n- ให้นักเรียนทำเครื่องหมายลงในกระดาษคำตอบ',
   choiceCount: 4,
   paperSize: 'A4',
-  columns: 1,
+  examLayout: 'school-table',
+  tableBorders: true,
+  leftColumnPercent: 50,
   numbering: 'ต่อเนื่องทั้งฉบับ',
   parts: [
     {

@@ -89,7 +89,8 @@ export interface ImageBlock {
 }
 
 export interface TableCell {
-  blocks: (ParagraphBlock | ImageBlock)[]
+  /** a cell may hold one more table (a passage's table inside an exam column) */
+  blocks: (ParagraphBlock | ImageBlock | TableBlock)[]
   span?: number
   vAlign?: 'top' | 'center' | 'bottom'
   /** bottom rule of this cell only (dotted fill-in line) */
@@ -108,8 +109,12 @@ export interface TableBlock {
   /** column widths; they should add up to the text width */
   widthsCm: number[]
   rows: TableRow[]
-  /** 'none' = alignment only, 'grid' = a real ruled table, 'box' = one frame per row (sign-off chain) */
-  border: 'none' | 'grid' | 'box'
+  /**
+   * 'none' = alignment only, 'grid' = a real ruled table, 'box' = one frame
+   * per row (sign-off chain), 'open' = the spacing of a ruled table without
+   * its lines (an exam table with its borders switched off)
+   */
+  border: 'none' | 'grid' | 'box' | 'open'
   leftCm?: number
   afterPt?: number
   /**

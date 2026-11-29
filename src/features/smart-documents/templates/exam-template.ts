@@ -29,6 +29,19 @@ export const EXAM_TYPES = ['แบบทดสอบก่อนเรียน'
 export const DIFFICULTIES = ['ง่าย', 'ปานกลาง', 'ยาก']
 export const NUMBERING_MODES = ['ต่อเนื่องทั้งฉบับ', 'เริ่มใหม่ทุกตอน']
 
+/**
+ * How the questions sit on the paper (Phase 5B.1):
+ *   school-table  the school's standard: a real two-column Word TABLE, one
+ *                 per page, outer frame and a centre line, read down the left
+ *                 column then the right — the default
+ *   columns       ordinary newspaper columns (a section with two columns)
+ *   single        one column
+ * An exam imported from a Word file keeps its own file's layout instead.
+ */
+export const EXAM_LAYOUTS = ['school-table', 'columns', 'single'] as const
+export type ExamLayoutKind = (typeof EXAM_LAYOUTS)[number]
+export const EXAM_LAYOUT_LABELS: Record<ExamLayoutKind, string> = { 'school-table': 'ตารางสองคอลัมน์แบบโรงเรียน', columns: 'สองคอลัมน์แบบทั่วไป', single: 'คอลัมน์เดียว' }
+
 const hidden = (title: string): FieldSchema => field(title, { 'x-hidden': true })
 const IMAGE: FieldSchema = { type: 'object', title: 'ภาพประกอบ (ภาพ แผนที่ กราฟ) — PNG หรือ JPEG', 'x-kind': 'image' }
 const TABLE = field('ตารางประกอบ', { 'x-kind': 'long-text', 'x-help': 'หนึ่งบรรทัดต่อหนึ่งแถว คั่นช่องด้วย | — บรรทัดแรกเป็นหัวตาราง' })
@@ -91,7 +104,11 @@ export const EXAM_SCHEMA: FieldSchema = group('แบบทดสอบ', {
   instructions: rich('คำชี้แจง', { 'x-section': 'คำชี้แจง', 'x-order': 12, default: DEFAULT_EXAM_INSTRUCTIONS, 'x-help': '{จำนวนข้อ} และ {คะแนนเต็ม} เติมให้อัตโนมัติจากข้อสอบ' }),
   choiceCount: { type: 'integer', title: 'จำนวนตัวเลือกของข้อปรนัย', minimum: 4, maximum: 5, default: 4, 'x-section': 'รูปแบบกระดาษ', 'x-order': 13 },
   paperSize: choice('ขนาดกระดาษ', ['A4', 'Letter'], { 'x-section': 'รูปแบบกระดาษ', 'x-order': 14, default: 'A4' }),
-  columns: { type: 'integer', title: 'จำนวนคอลัมน์ของข้อสอบ', minimum: 1, maximum: 2, default: 1, 'x-section': 'รูปแบบกระดาษ', 'x-order': 15 },
+  examLayout: choice('รูปแบบข้อสอบ', [...EXAM_LAYOUTS], { 'x-section': 'รูปแบบกระดาษ', 'x-order': 15, default: 'school-table' }),
+  tableBorders: { type: 'boolean', title: 'เส้นขอบตารางข้อสอบ', default: true, 'x-section': 'รูปแบบกระดาษ', 'x-order': 15.1 },
+  leftColumnPercent: { type: 'integer', title: 'ความกว้างคอลัมน์ซ้าย (%)', minimum: 30, maximum: 70, default: 50, 'x-section': 'รูปแบบกระดาษ', 'x-order': 15.2 },
+  /** before Phase 5B.1: 2 = newspaper columns (read as examLayout "columns") */
+  columns: { type: 'integer', title: 'จำนวนคอลัมน์ (รูปแบบเดิม)', minimum: 1, maximum: 2, 'x-hidden': true, 'x-order': 8001 },
   numbering: choice('เลขข้อ', NUMBERING_MODES, { 'x-section': 'รูปแบบกระดาษ', 'x-order': 16, default: NUMBERING_MODES[0] }),
   parts: list('ตอนของข้อสอบ', EXAM_PART, {
     'x-section': 'ข้อสอบ', 'x-order': 20,
@@ -116,7 +133,7 @@ export const EXAM_TEMPLATE: BuiltInTemplate = {
   ],
   formatters: { academicYear: 'buddhist-year', examDate: 'date-long' },
   sample: {
-    examTitle: 'แบบทดสอบวัดผลปลายภาค', academicYear: 2569, instructions: DEFAULT_EXAM_INSTRUCTIONS, choiceCount: 4, paperSize: 'A4', columns: 1, numbering: NUMBERING_MODES[0],
+    examTitle: 'แบบทดสอบวัดผลปลายภาค', academicYear: 2569, instructions: DEFAULT_EXAM_INSTRUCTIONS, choiceCount: 4, paperSize: 'A4', examLayout: 'school-table', tableBorders: true, leftColumnPercent: 50, numbering: NUMBERING_MODES[0],
     parts: [{ title: 'ตอนที่ 1 ปรนัย', instructions: '', passages: [], items: [choiceItem('โจทย์ตัวอย่าง', ['ตัวเลือก ก', 'ตัวเลือก ข', 'ตัวเลือก ค', 'ตัวเลือก ง'], 1)] }],
   },
 }

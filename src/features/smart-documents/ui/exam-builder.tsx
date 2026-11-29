@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, BookOpen, Copy, FileDown, FileKey, ListChecks, Plus, RefreshCw, Shuffle, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookOpen, ClipboardPaste, Copy, FileUp, FileDown, FileKey, ListChecks, Plus, RefreshCw, Shuffle, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,8 @@ import {
 import { validateExam, type ExamFinding } from '../exam/validate.ts'
 import { addVariantCommand, choicesMayMove, readVariants, removeVariantCommand, updateVariantCommand, variantData } from '../exam/variants.ts'
 import { DIFFICULTIES, EXAM_TYPES, ITEM_KIND_LABELS, ITEM_KINDS, NUMBERING_MODES, type ItemKind } from '../templates/exam-template.ts'
+import { ExamImportDialog } from './exam-import-dialog'
+import { ExamLayoutOptions } from './exam-layout-options'
 import { ImageInput } from './field-inputs'
 
 /**
@@ -107,8 +109,22 @@ function QuestionsTab({ data, findings, disabled, onCommand, onNotice }: { data:
   const parts = partsOf(data)
   const items = examItems(data)
   const choiceCount = typeof data.choiceCount === 'number' ? data.choiceCount : 4
+  const [importing, setImporting] = useState<'paste' | 'file' | null>(null)
   return (
     <div className="space-y-3" data-testid="exam-parts">
+      {/* three ways in: one question, many pasted at once, or a file */}
+      <div className="flex flex-wrap gap-1.5" data-testid="exam-add-ways">
+        <Button type="button" size="sm" variant="outline" disabled={disabled || !parts.length} onClick={() => onCommand(() => addItemCommand(parts.length - 1, 'choice', choiceCount), 'เพิ่มข้อสอบแล้ว')}><Plus />เพิ่มข้อสอบทีละข้อ</Button>
+        <Button type="button" size="sm" disabled={disabled} onClick={() => setImporting('paste')} data-testid="open-paste"><ClipboardPaste />วางข้อสอบหลายข้อ</Button>
+        <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => setImporting('file')} data-testid="open-file"><FileUp />นำเข้าไฟล์ข้อสอบ</Button>
+      </div>
+      {importing && (
+        <ExamImportDialog data={data} source={importing} onClose={() => setImporting(null)}
+          onImport={(command, summary) => {
+            setImporting(null)
+            onCommand(() => command, summary)
+          }} />
+      )}
       {parts.map((part) => (
         <section key={part.index} aria-label={part.title || `ตอนที่ ${part.index + 1}`} className="rounded-2xl border border-border bg-card p-3" data-testid="exam-part">
           <header className="flex flex-wrap items-center gap-1.5">
@@ -388,7 +404,8 @@ function HeaderTab({ data, disabled, registry, onCommand, onNotice }: { data: Js
       </div>
       {row('คำชี้แจง', <Field label="คำชี้แจง" value={data.instructions} disabled={disabled} multiline onCommit={(v) => set('instructions', v)} />)}
       <p className="text-[11px] text-muted-foreground">ใช้ {'{จำนวนข้อ}'} และ {'{คะแนนเต็ม}'} ในคำชี้แจง ระบบเติมตัวเลขจากข้อสอบให้ — ถ้าพิมพ์ตัวเลขเอง ระบบจะเตือนเมื่อไม่ตรงกับข้อสอบ</p>
-      <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
+      <div className="border-t border-border pt-3"><ExamLayoutOptions data={data} disabled={disabled} onSet={set} /></div>
+      <div className="grid gap-3 sm:grid-cols-2">
         {row('ตัวเลือกต่อข้อ', (
           <NativeSelect aria-label="จำนวนตัวเลือกต่อข้อ" className="h-8 text-sm" disabled={disabled} value={text(data.choiceCount ?? 4)} onChange={(e) => set('choiceCount', Number(e.target.value))}>
             <option value="4">4 ตัวเลือก (ก–ง)</option><option value="5">5 ตัวเลือก (ก–จ)</option>
@@ -397,11 +414,6 @@ function HeaderTab({ data, disabled, registry, onCommand, onNotice }: { data: Js
         {row('ขนาดกระดาษ', (
           <NativeSelect aria-label="ขนาดกระดาษ" className="h-8 text-sm" disabled={disabled} value={text(data.paperSize ?? 'A4')} onChange={(e) => set('paperSize', e.target.value)}>
             <option value="A4">A4</option><option value="Letter">Letter</option>
-          </NativeSelect>
-        ))}
-        {row('คอลัมน์ของข้อสอบ', (
-          <NativeSelect aria-label="จำนวนคอลัมน์" className="h-8 text-sm" disabled={disabled} value={text(data.columns ?? 1)} onChange={(e) => set('columns', Number(e.target.value))}>
-            <option value="1">1 คอลัมน์</option><option value="2">2 คอลัมน์</option>
           </NativeSelect>
         ))}
         {row('เลขข้อ', (

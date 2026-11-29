@@ -6,7 +6,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/select'
 
+import type { JsonObject, JsonValue } from '../core/index.ts'
 import type { PageFormat } from '../editor/page-format.ts'
+import { ExamLayoutOptions } from './exam-layout-options'
 import type { LayoutStyle } from '../layouts/model.ts'
 
 /**
@@ -32,6 +34,8 @@ export interface TemplateSettingsDialogProps {
   onStyle: (change: PageFormat['style']) => void
   onReset: () => void
   onSaveAsTemplate: (name: string) => void
+  /** an exam: its layout options, edited here as well as in the Exam Builder */
+  exam?: { data: JsonObject; onSet: (key: string, value: JsonValue) => void }
 }
 
 const SIDES: [keyof LayoutStyle['marginsCm'], string][] = [['top', 'บน'], ['bottom', 'ล่าง'], ['left', 'ซ้าย'], ['right', 'ขวา']]
@@ -54,7 +58,7 @@ function NumberField({ label, unit, value, min, max, step, disabled, onCommit }:
   )
 }
 
-export function TemplateSettingsDialog({ open, onOpenChange, style, templateStyle, changed, templateName, busy, onStyle, onReset, onSaveAsTemplate }: TemplateSettingsDialogProps) {
+export function TemplateSettingsDialog({ open, onOpenChange, style, templateStyle, changed, templateName, busy, onStyle, onReset, onSaveAsTemplate, exam }: TemplateSettingsDialogProps) {
   const [name, setName] = useState(`${templateName} (รูปแบบของฉัน)`)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -90,6 +94,13 @@ export function TemplateSettingsDialog({ open, onOpenChange, style, templateStyl
             </NativeSelect>
           </label>
         </section>
+
+        {exam && (
+          <section className="space-y-2">
+            <h3 className="text-xs font-semibold text-muted-foreground">รูปแบบข้อสอบ</h3>
+            <ExamLayoutOptions data={exam.data} disabled={busy} onSet={exam.onSet} />
+          </section>
+        )}
 
         <section className="space-y-2 rounded-xl border border-border p-3">
           <h3 className="text-xs font-semibold text-muted-foreground">คืนค่าต้นฉบับ</h3>

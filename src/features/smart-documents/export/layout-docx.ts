@@ -129,9 +129,9 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
   const LINE = { style: BorderStyle.SINGLE, size: 6, color: '000000' }
   const DOTTED = { style: BorderStyle.DOTTED, size: 6, color: '000000' }
 
-  const table = (b: TableBlock) => {
+  const table = (b: TableBlock): InstanceType<typeof Table> => {
     const ruled = b.border !== 'none'
-    const edge = ruled ? LINE : NONE
+    const edge = b.border === 'grid' || b.border === 'box' ? LINE : NONE
     const total = b.widthsCm.reduce((a, w) => a + w, 0)
     return new Table({
       layout: TableLayoutType.FIXED,
@@ -152,7 +152,11 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
             column += span
             // a table kept together: every row but the last stays with the next one
             const keep = b.keepTogether && rowIndex < b.rows.length - 1
-            const children = c.blocks.map((x) => (x.kind === 'image' ? picture(x) : paragraph(keep ? { ...x, keepNext: true } : x))).filter((x): x is InstanceType<typeof Paragraph> => !!x)
+            const children = c.blocks.flatMap((x): (InstanceType<typeof Paragraph> | InstanceType<typeof Table> | null)[] =>
+              x.kind === 'image' ? [picture(x)]
+                // a table inside a cell is followed by a paragraph: Word requires a cell to end with one
+                : x.kind === 'table' ? [table(x), new Paragraph({ children: [], spacing: { before: 0, after: 0, line: 20, lineRule: 'exact' } })]
+                  : [paragraph(keep ? { ...x, keepNext: true } : x)]).filter((x): x is InstanceType<typeof Paragraph> | InstanceType<typeof Table> => !!x)
             return new TableCell({
               children: children.length ? children : [paragraph({ kind: 'paragraph', runs: [] })],
               columnSpan: span > 1 ? span : undefined,

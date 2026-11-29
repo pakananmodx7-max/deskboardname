@@ -240,7 +240,9 @@ describe('memo, official letter, exam and lesson plan each look like themselves'
   it.each(Object.keys(SAMPLES) as (keyof typeof SAMPLES)[])('%s: 10 %%, 50 %% and 100 %% all produce a page; fewer blanks as the form fills up', (key) => {
     const blanks = (['p10', 'p50', 'p100'] as Level[]).map((level) => {
       const doc = build(key, SAMPLES[key][level])
-      expect(doc.blocks.length).toBeGreaterThan(5)
+      // blocks inside table cells count too (an exam's questions sit in its two-column table)
+      const count = (blocks: Block[]): number => blocks.reduce((n, x) => n + 1 + (x.kind === 'table' ? x.rows.reduce((m, rw) => m + rw.cells.reduce((k, c) => k + count(c.blocks), 0), 0) : 0), 0)
+      expect(count(doc.blocks)).toBeGreaterThan(5)
       return doc.blanks.length
     })
     expect(blanks[0]).toBeGreaterThan(blanks[2])
@@ -382,7 +384,8 @@ describe('the Word file', () => {
         const { document, styles } = await xmlOf(build(key, SAMPLES[key][level]))
         const where = `${key} ${level}`
         expect(`${document}${styles}`, where).not.toMatch(/w:val="(thaiDistribute|distribute|lowKashida|mediumKashida|highKashida)"/)
-        expect(document, where).not.toContain('<w:br')
+        // a manual line break never; a page break (between the school's exam tables) is not one
+        expect(document.replace(/<w:br w:type="page"\/>/g, ''), where).not.toContain('<w:br')
         expect(invisibleIn(document), where).toEqual([])
         // inside run properties: no expanded/condensed spacing, no scaling, no fit-text, no kerning override
         for (const rPr of document.match(/<w:rPr>.*?<\/w:rPr>/g) ?? []) expect(rPr, where).not.toMatch(/<w:spacing|<w:w |<w:fitText|<w:kern|<w:position/)

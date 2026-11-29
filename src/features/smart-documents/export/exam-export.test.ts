@@ -72,4 +72,41 @@ describe('exam export', () => {
     const { pkg } = await docx(data)
     expect(pkg.order.some((name) => name.startsWith('word/media/'))).toBe(false)
   })
+
+  it('school layout: a real Word table per page, two cells in one row, bold questions, normal choices', async () => {
+    const data = { ...EXAM_SAMPLES.p100, examLayout: 'school-table' }
+    const layout = layoutOf({ data, numeralStyle: 'arabic', status: 'final' }, version, SAMPLE_SCHOOL)!
+    const tables = layout.blocks.filter((b): b is Extract<typeof b, { kind: 'table' }> => b.kind === 'table').slice(1) // the first is the header facts
+    expect(tables.length).toBeGreaterThan(0)
+    for (const tbl of tables) {
+      expect(tbl.rows).toHaveLength(1)
+      expect(tbl.rows[0].cells).toHaveLength(2)
+      expect(tbl.border).toBe('grid')
+      expect(tbl.widthsCm[0]).toBeCloseTo(tbl.widthsCm[1], 5)
+    }
+    // pages are separated by a page break, never by a table running on
+    expect(layout.blocks.filter((b) => b.kind === 'page-break')).toHaveLength(tables.length - 1)
+    const firstCell = tables[0].rows[0].cells[0].blocks.filter((b) => b.kind === 'paragraph') as Extract<(typeof tables)[number]['rows'][number]['cells'][number]['blocks'][number], { kind: 'paragraph' }>[]
+    const question = firstCell.find((p) => p.runs.some((r) => r.text.includes('ข้อใดเป็นสารประกอบ')))!
+    const choice = firstCell.find((p) => p.runs.some((r) => r.text === 'ออกซิเจน'))!
+    expect(question.runs.filter((r) => !r.blank).every((r) => r.bold)).toBe(true)
+    expect(choice.runs.some((r) => r.bold)).toBe(false)
+    const { xml } = await docx(data)
+    expect(xml).toContain('<w:insideV w:val="single"')
+  })
+
+  it('school layout: borders off, and the column split from the settings', async () => {
+    const layout = layoutOf({ data: { ...EXAM_SAMPLES.p100, examLayout: 'school-table', tableBorders: false, leftColumnPercent: 60 }, numeralStyle: 'arabic', status: 'final' }, version, SAMPLE_SCHOOL)!
+    const tbl = layout.blocks.filter((b) => b.kind === 'table')[1] as Extract<(typeof layout.blocks)[number], { kind: 'table' }>
+    expect(tbl.border).toBe('open')
+    expect(tbl.widthsCm[0] / (tbl.widthsCm[0] + tbl.widthsCm[1])).toBeCloseTo(0.6, 5)
+  })
+
+  it('layout options: single column and newspaper columns still available', () => {
+    const single = layoutOf({ data: { ...EXAM_SAMPLES.p100, examLayout: 'single' }, numeralStyle: 'arabic', status: 'final' }, version, SAMPLE_SCHOOL)!
+    expect(single.columns).toBeUndefined()
+    expect(single.blocks.some((b) => b.kind === 'page-break')).toBe(false)
+    const columns = layoutOf({ data: { ...EXAM_SAMPLES.p100, examLayout: 'columns' }, numeralStyle: 'arabic', status: 'final' }, version, SAMPLE_SCHOOL)!
+    expect(columns.columns?.count).toBe(2)
+  })
 })

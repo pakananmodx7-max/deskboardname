@@ -1,6 +1,6 @@
 import { isObject, type DataPath, type DocumentCommand, type JsonObject, type JsonValue } from '../core/index.ts'
 import { assignStarts, collectInstances, instanceKey, type NumberedBlock } from '../fidelity/numbering.ts'
-import { EXAM_TEMPLATE, NUMBERING_MODES, type ItemKind } from '../templates/exam-template.ts'
+import { EXAM_LAYOUTS, EXAM_TEMPLATE, NUMBERING_MODES, type ExamLayoutKind, type ItemKind } from '../templates/exam-template.ts'
 
 /**
  * Smart Exam Builder (Phase 5B, ADR-0024) — the logic, without a screen.
@@ -46,6 +46,19 @@ export function partsOf(data: JsonObject): ExamPart[] {
   if (questions.length) legacy.push({ index: 0, title: essay.length ? 'ตอนที่ 1 ปรนัย' : '', instructions: '', passages: [], items: questions })
   if (essay.length) legacy.push({ index: legacy.length, title: questions.length ? 'ตอนที่ 2 อัตนัย' : '', instructions: '', passages: [], items: essay })
   return legacy
+}
+
+/** the layout an exam asks for; exams saved before Phase 5B.1 with two columns keep newspaper columns */
+export function examLayoutOf(data: JsonObject): ExamLayoutKind {
+  const chosen = text(data.examLayout)
+  if ((EXAM_LAYOUTS as readonly string[]).includes(chosen)) return chosen as ExamLayoutKind
+  return data.columns === 2 || data.columns === '2' ? 'columns' : 'school-table'
+}
+
+/** share of the table width the left column takes (30–70 %, default half) */
+export function leftColumnShare(data: JsonObject): number {
+  const n = num(data.leftColumnPercent)
+  return n === null ? 0.5 : Math.min(70, Math.max(30, n)) / 100
 }
 
 export const kindOf = (item: JsonObject): ItemKind => {

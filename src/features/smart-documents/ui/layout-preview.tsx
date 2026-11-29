@@ -145,6 +145,7 @@ function Picture({ block, logo }: { block: ImageBlock; logo?: string | null }) {
 
 function Table({ block, style, logo }: { block: TableBlock; style: LayoutStyle; logo?: string | null }) {
   const ruled = block.border !== 'none'
+  const lined = block.border === 'grid' || block.border === 'box'
   const total = block.widthsCm.reduce((a, w) => a + w, 0)
   const line = `${pt(0.75)} solid #000`
   return (
@@ -159,13 +160,13 @@ function Table({ block, style, logo }: { block: TableBlock; style: LayoutStyle; 
                 colSpan={c.span}
                 style={{
                   verticalAlign: c.vAlign === 'bottom' ? 'bottom' : c.vAlign === 'center' ? 'middle' : 'top',
-                  border: ruled ? line : undefined,
-                  borderBottom: c.bottom === 'dotted' ? `${pt(0.75)} dotted #000` : c.bottom === 'single' || ruled ? line : undefined,
+                  border: lined ? line : undefined,
+                  borderBottom: c.bottom === 'dotted' ? `${pt(0.75)} dotted #000` : c.bottom === 'single' || lined ? line : undefined,
                   padding: (['top', 'right', 'bottom', 'left'] as const).map((side) => pt(CELL_PADDING_PT[ruled ? 'ruled' : 'plain'][side])).join(' '),
                   background: c.shade ? '#f2f2f2' : undefined,
                 }}
               >
-                {c.blocks.map((x, bi) => (x.kind === 'image' ? <Picture key={bi} block={x} logo={logo} /> : <Paragraph key={bi} block={x} style={style} />))}
+                {c.blocks.map((x, bi) => (x.kind === 'image' ? <Picture key={bi} block={x} logo={logo} /> : x.kind === 'table' ? <Table key={bi} block={x} style={style} logo={logo} /> : <Paragraph key={bi} block={x} style={style} />))}
               </td>
             ))}
           </tr>

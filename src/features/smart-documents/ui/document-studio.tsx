@@ -656,6 +656,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
           changed={!!pageFormatValue(doc.data)} templateName={template?.name ?? doc.title} busy={busy || !formatSupported}
           onStyle={(change) => savePageEdit((data) => styleCommand(data, change))}
           onReset={() => savePageEdit(() => resetCommand())}
+          exam={layoutKeyOf(version.fieldSchema) === 'exam' ? { data: doc.data, onSet: (key, value) => savePageEdit(() => ({ type: 'set_field', path: [key], value })) } : undefined}
           onSaveAsTemplate={(name) => {
             setSettingsOpen(false)
             void run(async () => {
