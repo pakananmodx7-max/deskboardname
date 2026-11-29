@@ -1,5 +1,5 @@
 import { ArrowLeft, CheckCircle2, FileDown, Trash2, Users, XCircle } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
@@ -41,7 +41,14 @@ import { DocumentCenter, VerificationBadge, type TemplateEntry } from './documen
 import { DocumentPreview } from './document-preview'
 import { DynamicForm, type PickPrevious, type PickSource } from './dynamic-form'
 import { PreviousTextDialog, type PreviousText } from './previous-text-dialog'
-import { LayoutPreview } from './layout-preview'
+import { EDIT_BLOCK_MESSAGE, editBlockOf, type EditorSelectionContext } from '../editor/adapter.ts'
+import { commandPath, fieldTitle, markCommand, markOf, pageFormatValue, resetCommand, styleCommand, supportsPageFormat, templateStyleFrom } from '../editor/page-format.ts'
+import { nativeLayoutFor } from '../layouts/registry.ts'
+import { resolveStyle } from '../layouts/style.ts'
+import { LayoutPreview, type PageEditing } from './layout-preview'
+import { PageToolbar } from './page-toolbar'
+import { SelectionCard } from './selection-card'
+import { TemplateSettingsDialog } from './template-settings-dialog'
 import { ImportSourceDialog } from './import-source-dialog'
 import { PreviewFrame, type PreviewMode } from './preview-frame'
 import { SourcePickerDialog } from './source-picker-dialog'
@@ -49,7 +56,7 @@ import { StaffPickerDialog } from './staff-picker-dialog'
 import { HermesPanel, HistoryPanel, StatusBadge } from './studio-panels'
 import { ValidationPanel } from './validation-panel'
 import { VerificationDialog } from './verification-dialog'
-import { WorkspaceLayout } from './workspace-layout'
+import { WorkspaceLayout, type WorkspaceMode } from './workspace-layout'
 
 /**
  * Universal Document Workspace. The Document Center lists what the teacher
@@ -96,6 +103,15 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
 
   const [assistantTab, setAssistantTab] = useState<AssistantTab>('check')
   const [previewMode, setPreviewMode] = useState<PreviewMode>('structure')
+  const [mode, setMode] = useState<WorkspaceMode>('form')
+  /** what the user selected on the page (page-editing mode) */
+  const [selection, setSelection] = useState<{ documentId: string; field: string | null; text: string } | null>(null)
+  /** revisions to go back / forward to; every change is already a saved revision, so undo is a restore */
+  const [history, setHistory] = useState<{ documentId: string; undo: number[]; redo: number[] }>({ documentId: '', undo: [], redo: [] })
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  /** edits made on the page are saved one after another, each against the revision the previous one produced */
+  const latest = useRef<LoadedDocument | null>(null)
+  const saving = useRef<Promise<void>>(Promise.resolve())
   const [section, setSection] = useState<string | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [inspect, setInspect] = useState<TemplateEntry | null>(null)
@@ -297,7 +313,39 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     schema: version.fieldSchema, data: doc.data, profile: profile.profile, requireComplete: true,
     fonts: fontCheck?.policy ?? null,
   })
-  const sendCommand = (command: DocumentCommand) => void run(() => api.executeCommands(doc.id, [command], doc.headSeq))
+  const selected = selection?.documentId === doc.id ? selection : null
+  const selectedField = selected?.field ?? null
+  const selectionContext: EditorSelectionContext | null = selected ? {
+    documentId: doc.id, revision: doc.headSeq, text: selected.text,
+    field: selected.field ? commandPath(selected.field) : null,
+    fieldLabel: selected.field ? fieldTitle(version.fieldSchema, selected.field) : null,
+    fieldText: selected.field ? String(commandPath(selected.field).reduce<unknown>((v, k) => (v as Record<string | number, unknown> | undefined)?.[k], doc.data) ?? '') : null,
+  } : null
+  latest.current = loaded
+  const past = history.documentId === doc.id ? history : { documentId: doc.id, undo: [], redo: [] }
+  const remember = (seq: number) => setHistory((h) => ({ documentId: doc.id, undo: [...(h.documentId === doc.id ? h.undo : []), seq].slice(-100), redo: [] }))
+  const sendCommand = (command: DocumentCommand) => {
+    remember(doc.headSeq)
+    void run(() => api.executeCommands(doc.id, [command], doc.headSeq))
+  }
+  /** autosave of the page: queued, so a second edit never races the first one's revision */
+  const savePageEdit = (build: (data: SmartDocument['data']) => DocumentCommand) => {
+    saving.current = saving.current.then(async () => {
+      const now = latest.current?.document
+      if (!now || now.id !== doc.id || now.status !== 'draft') return
+      remember(now.headSeq)
+      await run(() => api.executeCommands(now.id, [build(now.data)], now.headSeq))
+      // let React show the new revision before the next queued edit reads it
+      await new Promise((resolve) => setTimeout(resolve))
+    })
+  }
+  const travel = (from: 'undo' | 'redo') => {
+    const target = past[from].at(-1)
+    if (target === undefined) return
+    const to = from === 'undo' ? 'redo' : 'undo'
+    setHistory({ documentId: doc.id, [from]: past[from].slice(0, -1), [to]: [...past[to], doc.headSeq] } as typeof history)
+    void run(() => api.restoreRevision(doc.id, target))
+  }
 
   const form = (
     <div className="space-y-3">
@@ -354,6 +402,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
           }}
         />
       )}
+      {assistantTab === 'hermes' && mode !== 'form' && <SelectionCard selection={selectionContext} />}
       {assistantTab === 'hermes' && (
         <HermesPanel
           document={doc} reviews={reviews} busy={busy}
@@ -403,8 +452,48 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
       setRendering(false)
     }
   }
-  const renderedHere = rendered?.documentId === doc.id ? rendered : null
   const fontReady = fontCheck ? fontCheck.policy.requirements.every((r) => r.status === 'available') : undefined
+
+  // ── แก้ไขบนหน้ากระดาษ (Phase 4.3) ──
+  const editBlock = editBlockOf(doc.status, version.renderStrategy, !!pageLayout)
+  const formatSupported = !editBlock && supportsPageFormat(version.fieldSchema)
+  const editing: PageEditing | null = editBlock ? null : {
+    selectedField,
+    onCommit: (path, text) => savePageEdit(() => ({ type: 'set_field', path: commandPath(path), value: text })),
+    onSelect: (s) => setSelection(s ? { documentId: doc.id, ...s } : null),
+  }
+  const templateStyle = resolveStyle(version.fieldSchema, nativeLayoutFor(version)?.style)
+  const pageToolbar = pageLayout && (
+    <PageToolbar
+      style={pageLayout.style} mark={formatSupported && selectedField ? markOf(doc.data, selectedField) : null}
+      selectedLabel={selectedField ? fieldTitle(version.fieldSchema, selectedField) : null}
+      formatSupported={formatSupported} disabled={!!editBlock}
+      canUndo={past.undo.length > 0} canRedo={past.redo.length > 0} saving={busy} revision={doc.headSeq}
+      onUndo={() => travel('undo')} onRedo={() => travel('redo')}
+      onStyle={(change) => savePageEdit((data) => styleCommand(data, change))}
+      onMark={(change) => selectedField && savePageEdit((data) => markCommand(data, selectedField, change))}
+      onSettings={() => setSettingsOpen(true)}
+    />
+  )
+  const newDraft = () => void run(() => api.reuseDocument(doc.id, { title: `${doc.title} (ฉบับแก้ไข)` }), 'สร้างฉบับร่างใหม่จากเอกสารนี้แล้ว')
+  const pageEditor = (
+    <div className="space-y-2" data-testid="page-editor">
+      {editBlock && (
+        <div className="mx-auto flex max-w-[960px] flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200" data-testid="edit-block">
+          <span className="min-w-0 flex-1">{EDIT_BLOCK_MESSAGE[editBlock]}</span>
+          {editBlock === 'final' && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={newDraft}>สร้างฉบับร่างใหม่</Button>}
+          {editBlock === 'imported-file' && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void exportDocx()}><FileDown />ส่งออก Word</Button>}
+        </div>
+      )}
+      {pageLayout && <LayoutPreview layout={pageLayout} fontReady={fontReady} editing={editing} wide />}
+      {pageLayout && !editBlock && (
+        <p className="mx-auto max-w-[960px] text-center text-[11px] text-muted-foreground">
+          แก้ได้เฉพาะข้อความที่มีเส้นใต้สีฟ้า (ผูกกับช่องในแบบฟอร์ม) — รายชื่อบุคลากร ตาราง ตราครุฑ และข้อความคงที่ของแม่แบบ แก้ในแบบฟอร์มหรือใน Microsoft Word หลังส่งออก · หน้านี้เป็นภาพโดยประมาณ หน้าจริงคือไฟล์ Word
+        </p>
+      )}
+    </div>
+  )
+  const renderedHere = rendered?.documentId === doc.id ? rendered : null
 
   const preview = (
     <PreviewFrame
@@ -449,8 +538,34 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         }
         form={form}
         assistant={assistant}
-        preview={preview}
+        // a document without a page of its own keeps the ordinary preview in every mode
+        preview={mode !== 'form' && pageLayout ? pageEditor : mode !== 'form' && editBlock ? <div className="space-y-2">{pageEditor}{preview}</div> : preview}
+        toolbar={pageToolbar}
+        mode={mode}
+        onModeChange={(next) => {
+          setMode(next)
+          if (next === 'hermes') setAssistantTab('hermes')
+        }}
       />
+      {settingsOpen && pageLayout && (
+        <TemplateSettingsDialog
+          open onOpenChange={setSettingsOpen} style={pageLayout.style} templateStyle={templateStyle}
+          changed={!!pageFormatValue(doc.data)} templateName={template?.name ?? doc.title} busy={busy || !formatSupported}
+          onStyle={(change) => savePageEdit((data) => styleCommand(data, change))}
+          onReset={() => savePageEdit(() => resetCommand())}
+          onSaveAsTemplate={(name) => {
+            setSettingsOpen(false)
+            void run(async () => {
+              await api.createTemplateDraft({
+                name, description: `รูปแบบหน้ากระดาษที่บันทึกจากเอกสาร “${doc.title}”`, categoryKey: doc.categoryKey, renderStrategy: 'native',
+                sourceFileId: null, instrumentedFileId: null, repeatableBlocks: version.repeatableBlocks, formatters: version.formatters, mappings: [],
+                fieldSchema: { ...version.fieldSchema, 'x-style': templateStyleFrom(version.fieldSchema, doc.data) },
+                notes: `สร้างจากแม่แบบ “${template?.name ?? ''}” โดยบันทึกรูปแบบหน้ากระดาษเป็นค่าเริ่มต้น`,
+              })
+            }, `บันทึกแม่แบบใหม่ “${name}” เป็นฉบับร่างแล้ว`)
+          }}
+        />
+      )}
 
       {picker && registry && (
         <StaffPickerDialog open onOpenChange={(open) => !open && setPicker(null)} registry={registry} initialSelected={picker.initial}

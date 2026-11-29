@@ -42,6 +42,10 @@ export const DOTS = (n: number) => '.'.repeat(n)
 
 export const t = (text: string, o: Omit<Run, 'text'> = {}): Run => ({ text, ...o })
 export const b = (text: string, o: Omit<Run, 'text'> = {}): Run => ({ text, bold: true, ...o })
+/** the text of a data field shown as it is stored: editable on the page, and tied to the form by its path */
+export const f = (path: string, text: string, o: Omit<Run, 'text' | 'field'> = {}): Run => ({ text, field: path, ...o })
+/** true when a rich-text value is one plain line: only then is the page text the stored text */
+export const isPlainLine = (value: string): boolean => value.trim() !== '' && !/[\n*_]/.test(value) && !/^\s*(-|\d+[.)])\s/.test(value)
 /** a dotted gap for a value the user has not given yet */
 export const gap = (n = 24): Run => ({ text: DOTS(n), blank: true })
 
@@ -85,14 +89,24 @@ export function createReader(ctx: LayoutContext, blanks: Blanks) {
     if (isEmpty(value)) return ''
     return formatValue(value as JsonValue, formatter ?? ctx.formatters[path] ?? null, ctx.numeralStyle)
   }
+  /** the path when the page shows the field's text exactly as stored — only then may it be edited on the page */
+  const editable = (path: string): string | undefined => {
+    const value = raw(path)
+    return typeof value === 'string' && value.trim() !== '' && text(path) === value ? path : undefined
+  }
+  /** the field's text as a run that is mapped (and so editable) whenever `editable` allows */
+  const field = (path: string, o: Omit<Run, 'text' | 'field'> = {}): Run => {
+    const value = text(path)
+    return editable(path) ? f(path, value, o) : t(value, o)
+  }
   /** the value as a run, or a dotted gap that is remembered under `label` */
   const run = (path: string, label: string, o: { gap?: number; formatter?: string; bold?: boolean } = {}): Run => {
     const value = text(path, o.formatter)
-    if (value) return t(value, { bold: o.bold })
+    if (value) return !o.formatter && editable(path) ? f(path, value, { bold: o.bold }) : t(value, { bold: o.bold })
     blanks.note(label)
     return gap(o.gap)
   }
-  return { digits, raw, text, run }
+  return { digits, raw, text, run, editable, field }
 }
 
 export const str = (v: JsonValue | undefined): string => (v === undefined || v === null ? '' : String(v).trim())
@@ -103,8 +117,9 @@ export const strings = (v: JsonValue | undefined): string[] => (Array.isArray(v)
 const BODY_INDENT = 2.5
 
 /** Rich text ("**bold**", "- bullet") as paragraphs of the page. */
-export function richParagraphs(value: string, o: Omit<ParagraphBlock, 'kind' | 'runs'> & { bullet?: (index: number) => string } = {}): ParagraphBlock[] {
-  const { bullet, ...style } = o
+export function richParagraphs(value: string, o: Omit<ParagraphBlock, 'kind' | 'runs'> & { bullet?: (index: number) => string; /** data path of the value, when it is that field's own text */ field?: string } = {}): ParagraphBlock[] {
+  const { bullet, field, ...style } = o
+  if (field && isPlainLine(value)) return [p(f(field, value.trim() === value ? value : value.trim()), style)]
   let n = 0
   return parseRichText(value)
     .filter((line) => line.spans.some((s) => s.text.trim() !== ''))

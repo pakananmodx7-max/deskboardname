@@ -42,7 +42,7 @@ export function layoutMemo(ctx: LayoutContext): LayoutDocument {
   blocks.push(p([t('เรียน '), r.run('to', 'เรียน', { gap: 50 })]))
 
   const text = r.text('body')
-  if (text) blocks.push(...richParagraphs(text, { role: 'body', bullet: (n) => `${r.digits(String(n))}.` }))
+  if (text) blocks.push(...richParagraphs(text, { role: 'body', bullet: (n) => `${r.digits(String(n))}.`, field: r.editable('body') }))
   else {
     blanks.note('เนื้อความ')
     blocks.push(body([gap(118)]), p([gap(150)]), p([gap(150)]))
@@ -58,7 +58,7 @@ export function layoutMemo(ctx: LayoutContext): LayoutDocument {
     blocks.push(table([half, half], rows, 'none'))
   }
 
-  blocks.push(body(r.text('closing') || 'จึงเรียนมาเพื่อโปรดทราบ', { beforePt: ctx.style.sectionGapPt }))
+  blocks.push(body(r.text('closing') ? r.field('closing') : 'จึงเรียนมาเพื่อโปรดทราบ', { beforePt: ctx.style.sectionGapPt }))
 
   const author = (r.raw('author') ?? {}) as JsonObject
   blocks.push(...signature(str(author.name), str(author.position), blanks, 'ผู้เสนอ', signGap))

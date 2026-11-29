@@ -237,6 +237,24 @@
 - [ ] หน้าจอแก้ `x-style` ของแม่แบบ (ขณะนี้เป็นข้อมูลใน schema)
 - [x] ทดสอบสร้างคำสั่งจากหน้าเว็บจริง: ภาพหน้าจอฟอร์ม, ไฟล์ DOCX, ภาพ PDF, ผลเทียบกับต้นฉบับ
 
+## Phase 4.3 — Lightweight Document Editor & Template Settings
+
+ขอบเขต (ฉบับปรับ): ตัวแก้ไขเบาในระบบบน Document Engine เดิม ไม่มี Document Server (ADR-0022)
+
+- [x] สลับ 3 วิธีทำงานบนเอกสารเดียวกัน: กรอกแบบฟอร์ม / แก้ไขบนหน้ากระดาษ / ให้ Hermes ช่วย — ไม่สร้างเอกสารใหม่
+- [x] แก้ข้อความบนหน้ากระดาษในส่วนที่ผูก Field Mapping; ฟอร์มเห็นค่าเดียวกันทันที และกลับกัน
+- [x] ส่วนที่ไม่รองรับ (ข้อความคงที่ รายชื่อบุคลากร ตาราง ตรา) แก้บนหน้าไม่ได้ และหน้าจอบอกไว้
+- [x] Bold / Italic / Underline / การจัดแนว ของช่องที่เลือก
+- [x] Font, Font Size, Line Spacing, Indentation ของทั้งเอกสาร
+- [x] Page Margins, ระยะก่อน/หลังย่อหน้า, การจัดเนื้อความ ใน Template Settings
+- [x] คืนค่ารูปแบบของแม่แบบ และบันทึกรูปแบบเป็นแม่แบบใหม่ (ฉบับร่าง; แม่แบบเดิมไม่ถูกแก้)
+- [x] Undo / Redo (กู้คืน revision) และ Autosave (ทุกการแก้เป็น revision, เข้าคิว)
+- [x] ฉบับจริง/ยกเลิก แก้ไม่ได้ → สร้างฉบับร่างใหม่; แม่แบบนำเข้าจาก Word ไม่ถูกแก้บนจอ
+- [x] ส่งออก DOCX มีรูปแบบที่แก้ไว้ครบ (ตรวจ OOXML) เปิดแก้ต่อใน Microsoft Word ได้
+- [x] เตรียม `EditorSelectionContext` ให้ Hermes (Phase 6) — ยังไม่เรียกโมเดล
+- [x] Document Editor Adapter สำหรับ ONLYOFFICE ในอนาคต — ยังไม่ติดตั้ง/ไม่เชื่อมต่อ
+- [ ] เจ้าของระบบตรวจใน Vercel Preview และเปิดไฟล์ที่ส่งออกใน Microsoft Word
+
 ## Phase 5 — Committee Builder, Exam Builder & Lesson Plan Builder
 
 - [ ] **Lesson Plan Builder** ลงทะเบียนเป็น Document Component ตัวที่สาม โดยไม่แก้ Core

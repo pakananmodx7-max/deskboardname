@@ -54,12 +54,14 @@ function columns(value: JsonValue | undefined, fallback: LayoutStyle['memberColu
  * A4, and anything unreadable falls back to the default — a bad setting can
  * never produce an unprintable page.
  */
-export function resolveStyle(schema: FieldSchema, defaults: Partial<LayoutStyle> = {}): LayoutStyle {
+export function resolveStyle(schema: FieldSchema, defaults: Partial<LayoutStyle> = {}, override?: JsonValue): LayoutStyle {
   const base: LayoutStyle = { ...OFFICIAL_STYLE, ...defaults, marginsCm: { ...OFFICIAL_STYLE.marginsCm, ...defaults.marginsCm } }
-  const raw = schema['x-style']
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base
-  const o = raw as Record<string, JsonValue>
-  const m = (o.marginsCm && typeof o.marginsCm === 'object' && !Array.isArray(o.marginsCm) ? o.marginsCm : {}) as Record<string, JsonValue>
+  const object = (v: JsonValue | undefined): Record<string, JsonValue> => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
+  // the template's style, then what THIS document changed on its page (editor/page-format.ts)
+  const template = object(schema['x-style'])
+  const own = object(override)
+  const o = { ...template, ...own }
+  const m = { ...object(template.marginsCm), ...object(own.marginsCm) }
   return {
     fontFamily: typeof o.fontFamily === 'string' && o.fontFamily.trim() ? o.fontFamily.trim() : base.fontFamily,
     fontSizePt: clamp(o.fontSizePt, 10, 28, base.fontSizePt),

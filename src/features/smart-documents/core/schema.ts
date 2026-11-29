@@ -160,6 +160,7 @@ export function fieldKind(schema: FieldSchema): FieldKind {
 export function sectionsOf(schema: FieldSchema): { title: string; optionalKey: string | null; fields: [string, FieldSchema][] }[] {
   const out: { title: string; optionalKey: string | null; fields: [string, FieldSchema][] }[] = []
   for (const [key, child] of orderedProperties(schema)) {
+    if (child['x-hidden']) continue
     const title = child['x-section'] ?? ''
     const last = out[out.length - 1]
     if (last && last.title === title && title !== '') last.fields.push([key, child])

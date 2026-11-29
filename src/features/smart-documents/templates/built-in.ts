@@ -1,4 +1,5 @@
 import type { DocumentCategory, FieldSchema, JsonObject, RepeatableBlock } from '../core/index.ts'
+import { PAGE_FORMAT_SCHEMA } from '../editor/page-format.ts'
 import {
   CIVIL_GRADES, DESIRED_CHARACTERISTICS, KEY_COMPETENCIES, LEARNING_MODELS, choice, date, dutyItem, field, group, list, multi, personItem, rich, signerGroup, year,
 } from './shared.ts'
@@ -65,6 +66,7 @@ const ORDER_SCHEMA: FieldSchema = group('คำสั่ง', {
   showStanding: { type: 'boolean', title: 'แสดง คศ. / วิทยฐานะ ในรายชื่อ', 'x-section': 'คณะกรรมการ', 'x-order': 22, default: true },
   closing: rich('ข้อความปิดท้าย', { 'x-section': 'ท้ายคำสั่ง', 'x-order': 30, default: 'ทั้งนี้ ให้ผู้ที่ได้รับการแต่งตั้งปฏิบัติหน้าที่ที่ได้รับมอบหมายอย่างเต็มความสามารถ เพื่อให้เกิดผลดีแก่ทางราชการสืบไป' }),
   signer: signerGroup('ผู้ลงนาม', 'signers', { 'x-section': 'ท้ายคำสั่ง', 'x-order': 31 }),
+  pageFormat: PAGE_FORMAT_SCHEMA,
 }, { required: ['orderNumber', 'subject', 'issueDate', 'groups'], 'x-layout': 'official-order' })
 
 const ORDER: BuiltInTemplate = {
@@ -114,6 +116,7 @@ const EXAM_SCHEMA: FieldSchema = group('แบบทดสอบ', {
   instructions: rich('คำชี้แจง', { 'x-section': 'คำชี้แจง', 'x-order': 10, default: 'ให้นักเรียนเลือกคำตอบที่ถูกต้องที่สุดเพียงข้อเดียว' }),
   questions: list('ข้อสอบปรนัย', QUESTION_ITEM, { 'x-section': 'ข้อสอบ', 'x-order': 20 }),
   essay: list('ข้อสอบอัตนัย', group('ข้อ', { text: rich('โจทย์', { 'x-order': 1 }), score: { type: 'number', title: 'คะแนน', minimum: 0, 'x-order': 2 } }), { 'x-section': 'ข้อสอบอัตนัย', 'x-order': 30, 'x-optional': true }),
+  pageFormat: PAGE_FORMAT_SCHEMA,
 }, { required: ['examTitle', 'questions'], 'x-layout': 'exam' })
 
 const EXAM: BuiltInTemplate = {
@@ -198,6 +201,7 @@ const LESSON_SCHEMA: FieldSchema = group('แผนการจัดการ�
 
   reflection: rich('บันทึกหลังการสอน', { 'x-section': 'บันทึกหลังสอนและเอกสารแนบ', 'x-order': 90, 'x-optional': true }),
   attachments: list('เอกสารแนบ', group('เอกสาร', { name: field('ชื่อเอกสาร', { 'x-order': 1 }), image: { type: 'object', title: 'ไฟล์ภาพ', 'x-kind': 'image', 'x-order': 2 } }), { 'x-section': 'บันทึกหลังสอนและเอกสารแนบ', 'x-order': 91 }),
+  pageFormat: PAGE_FORMAT_SCHEMA,
 }, { required: ['topic', 'teacher'], 'x-layout': 'lesson-plan' })
 
 const LESSON: BuiltInTemplate = {
@@ -240,6 +244,7 @@ const MEMO_SCHEMA: FieldSchema = group('บันทึกข้อความ'
     ...signerGroup('ผู้ลงนาม', 'staff').properties,
     note: field('ข้อเสนอ / ความเห็น', { 'x-kind': 'long-text', 'x-order': 21 }),
   }), { 'x-section': 'ผู้เสนอและสายการลงนาม', 'x-order': 22, 'x-help': 'ลำดับการลงนามจากล่างขึ้นบน เช่น หัวหน้ากลุ่มสาระฯ → ฝ่ายวิชาการ → รอง ผอ. → ผอ.' }),
+  pageFormat: PAGE_FORMAT_SCHEMA,
 }, { required: ['subject', 'to', 'body'], 'x-layout': 'memo' })
 
 const MEMO: BuiltInTemplate = {
@@ -277,6 +282,7 @@ const LETTER_SCHEMA: FieldSchema = group('หนังสือราชกา�
     phone: field('โทรศัพท์', { 'x-order': 2 }),
     email: field('ไปรษณีย์อิเล็กทรอนิกส์', { 'x-order': 3 }),
   }, { 'x-section': 'ลงนาม', 'x-order': 22, 'x-help': 'เว้นว่างได้ — ระบบใช้ชื่อโรงเรียนและเบอร์โทรจากข้อมูลโรงเรียน' }),
+  pageFormat: PAGE_FORMAT_SCHEMA,
 }, { required: ['subject', 'to', 'body'], 'x-layout': 'official-letter' })
 
 const LETTER: BuiltInTemplate = {

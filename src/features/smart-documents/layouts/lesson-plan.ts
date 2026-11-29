@@ -45,7 +45,7 @@ export function layoutLessonPlan(ctx: LayoutContext): LayoutDocument {
   const lines = (n: number, leftCm = 1.25): ParagraphBlock[] => Array.from({ length: n }, () => p([gap(140)], { leftCm }))
   const rich = (path: string, label: string, emptyLines = 2): ParagraphBlock[] => {
     const value = r.text(path)
-    if (value) return richParagraphs(value, { ...BODY, bullet: (n) => `${r.digits(String(n))}.` })
+    if (value) return richParagraphs(value, { ...BODY, bullet: (n) => `${r.digits(String(n))}.`, field: r.editable(path) })
     blanks.note(label)
     return lines(emptyLines)
   }

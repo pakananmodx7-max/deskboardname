@@ -9,6 +9,7 @@ import { layoutOfficialOrder } from './official-order.ts'
 import { resolveStyle } from './style.ts'
 import type { LayoutStyle } from './model.ts'
 import { applyOrphanControl } from './typography.ts'
+import { applyMarks, pageFormatValue, readMarks } from '../editor/page-format.ts'
 
 /**
  * Native layouts by key. A template names its layout in the root of its
@@ -33,7 +34,8 @@ export interface NativeLayout {
 
 /** resolves the template's style, lays the page out, then applies the typography pass every layout shares */
 const withStyle = (defaults: Partial<LayoutStyle>, layout: (ctx: LayoutContext) => LayoutDocument) => (ctx: Omit<LayoutContext, 'style'>): LayoutDocument =>
-  applyOrphanControl(layout({ ...ctx, style: resolveStyle(ctx.schema, defaults) }))
+  // the template's style with this document's own page format on top; then the marks of its mapped fields
+  applyOrphanControl(applyMarks(layout({ ...ctx, style: resolveStyle(ctx.schema, defaults, pageFormatValue(ctx.data)) }), readMarks(ctx.data)))
 
 const define = (key: LayoutKey, label: string, style: Partial<LayoutStyle>, layout: (ctx: LayoutContext) => LayoutDocument): NativeLayout => ({ key, label, style, build: withStyle(style, layout) })
 

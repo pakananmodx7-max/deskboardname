@@ -1,5 +1,5 @@
 import type { JsonObject } from '../core/index.ts'
-import { b, Blanks, body, cell, center, createReader, DOTS, gap, heading, image, isEmpty, list, p, pageOf, personNameParts, personPositionLine, richLines, richParagraphs, row, str, t, table, type LayoutContext } from './helpers.ts'
+import { b, Blanks, f, body, cell, center, createReader, DOTS, gap, heading, image, isEmpty, list, p, pageOf, personNameParts, personPositionLine, richLines, richParagraphs, row, str, t, table, type LayoutContext } from './helpers.ts'
 import type { Block, LayoutDocument, ParagraphBlock, Run, TableRow } from './model.ts'
 
 /**
@@ -38,7 +38,7 @@ export function layoutOfficialOrder(ctx: LayoutContext): LayoutDocument {
   }
 
   const subject = r.text('subject')
-  if (subject) blocks.push(center(`เรื่อง ${subject}`))
+  if (subject) blocks.push(center([t('เรื่อง '), r.field('subject')]))
   else {
     blanks.note('เรื่อง')
     blocks.push(center([t('เรื่อง แต่งตั้งคณะกรรมการ'), gap(32)]))
@@ -52,14 +52,14 @@ export function layoutOfficialOrder(ctx: LayoutContext): LayoutDocument {
   const groups = list(r.raw('groups'))
   if (groups.length === 0) {
     blanks.note('คณะกรรมการ')
-    blocks.push(...groupBlocks(ctx, { name: '', members: [], duties: [], subs: [] }, [1], r.digits, columns, blanks))
+    blocks.push(...groupBlocks(ctx, { name: '', members: [], duties: [], subs: [] }, [1], r.digits, columns, blanks, null))
   }
-  groups.forEach((group, gi) => blocks.push(...groupBlocks(ctx, group, [gi + 1], r.digits, columns, blanks)))
+  groups.forEach((group, gi) => blocks.push(...groupBlocks(ctx, group, [gi + 1], r.digits, columns, blanks, `groups.${gi}`)))
 
   // ── ปิดท้าย ──
   const closing = r.text('closing')
   // the closing paragraph travels with the date and the signature, so they never start a page on their own
-  blocks.push(...richParagraphs(closing || 'ทั้งนี้ ตั้งแต่บัดนี้เป็นต้นไป', { role: 'body', beforePt: ctx.style.sectionGapPt, keepNext: true }))
+  blocks.push(...richParagraphs(closing || 'ทั้งนี้ ตั้งแต่บัดนี้เป็นต้นไป', { role: 'body', beforePt: ctx.style.sectionGapPt, keepNext: true, field: closing ? r.editable('closing') : undefined }))
 
   const issue = r.text('issueDate')
   const dateLine = { leftCm: SIGN_LEFT, beforePt: ctx.style.sectionGapPt * 2, keepNext: true }
@@ -110,7 +110,7 @@ type Reader = ReturnType<typeof createReader>
 function preamble(ctx: LayoutContext, r: Reader, blanks: Blanks, school: string): ParagraphBlock[] {
   const out: ParagraphBlock[] = []
   const rationale = r.text('rationale')
-  if (rationale) out.push(...richParagraphs(rationale, { role: 'body' }))
+  if (rationale) out.push(...richParagraphs(rationale, { role: 'body', field: r.editable('rationale') }))
 
   const name = r.text('activity.name')
   const start = r.text('activity.startDate')
@@ -122,13 +122,13 @@ function preamble(ctx: LayoutContext, r: Reader, blanks: Blanks, school: string)
   // after a written rationale the activity sentence is only added when there is something to say
   if (!rationale || hasActivity) {
     const runs: Run[] = [t(rationale ? `ในการนี้ ${school || 'โรงเรียน'} กำหนดจัด` : `ด้วย${school || 'โรงเรียน'} กำหนดจัด`)]
-    if (name) runs.push(t(name))
+    if (name) runs.push(r.field('activity.name'))
     else {
       blanks.note('ชื่อกิจกรรม')
       runs.push(t('กิจกรรม'), gap(34))
     }
     if (start) runs.push(t(end && end !== start ? ` ระหว่างวันที่ ${start} ถึงวันที่ ${end}` : ` ในวันที่ ${start}`))
-    if (place) runs.push(t(` ณ ${place}`))
+    if (place) runs.push(t(' ณ '), r.field('activity.place'))
 
     if (purposeLines.length === 0) {
       blanks.note('วัตถุประสงค์')
@@ -154,7 +154,10 @@ function preamble(ctx: LayoutContext, r: Reader, blanks: Blanks, school: string)
 }
 
 /** one committee (or sub-committee): heading, the aligned name list, then its duties */
-function groupBlocks(ctx: LayoutContext, group: JsonObject, numbers: number[], digits: (s: string) => string, columns: PositionColumn, blanks: Blanks): Block[] {
+function groupBlocks(ctx: LayoutContext, group: JsonObject, numbers: number[], digits: (s: string) => string, columns: PositionColumn, blanks: Blanks, /** data path of this group, or null when its text is not shown as stored */ path: string | null): Block[] {
+  // a mapped run when the text on the page is the stored text, a plain one otherwise
+  const own = (key: string, text: string, o: { bold?: boolean } = {}) => (path && text === group[key.split('.')[0]] ? f(`${path}.${key}`, text, o) : t(text, o))
+  const stored = (key: string, index: number, text: string) => (path && (group[key] as JsonObject[] | undefined)?.[index]?.text === text ? f(`${path}.${key}.${index}.text`, text) : t(text))
   const showPositions = columns.position || columns.standing
   const depth = numbers.length
   const left = (depth - 1) * STEP
@@ -165,7 +168,7 @@ function groupBlocks(ctx: LayoutContext, group: JsonObject, numbers: number[], d
   const out: Block[] = []
 
   if (!name) blanks.note(depth === 1 ? 'ชื่อฝ่าย' : 'ชื่อฝ่ายย่อย')
-  out.push(heading([b(`${label}${depth === 1 ? '.' : ''} `), name ? b(name) : gap(40)], { leftCm: left }))
+  out.push(heading([b(`${label}${depth === 1 ? '.' : ''} `), name ? own('name', name, { bold: true }) : gap(40)], { leftCm: left }))
 
   // ── รายชื่อ: เลขลำดับ+ชื่อ | นามสกุล | ตำแหน่ง | บทบาท — คอลัมน์ของตารางไร้เส้น จึงตรงกันทุกแถวแม้ชื่อยาว ──
   const members = list(group.members)
@@ -196,20 +199,20 @@ function groupBlocks(ctx: LayoutContext, group: JsonObject, numbers: number[], d
   out.push(table(widths, rows, 'none', { leftCm: inner }))
 
   // ── หน้าที่: ขึ้นบรรทัดแรกที่ระยะย่อหน้า บรรทัดต่อไปชิดแนวรายชื่อ ──
-  const duties = list(group.duties).map((d) => str(d.text)).filter(Boolean)
+  const duties = (Array.isArray(group.duties) ? (group.duties as JsonObject[]) : []).map((d, index) => ({ text: str(d?.text), index })).filter((d) => d.text)
   const duty = { leftCm: inner, firstLineCm: STEP, align: 'justify' as const }
   if (duties.length === 0) {
     blanks.note('หน้าที่ของฝ่าย')
     out.push(p([b('มีหน้าที่ '), gap(70)], duty))
   } else if (duties.length === 1) {
-    out.push(p([b('มีหน้าที่ '), t(duties[0])], duty))
+    out.push(p([b('มีหน้าที่ '), stored('duties', duties[0].index, duties[0].text)], duty))
   } else {
     out.push(p([b('มีหน้าที่ '), t('ดังนี้')], { ...duty, keepNext: true }))
-    duties.forEach((text, i) => out.push(p(`${digits(String(i + 1))}) ${text}`, { leftCm: inner + STEP + ITEM, hangingCm: ITEM, align: 'justify' })))
+    duties.forEach((d, i) => out.push(p([t(`${digits(String(i + 1))}) `), stored('duties', d.index, d.text)], { leftCm: inner + STEP + ITEM, hangingCm: ITEM, align: 'justify' })))
   }
 
   // ── ฝ่ายย่อย ──
-  list(group.subs).forEach((sub, si) => out.push(...groupBlocks(ctx, sub, [...numbers, si + 1], digits, columns, blanks)))
+  list(group.subs).forEach((sub, si) => out.push(...groupBlocks(ctx, sub, [...numbers, si + 1], digits, columns, blanks, path && (group.subs as JsonObject[])[si] === sub ? `${path}.subs.${si}` : null)))
   return out
 }
 

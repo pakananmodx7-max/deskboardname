@@ -25,6 +25,12 @@ export interface Run {
   sizePt?: number
   /** a blank the user still has to fill in (rendered as a dotted gap) */
   blank?: boolean
+  /**
+   * Field Mapping of this run: the dotted data path whose text it shows,
+   * UNCHANGED. Only such runs can be edited on the page — the edit is a
+   * `set_field` on that path, so the form and the page stay one document.
+   */
+  field?: string
 }
 
 /**

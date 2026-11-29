@@ -42,16 +42,16 @@ export function layoutOfficialLetter(ctx: LayoutContext): LayoutDocument {
 
   const text = r.text('body')
   if (text) {
-    const paragraphs = richParagraphs(text, { role: 'body', bullet: (n) => `${r.digits(String(n))}.` })
+    const paragraphs = richParagraphs(text, { role: 'body', bullet: (n) => `${r.digits(String(n))}.`, field: r.editable('body') })
     if (paragraphs[0]) paragraphs[0] = { ...paragraphs[0], beforePt: gapPt }
     blocks.push(...paragraphs)
   } else {
     blanks.note('เนื้อความ')
     blocks.push(body([gap(112)], { beforePt: gapPt }), p([gap(145)]), p([gap(145)]))
   }
-  blocks.push(...richParagraphs(r.text('purpose') || 'จึงเรียนมาเพื่อโปรดพิจารณา', { role: 'body', beforePt: gapPt }))
+  blocks.push(...richParagraphs(r.text('purpose') || 'จึงเรียนมาเพื่อโปรดพิจารณา', { role: 'body', beforePt: gapPt, field: r.text('purpose') ? r.editable('purpose') : undefined }))
 
-  blocks.push(center(r.text('complimentary') || 'ขอแสดงความนับถือ', { leftCm: RIGHT_BLOCK, beforePt: gapPt * 2 }))
+  blocks.push(center(r.text('complimentary') ? r.field('complimentary') : 'ขอแสดงความนับถือ', { leftCm: RIGHT_BLOCK, beforePt: gapPt * 2 }))
   const signer = (r.raw('signer') ?? {}) as JsonObject
   const name = str(signer.name)
   const position = str(signer.position)

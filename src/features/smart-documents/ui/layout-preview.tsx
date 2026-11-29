@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react'
+import { createContext, useContext, type CSSProperties } from 'react'
 
 import { cn } from '@/lib/utils'
 
 import { GARUDA_PNG_BASE64, GARUDA_PNG_HEIGHT, GARUDA_PNG_WIDTH } from '../assets/garuda-emblem.ts'
+import { committedText } from '../editor/page-format.ts'
 import { A4_CM, resolveParagraph, type Block, type ImageBlock, type LayoutDocument, type LayoutStyle, type ParagraphBlock, type Run, type TableBlock } from '../layouts/model.ts'
 
 /**
@@ -24,20 +25,64 @@ const pt = (n: number) => cm(n * 0.03528)
 const GARUDA_SRC = `data:image/png;base64,${GARUDA_PNG_BASE64}`
 const ALIGN: Record<NonNullable<ParagraphBlock['align']>, CSSProperties['textAlign']> = { left: 'left', center: 'center', right: 'right', justify: 'justify' }
 
-const Span = ({ run }: { run: Run }) => (
-  <span
-    style={{
-      fontWeight: run.bold ? 700 : undefined,
-      fontStyle: run.italic ? 'italic' : undefined,
-      textDecoration: run.underline ? 'underline' : undefined,
-      fontSize: run.sizePt ? pt(run.sizePt) : undefined,
-      color: run.blank ? '#6b7280' : undefined,
-      whiteSpace: 'pre-wrap',
-    }}
-  >
-    {run.text}
-  </span>
-)
+/**
+ * Editing on the page (Phase 4.3). Only runs that carry a Field Mapping
+ * (`run.field`) can be edited: the edit is committed as the new value of
+ * that field, so the form shows it too. Fixed wording of the template,
+ * numbering, names from the staff registry and the layout itself are not
+ * editable here — they are changed in the form, or in Microsoft Word after
+ * export.
+ */
+export interface PageEditing {
+  selectedField: string | null
+  onCommit: (path: string, text: string) => void
+  /** a mapped field was focused, or text was selected (field is null for fixed wording) */
+  onSelect: (selection: { field: string | null; text: string } | null) => void
+}
+const Editing = createContext<PageEditing | null>(null)
+
+const runStyle = (run: Run): CSSProperties => ({
+  fontWeight: run.bold ? 700 : undefined,
+  fontStyle: run.italic ? 'italic' : undefined,
+  textDecoration: run.underline ? 'underline' : undefined,
+  fontSize: run.sizePt ? pt(run.sizePt) : undefined,
+  color: run.blank ? '#6b7280' : undefined,
+  whiteSpace: 'pre-wrap',
+})
+
+function Span({ run }: { run: Run }) {
+  const edit = useContext(Editing)
+  if (!edit || !run.field) return <span style={runStyle(run)}>{run.text}</span>
+  const field = run.field
+  return (
+    <span
+      // remounted when the stored text changes, so the page never shows a stale edit
+      key={run.text}
+      data-field={field} role="textbox" aria-label="ข้อความที่แก้ไขได้" tabIndex={0} spellCheck={false}
+      contentEditable="plaintext-only" suppressContentEditableWarning
+      className={cn('cursor-text rounded-[2px] outline-none transition-colors hover:bg-sky-100 focus:bg-sky-100', edit.selectedField === field ? 'bg-sky-50 shadow-[0_0_0_1px_rgb(56_189_248)]' : 'shadow-[inset_0_-1px_0_rgb(186_230_253)]')}
+      style={runStyle(run)}
+      onFocus={() => edit.onSelect({ field, text: run.text })}
+      onBlur={(event) => {
+        const next = committedText(event.currentTarget.textContent ?? '')
+        // an emptied field is restored: removing content is a decision made in the form, not a slip of the keyboard
+        if (next === '') event.currentTarget.textContent = run.text
+        else if (next !== run.text) edit.onCommit(field, next)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          event.currentTarget.blur()
+        } else if (event.key === 'Escape') {
+          event.currentTarget.textContent = run.text
+          event.currentTarget.blur()
+        }
+      }}
+    >
+      {run.text}
+    </span>
+  )
+}
 
 /** runs split at tab characters: one group of runs per tab column */
 function tabColumns(runs: Run[]): Run[][] {
@@ -45,7 +90,8 @@ function tabColumns(runs: Run[]): Run[][] {
   for (const run of runs) {
     run.text.split('\t').forEach((piece, i) => {
       if (i > 0) columns.push([])
-      if (piece !== '') columns[columns.length - 1].push({ ...run, text: piece })
+      // a piece of a field is not the field: only a run without tabs stays editable
+      if (piece !== '') columns[columns.length - 1].push({ ...run, text: piece, field: run.text.includes('\t') ? undefined : run.field })
     })
   }
   return columns
@@ -130,13 +176,32 @@ const renderBlock = (block: Block, i: number, style: LayoutStyle, logo?: string 
       : block.kind === 'table' ? <Table key={i} block={block} style={style} logo={logo} />
         : <hr key={i} style={{ border: 0, borderTop: `${pt(1)} dashed #9ca3af`, margin: `${pt(14)} 0` }} aria-label="ขึ้นหน้าใหม่" />
 
-export function LayoutPreview({ layout, schoolLogo, fontReady, className }: { layout: LayoutDocument; schoolLogo?: string | null; /** false when the device lacks the layout's font */ fontReady?: boolean; className?: string }) {
+export function LayoutPreview({ layout, schoolLogo, fontReady, className, editing, wide }: {
+  layout: LayoutDocument; schoolLogo?: string | null
+  /** false when the device lacks the layout's font */
+  fontReady?: boolean
+  className?: string
+  /** set to let the user edit mapped text on the page */
+  editing?: PageEditing | null
+  /** the large page of the editing mode */
+  wide?: boolean
+}) {
   const m = layout.page.marginsCm
+  const reportSelection = (root: HTMLElement) => {
+    if (!editing) return
+    const selection = window.getSelection()
+    const text = selection?.toString().trim() ?? ''
+    if (!selection || !text || !selection.anchorNode || !root.contains(selection.anchorNode)) return
+    const holder = (selection.anchorNode instanceof Element ? selection.anchorNode : selection.anchorNode.parentElement)?.closest('[data-field]')
+    editing.onSelect({ field: holder?.getAttribute('data-field') ?? null, text })
+  }
   return (
-    <div className={cn('mx-auto w-full max-w-[794px]', className)} data-testid="layout-preview" data-layout={layout.layout}>
+    <div className={cn('mx-auto w-full', wide ? 'max-w-[960px]' : 'max-w-[794px]', className)} data-testid="layout-preview" data-layout={layout.layout} data-editing={editing ? 'true' : undefined}>
       <div style={{ containerType: 'inline-size' }}>
         <article
           lang="th"
+          onMouseUp={(event) => reportSelection(event.currentTarget)}
+          onKeyUp={(event) => reportSelection(event.currentTarget)}
           className="relative bg-white text-black shadow-sm ring-1 ring-border"
           style={{
             minHeight: cm(A4_CM.height),
@@ -152,7 +217,9 @@ export function LayoutPreview({ layout, schoolLogo, fontReady, className }: { la
               {layout.watermark} — ยังไม่ใช่เอกสารที่ลงนาม
             </span>
           )}
-          {layout.blocks.map((block, i) => renderBlock(block, i, layout.style, schoolLogo))}
+          <Editing.Provider value={editing ?? null}>
+            {layout.blocks.map((block, i) => renderBlock(block, i, layout.style, schoolLogo))}
+          </Editing.Provider>
         </article>
       </div>
       {fontReady === false && (
