@@ -140,7 +140,7 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
       indent: { size: Math.round((b.leftCm ?? 0) * CM), type: WidthType.DXA },
       borders: { top: edge, bottom: edge, left: edge, right: edge, insideHorizontal: edge, insideVertical: edge },
       // alignment tables keep the text on the page margin; ruled tables get normal cell padding
-      margins: Object.fromEntries(Object.entries(CELL_PADDING_PT[ruled ? 'ruled' : 'plain']).map(([side, points]) => [side, points * 20])) as { top: number; right: number; bottom: number; left: number },
+      margins: Object.fromEntries(Object.entries(b.paddingPt ?? CELL_PADDING_PT[ruled ? 'ruled' : 'plain']).map(([side, points]) => [side, Math.round(points * 20)])) as { top: number; right: number; bottom: number; left: number },
       rows: b.rows.map((r, rowIndex) => {
         let column = 0
         return new TableRow({
@@ -184,9 +184,13 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
       if (pic) children.push(pic)
     } else if (block.kind === 'table') {
       children.push(table(block))
-      // Word needs a paragraph between two tables and after a table at the end of a cell/section
-      children.push(new Paragraph({ children: [], spacing: { before: 0, after: Math.round((block.afterPt ?? 0) * 20), line: 20, lineRule: 'exact' } }))
-    } else children.push(new Paragraph({ children: [new PageBreak()] }))
+      // Word needs a paragraph between two tables and after a table at the end of a cell/section;
+      // when a page break follows, this 1 pt paragraph STARTS the next page (page break before) instead of
+      // a full-height paragraph holding the break — which, under a table that fills its page, would itself
+      // run on to the next page and leave that page blank
+      const breaks = doc.blocks[index + 1]?.kind === 'page-break'
+      children.push(new Paragraph({ children: [], pageBreakBefore: breaks || undefined, spacing: { before: 0, after: Math.round((block.afterPt ?? 0) * 20), line: 20, lineRule: 'exact' } }))
+    } else if (doc.blocks[index - 1]?.kind !== 'table') children.push(new Paragraph({ children: [new PageBreak()] }))
   }
 
   const small = (text: string) => new TextRun({ text, font, size: 24, sizeComplexScript: 24, color: '808080' })

@@ -122,6 +122,8 @@ export interface TableBlock {
    * Word: rows that cannot split, and every row kept with the next.
    */
   keepTogether?: boolean
+  /** cell margins of this table, when it sets its own (an exam table's density) */
+  paddingPt?: { top: number; right: number; bottom: number; left: number }
 }
 
 export interface PageBreakBlock {

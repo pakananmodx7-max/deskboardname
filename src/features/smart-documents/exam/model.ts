@@ -1,6 +1,6 @@
 import { isObject, type DataPath, type DocumentCommand, type JsonObject, type JsonValue } from '../core/index.ts'
 import { assignStarts, collectInstances, instanceKey, type NumberedBlock } from '../fidelity/numbering.ts'
-import { EXAM_LAYOUTS, EXAM_TEMPLATE, NUMBERING_MODES, type ExamLayoutKind, type ItemKind } from '../templates/exam-template.ts'
+import { EXAM_DENSITIES, EXAM_LAYOUTS, EXAM_TEMPLATE, NUMBERING_MODES, type ExamDensity, type ExamLayoutKind, type ItemKind } from '../templates/exam-template.ts'
 
 /**
  * Smart Exam Builder (Phase 5B, ADR-0024) — the logic, without a screen.
@@ -59,6 +59,53 @@ export function examLayoutOf(data: JsonObject): ExamLayoutKind {
 export function leftColumnShare(data: JsonObject): number {
   const n = num(data.leftColumnPercent)
   return n === null ? 0.5 : Math.min(70, Math.max(30, n)) / 100
+}
+
+export interface ExamSpacing {
+  density: ExamDensity
+  /** hanging indent of questions and choices */
+  indentCm: number
+  questionBeforePt: number
+  /** after the last choice (or the last line) of a question */
+  questionAfterPt: number
+  partBeforePt: number
+  /** inside the cells of the school table */
+  cellPaddingPt: { top: number; right: number; bottom: number; left: number }
+  /** short choices two to a line (on a tab stop) */
+  pairChoices: boolean
+  /** answer lines of an essay question added to (or taken from) what the teacher set, never below 2 */
+  essayLinesDelta: number
+}
+
+const DENSITY: Record<ExamDensity, Omit<ExamSpacing, 'density' | 'indentCm'>> = {
+  compact: { questionBeforePt: 0, questionAfterPt: 0, partBeforePt: 2, cellPaddingPt: { top: 1, right: 3, bottom: 1, left: 3 }, pairChoices: true, essayLinesDelta: -1 },
+  standard: { questionBeforePt: 0, questionAfterPt: 0, partBeforePt: 4, cellPaddingPt: { top: 2, right: 5, bottom: 2, left: 5 }, pairChoices: false, essayLinesDelta: 0 },
+  spacious: { questionBeforePt: 4, questionAfterPt: 2, partBeforePt: 8, cellPaddingPt: { top: 4, right: 8, bottom: 4, left: 8 }, pairChoices: false, essayLinesDelta: 2 },
+}
+
+/**
+ * The spacing of an exam paper: the density preset, with what the teacher
+ * set in Template Settings on top (indent, cell margin). Line spacing is the
+ * page format's own setting. The font size is never part of it.
+ */
+export function examSpacing(data: JsonObject, layout: ExamLayoutKind = examLayoutOf(data)): ExamSpacing {
+  const chosen = text(data.examDensity)
+  const density = (EXAM_DENSITIES as readonly string[]).includes(chosen) ? (chosen as ExamDensity) : 'standard'
+  const preset = DENSITY[density]
+  const indent = num(data.questionIndentCm)
+  const padding = num(data.cellPaddingPt)
+  return {
+    density,
+    ...preset,
+    // the other layouts keep their own wider rhythm: space between questions, a wider indent
+    ...(layout === 'school-table' ? {} : { questionBeforePt: { compact: 2, standard: 4, spacious: 8 }[density], partBeforePt: { compact: 4, standard: 8, spacious: 12 }[density], pairChoices: false }),
+    indentCm: indent === null ? (layout === 'school-table' ? 0.6 : 0.9) : Math.min(1.5, Math.max(0.3, indent)),
+    cellPaddingPt: padding === null ? preset.cellPaddingPt : (() => {
+      const side = Math.min(12, Math.max(1, padding))
+      const edge = Math.max(1, Math.round(side * 0.4))
+      return { top: edge, right: side, bottom: edge, left: side }
+    })(),
+  }
 }
 
 export const kindOf = (item: JsonObject): ItemKind => {

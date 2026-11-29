@@ -1,9 +1,10 @@
 import { isObject, type JsonObject, type JsonValue } from '../core/index.ts'
-import { examItems, examLayoutOf, examTotals, fillTokens, itemScore, leftColumnShare, matchingOrder, numberRange, partsOf, type ExamItem } from '../exam/model.ts'
+import { examItems, examLayoutOf, examSpacing, examTotals, fillTokens, itemScore, leftColumnShare, matchingOrder, numberRange, partsOf, type ExamItem } from '../exam/model.ts'
 import { b, Blanks, cell, center, createReader, gap, image, p, pageOf, richLines, richParagraphs, row, str, t, table, type LayoutContext } from './helpers.ts'
 import { imageDataOf } from './image-data.ts'
 import { blocksCm } from './estimate.ts'
-import { CELL_PADDING_PT, PAGE_CM, type Block, type ImageBlock, type LayoutDocument, type PageSize, type ParagraphBlock, type Run, type TableBlock, type TableRow } from './model.ts'
+import { planColumns } from './exam-columns.ts'
+import { PAGE_CM, paragraphMeasure, type Block, type ImageBlock, type LayoutDocument, type PageSize, type ParagraphBlock, type Run, type TableBlock, type TableRow } from './model.ts'
 
 /**
  * แบบทดสอบ / ข้อสอบ (Phase 5B, ADR-0024).
@@ -110,13 +111,15 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
   }
 
   // the room a question has: a column of the school table, a newspaper column, or the whole text width
-  const pad = CELL_PADDING_PT.ruled
+  const spacing = examSpacing(data, layoutKind)
+  const pad = spacing.cellPaddingPt
   const share = leftColumnShare(data)
   const tableWidths = [textWidth * share, textWidth * (1 - share)]
   const columnWidth = school ? Math.min(...tableWidths) - (pad.left + pad.right) * PT_CM : twoColumns ? (textWidth - COLUMN_GAP) / 2 : textWidth
   const narrow = school || twoColumns
   // school paper: the question bold, choices one to a line under it (as in the school's own exams)
-  const indent = school ? 0.6 : INDENT
+  const indent = spacing.indentCm
+  const questionBefore = spacing.questionBeforePt
   const dots = (widthCm: number) => Math.max(8, Math.floor(widthCm / 0.115))
 
   const head = (q: ExamItem, before: Run[] = [], after: Run[] = []): ParagraphBlock[] => {
@@ -125,10 +128,10 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
     const bold = (runs: Run[]) => (school ? runs.map((x) => (x.blank ? x : { ...x, bold: true })) : runs)
     if (lines.length === 0) {
       blanks.note('โจทย์')
-      return [p([...before, ...bold([t(`${no}${LABEL_JOIN}`)]), gap(dots(columnWidth - indent) - 6), ...after], { leftCm: indent, hangingCm: indent, beforePt: school ? 0 : 4, keepNext: true })]
+      return [p([...before, ...bold([t(`${no}${LABEL_JOIN}`)]), gap(dots(columnWidth - indent) - 6), ...after], { leftCm: indent, hangingCm: indent, beforePt: questionBefore, keepNext: true })]
     }
     const runs = (x: ParagraphBlock) => bold(x.runs.map((run) => ({ ...run, text: r.digits(run.text) })))
-    lines[0] = { ...lines[0], runs: [...before, ...bold([t(`${no}${LABEL_JOIN}`)]), ...runs(lines[0]), ...after], leftCm: indent, hangingCm: indent, beforePt: school ? 0 : 4, keepNext: true }
+    lines[0] = { ...lines[0], runs: [...before, ...bold([t(`${no}${LABEL_JOIN}`)]), ...runs(lines[0]), ...after], leftCm: indent, hangingCm: indent, beforePt: questionBefore, keepNext: true }
     for (let i = 1; i < lines.length; i++) lines[i] = { ...lines[i], runs: runs(lines[i]), keepNext: true }
     return lines
   }
@@ -150,7 +153,7 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
   for (const part of parts) {
     const partItems = items.filter((q) => q.part === part.index)
     let lead: Block[] = []
-    if (part.title) lead.push(p(b(r.digits(part.title)), { beforePt: school ? 4 : 8, keepNext: true }))
+    if (part.title) lead.push(p(b(r.digits(part.title)), { beforePt: spacing.partBeforePt, keepNext: true }))
     const partNote = fillTokens(part.instructions, totals)
     if (partNote) lead.push(...richParagraphs(r.digits(partNote), { leftCm: school ? 0 : INDENT, align: 'justify', keepNext: true }))
     const printed = new Set<string>()
@@ -187,7 +190,7 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
           if (i < pieces.length - 1) runs.push(gap(20))
         })
         if (pieces.length === 1) runs.push(t(' '), gap(24))
-        unit.push(p(runs, { leftCm: indent, hangingCm: indent, beforePt: school ? 0 : 4 }))
+        unit.push(p(runs, { leftCm: indent, hangingCm: indent, beforePt: questionBefore }))
         unit.push(...extras(q.item, indent))
       } else {
         unit.push(...head(q, [], scoreNote(q)))
@@ -200,8 +203,18 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
             return [t(`${THAI_LETTERS[i] ?? r.digits(String(i + 1))}.${LABEL_JOIN}`), text ? t(r.digits(text)) : gap(narrow ? 16 : 30)]
           }
           if (school) {
-            // one choice to a line, every line kept with the next so a question and its choices stay together
-            choices.forEach((c, i) => unit.push(p(choiceRun(c, i), { leftCm: indent, hangingCm: indent, keepNext: i < choices.length - 1 })))
+            // one choice to a line, every line kept with the next so a question and its choices stay together;
+            // compact: two short choices to a line, the second on a tab stop at the middle of the column
+            const middle = indent + (columnWidth - indent) / 2
+            const fits = (c: JsonObject, i: number) => paragraphMeasure(p(choiceRun(c, i)), ctx.style, middle - indent - 0.3).lines <= 0.85
+            const lines: Run[][] = []
+            for (let i = 0; i < choices.length; i++) {
+              if (spacing.pairChoices && i + 1 < choices.length && fits(choices[i], i) && fits(choices[i + 1], i + 1)) {
+                lines.push([...choiceRun(choices[i], i), t('\t'), ...choiceRun(choices[i + 1], i + 1)])
+                i++
+              } else lines.push(choiceRun(choices[i], i))
+            }
+            lines.forEach((runs, i) => unit.push(p(runs, { leftCm: indent, hangingCm: indent, ...(runs.some((x) => x.text === '\t') ? { tabsCm: [middle] } : {}), keepNext: i < lines.length - 1 })))
           } else if (choices.length) {
             const width = columnWidth - INDENT
             // short choices two to a row; long ones (relative to the column) one per row
@@ -227,15 +240,20 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
           })
           if (rows.length) unit.push({ ...table([width * 0.55, width * 0.45], rows, 'none', { leftCm: indent }), keepTogether: true })
         } else if (q.kind === 'essay') {
-          const lines = typeof q.item.lines === 'number' ? Math.max(0, Math.min(30, q.item.lines)) : 4
+          const set = typeof q.item.lines === 'number' ? Math.max(0, Math.min(30, q.item.lines)) : 4
+          // the density adds or takes answer lines, never below two (and never adds to "no lines")
+          const lines = set === 0 ? 0 : Math.min(30, Math.max(Math.min(set, 2), set + spacing.essayLinesDelta))
           for (let i = 0; i < lines; i++) unit.push(p([gap(dots(columnWidth - indent))], { leftCm: indent }))
         }
       }
+      // spacious: a little room after every question's last line
+      const last = unit[unit.length - 1]
+      if (spacing.questionAfterPt && last?.kind === 'paragraph') unit[unit.length - 1] = { ...last, afterPt: Math.max(last.afterPt ?? 0, spacing.questionAfterPt) }
       units.push(unit)
     }
   }
 
-  if (school) blocks.push(...schoolTables(units, blocks, { ctx, size, textWidth, tableWidths, columnWidth, borders: data.tableBorders !== false }))
+  if (school) blocks.push(...schoolTables(units, blocks, { ctx, size, textWidth, tableWidths, columnWidth, borders: data.tableBorders !== false, pad }))
   else blocks.push(...units.flat())
 
   const title = r.text('examTitle')
@@ -260,47 +278,30 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
  * the next page before the right one is read).
  *
  * How much fits in a column is ESTIMATED from the text (layouts/estimate.ts)
- * with a safety margin; a question is never split between columns unless it
- * is taller than a whole column on its own.
+ * with a safety margin; which question goes where is planned by
+ * `planColumns` (layouts/exam-columns.ts): a question is never split between
+ * columns, a column ends early only when the next question does not fit, and
+ * the last page is balanced. The cell margins are the density's own.
  */
-function schoolTables(units: Block[][], header: Block[], o: { ctx: LayoutContext; size: PageSize; textWidth: number; tableWidths: number[]; columnWidth: number; borders: boolean }): Block[] {
+function schoolTables(units: Block[][], header: Block[], o: { ctx: LayoutContext; size: PageSize; textWidth: number; tableWidths: number[]; columnWidth: number; borders: boolean; pad: TableBlock['paddingPt'] & object }): Block[] {
   const { style } = o.ctx
-  const pad = CELL_PADDING_PT.ruled
+  const pad = o.pad
   const page = PAGE_CM[o.size].height - style.marginsCm.top - style.marginsCm.bottom
-  const SAFETY = 0.96
+  // a fixed margin, not a share of the column: the estimate already errs on the tall side (layouts/estimate.ts),
+  // and a share (4 % was 0.8 cm) left room for a whole question unused at the foot of a column
+  const MARGIN_CM = 0.25
   const framing = (pad.top + pad.bottom) * PT_CM
   const firstPage = page - blocksCm(header, style, o.textWidth)
-  const capacity = (pageIndex: number) => ((pageIndex === 0 ? firstPage : page) - framing) * SAFETY
+  const capacity = (pageIndex: number) => (pageIndex === 0 ? firstPage : page) - framing - MARGIN_CM
   const heights = units.map((u) => blocksCm(u, style, o.columnWidth))
 
-  const pages: Block[][][] = []
-  let pageIndex = 0
-  let column = 0
-  let used = 0
-  let current: Block[][] = [[], []]
-  units.forEach((unit, i) => {
-    const room = capacity(pageIndex)
-    // a question goes on in the next column (or page) when it does not fit — unless the column is still empty
-    if (used > 0 && used + heights[i] > room) {
-      if (column === 0) column = 1
-      else {
-        pages.push(current)
-        current = [[], []]
-        pageIndex++
-        column = 0
-      }
-      used = 0
-    }
-    current[column].push(...unit)
-    used += heights[i]
-  })
-  pages.push(current)
+  const pages = planColumns(heights, capacity).map((columns) => columns.map((list) => list.flatMap((i) => units[i])))
 
   const out: Block[] = []
   pages.forEach((columns, i) => {
     if (i > 0) out.push({ kind: 'page-break' })
     // a column of the last page may be empty: it keeps its frame, like the school's own exams
-    out.push(table(o.tableWidths, [row(columns.map((blocks) => ({ blocks: blocks.length ? blocks as (ParagraphBlock | ImageBlock | TableBlock)[] : [p('')] })))], o.borders ? 'grid' : 'open'))
+    out.push({ ...table(o.tableWidths, [row(columns.map((blocks) => ({ blocks: blocks.length ? blocks as (ParagraphBlock | ImageBlock | TableBlock)[] : [p('')] })))], o.borders ? 'grid' : 'open'), paddingPt: pad })
   })
   return out
 }

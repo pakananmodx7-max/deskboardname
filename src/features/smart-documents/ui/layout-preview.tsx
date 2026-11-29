@@ -162,7 +162,7 @@ function Table({ block, style, logo }: { block: TableBlock; style: LayoutStyle; 
                   verticalAlign: c.vAlign === 'bottom' ? 'bottom' : c.vAlign === 'center' ? 'middle' : 'top',
                   border: lined ? line : undefined,
                   borderBottom: c.bottom === 'dotted' ? `${pt(0.75)} dotted #000` : c.bottom === 'single' || lined ? line : undefined,
-                  padding: (['top', 'right', 'bottom', 'left'] as const).map((side) => pt(CELL_PADDING_PT[ruled ? 'ruled' : 'plain'][side])).join(' '),
+                  padding: (['top', 'right', 'bottom', 'left'] as const).map((side) => pt((block.paddingPt ?? CELL_PADDING_PT[ruled ? 'ruled' : 'plain'])[side])).join(' '),
                   background: c.shade ? '#f2f2f2' : undefined,
                 }}
               >

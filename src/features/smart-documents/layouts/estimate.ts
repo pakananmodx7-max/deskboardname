@@ -25,7 +25,7 @@ function paragraphCm(block: ParagraphBlock, style: LayoutStyle, widthCm: number)
 }
 
 function tableCm(block: TableBlock, style: LayoutStyle): number {
-  const pad = CELL_PADDING_PT[block.border === 'none' ? 'plain' : 'ruled']
+  const pad = block.paddingPt ?? CELL_PADDING_PT[block.border === 'none' ? 'plain' : 'ruled']
   return block.rows.reduce((sum, row) => {
     let column = 0
     const tallest = Math.max(0, ...row.cells.map((cell) => {

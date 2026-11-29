@@ -42,6 +42,18 @@ export const EXAM_LAYOUTS = ['school-table', 'columns', 'single'] as const
 export type ExamLayoutKind = (typeof EXAM_LAYOUTS)[number]
 export const EXAM_LAYOUT_LABELS: Record<ExamLayoutKind, string> = { 'school-table': 'ตารางสองคอลัมน์แบบโรงเรียน', columns: 'สองคอลัมน์แบบทั่วไป', single: 'คอลัมน์เดียว' }
 
+/**
+ * How much room the paper gives (Phase 5B final): the space around
+ * questions and inside the table cells — NEVER the font size.
+ *   compact   no space between questions, narrow cell margins, short
+ *             choices two to a line
+ *   standard  no space between questions, the table's usual margins
+ *   spacious  space between questions and after their choices, wider margins
+ */
+export const EXAM_DENSITIES = ['compact', 'standard', 'spacious'] as const
+export type ExamDensity = (typeof EXAM_DENSITIES)[number]
+export const EXAM_DENSITY_LABELS: Record<ExamDensity, string> = { compact: 'กระชับ', standard: 'มาตรฐาน', spacious: 'เว้นพื้นที่' }
+
 const hidden = (title: string): FieldSchema => field(title, { 'x-hidden': true })
 const IMAGE: FieldSchema = { type: 'object', title: 'ภาพประกอบ (ภาพ แผนที่ กราฟ) — PNG หรือ JPEG', 'x-kind': 'image' }
 const TABLE = field('ตารางประกอบ', { 'x-kind': 'long-text', 'x-help': 'หนึ่งบรรทัดต่อหนึ่งแถว คั่นช่องด้วย | — บรรทัดแรกเป็นหัวตาราง' })
@@ -107,6 +119,9 @@ export const EXAM_SCHEMA: FieldSchema = group('แบบทดสอบ', {
   examLayout: choice('รูปแบบข้อสอบ', [...EXAM_LAYOUTS], { 'x-section': 'รูปแบบกระดาษ', 'x-order': 15, default: 'school-table' }),
   tableBorders: { type: 'boolean', title: 'เส้นขอบตารางข้อสอบ', default: true, 'x-section': 'รูปแบบกระดาษ', 'x-order': 15.1 },
   leftColumnPercent: { type: 'integer', title: 'ความกว้างคอลัมน์ซ้าย (%)', minimum: 30, maximum: 70, default: 50, 'x-section': 'รูปแบบกระดาษ', 'x-order': 15.2 },
+  examDensity: choice('ความหนาแน่นของข้อสอบ', [...EXAM_DENSITIES], { 'x-section': 'รูปแบบกระดาษ', 'x-order': 15.3, default: 'standard' }),
+  questionIndentCm: { type: 'number', title: 'ระยะเยื้องของข้อสอบ (ซม.)', minimum: 0.3, maximum: 1.5, 'x-section': 'รูปแบบกระดาษ', 'x-order': 15.4 },
+  cellPaddingPt: { type: 'number', title: 'ระยะขอบในเซลล์ (pt)', minimum: 1, maximum: 12, 'x-section': 'รูปแบบกระดาษ', 'x-order': 15.5 },
   /** before Phase 5B.1: 2 = newspaper columns (read as examLayout "columns") */
   columns: { type: 'integer', title: 'จำนวนคอลัมน์ (รูปแบบเดิม)', minimum: 1, maximum: 2, 'x-hidden': true, 'x-order': 8001 },
   numbering: choice('เลขข้อ', NUMBERING_MODES, { 'x-section': 'รูปแบบกระดาษ', 'x-order': 16, default: NUMBERING_MODES[0] }),
