@@ -273,7 +273,8 @@ const flatten = (value: unknown, prefix = '', out: { label: string; value: strin
     value.slice(0, 6).forEach((v, i) => flatten(v, `${prefix}[${i + 1}]`, out))
     if (value.length > 6) out.push({ label: prefix, value: `… อีก ${value.length - 6} รายการ` })
   } else if (isObject(value)) {
-    for (const [k, v] of Object.entries(value)) flatten(v, prefix ? `${prefix}.${k}` : k, out)
+    // keys starting with _ are hermes-agent's own bookkeeping (e.g. the revision guard), not for display
+    for (const [k, v] of Object.entries(value)) if (!k.startsWith('_')) flatten(v, prefix ? `${prefix}.${k}` : k, out)
   }
   return out
 }

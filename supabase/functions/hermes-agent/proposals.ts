@@ -19,6 +19,8 @@ import {
   summarizeStatusChange,
   type TaskStatus,
 } from '../_shared/hermes/secretary.ts'
+import { canonicalJson } from '../_shared/hermes/catalog.ts'
+import { sha256Hex } from '../_shared/hermes/crypto.ts'
 import { requireOwnedAssignment, requireOwnedClassroom, studentDisplayName } from '../teacher-agent-tools/tools/shared.ts'
 
 export interface Proposal {
@@ -64,10 +66,128 @@ function requireKnownStudents(names: Map<string, string>, ids: string[]) {
 }
 
 async function requireTask(client: any, taskId: string) {
-  const { data, error } = await client.from('workspace_tasks').select('id, title, status').eq('id', taskId).maybeSingle()
+  const { data, error } = await client.from('workspace_tasks').select('id, title, status, updated_at').eq('id', taskId).maybeSingle()
   if (error) throw error
   if (!data) throw new NotFoundError('ไม่พบงานนี้ในพื้นที่ทำงานของคุณ')
   return data as { id: string; title: string; status: TaskStatus }
+}
+
+// ==================================================
+// Revision guard (Phase 6B close-out).
+//
+// A proposal is made at one moment and approved later. If the data it
+// changes is edited in between (the teacher grades by hand, someone else
+// takes attendance, a task is moved), approving would silently overwrite
+// that edit. So at proposal time the CURRENT state of every row the write
+// will touch is read and fingerprinted into preview._guard; at approval
+// the same state is read again with the approving teacher's own session,
+// and if the fingerprint differs nothing is written (stale_revision).
+// Creating new rows (assignments, notes, tasks, events) has nothing to
+// overwrite and carries no guard.
+// ==================================================
+
+/** Tools whose approval must find the data unchanged since the proposal. */
+export const GUARDED_TOOLS = new Set([
+  'mark_submission_status',
+  'mark_submission_status_bulk',
+  'set_assignment_scores_bulk',
+  'mark_attendance_bulk',
+  'update_task_status',
+  'move_kanban_card',
+])
+
+interface SubmissionState {
+  assignment_id: string
+  student_id: string
+  status: string
+  score: number | null
+  updated_at: string | null
+}
+
+async function submissionStates(client: any, pairs: { assignmentId: string; studentId: string }[]): Promise<Map<string, SubmissionState>> {
+  const assignments = [...new Set(pairs.map((p) => p.assignmentId))]
+  const students = [...new Set(pairs.map((p) => p.studentId))]
+  const map = new Map<string, SubmissionState>()
+  if (assignments.length === 0 || students.length === 0) return map
+  const { data, error } = await client
+    .from('assignment_submissions')
+    .select('assignment_id, student_id, status, score, updated_at')
+    .in('assignment_id', assignments)
+    .in('student_id', students)
+  if (error) throw error
+  for (const row of (data ?? []) as SubmissionState[]) map.set(`${row.assignment_id}:${row.student_id}`, row)
+  return map
+}
+
+async function attendanceState(client: any, args: Record<string, unknown>): Promise<Map<string, { status: string; updated_at: string | null }>> {
+  let query = client.from('attendance_sessions').select('id').eq('classroom_id', args.classroomId).eq('attendance_date', args.date)
+  query = typeof args.subjectId === 'string' ? query.eq('subject_id', args.subjectId) : query.is('subject_id', null)
+  query = typeof args.periodNumber === 'number' ? query.eq('period_number', args.periodNumber) : query.is('period_number', null)
+  const { data: sessions, error } = await query
+  if (error) throw error
+  const ids = ((sessions ?? []) as { id: string }[]).map((r) => r.id)
+  const map = new Map<string, { status: string; updated_at: string | null }>()
+  if (ids.length === 0) return map
+  const { data, error: recordError } = await client.from('attendance_records').select('student_id, status, updated_at').in('attendance_session_id', ids)
+  if (recordError) throw recordError
+  for (const r of (data ?? []) as { student_id: string; status: string; updated_at: string | null }[]) map.set(r.student_id, { status: r.status, updated_at: r.updated_at })
+  return map
+}
+
+/**
+ * Fingerprint of the current state of everything this write would change,
+ * read with `client` (RLS applies). null for a tool that only creates rows.
+ */
+export async function revisionFingerprint(client: any, tool: string, args: Record<string, unknown>): Promise<string | null> {
+  if (!GUARDED_TOOLS.has(tool)) return null
+  let state: unknown
+  if (tool === 'mark_attendance_bulk') {
+    const records = await attendanceState(client, args)
+    state = [args.classroomId, args.date, args.subjectId ?? null, args.periodNumber ?? null, [...records.entries()].sort(([a], [b]) => (a < b ? -1 : 1))]
+  } else if (tool === 'update_task_status' || tool === 'move_kanban_card') {
+    const task = await requireTask(client, args.taskId as string)
+    state = [task.id, task.status, (task as { updated_at?: string }).updated_at ?? null]
+  } else {
+    const pairs = tool === 'mark_submission_status' ? [{ assignmentId: args.assignmentId as string, studentId: args.studentId as string }] : (args.updates as { assignmentId: string; studentId: string }[])
+    const rows = await submissionStates(client, pairs)
+    // the max score is part of the state: changing it changes what a score means
+    const maxScores: unknown[] = []
+    for (const id of [...new Set(pairs.map((p) => p.assignmentId))].sort()) maxScores.push([id, Number((await requireOwnedAssignment(client, id)).max_score)])
+    state = [pairs.map((p) => {
+      const r = rows.get(`${p.assignmentId}:${p.studentId}`)
+      return [p.assignmentId, p.studentId, r?.status ?? null, r?.score ?? null, r?.updated_at ?? null]
+    }), maxScores]
+  }
+  return sha256Hex(canonicalJson([tool, state]))
+}
+
+/** buildProposal plus the revision guard and the values the write would replace (for the teacher, never for the AI). */
+export async function buildGuardedProposal(client: any, tool: string, args: Record<string, unknown>): Promise<Proposal> {
+  const proposal = await buildProposal(client, tool, args)
+  const guard = await revisionFingerprint(client, tool, proposal.args)
+  if (!guard) return proposal
+  const preview: Record<string, unknown> = { ...proposal.preview, _guard: guard }
+  if (tool === 'mark_submission_status' || tool === 'mark_submission_status_bulk' || tool === 'set_assignment_scores_bulk') {
+    const pairs = tool === 'mark_submission_status' ? [{ assignmentId: proposal.args.assignmentId as string, studentId: proposal.args.studentId as string }] : (proposal.args.updates as { assignmentId: string; studentId: string }[])
+    const rows = await submissionStates(client, pairs)
+    const items = Array.isArray(preview.items) ? (preview.items as Record<string, unknown>[]) : []
+    preview.items = items.map((item, i) => {
+      const r = rows.get(`${pairs[i]?.assignmentId}:${pairs[i]?.studentId}`)
+      return tool === 'set_assignment_scores_bulk'
+        ? { ...item, scoreBefore: r?.score ?? null }
+        : { ...item, statusBefore: r ? SUBMISSION_TH[r.status] ?? r.status : SUBMISSION_TH.not_submitted }
+    })
+  }
+  if (tool === 'mark_attendance_bulk') {
+    const records = await attendanceState(client, proposal.args)
+    const updates = proposal.args.updates as { studentId: string }[]
+    const items = Array.isArray(preview.items) ? (preview.items as Record<string, unknown>[]) : []
+    preview.items = items.map((item, i) => {
+      const r = records.get(updates[i]?.studentId)
+      return { ...item, statusBefore: r ? ATTENDANCE_TH[r.status] ?? r.status : null }
+    })
+  }
+  return { ...proposal, preview }
 }
 
 export async function buildProposal(client: any, tool: string, args: Record<string, unknown>): Promise<Proposal> {

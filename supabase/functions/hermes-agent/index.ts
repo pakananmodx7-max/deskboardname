@@ -30,10 +30,10 @@ import { createAdminClient } from '../_shared/supabase-admin.ts'
 import { toJsonSchema, validateArgs } from '../_shared/tool-schema.ts'
 import { readTools } from '../teacher-agent-tools/tools/read-tools.ts'
 import { writeTools } from '../teacher-agent-tools/tools/write-tools.ts'
-import { buildProposal } from './proposals.ts'
+import { buildGuardedProposal, GUARDED_TOOLS, revisionFingerprint } from './proposals.ts'
 import { runSecretaryRead, runSecretaryWrite } from './secretary-tools.ts'
 
-const VERSION = '1.0.0'
+const VERSION = '1.1.0' // 1.1.0: revision guard on approval; repeats merge only with a pending request
 const teacherTools = new Map([...readTools, ...writeTools].map((t) => [t.name, t]))
 
 class HttpError extends Error {
@@ -175,20 +175,28 @@ async function agentCall(admin: any, session: AgentSession, body: any): Promise<
 
   // Write tool → approval request (never executed here).
   try {
-    const key = checkIdempotencyKey(idempotencyKey) ?? (await sha256Hex(defaultIdempotencyBasis(session.connectionId, tool, args))).slice(0, 40)
-    const proposal = await buildProposal(client, tool, args)
-    const { data, error } = await admin.rpc('agent_create_request', {
-      p_teacher_id: session.teacherId,
-      p_connection_id: session.connectionId,
-      p_tool: tool,
-      p_args: proposal.args,
-      p_summary: proposal.summary.slice(0, 2000),
-      p_preview: proposal.preview,
-      p_idempotency_key: key,
-      p_ttl_minutes: approvalTtl(),
-    })
-    if (error) throw error
-    const req = (data ?? [])[0]
+    const explicitKey = checkIdempotencyKey(idempotencyKey)
+    const basis = defaultIdempotencyBasis(session.connectionId, tool, args)
+    const proposal = await buildGuardedProposal(client, tool, args)
+    const create = async (key: string) => {
+      const { data, error } = await admin.rpc('agent_create_request', {
+        p_teacher_id: session.teacherId,
+        p_connection_id: session.connectionId,
+        p_tool: tool,
+        p_args: proposal.args,
+        p_summary: proposal.summary.slice(0, 2000),
+        p_preview: proposal.preview,
+        p_idempotency_key: key,
+        p_ttl_minutes: approvalTtl(),
+      })
+      if (error) throw error
+      return (data ?? [])[0]
+    }
+    let req = await create(explicitKey ?? (await sha256Hex(basis)).slice(0, 40))
+    // The default key only merges repeats of a request that is still PENDING. Once a request was
+    // decided (approved, rejected, stale, expired), the same proposal is a new request — otherwise
+    // "propose it again" after a stale_revision would return the failed one for up to 10 minutes.
+    if (!explicitKey && req && req.status !== 'pending') req = await create((await sha256Hex(`${basis}|after:${req.id}`)).slice(0, 40))
     await log(admin, session, 'propose', tool, true, null, redactArgs(args), req.id)
     return ok({
       tool,
@@ -285,6 +293,17 @@ async function webApprove(req: Request, admin: any, body: any): Promise<Response
   let errorMessage: string | null = null
   try {
     if (disabledTools().has(tool)) throw new HttpError(403, 'tool_disabled', `tool "${tool}" ถูกปิดใช้งาน`)
+    // Revision guard: the data this write changes must be exactly as it was when Hermes proposed it.
+    // Read with the APPROVING teacher's own session; a guarded request without a guard is refused (fail closed).
+    if (GUARDED_TOOLS.has(tool)) {
+      const { data: stored, error: storedError } = await admin.from('agent_action_requests').select('preview').eq('id', requestId).eq('teacher_id', ctx.teacherId).maybeSingle()
+      if (storedError) throw storedError
+      const expected = typeof stored?.preview?._guard === 'string' ? stored.preview._guard : ''
+      const current = await revisionFingerprint(ctx.client, tool, args)
+      if (!expected || current !== expected) {
+        throw new HttpError(409, 'stale_revision', 'ข้อมูลเปลี่ยนไปหลังจากที่ Hermes เสนอ จึงยังไม่บันทึก — ให้ Hermes เสนอใหม่จากข้อมูลล่าสุด')
+      }
+    }
     if (isSecretaryTool(tool)) {
       result = await runSecretaryWrite(ctx.client, tool, args, requestId)
     } else {

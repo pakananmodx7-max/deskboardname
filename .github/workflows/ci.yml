@@ -100,6 +100,8 @@ jobs:
       - run: node scripts/hermes-local-stack/it.mjs
       # the built MCP bridge in token mode, started as Hermes starts it, driven by an MCP client
       - run: node scripts/hermes-local-stack/bridge-it.mjs
+      # hermes-agent — the function the Hermes runtime on the VPS calls — with its revision guard
+      - run: node scripts/hermes-local-stack/agent-it.mjs
       - name: Function logs on failure
         if: failure()
         run: tail -n 60 /tmp/classn-hermes-stack/*.log || true

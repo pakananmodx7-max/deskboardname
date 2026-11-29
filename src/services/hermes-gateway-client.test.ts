@@ -76,11 +76,12 @@ describe('hermes gateway client (browser side)', () => {
   it('reads a hermes-agent request: needs its args_hash, shows the stored preview as bounded data', () => {
     const r = parseAgentRequest({
       id: 'r1', tool_name: 'set_assignment_scores_bulk', summary: 'ให้คะแนน 2 คน', args_hash: 'a'.repeat(64), created_at: 'x', expires_at: 'y',
-      preview: { assignment: 'งานที่ 1', changes: [{ student: 'นักเรียน ก', before: 6, after: 8 }, { student: 'นักเรียน ข', before: null, after: 9 }] },
+      preview: { _guard: 'f'.repeat(64), assignment: 'งานที่ 1', changes: [{ student: 'นักเรียน ก', before: 6, after: 8 }, { student: 'นักเรียน ข', before: null, after: 9 }] },
     })
     expect(r).toMatchObject({ id: 'r1', argsHash: 'a'.repeat(64) })
     expect(r?.details).toContainEqual({ label: 'changes[1].after', value: '8' })
     expect(r?.details).toContainEqual({ label: 'assignment', value: 'งานที่ 1' })
+    expect(r?.details.some((d) => d.label.startsWith('_'))).toBe(false)
     // no hash = cannot be approved safely = not listed
     expect(parseAgentRequest({ id: 'r2', args_hash: 'nope' })).toBeNull()
     const many = parseAgentRequest({ id: 'r3', args_hash: 'b'.repeat(64), preview: { rows: Array.from({ length: 40 }, (_, i) => ({ i })) } })

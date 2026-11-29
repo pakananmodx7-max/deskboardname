@@ -70,8 +70,9 @@
 
 - [x] ตรวจ entry point ของ `hermes-agent` และ `teacher-agent-tools` ที่ deploy อยู่: ใช้การอนุมัติของ `hermes-agent` เดิม ไม่ deploy `teacher-agent-tools` ทับ ไม่เพิ่ม `classn-proposals`
 - [x] หน้าเว็บอนุมัติคำขอของ `hermes-agent` (ไม่ต้องใช้ migration)
-- [ ] ไฟล์ที่ยังขาด 5 ไฟล์ของ `hermes-agent` (crypto, proposals, secretary-tools, catalog, secretary) — ยืนยัน data scope, `signAgentJwt`, revision conflict
-- [ ] เพิ่มการตรวจ revision conflict ใน `hermes-agent` ก่อนเปิดเครื่องมือเขียนคะแนน
+- [x] ตรวจซอร์ส `hermes-agent` ครบทุกไฟล์ (ไฟล์ใช้ร่วมตรงกับ repo) และนำเข้า repo แบบไม่แก้ — data scope และ `signAgentJwt` ผ่าน
+- [x] revision guard ใน `hermes-agent` 1.1.0 (ทดสอบกับฟังก์ชันจริงในเครื่อง 25/25, HS256 และ ES256) — [ ] deploy
+- [x] Precheck 0038 บน Production ผ่านครบ (บันทึกใน PHASE_6B_INSTALL ข้อ 1)
 - [ ] ขั้น 1–6 ของแผนผ่านบนระบบจริง
 
 ## Phase 6C — Global Floating Hermes Assistant

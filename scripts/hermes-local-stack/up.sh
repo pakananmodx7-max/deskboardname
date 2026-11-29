@@ -35,6 +35,7 @@ PORT_AUTH=54991
 PORT_REST=54992
 PORT_TOOLS=54993
 PORT_GATEWAY=54994
+PORT_AGENT=54995
 PORT_API=54990
 psql_su() { psql -v ON_ERROR_STOP=1 -q -X "$@"; }
 
@@ -120,7 +121,7 @@ DENO=("$DENO_BIN")
 # a CA bundle is passed to Deno only where one is configured (an empty value makes Deno fail every request)
 if [ -z "${DENO_CERT:-}" ] && [ -n "${SSL_CERT_FILE:-}" ]; then export DENO_CERT="$SSL_CERT_FILE"; fi
 if [ -z "${DENO_CERT:-}" ]; then unset DENO_CERT; fi
-NO_COLOR=1 "$DENO_BIN" check supabase/functions/teacher-agent-tools/index.ts supabase/functions/hermes-gateway/index.ts >"$STATE/deno-check.log" 2>&1 || {
+NO_COLOR=1 "$DENO_BIN" check supabase/functions/teacher-agent-tools/index.ts supabase/functions/hermes-gateway/index.ts supabase/functions/hermes-agent/index.ts >"$STATE/deno-check.log" 2>&1 || {
   tail -30 "$STATE/deno-check.log"
   echo "Deno type check failed" >&2
   exit 1
@@ -136,7 +137,10 @@ env "${fn_env[@]}" DENO_SERVE_ADDRESS="tcp:127.0.0.1:$PORT_TOOLS" nohup "${DENO[
 echo $! >"$STATE/fn-tools.pid"
 env "${fn_env[@]}" DENO_SERVE_ADDRESS="tcp:127.0.0.1:$PORT_GATEWAY" nohup "${DENO[@]}" run --allow-net --allow-env supabase/functions/hermes-gateway/index.ts >"$STATE/fn-gateway.log" 2>&1 &
 echo $! >"$STATE/fn-gateway.pid"
-PORT_API=$PORT_API PORT_AUTH=$PORT_AUTH PORT_REST=$PORT_REST PORT_TOOLS=$PORT_TOOLS PORT_GATEWAY=$PORT_GATEWAY nohup node "$HERE/proxy.mjs" >"$STATE/proxy.log" 2>&1 &
+# hermes-agent (the function the VPS runtime calls), configured as in Production: on, its own HS256 agent JWT
+env "${fn_env[@]}" HERMES_AGENT_ENABLED=true "HERMES_AGENT_JWT_SECRET=$STACK_JWT_SECRET" DENO_SERVE_ADDRESS="tcp:127.0.0.1:$PORT_AGENT" nohup "${DENO[@]}" run --allow-net --allow-env supabase/functions/hermes-agent/index.ts >"$STATE/fn-agent.log" 2>&1 &
+echo $! >"$STATE/fn-agent.pid"
+PORT_API=$PORT_API PORT_AUTH=$PORT_AUTH PORT_REST=$PORT_REST PORT_TOOLS=$PORT_TOOLS PORT_GATEWAY=$PORT_GATEWAY PORT_AGENT=$PORT_AGENT nohup node "$HERE/proxy.mjs" >"$STATE/proxy.log" 2>&1 &
 echo $! >"$STATE/proxy.pid"
 for _ in $(seq 1 120); do
   a=$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT_API/functions/v1/teacher-agent-tools" -d '{}' || true)

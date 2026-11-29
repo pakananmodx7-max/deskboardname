@@ -7,6 +7,7 @@ const routes = [
   ['/rest/v1', Number(env.PORT_REST), ''],
   ['/functions/v1/teacher-agent-tools', Number(env.PORT_TOOLS), '/'],
   ['/functions/v1/hermes-gateway', Number(env.PORT_GATEWAY), '/'],
+  ['/functions/v1/hermes-agent', Number(env.PORT_AGENT), '/'],
 ]
 createServer((req, res) => {
   const route = routes.find(([prefix]) => req.url.startsWith(prefix))
