@@ -187,10 +187,17 @@
 | **2** | Staff Directory & Data Source Registry | ทะเบียนบุคลากร + ประวัติตำแหน่ง + นำเข้า Excel; registry ของแหล่งข้อมูล (**เสร็จ · 0035 ติดตั้งแล้ว**) |
 | **3** | Universal Template Fidelity Engine | Engine DOCX/XLSX/PDF, Field Mapping, Repeatable Blocks, Global Numbering, Overflow Detection, Font Policy, Capability Registry, Visual Regression, ตัวตรวจ deterministic, School Adaptation, โหมด A–E, Intent สำหรับ Hermes, Phase 4 Contract (**แนวทางได้รับอนุมัติ · ผ่านกับ DOCX จริง 1 ฉบับ + PDF จริง 6 ฉบับตามขอบเขตของแต่ละรูปแบบ · แม่แบบที่เหลือรับรองแบบค่อยเป็นค่อยไป — ดู TEMPLATE_VERIFICATION_STATUS**) |
 | **4** | Dynamic Document Workspace | ตาม [Phase 4 Interface Contract](smart-documents/phase3/PHASE_4_INTERFACE_CONTRACT.md): นำเข้า+ติดจุดยึด, ฟอร์ม+บล็อก+เลขอัตโนมัติ, ตัวอย่าง, Validation Report, หน้าตรวจทาน Change Set, School Adaptation + ประตูส่งออก, สถานะการตรวจสอบแม่แบบ, **Dynamic Lesson Plan Form** (**พร้อมเริ่มเมื่อเจ้าของอนุมัติ — ไม่ต้องรอเอกสารทุกประเภท**) |
+| **4.2** | Native Document Layout & Real Preview | แม่แบบในระบบ 5 ประเภท (คำสั่ง บันทึกข้อความ หนังสือราชการ ข้อสอบ แผนการสอน), ผูกข้อมูลบุคลากรอัตโนมัติ, Rendering Service (เตรียมไว้ ยังไม่ติดตั้งบน VPS) (**เสร็จ**) |
+| **4.3** | Lightweight Document Editor | แก้ข้อความที่ผูกช่องบนหน้ากระดาษ, รูปแบบหน้าต่อเอกสาร, Template Settings, Undo/Redo, Autosave, Interactive Preview / Actual PDF Render — **ไม่มี Document Server** (ADR-0022) (**ยอมรับแล้ว 29 พ.ย. 2569**) |
 | **5** | Committee Builder, Exam Builder & **Lesson Plan Builder** | สาม component บน Engine กลาง; Smart Staff Mapping; จัดรายชื่อตามฝ่ายงานปัจจุบัน; Learning Models; Lesson Plan Package; Local Curriculum Registry (ต้องมี migration — ขออนุมัติก่อน) |
 | **6** | Hermes Document Integration | **พัฒนาความสามารถด้านเอกสารของ Hermes (ยังไม่มีในปัจจุบัน):** สำรวจ runtime/MCP Bridge จริง → Document Tools ตาม Intent Catalog → ช่องทางรับบริบทจากหน้า Class N → ค้นคว้า/ร่าง/เติมหน้าที่/ตรวจ ด้วย Gemini Flash (เปลี่ยน provider ได้) → Change Set เสมอ · **Hermes Lesson Plan Assistant** (ร่างสาระสำคัญ/KPA/กิจกรรม/Rubric, เชื่อมหลักสูตรท้องถิ่น, ตรวจความสอดคล้อง — ไม่สร้างรหัสตัวชี้วัด/สมรรถนะทางการ) |
 | **7** | New Template Import & Intelligence | นำเข้าแบบฟอร์มใหม่ (รวมของโรงเรียนอื่น), วิเคราะห์โครงสร้าง, บันทึกสิ่งที่ยืนยันแล้ว (mapping, โครงสร้างฝ่าย, หน้าที่มาตรฐาน, กฎแทนที่, การจับคู่ตำแหน่ง) เป็น template version ใช้ซ้ำปีถัดไป |
 | **8** | Document Registry, Workload & Production Readiness | ทะเบียนเลขที่เอกสาร, ภาระงาน, บริการแปลง PDF บน VPS, security review, แผน migration Production |
+
+**ข้อจำกัดที่ยอมรับแล้ว (29 พ.ย. 2569):** Interactive Preview ใช้แก้ไข · Actual PDF Render ใช้ตรวจหน้ากระดาษ · DOCX Export ใช้งานและแก้ต่อใน Microsoft Word
+— การตัดคำภาษาไทยของเบราว์เซอร์ LibreOffice และ Word ต่างกัน จึงไม่ทำให้ Preview เหมือน Word ทุกพิกเซล ทุกช่องทางใช้ค่าการจัดหน้าชุดเดียว
+(TH SarabunPSK 16 pt, ไม่แทรกอักขระที่มองไม่เห็น) · ไม่ติดตั้ง ONLYOFFICE · Rendering Service ยังไม่ติดตั้งบน VPS จนกว่าเจ้าของอนุมัติ
+รายละเอียด: [ACCEPTANCE_CRITERIA.md § นโยบายผลลัพธ์เอกสาร](smart-documents/ACCEPTANCE_CRITERIA.md)
 
 ลำดับขึ้นต่อกัน: migration ทุกไฟล์ผ่าน `scripts/verify-migrations-local.sh` ก่อน และรันบน Production เมื่อเจ้าของอนุมัติเท่านั้น · Phase 3 ต้องเสร็จก่อน Phase 4 (เพราะกำหนด engine) ·
 Phase 6 เริ่มด้วยการสำรวจความสามารถจริงของ Hermes และ MCP Bridge (ADR-0005 §0) · **Phase 4 เริ่มได้โดยไม่ต้องรอเอกสารทุกประเภท** (แม่แบบที่ยังไม่มีไฟล์จริงมีสถานะ Pending/Unverified และรับรองเพิ่มผ่าน Class N) — รอคำอนุมัติเริ่มจากเจ้าของ

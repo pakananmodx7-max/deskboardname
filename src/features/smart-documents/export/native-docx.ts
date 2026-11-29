@@ -1,3 +1,4 @@
+import { xmlSafeData, xmlSafeText } from './xml-safe.ts'
 import { fieldKind, formatValue, isObject, orderedProperties, type FieldSchema, type JsonObject, type JsonValue, type NumeralStyle } from '../core/index.ts'
 import { parseRichText } from '../ui/rich-text.ts'
 
@@ -26,9 +27,11 @@ export interface NativeExportOptions {
 const key = (keys: string[]) => keys.join('.')
 
 export async function exportNativeDocx(options: NativeExportOptions): Promise<Uint8Array> {
+  // a character Word cannot open never reaches the file (export/xml-safe.ts)
+  options = { ...options, title: xmlSafeText(options.title), data: xmlSafeData(options.data), schema: xmlSafeData(options.schema as unknown as JsonObject) as unknown as FieldSchema, watermarkNote: options.watermarkNote ? xmlSafeText(options.watermarkNote) : options.watermarkNote }
   const { AlignmentType, Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } = await import('docx')
   const family = options.fontFamily ?? 'TH SarabunPSK'
-  const half = (options.fontSizePt ?? 16) * 2
+  const half = Math.round((options.fontSizePt ?? 16) * 2)
   const style = options.numeralStyle
 
   const runs = (text: string, bold = false) => [new TextRun({ text, bold, font: family, size: half })]

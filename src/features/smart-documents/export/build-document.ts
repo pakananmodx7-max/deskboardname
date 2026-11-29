@@ -2,6 +2,7 @@ import type { SmartDocument, TemplateVersion } from '../core/index.ts'
 import type { SchoolInfo } from '../layouts/helpers.ts'
 import type { LayoutDocument } from '../layouts/model.ts'
 import { nativeLayoutFor } from '../layouts/registry.ts'
+import { xmlSafeData, xmlSafeText } from './xml-safe.ts'
 
 /**
  * One place that decides HOW a document becomes a file (ADR-0020 §1):
@@ -35,6 +36,8 @@ export async function buildDocumentDocx(
   /** reads a registered source file; needed for templates imported from Word */
   readSource?: (sourceFileId: string) => Promise<Uint8Array>,
 ): Promise<{ bytes: Uint8Array; kind: ExportKind; fonts: string[] }> {
+  // every way out of the system passes here: no writer ever sees a character Word cannot open
+  document = { ...document, title: xmlSafeText(document.title), data: xmlSafeData(document.data) }
   if (version.renderStrategy === 'docx-patch') {
     // An imported template is NEVER regenerated from its data: without the
     // file there is nothing faithful to hand out, so this fails loudly

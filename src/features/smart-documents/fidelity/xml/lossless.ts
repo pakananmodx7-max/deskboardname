@@ -1,3 +1,4 @@
+import { xmlSafeText } from '../../export/xml-safe.ts'
 /**
  * Lossless XML model for OOXML parts (ADR-0014).
  *
@@ -130,7 +131,8 @@ export function decodeXml(raw: string): string {
 }
 
 export function encodeXmlText(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  // a character XML 1.0 cannot hold would make Word refuse the whole file (export/xml-safe.ts)
+  return xmlSafeText(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 export function encodeXmlAttr(text: string): string {

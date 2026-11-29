@@ -1,3 +1,4 @@
+import { xmlSafeText } from './xml-safe.ts'
 import { CELL_PADDING_PT, resolveParagraph, type ImageBlock, type LayoutDocument, type ParagraphBlock, type ParagraphRole, type Run, type TableBlock } from '../layouts/model.ts'
 
 /**
@@ -51,10 +52,10 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
   const half = (pt: number) => Math.round(pt * 2)
 
   /** a "\t" in the text is a real tab element (<w:tab/>), which moves to the paragraph's next tab stop */
-  const pieces = (text: string) => text.split('\t').flatMap((piece, i) => (i === 0 ? [piece] : [new Tab(), piece]))
+  const pieces = (text: string) => xmlSafeText(text).split('\t').flatMap((piece, i) => (i === 0 ? [piece] : [new Tab(), piece]))
   const run = (r: Run) =>
     new TextRun({
-      ...(r.text.includes('\t') ? { children: pieces(r.text) } : { text: r.text }), font, size: half(r.sizePt ?? doc.font.sizePt), sizeComplexScript: half(r.sizePt ?? doc.font.sizePt),
+      ...(r.text.includes('\t') ? { children: pieces(r.text) } : { text: xmlSafeText(r.text) }), font, size: half(r.sizePt ?? doc.font.sizePt), sizeComplexScript: half(r.sizePt ?? doc.font.sizePt),
       bold: r.bold, boldComplexScript: r.bold, italics: r.italic, italicsComplexScript: r.italic,
       underline: r.underline ? {} : undefined,
     })
@@ -169,7 +170,7 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
   const small = (text: string) => new TextRun({ text, font, size: 24, sizeComplexScript: 24, color: '808080' })
   const m = doc.page.marginsCm
   const file = new Document({
-    title: doc.title,
+    title: xmlSafeText(doc.title),
     creator: 'Class N',
     styles: {
       // w:lang bidi="th-TH": Word then breaks lines with its Thai dictionary and proofs the text as Thai
