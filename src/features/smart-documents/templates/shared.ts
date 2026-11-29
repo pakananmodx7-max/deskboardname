@@ -42,13 +42,39 @@ export const multi = (title: string, options: string[] | null, extra: Partial<Fi
 export const list = (title: string, items: FieldSchema, extra: Partial<FieldSchema> = {}): FieldSchema => ({ type: 'array', title, items, ...extra })
 export const group = (title: string, properties: Record<string, FieldSchema>, extra: Partial<FieldSchema> = {}): FieldSchema => ({ type: 'object', title, properties, ...extra })
 
-/** A person in a committee / signing block. */
+/**
+ * Fields the Staff Directory fills in when a person is picked (ADR-0020 §4).
+ * They are a SNAPSHOT inside the document: editing them changes this
+ * document only, never the directory, and a final document keeps what it
+ * was issued with. Nothing here is typed by hand unless the directory has
+ * no value for it, or the person is not in the directory at all.
+ */
+const bound = (title: string, order: number, extra: Partial<FieldSchema> = {}): FieldSchema => field(title, { 'x-order': order, 'x-bound': true, ...extra })
+const hidden = (title: string): FieldSchema => field(title, { 'x-hidden': true })
+
+export const personFields = (sourceKey: 'staff' | 'signers' = 'staff'): Record<string, FieldSchema> => ({
+  name: field('ชื่อ-นามสกุล', { 'x-kind': 'person', 'x-order': 1, 'x-source': { key: sourceKey, select: 'name' } }),
+  position: bound('ตำแหน่ง', 2, { 'x-placeholder': 'ครู' }),
+  grade: bound('ระดับ คศ.', 3, { 'x-placeholder': 'คศ.2' }),
+  standing: bound('วิทยฐานะ', 4, { 'x-placeholder': 'ชำนาญการพิเศษ' }),
+  unit: bound('ฝ่ายงาน', 5),
+  learningArea: bound('กลุ่มสาระการเรียนรู้', 6),
+  prefix: hidden('คำนำหน้า'),
+  firstName: hidden('ชื่อ'),
+  lastName: hidden('นามสกุล'),
+  staffId: hidden('รหัสในทะเบียนบุคลากร'),
+  personSource: hidden('ที่มาของข้อมูล'),
+  asOf: hidden('ข้อมูล ณ วันที่'),
+})
+
+/** A person in a committee: the directory fills everything except the role, which the user decides. */
 export const personItem = (title: string): FieldSchema =>
-  group(title, {
-    name: field('ชื่อ-นามสกุล', { 'x-kind': 'person', 'x-order': 1, 'x-source': { key: 'staff', select: 'name' } }),
-    position: field('ตำแหน่ง', { 'x-order': 2, 'x-placeholder': 'ครู ชำนาญการพิเศษ' }),
-    grade: choice('วิทยฐานะ / คศ.', CIVIL_GRADES, { 'x-order': 3 }),
-    role: choice('บทบาทในคณะกรรมการ', COMMITTEE_ROLES, { 'x-order': 4 }),
-  }, { required: ['name'] })
+  group(title, { ...personFields('staff'), role: choice('บทบาทในคณะกรรมการ', COMMITTEE_ROLES, { 'x-order': 10 }) }, { required: ['name'] })
+
+/** A person who signs: name and the title under the signature come from the directory. */
+export const signerGroup = (title: string, sourceKey: 'staff' | 'signers', extra: Partial<FieldSchema> = {}): FieldSchema => {
+  const { name, position, staffId, personSource, asOf, prefix, firstName, lastName } = personFields(sourceKey)
+  return group(title, { name, position: { ...position, title: 'ตำแหน่ง (ใต้ลายมือชื่อ)', 'x-placeholder': undefined }, prefix, firstName, lastName, staffId, personSource, asOf }, extra)
+}
 
 export const dutyItem = group('หน้าที่', { text: field('หน้าที่', { 'x-kind': 'long-text', 'x-order': 1 }) }, { required: ['text'] })

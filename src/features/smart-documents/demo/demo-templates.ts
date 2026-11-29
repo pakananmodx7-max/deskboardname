@@ -77,7 +77,7 @@ export const DEMO_TEMPLATES: DemoTemplateSeed[] = [
 
 /** a starting document for a built-in template (invented content) */
 export function demoSampleFor(templateId: string): JsonObject {
-  const key = Object.entries(DEMO_IDS).find(([, id]) => id === templateId)?.[0]
+  const key = Object.entries(DEMO_IDS).find(([, id]) => id === templateId)?.[0] ?? templateId.replace(/^tpl-/, '')
   const built = BUILT_IN_TEMPLATES.find((t) => t.key === key)
   return built ? structuredClone(built.sample) : {}
 }
@@ -110,12 +110,12 @@ export const DEMO_ORDER_2568: JsonObject = {
     {
       name: 'คณะกรรมการฝ่ายจัดกิจกรรม',
       members: [
-        member('นายทดลอง วิทยา', 'ครู', 'ครู คศ.2', 'ประธานกรรมการ'),
-        member('นางจำลอง สอนดี', 'ครู', 'ครู คศ.1', 'กรรมการและเลขานุการ'),
+        member('นายทดลอง วิทยา', 'ครู', 'คศ.2', 'ประธานกรรมการ'),
+        member('นางจำลอง สอนดี', 'ครู', 'คศ.1', 'กรรมการและเลขานุการ'),
       ],
       duties: [{ text: 'วางแผนและจัดกิจกรรมตามกำหนดการ' }],
       subs: [
-        { name: 'ฝ่ายสถานที่', members: [member('นายตัวอย่าง จัดงาน', 'ครู', 'ครู คศ.1', 'ประธานกรรมการ')], duties: [{ text: 'จัดเตรียมสถานที่และเครื่องเสียง' }] },
+        { name: 'ฝ่ายสถานที่', members: [member('นายตัวอย่าง จัดงาน', 'ครู', 'คศ.1', 'ประธานกรรมการ')], duties: [{ text: 'จัดเตรียมสถานที่และเครื่องเสียง' }] },
       ],
     },
   ],

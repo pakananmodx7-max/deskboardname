@@ -1,4 +1,4 @@
-import { FileDown, Image as ImageIcon, Minus, Plus, SplitSquareHorizontal } from 'lucide-react'
+import { FileDown, Image as ImageIcon, Loader2, Minus, Plus, SplitSquareHorizontal } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { Badge } from '@/components/ui/badge'
@@ -13,8 +13,11 @@ import { cn } from '@/lib/utils'
  *   original   — the template's own source file, unchanged
  *   rendered   — pages from a renderer (the user's Word, or a service)
  *
- * No renderer is connected yet, so "rendered" explains that and offers the
- * DOCX download instead of showing something that only looks like a render.
+ * "rendered" is only ever a picture of the real .docx: with a Rendering
+ * Service configured the file is converted to PDF on request and its pages
+ * are shown, with the renderer and any font substitution named; without
+ * one, the tab says so and offers the DOCX download instead of showing
+ * something that merely looks like a render.
  */
 
 export type PreviewMode = 'structure' | 'original' | 'rendered'
@@ -32,15 +35,29 @@ export interface PreviewFrameProps {
   onExportDocx?: () => void
   canExportDocx?: boolean
   exportNote?: string | null
+  /** a Rendering Service is configured: the real .docx can be turned into page images */
+  canRender?: boolean
+  rendering?: boolean
+  onRender?: () => void
+  /** the rendered pages were made from an older revision of the document */
+  renderStale?: boolean
+  /** fonts the renderer used that the document did not ask for */
+  renderFontFallback?: string[]
+  onDownloadPdf?: () => void
+  /** what the structure tab shows: a page laid out like the document, or only a listing of the fields */
+  structureKind?: 'layout' | 'fields'
 }
 
 const MODES: [PreviewMode, string][] = [
   ['structure', 'ตัวอย่างโครงสร้าง'],
   ['original', 'ต้นฉบับ'],
-  ['rendered', 'ผลลัพธ์จริง'],
+  ['rendered', 'ผลลัพธ์จริง (PDF)'],
 ]
 
-export function PreviewFrame({ mode, onModeChange, children, originalPages = [], renderedPages = [], rendererName, onExportDocx, canExportDocx, exportNote }: PreviewFrameProps) {
+export function PreviewFrame({
+  mode, onModeChange, children, originalPages = [], renderedPages = [], rendererName, onExportDocx, canExportDocx, exportNote,
+  canRender, rendering, onRender, renderStale, renderFontFallback = [], onDownloadPdf, structureKind = 'fields',
+}: PreviewFrameProps) {
   const [zoom, setZoom] = useState(1)
   const [page, setPage] = useState(0)
   const pages = mode === 'original' ? originalPages : mode === 'rendered' ? renderedPages : []
@@ -69,8 +86,10 @@ export function PreviewFrame({ mode, onModeChange, children, originalPages = [],
         {mode === 'structure' && (
           <>
             <div style={zoom === 1 ? undefined : { zoom }}>{children}</div>
-            <p className="mx-auto mt-2 max-w-[640px] text-center text-[11px] text-muted-foreground">
-              ตัวอย่างแบบโครงสร้างจากข้อมูล — <strong>ไม่ใช่</strong>การจัดหน้าจริงของไฟล์ ดู “ผลลัพธ์จริง” หรือส่งออกไฟล์ Word เพื่อดูหน้าจริง
+            <p className="mx-auto mt-2 max-w-[640px] text-center text-[11px] text-muted-foreground" data-testid="structure-note">
+              {structureKind === 'layout'
+                ? <>ตัวอย่างโครงสร้างตามแม่แบบของเอกสารประเภทนี้ วาดโดยเบราว์เซอร์ — การตัดบรรทัดและการแบ่งหน้า<strong>ไม่เท่ากับ</strong> Microsoft Word ดู “ผลลัพธ์จริง (PDF)” หรือส่งออกไฟล์ Word เพื่อดูหน้าจริง</>
+                : <>แม่แบบนี้ยังไม่มีรูปแบบหน้ากระดาษของตนเอง จึงแสดงเพียงรายการข้อมูลจากฟอร์ม — <strong>ไม่ใช่</strong>การจัดหน้าจริงของไฟล์</>}
             </p>
           </>
         )}
@@ -85,20 +104,50 @@ export function PreviewFrame({ mode, onModeChange, children, originalPages = [],
 
         {mode === 'rendered' && (
           renderedPages.length === 0 ? (
-            <Empty
-              icon={SplitSquareHorizontal}
-              title="ยังไม่มีบริการแปลงไฟล์ในระบบ"
-              detail="ระบบยังไม่ได้ติดตั้งตัวแปลงเอกสารเป็นหน้ากระดาษ (Rendering Service) จึงไม่แสดงภาพหน้าจริง — ส่งออกไฟล์ Word แล้วเปิดด้วย Microsoft Word ของท่าน ซึ่งเป็นผลลัพธ์ที่ตรงต้นฉบับที่สุด"
-              action={onExportDocx && (
-                <div className="space-y-2">
-                  <Button type="button" variant="outline" size="sm" disabled={!canExportDocx} onClick={onExportDocx}><FileDown />ส่งออกไฟล์ Word</Button>
-                  {exportNote && <p className="text-xs text-muted-foreground">{exportNote}</p>}
-                </div>
-              )}
-            />
+            canRender ? (
+              <Empty
+                icon={SplitSquareHorizontal}
+                title={rendering ? 'กำลังสร้างหน้าจริงจากไฟล์ Word…' : 'ยังไม่ได้สร้างหน้าจริง'}
+                detail="ระบบจะสร้างไฟล์ Word ฉบับเดียวกับที่ส่งออก ส่งให้บริการแปลงไฟล์ทำเป็น PDF แล้วแสดงภาพหน้ากระดาษที่นี่ — เป็นผลจากไฟล์จริง ไม่ใช่จาก HTML"
+                action={(
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button type="button" size="sm" disabled={rendering} onClick={onRender} data-testid="render-now">{rendering ? <Loader2 className="animate-spin" /> : <SplitSquareHorizontal />}สร้างหน้าจริง</Button>
+                    {onExportDocx && <Button type="button" variant="outline" size="sm" disabled={!canExportDocx} onClick={onExportDocx}><FileDown />ส่งออกไฟล์ Word</Button>}
+                  </div>
+                )}
+              />
+            ) : (
+              <Empty
+                icon={SplitSquareHorizontal}
+                title="ยังไม่มีบริการแปลงไฟล์ในระบบ"
+                detail="ระบบยังไม่ได้เชื่อมกับตัวแปลงเอกสารเป็นหน้ากระดาษ (Rendering Service) จึงไม่แสดงภาพหน้าจริง — ส่งออกไฟล์ Word แล้วเปิดด้วย Microsoft Word ของท่าน ซึ่งเป็นผลลัพธ์ที่ตรงต้นฉบับที่สุด"
+                action={onExportDocx && (
+                  <div className="space-y-2">
+                    <Button type="button" variant="outline" size="sm" disabled={!canExportDocx} onClick={onExportDocx}><FileDown />ส่งออกไฟล์ Word</Button>
+                    {exportNote && <p className="text-xs text-muted-foreground">{exportNote}</p>}
+                  </div>
+                )}
+              />
+            )
           ) : (
             <>
-              {rendererName && <p className="mb-2 text-center text-[11px] text-muted-foreground">แสดงผลโดย {rendererName}</p>}
+              <div className="mb-2 space-y-1.5 text-center text-[11px] text-muted-foreground" data-testid="render-info">
+                <p>
+                  ภาพหน้ากระดาษจากไฟล์ Word ที่ระบบสร้าง{rendererName ? ` · แปลงเป็น PDF โดย ${rendererName}` : ''} — ใกล้เคียงหน้าจริง
+                  แต่ผลที่ถือเป็นที่สุดคือไฟล์ที่เปิดใน Microsoft Word
+                </p>
+                {renderFontFallback.length > 0 && (
+                  <p className="mx-auto max-w-md rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-amber-800 dark:bg-amber-950/30" data-testid="render-font-fallback">
+                    ตัวแปลงไฟล์ใช้ฟอนต์อื่นแทน: {renderFontFallback.join(', ')} — หน้านี้จึงไม่ตรงกับฟอนต์ของเอกสาร
+                  </p>
+                )}
+                {renderStale && <p className="font-medium text-amber-700" data-testid="render-stale">เอกสารถูกแก้ไขหลังสร้างภาพนี้ — กด “สร้างใหม่” เพื่อดูฉบับล่าสุด</p>}
+                <div className="flex flex-wrap justify-center gap-2">
+                  {onRender && <Button type="button" variant="outline" size="sm" disabled={rendering} onClick={onRender}>{rendering ? <Loader2 className="animate-spin" /> : <SplitSquareHorizontal />}สร้างใหม่</Button>}
+                  {onDownloadPdf && <Button type="button" variant="outline" size="sm" onClick={onDownloadPdf}><FileDown />ดาวน์โหลด PDF</Button>}
+                  {onExportDocx && <Button type="button" variant="outline" size="sm" disabled={!canExportDocx} onClick={onExportDocx}><FileDown />ส่งออกไฟล์ Word</Button>}
+                </div>
+              </div>
               <PageView pages={renderedPages} page={current} onPage={setPage} zoom={zoom} label="หน้าเอกสาร" />
             </>
           )

@@ -31,6 +31,8 @@ export function StaffPickerDialog({
   onPick: (records: DataSourceRecord[]) => void
 }) {
   const [records, setRecords] = useState<DataSourceRecord[]>([])
+  /** every record seen so far, so a selection survives changing the filters */
+  const [seen, setSeen] = useState<Map<string, DataSourceRecord>>(new Map())
   const [units, setUnits] = useState<DataSourceRecord[]>([])
   const [areas, setAreas] = useState<DataSourceRecord[]>([])
   const [text, setText] = useState('')
@@ -52,6 +54,7 @@ export function StaffPickerDialog({
       ([s, u, a]) => {
         if (!active) return
         setRecords(s)
+        setSeen((current) => new Map([...current, ...s.map((r) => [r.id, r] as const)]))
         setUnits(u)
         setAreas(a)
         setState('ready')
@@ -75,7 +78,7 @@ export function StaffPickerDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>เพิ่มจากทะเบียนบุคลากร</DialogTitle>
-          <DialogDescription>เลือกได้หลายคน · ลำดับในเอกสารเป็นไปตามลำดับที่เลือก · ตำแหน่ง ณ วันที่ของเอกสาร</DialogDescription>
+          <DialogDescription>เลือกได้หลายคนหรือทั้งฝ่าย · ตำแหน่ง คศ. วิทยฐานะ ฝ่ายงาน และกลุ่มสาระถูกเติมให้อัตโนมัติ · ลำดับในเอกสารเป็นไปตามลำดับที่เลือก · ตำแหน่ง ณ วันที่ของเอกสาร</DialogDescription>
         </DialogHeader>
         {noDirectory || state === 'unavailable' ? (
           <p className="text-sm text-muted-foreground">ยังใช้ทะเบียนบุคลากรไม่ได้ (ต้องติดตั้ง migration 0035 และเป็นสมาชิกของโรงเรียน)</p>
@@ -94,6 +97,16 @@ export function StaffPickerDialog({
                 <option value="">ทุกกลุ่มสาระ</option>
                 {areas.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
               </NativeSelect>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>แสดง {shown.length} คน{unit ? ' ในฝ่ายที่เลือก' : ''} · เลือกแล้ว {selected.length} คน</span>
+              <span className="flex gap-1.5">
+                <Button type="button" variant="outline" size="sm" disabled={shown.length === 0} data-testid="staff-picker-select-all"
+                  onClick={() => setSelected((current) => [...current, ...shown.map((r) => r.id).filter((id) => !current.includes(id))])}>
+                  {unit ? 'เลือกทั้งฝ่าย' : area ? 'เลือกทั้งกลุ่มสาระ' : 'เลือกทั้งหมดที่แสดง'}
+                </Button>
+                <Button type="button" variant="ghost" size="sm" disabled={selected.length === 0} onClick={() => setSelected([])}>ล้าง</Button>
+              </span>
             </div>
             <ul className="max-h-[45vh] divide-y divide-border overflow-y-auto rounded-xl border border-border" data-testid="staff-picker-list">
               {state === 'loading' && <li className="p-4 text-sm text-muted-foreground">กำลังโหลด…</li>}
@@ -122,8 +135,7 @@ export function StaffPickerDialog({
             type="button"
             disabled={selected.length === 0}
             onClick={() => {
-              const byId = new Map(records.map((r) => [r.id, r]))
-              onPick(selected.map((id) => byId.get(id)).filter((r): r is DataSourceRecord => !!r))
+              onPick(selected.map((id) => seen.get(id)).filter((r): r is DataSourceRecord => !!r))
               onOpenChange(false)
             }}
           >

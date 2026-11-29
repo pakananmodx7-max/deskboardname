@@ -127,5 +127,7 @@ export interface SmartDocStore {
   canReviewTemplate(versionId: string): Promise<boolean>
 
   listSourceFiles(): Promise<SourceFile[]>
+  /** bytes of a registered source file the user may read — an imported template is filled INTO this file */
+  readSourceFile(sourceFileId: string): Promise<Uint8Array>
   registerSourceFile(input: SourceFileInput): Promise<SourceFile>
 }

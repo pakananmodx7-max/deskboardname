@@ -37,6 +37,7 @@ export function createMemoryStore(seed: MemorySeed, clock: () => Date = () => ne
   const changeSets = new Map<string, ChangeSet>()
   const sourceFiles: SourceFile[] = []
   const verifications: VerificationRecord[] = []
+  const sourceBodies = new Map<string, Blob>()
   let counter = 0
   const id = (prefix: string) => `${prefix}-${++counter}-${Math.random().toString(36).slice(2, 8)}`
   const now = () => clock().toISOString()
@@ -251,6 +252,11 @@ export function createMemoryStore(seed: MemorySeed, clock: () => Date = () => ne
     canReviewTemplate: async (versionId) => versions.has(versionId),
 
     listSourceFiles: async () => structuredClone(sourceFiles),
+    async readSourceFile(sourceFileId) {
+      const body = sourceBodies.get(sourceFileId)
+      if (!body) throw new DocumentCoreError('not_found', 'ไม่พบไฟล์ต้นฉบับ')
+      return new Uint8Array(await body.arrayBuffer())
+    },
     async registerSourceFile(input: SourceFileInput) {
       const file: SourceFile = {
         id: id('src'),
@@ -264,6 +270,7 @@ export function createMemoryStore(seed: MemorySeed, clock: () => Date = () => ne
         createdAt: now(),
       }
       sourceFiles.unshift(file)
+      sourceBodies.set(file.id, input.body)
       return structuredClone(file)
     },
   }

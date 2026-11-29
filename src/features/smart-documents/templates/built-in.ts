@@ -1,6 +1,6 @@
 import type { DocumentCategory, FieldSchema, JsonObject, RepeatableBlock } from '../core/index.ts'
 import {
-  CIVIL_GRADES, DESIRED_CHARACTERISTICS, KEY_COMPETENCIES, LEARNING_MODELS, choice, date, dutyItem, field, group, list, multi, personItem, rich, year,
+  CIVIL_GRADES, DESIRED_CHARACTERISTICS, KEY_COMPETENCIES, LEARNING_MODELS, choice, date, dutyItem, field, group, list, multi, personItem, rich, signerGroup, year,
 } from './shared.ts'
 
 /**
@@ -32,6 +32,7 @@ const ORDER_SCHEMA: FieldSchema = group('คำสั่ง', {
   academicYear: year('ปีการศึกษา', { 'x-section': 'หัวเรื่อง', 'x-order': 2 }),
   subject: field('เรื่อง', { 'x-section': 'หัวเรื่อง', 'x-order': 3, maxLength: 300, 'x-help': 'เช่น แต่งตั้งคณะกรรมการดำเนินงานกิจกรรมวันสำคัญ' }),
   issueDate: date('สั่ง ณ วันที่', { 'x-section': 'หัวเรื่อง', 'x-order': 4 }),
+  preamble: rich('ย่อหน้าหลักการ (เขียนเอง — ไม่บังคับ)', { 'x-section': 'กิจกรรมและวัตถุประสงค์', 'x-order': 19, 'x-help': 'เว้นว่างไว้ได้: ระบบเรียบเรียงย่อหน้าแรกจากชื่อกิจกรรม วันที่ สถานที่ และวัตถุประสงค์ด้านบนให้ — กรอกเมื่ออยากใช้ถ้อยคำของตนเองทั้งย่อหน้า' }),
   activity: group('กิจกรรม', {
     name: field('ชื่อกิจกรรม', { 'x-order': 1 }),
     purpose: rich('วัตถุประสงค์', { 'x-order': 2, 'x-help': 'เหตุผลและความมุ่งหมายของกิจกรรม — ขึ้นต้นบรรทัดด้วย "- " เพื่อทำเป็นข้อ' }),
@@ -48,13 +49,15 @@ const ORDER_SCHEMA: FieldSchema = group('คำสั่ง', {
       members: list('ผู้ได้รับแต่งตั้ง', personItem('บุคลากร'), { 'x-order': 2 }),
       duties: list('หน้าที่ของฝ่ายย่อย', dutyItem, { 'x-order': 3 }),
     }), { 'x-order': 4, 'x-help': 'ใช้เมื่อฝ่ายนี้แบ่งเป็นงานย่อย เช่น 2.1, 2.2' }),
-  }), { 'x-section': 'คณะกรรมการ', 'x-order': 20 }),
+  }), {
+    'x-section': 'คณะกรรมการ', 'x-order': 20,
+    // a new order opens with the committee every order has, ready for names — the user renames or removes it freely
+    default: [{ name: 'คณะกรรมการอำนวยการ', members: [], duties: [], subs: [] }],
+  }),
+  showPositions: { type: 'boolean', title: 'แสดงตำแหน่งในรายชื่อ (ตำแหน่ง · คศ. / วิทยฐานะ)', 'x-section': 'คณะกรรมการ', 'x-order': 21, default: true },
   closing: rich('ข้อความปิดท้าย', { 'x-section': 'ท้ายคำสั่ง', 'x-order': 30, default: 'ทั้งนี้ ให้ผู้ที่ได้รับการแต่งตั้งปฏิบัติหน้าที่ที่ได้รับมอบหมายอย่างเต็มความสามารถ เพื่อให้เกิดผลดีแก่ทางราชการสืบไป' }),
-  signer: group('ผู้ลงนาม', {
-    name: field('ชื่อ-นามสกุล', { 'x-order': 1, 'x-kind': 'person', 'x-source': { key: 'signers', select: 'name' } }),
-    position: field('ตำแหน่ง', { 'x-order': 2 }),
-  }, { 'x-section': 'ท้ายคำสั่ง', 'x-order': 31 }),
-}, { required: ['orderNumber', 'subject', 'issueDate', 'groups'] })
+  signer: signerGroup('ผู้ลงนาม', 'signers', { 'x-section': 'ท้ายคำสั่ง', 'x-order': 31 }),
+}, { required: ['orderNumber', 'subject', 'issueDate', 'groups'], 'x-layout': 'official-order' })
 
 const ORDER: BuiltInTemplate = {
   key: 'order', name: 'คำสั่งแต่งตั้งคณะกรรมการ', categoryKey: 'official_order',
@@ -74,6 +77,7 @@ const ORDER: BuiltInTemplate = {
     activity: { name: 'กิจกรรมตัวอย่าง', purpose: '- เพื่อให้การดำเนินงานเป็นไปด้วยความเรียบร้อย', place: 'หอประชุมโรงเรียน' },
     groups: [{ name: 'คณะกรรมการอำนวยการ', members: [], duties: [{ text: 'อำนวยการ กำกับ ดูแล และให้คำปรึกษาแก่คณะกรรมการฝ่ายต่าง ๆ' }], subs: [] }],
     closing: String(ORDER_SCHEMA.properties!.closing.default ?? ''),
+    showPositions: true,
     signer: { name: '', position: '' },
   },
 }
@@ -102,7 +106,7 @@ const EXAM_SCHEMA: FieldSchema = group('แบบทดสอบ', {
   instructions: rich('คำชี้แจง', { 'x-section': 'คำชี้แจง', 'x-order': 10, default: 'ให้นักเรียนเลือกคำตอบที่ถูกต้องที่สุดเพียงข้อเดียว' }),
   questions: list('ข้อสอบปรนัย', QUESTION_ITEM, { 'x-section': 'ข้อสอบ', 'x-order': 20 }),
   essay: list('ข้อสอบอัตนัย', group('ข้อ', { text: rich('โจทย์', { 'x-order': 1 }), score: { type: 'number', title: 'คะแนน', minimum: 0, 'x-order': 2 } }), { 'x-section': 'ข้อสอบอัตนัย', 'x-order': 30, 'x-optional': true }),
-}, { required: ['examTitle', 'questions'] })
+}, { required: ['examTitle', 'questions'], 'x-layout': 'exam' })
 
 const EXAM: BuiltInTemplate = {
   key: 'exam', name: 'แบบทดสอบ / ข้อสอบ', categoryKey: 'exam',
@@ -186,7 +190,7 @@ const LESSON_SCHEMA: FieldSchema = group('แผนการจัดการ�
 
   reflection: rich('บันทึกหลังการสอน', { 'x-section': 'บันทึกหลังสอนและเอกสารแนบ', 'x-order': 90, 'x-optional': true }),
   attachments: list('เอกสารแนบ', group('เอกสาร', { name: field('ชื่อเอกสาร', { 'x-order': 1 }), image: { type: 'object', title: 'ไฟล์ภาพ', 'x-kind': 'image', 'x-order': 2 } }), { 'x-section': 'บันทึกหลังสอนและเอกสารแนบ', 'x-order': 91 }),
-}, { required: ['topic', 'teacher'] })
+}, { required: ['topic', 'teacher'], 'x-layout': 'lesson-plan' })
 
 const LESSON: BuiltInTemplate = {
   key: 'lesson_plan', name: 'แผนการจัดการเรียนรู้', categoryKey: 'lesson_plan',
@@ -222,17 +226,13 @@ const MEMO_SCHEMA: FieldSchema = group('บันทึกข้อความ'
   body: rich('เนื้อความ', { 'x-section': 'เนื้อความ', 'x-order': 10 }),
   items: list('รายการแนบท้าย', group('รายการ', { text: field('รายการ', { 'x-order': 1 }) }), { 'x-section': 'เนื้อความ', 'x-order': 11, 'x-optional': true }),
   closing: field('ข้อความปิดท้าย', { 'x-section': 'ผู้เสนอและสายการลงนาม', 'x-order': 20, default: 'จึงเรียนมาเพื่อโปรดทราบและพิจารณา' }),
-  author: group('ผู้เสนอ', {
-    name: field('ชื่อ-นามสกุล', { 'x-order': 1, 'x-kind': 'person', 'x-source': { key: 'staff', select: 'name' } }),
-    position: field('ตำแหน่ง', { 'x-order': 2 }),
-  }, { 'x-section': 'ผู้เสนอและสายการลงนาม', 'x-order': 21 }),
+  author: signerGroup('ผู้เสนอ', 'staff', { 'x-section': 'ผู้เสนอและสายการลงนาม', 'x-order': 21 }),
   approvals: list('สายการลงนาม', group('ผู้ลงนาม', {
-    label: field('หัวข้อ', { 'x-order': 1, 'x-placeholder': 'เพื่อเสนอหัวหน้ากลุ่มสาระฯ' }),
-    name: field('ชื่อ-นามสกุล', { 'x-order': 2, 'x-kind': 'person', 'x-source': { key: 'staff', select: 'name' } }),
-    position: field('ตำแหน่ง', { 'x-order': 3 }),
-    note: field('ข้อเสนอ / ความเห็น', { 'x-kind': 'long-text', 'x-order': 4 }),
+    label: field('หัวข้อ', { 'x-order': 20, 'x-placeholder': 'เพื่อเสนอหัวหน้ากลุ่มสาระฯ' }),
+    ...signerGroup('ผู้ลงนาม', 'staff').properties,
+    note: field('ข้อเสนอ / ความเห็น', { 'x-kind': 'long-text', 'x-order': 21 }),
   }), { 'x-section': 'ผู้เสนอและสายการลงนาม', 'x-order': 22, 'x-help': 'ลำดับการลงนามจากล่างขึ้นบน เช่น หัวหน้ากลุ่มสาระฯ → ฝ่ายวิชาการ → รอง ผอ. → ผอ.' }),
-}, { required: ['subject', 'to', 'body'] })
+}, { required: ['subject', 'to', 'body'], 'x-layout': 'memo' })
 
 const MEMO: BuiltInTemplate = {
   key: 'memo', name: 'บันทึกข้อความ', categoryKey: 'memo',
@@ -249,7 +249,45 @@ const MEMO: BuiltInTemplate = {
   },
 }
 
-export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [ORDER, EXAM, LESSON, MEMO]
+// ── 5. หนังสือราชการ (หนังสือภายนอก) ─────────────────────────────────
+
+const TEXT_ITEM = (title: string) => group(title, { text: field(title, { 'x-order': 1 }) }, { required: ['text'] })
+
+const LETTER_SCHEMA: FieldSchema = group('หนังสือราชการ', {
+  letterNumber: field('ที่', { 'x-section': 'หัวหนังสือ', 'x-order': 1, 'x-placeholder': 'ศธ ๐๔๓๑๑.๔๙/๑๒๓' }),
+  date: date('วันที่', { 'x-section': 'หัวหนังสือ', 'x-order': 2 }),
+  subject: field('เรื่อง', { 'x-section': 'หัวหนังสือ', 'x-order': 3, maxLength: 300 }),
+  to: field('เรียน', { 'x-section': 'หัวหนังสือ', 'x-order': 4, 'x-placeholder': 'ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา…' }),
+  references: list('อ้างถึง', TEXT_ITEM('หนังสือที่อ้างถึง'), { 'x-section': 'หัวหนังสือ', 'x-order': 5, 'x-optional': true }),
+  enclosures: list('สิ่งที่ส่งมาด้วย', TEXT_ITEM('รายการ'), { 'x-section': 'หัวหนังสือ', 'x-order': 6, 'x-optional': true }),
+  body: rich('เนื้อความ', { 'x-section': 'เนื้อความ', 'x-order': 10 }),
+  purpose: rich('ข้อความลงท้ายเนื้อความ', { 'x-section': 'เนื้อความ', 'x-order': 11, default: 'จึงเรียนมาเพื่อโปรดพิจารณา' }),
+  complimentary: field('คำลงท้าย', { 'x-section': 'ลงนาม', 'x-order': 20, default: 'ขอแสดงความนับถือ' }),
+  signer: signerGroup('ผู้ลงนาม', 'signers', { 'x-section': 'ลงนาม', 'x-order': 21 }),
+  contact: group('ส่วนราชการเจ้าของเรื่อง', {
+    unit: field('หน่วยงาน / ฝ่าย', { 'x-order': 1, 'x-placeholder': 'ฝ่ายบริหารวิชาการ' }),
+    phone: field('โทรศัพท์', { 'x-order': 2 }),
+    email: field('ไปรษณีย์อิเล็กทรอนิกส์', { 'x-order': 3 }),
+  }, { 'x-section': 'ลงนาม', 'x-order': 22, 'x-help': 'เว้นว่างได้ — ระบบใช้ชื่อโรงเรียนและเบอร์โทรจากข้อมูลโรงเรียน' }),
+}, { required: ['subject', 'to', 'body'], 'x-layout': 'official-letter' })
+
+const LETTER: BuiltInTemplate = {
+  key: 'letter', name: 'หนังสือราชการ', categoryKey: 'official_letter',
+  description: 'หนังสือภายนอก: ที่ วันที่ เรื่อง เรียน อ้างถึง สิ่งที่ส่งมาด้วย เนื้อความ คำลงท้าย และส่วนลงนาม',
+  schema: LETTER_SCHEMA,
+  repeatableBlocks: [
+    { key: 'references', path: 'references', label: 'อ้างถึง' },
+    { key: 'enclosures', path: 'enclosures', label: 'สิ่งที่ส่งมาด้วย' },
+  ],
+  formatters: { date: 'date-long' },
+  sample: {
+    date: new Date().toISOString().slice(0, 10), subject: '', to: '', body: '', references: null, enclosures: null,
+    purpose: String(LETTER_SCHEMA.properties!.purpose.default ?? ''), complimentary: String(LETTER_SCHEMA.properties!.complimentary.default ?? ''),
+    signer: { name: '', position: '' }, contact: { unit: '', phone: '', email: '' },
+  },
+}
+
+export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [ORDER, MEMO, LETTER, EXAM, LESSON]
 
 export function builtInTemplate(key: string): BuiltInTemplate | undefined {
   return BUILT_IN_TEMPLATES.find((t) => t.key === key)

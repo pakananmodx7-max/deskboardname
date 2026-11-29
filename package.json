@@ -10,7 +10,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "fidelity:lab": "FIDELITY_LAB=1 vitest run src/features/smart-documents/fidelity/lab"
+    "fidelity:lab": "FIDELITY_LAB=1 vitest run src/features/smart-documents/fidelity/lab",
+    "layout:lab": "vitest run src/features/smart-documents/layouts/lab",
+    "render:local": "node scripts/local-renderer.mjs"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",

@@ -218,6 +218,14 @@ export function createSupabaseStore(client: SupabaseClient): SmartDocStore {
     },
 
     listSourceFiles: async () => check(await client.from('smart_doc_source_files').select('*').order('created_at', { ascending: false })).map(mapSourceFile),
+    // read through the bucket's own RLS policy (0034): only files the user may read come back
+    async readSourceFile(sourceFileId) {
+      const row = check(await client.from('smart_doc_source_files').select('storage_path').eq('id', sourceFileId).maybeSingle()) as { storage_path: string } | null
+      if (!row) throw new DocumentCoreError('not_found', 'ไม่พบไฟล์ต้นฉบับ หรือคุณไม่มีสิทธิ์')
+      const download = await client.storage.from(SOURCE_BUCKET).download(row.storage_path)
+      if (download.error || !download.data) throw new DocumentCoreError('not_found', 'ดาวน์โหลดไฟล์ต้นฉบับไม่สำเร็จ', download.error)
+      return new Uint8Array(await download.data.arrayBuffer())
+    },
     async registerSourceFile(input: SourceFileInput) {
       const { data: auth } = await client.auth.getUser()
       const uid = auth.user?.id

@@ -1,0 +1,165 @@
+import type { CSSProperties } from 'react'
+
+import { cn } from '@/lib/utils'
+
+import { GARUDA_PNG_BASE64, GARUDA_PNG_HEIGHT, GARUDA_PNG_WIDTH } from '../assets/garuda-emblem.ts'
+import { A4_CM, resolveParagraph, type Block, type ImageBlock, type LayoutDocument, type LayoutStyle, type ParagraphBlock, type Run, type TableBlock } from '../layouts/model.ts'
+
+/**
+ * On-screen view of a Native Document Layout: the same blocks the .docx is
+ * written from, drawn on an A4-proportioned sheet.
+ *
+ * It is an APPROXIMATION, and says so: the browser breaks lines and pages
+ * differently from Microsoft Word, and it uses TH SarabunPSK only when the
+ * device has it. The real page is the exported Word file (or the PDF a
+ * Rendering Service makes from it) — see the "ผลลัพธ์จริง" tab.
+ *
+ * Every length is in container-query units, so the sheet scales with the
+ * panel and 16 pt stays 16 pt relative to the paper width.
+ */
+
+const cm = (n: number) => `${((n / A4_CM.width) * 100).toFixed(3)}cqw`
+const pt = (n: number) => cm(n * 0.03528)
+
+const GARUDA_SRC = `data:image/png;base64,${GARUDA_PNG_BASE64}`
+const ALIGN: Record<NonNullable<ParagraphBlock['align']>, CSSProperties['textAlign']> = { left: 'left', center: 'center', right: 'right', justify: 'justify' }
+
+const Span = ({ run }: { run: Run }) => (
+  <span
+    style={{
+      fontWeight: run.bold ? 700 : undefined,
+      fontStyle: run.italic ? 'italic' : undefined,
+      textDecoration: run.underline ? 'underline' : undefined,
+      fontSize: run.sizePt ? pt(run.sizePt) : undefined,
+      color: run.blank ? '#6b7280' : undefined,
+      whiteSpace: 'pre-wrap',
+    }}
+  >
+    {run.text}
+  </span>
+)
+
+/** runs split at tab characters: one group of runs per tab column */
+function tabColumns(runs: Run[]): Run[][] {
+  const columns: Run[][] = [[]]
+  for (const run of runs) {
+    run.text.split('\t').forEach((piece, i) => {
+      if (i > 0) columns.push([])
+      if (piece !== '') columns[columns.length - 1].push({ ...run, text: piece })
+    })
+  }
+  return columns
+}
+
+function Paragraph({ block, style }: { block: ParagraphBlock; style: LayoutStyle }) {
+  const r = resolveParagraph(block, style)
+  const box: CSSProperties = {
+    margin: 0,
+    marginTop: r.beforePt ? pt(r.beforePt) : undefined,
+    marginBottom: r.afterPt ? pt(r.afterPt) : undefined,
+    borderBottom: block.ruleBelow ? `${pt(0.9)} solid #000` : undefined,
+    minHeight: pt(style.fontSizePt * 1.13 * style.lineSpacing),
+    overflowWrap: 'break-word',
+  }
+  // tab stops: the text before the first tab starts at the hanging position, each later piece at its stop
+  if (block.tabsCm?.length && block.runs.some((run) => run.text.includes('\t'))) {
+    const start = r.leftCm - r.hangingCm
+    const stops = [start, ...block.tabsCm]
+    const columns = tabColumns(block.runs)
+    const template = columns.map((_, i) => (i < columns.length - 1 ? cm(Math.max(0.2, (stops[i + 1] ?? stops[i] + 1) - stops[i])) : '1fr')).join(' ')
+    return (
+      <div style={{ ...box, display: 'grid', gridTemplateColumns: template, paddingLeft: cm(start), textAlign: r.align === 'justify' ? 'justify' : r.align }}>
+        {columns.map((column, i) => <span key={i}>{column.map((run, k) => <Span key={k} run={run} />)}</span>)}
+      </div>
+    )
+  }
+  return (
+    // Thai Distributed spreads the slack between characters, not only at the few spaces a Thai line has
+    <p style={{ ...box, textAlign: ALIGN[r.align], textJustify: r.align === 'justify' ? 'inter-character' : undefined, paddingLeft: cm(r.leftCm), textIndent: r.hangingCm ? cm(-r.hangingCm) : r.firstLineCm ? cm(r.firstLineCm) : undefined }}>
+      {block.runs.map((run, i) => <Span key={i} run={run} />)}
+    </p>
+  )
+}
+
+function Picture({ block, logo }: { block: ImageBlock; logo?: string | null }) {
+  const src = block.asset === 'garuda' ? GARUDA_SRC : logo
+  if (!src) return null
+  const width = block.asset === 'garuda' ? (block.heightCm * GARUDA_PNG_WIDTH) / GARUDA_PNG_HEIGHT : undefined
+  return (
+    <div style={{ textAlign: ALIGN[block.align ?? 'center'], marginBottom: block.afterPt ? pt(block.afterPt) : undefined, lineHeight: 0 }}>
+      <img src={src} alt={block.asset === 'garuda' ? 'ตราครุฑ' : 'ตราโรงเรียน'} style={{ height: cm(block.heightCm), width: width ? cm(width) : 'auto', display: 'inline-block' }} />
+    </div>
+  )
+}
+
+function Table({ block, style, logo }: { block: TableBlock; style: LayoutStyle; logo?: string | null }) {
+  const ruled = block.border !== 'none'
+  const total = block.widthsCm.reduce((a, w) => a + w, 0)
+  const line = `${pt(0.75)} solid #000`
+  return (
+    <table style={{ borderCollapse: 'collapse', tableLayout: 'fixed', width: cm(total), marginLeft: cm(block.leftCm ?? 0), marginBottom: block.afterPt ? pt(block.afterPt) : undefined }}>
+      <colgroup>{block.widthsCm.map((w, i) => <col key={i} style={{ width: cm(w) }} />)}</colgroup>
+      <tbody>
+        {block.rows.map((r, ri) => (
+          <tr key={ri}>
+            {r.cells.map((c, ci) => (
+              <td
+                key={ci}
+                colSpan={c.span}
+                style={{
+                  verticalAlign: c.vAlign === 'bottom' ? 'bottom' : c.vAlign === 'center' ? 'middle' : 'top',
+                  border: ruled ? line : undefined,
+                  borderBottom: c.bottom === 'dotted' ? `${pt(0.75)} dotted #000` : c.bottom === 'single' || ruled ? line : undefined,
+                  padding: ruled ? `${pt(2)} ${pt(5)}` : `0 ${pt(5)} 0 0`,
+                  background: c.shade ? '#f2f2f2' : undefined,
+                }}
+              >
+                {c.blocks.map((x, bi) => (x.kind === 'image' ? <Picture key={bi} block={x} logo={logo} /> : <Paragraph key={bi} block={x} style={style} />))}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+const renderBlock = (block: Block, i: number, style: LayoutStyle, logo?: string | null) =>
+  block.kind === 'paragraph' ? <Paragraph key={i} block={block} style={style} />
+    : block.kind === 'image' ? <Picture key={i} block={block} logo={logo} />
+      : block.kind === 'table' ? <Table key={i} block={block} style={style} logo={logo} />
+        : <hr key={i} style={{ border: 0, borderTop: `${pt(1)} dashed #9ca3af`, margin: `${pt(14)} 0` }} aria-label="ขึ้นหน้าใหม่" />
+
+export function LayoutPreview({ layout, schoolLogo, fontReady, className }: { layout: LayoutDocument; schoolLogo?: string | null; /** false when the device lacks the layout's font */ fontReady?: boolean; className?: string }) {
+  const m = layout.page.marginsCm
+  return (
+    <div className={cn('mx-auto w-full max-w-[794px]', className)} data-testid="layout-preview" data-layout={layout.layout}>
+      <div style={{ containerType: 'inline-size' }}>
+        <article
+          lang="th"
+          className="relative bg-white text-black shadow-sm ring-1 ring-border"
+          style={{
+            minHeight: cm(A4_CM.height),
+            padding: `${cm(m.top)} ${cm(m.right)} ${cm(m.bottom)} ${cm(m.left)}`,
+            fontFamily: `"${layout.font.family}", "TH Sarabun New", "Sarabun", sans-serif`,
+            fontSize: pt(layout.font.sizePt),
+            // TH SarabunPSK's own line height at spacing 1.0 is about 1.13 × the point size
+            lineHeight: 1.13 * layout.style.lineSpacing,
+          }}
+        >
+          {layout.watermark && (
+            <span className="pointer-events-none absolute select-none" style={{ top: cm(0.5), right: cm(m.right), fontSize: pt(12), color: '#9ca3af' }}>
+              {layout.watermark} — ยังไม่ใช่เอกสารที่ลงนาม
+            </span>
+          )}
+          {layout.blocks.map((block, i) => renderBlock(block, i, layout.style, schoolLogo))}
+        </article>
+      </div>
+      {fontReady === false && (
+        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-center text-[11px] text-amber-800 dark:bg-amber-950/30" data-testid="font-warning">
+          อุปกรณ์นี้ไม่มีฟอนต์ {layout.font.family} — ตัวอย่างนี้ใช้ฟอนต์อื่นแสดงแทนชั่วคราว การตัดบรรทัดจึงต่างจากไฟล์จริง (ไฟล์ Word ที่ส่งออกยังกำหนดเป็น {layout.font.family} {layout.font.sizePt} pt)
+        </p>
+      )}
+    </div>
+  )
+}

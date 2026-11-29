@@ -26,17 +26,20 @@ async function demoData() {
 }
 
 describe('people from the directory into a document list', () => {
-  it('maps picked people onto the order template (name + position line)', () => {
+  it('binds picked people onto the order template: everything the directory knows, nothing it does not', () => {
     const member = order.properties!.groups.items!.properties!.members.items!
     expect(personField(member)).toBe('name')
     const items = itemsFromPeople(member, [
-      { id: '1', label: 'นายสุริยา ปราณี', value: { name: 'นายสุริยา ปราณี', positionLine: 'ผู้อำนวยการโรงเรียนสักงามวิทยา' } },
-      { id: '2', label: 'x', value: { name: 'นางสาวตัวอย่าง ใจงาม', positionLine: 'ครู วิทยฐานะชำนาญการ' } },
-    ])
-    expect(items).toEqual([
-      { name: 'นายสุริยา ปราณี', position: 'ผู้อำนวยการโรงเรียนสักงามวิทยา' },
-      { name: 'นางสาวตัวอย่าง ใจงาม', position: 'ครู วิทยฐานะชำนาญการ' },
-    ])
+      { id: 's1', label: 'นายสมมติ ใจดี', value: { name: 'นายสมมติ ใจดี', prefix: 'นาย', firstName: 'สมมติ', lastName: 'ใจดี', position: 'ผู้อำนวยการโรงเรียน', primaryUnit: 'ฝ่ายบริหารทั่วไป' } },
+      { id: 's2', label: 'x', value: { name: 'นางสาวตัวอย่าง ใจงาม', prefix: 'นางสาว', firstName: 'ตัวอย่าง', lastName: 'ใจงาม', position: 'ครู', academicStanding: 'ชำนาญการ', civilGrade: 2, learningArea: 'คณิตศาสตร์', units: ['ฝ่ายบริหารวิชาการ'] } },
+    ], '2026-11-29')
+    expect(items[0]).toEqual({
+      name: 'นายสมมติ ใจดี', prefix: 'นาย', firstName: 'สมมติ', lastName: 'ใจดี', position: 'ผู้อำนวยการโรงเรียน', unit: 'ฝ่ายบริหารทั่วไป',
+      staffId: 's1', personSource: 'directory', asOf: '2026-11-29',
+    })
+    expect(items[1]).toMatchObject({ position: 'ครู', standing: 'ชำนาญการ', grade: 'คศ.2', learningArea: 'คณิตศาสตร์', unit: 'ฝ่ายบริหารวิชาการ' })
+    // the role is the user's decision: binding never fills it
+    expect(items[0]).not.toHaveProperty('role')
     // they become ordinary Document Commands (same path as Hermes)
     const cmd: DocumentCommand = { type: 'batch', commands: items.map((item) => ({ type: 'add_block_item', path: ['groups', 0, 'members'], item })) }
     const next = applyCommand({ groups: [{ name: 'ฝ่ายอำนวยการ', members: [] }] }, cmd, order)

@@ -80,6 +80,14 @@ export interface FieldSchema {
   'x-optional'?: boolean
   /** For a table: the item keys to show as columns, in order. */
   'x-columns'?: string[]
+  /** on the ROOT schema of a template: the native page layout of this document type (layouts/registry.ts) */
+  'x-layout'?: string
+  /** on the ROOT schema: typography and page settings of the template (layouts/style.ts) — line spacing, paragraph spacing, indent, margins */
+  'x-style'?: JsonObject
+  /** a field the Staff Directory fills in when a person is picked; shown only under "แก้เฉพาะเอกสารนี้" */
+  'x-bound'?: boolean
+  /** a field that is stored but never shown in the form (ids, provenance) */
+  'x-hidden'?: boolean
 }
 
 // ── Template ─────────────────────────────────────────────────────────

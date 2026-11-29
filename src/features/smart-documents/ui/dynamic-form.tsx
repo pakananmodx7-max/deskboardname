@@ -9,10 +9,11 @@ import { cn } from '@/lib/utils'
 
 import { ImageInput, MultiSelectInput, RichTextInput } from './field-inputs'
 import { tableColumns } from './field-values'
-import { personField, itemsFromPeople } from './people-items'
+import { applyPerson, boundKeys, itemsFromPeople, missingPersonFields, personField, personSummary } from './people-items'
 import {
   emptyDataFor,
   fieldKind,
+  formatValue,
   isObject,
   orderedProperties,
   sectionsOf,
@@ -89,7 +90,8 @@ export function DynamicForm({ schema, data, disabled, issues = [], onCommand, on
                     onChange={(e) => {
                       const key = section.optionalKey as string
                       const child = schema.properties?.[key]
-                      onCommand(e.target.checked ? { type: 'set_field', path: [key], value: child?.type === 'array' ? [emptyDataFor(child.items ?? { type: 'object' })] : emptyDataFor(child ?? { type: 'object' }) } : { type: 'set_field', path: [key], value: child?.type === 'array' ? [] : null })
+                      const onValue: JsonValue = child?.type === 'array' ? [emptyDataFor(child.items ?? { type: 'object' })] : child?.type === 'object' || !child ? emptyDataFor(child ?? { type: 'object' }) : ''
+                      onCommand(e.target.checked ? { type: 'set_field', path: [key], value: onValue } : { type: 'set_field', path: [key], value: child?.type === 'array' ? [] : null })
                     }}
                   />
                   ใส่ในเอกสาร
@@ -127,13 +129,15 @@ function FieldEditor({ name, schema, value, path, required, ...shared }: FieldEd
   const issue = issues.find((i) => samePath(i.path, path))
   const help = schema['x-help']
 
+  if (kind === 'group' && personField(schema)) return <PersonCard label={label} schema={schema} value={value} path={path} {...shared} />
+
   if (kind === 'group') {
     const obj = isObject(value) ? value : {}
     return (
       <fieldset className="space-y-3 rounded-xl border border-border p-3">
         <legend className="px-1 text-sm font-semibold text-foreground">{label}</legend>
         {help && <p className="text-xs text-muted-foreground">{help}</p>}
-        {orderedProperties(schema).map(([key, child]) => (
+        {orderedProperties(schema).filter(([, child]) => !child['x-hidden']).map(([key, child]) => (
           <FieldEditor key={key} name={key} schema={child} value={obj[key]} path={[...path, key]} required={schema.required?.includes(key)} {...shared} />
         ))}
       </fieldset>
@@ -225,6 +229,101 @@ function FieldEditor({ name, schema, value, path, required, ...shared }: FieldEd
         onCommit={(next) => onCommand(next === undefined ? { type: 'clear_field', path } : { type: 'set_field', path, value: next })} />
       {footer}
     </div>
+  )
+}
+
+/**
+ * A person in a document (committee member, signer, author). Picking from
+ * the directory fills name, position, คศ., วิทยฐานะ, unit and learning area
+ * at once; the user only decides what the document needs from them (the
+ * committee role). The filled-in values are this document's own copy:
+ * "แก้เฉพาะเอกสารนี้" edits them here without touching the directory, and
+ * it is also how a person who is not in the directory is entered.
+ */
+function PersonCard({ label, schema, value, path, ...shared }: Shared & { label: string; schema: FieldSchema; value: JsonValue | undefined; path: DataPath }) {
+  const { disabled, onCommand, onPickSource } = shared
+  const obj = isObject(value) ? value : {}
+  const nameKey = personField(schema) as string
+  const name = obj[nameKey] === undefined || obj[nameKey] === null ? '' : String(obj[nameKey])
+  const source = schema.properties?.[nameKey]?.['x-source']
+  const owned = new Set(boundKeys(schema))
+  const entries = orderedProperties(schema).filter(([, child]) => !child['x-hidden'])
+  const decisions = entries.filter(([key]) => !owned.has(key))
+  const details = entries.filter(([key]) => owned.has(key))
+  const missing = missingPersonFields(schema, value)
+  const external = !!name && obj.personSource !== 'directory'
+  // open the detail inputs when there is something the user has to type: nobody picked yet without a picker, or a gap the directory left
+  const [editing, setEditing] = useState(false)
+  const showDetails = editing || missing.length > 0 || (!name && !(source && onPickSource))
+  const summary = personSummary(value)
+
+  const pick = () => {
+    if (!source || !onPickSource) return
+    onPickSource({
+      sourceKey: source.key,
+      filters: source.filters,
+      apply: (records) => {
+        const record = records[0]
+        if (!record) return
+        onCommand({ type: 'apply_source', path, value: applyPerson(schema, value, record, new Date().toISOString().slice(0, 10)), source: { key: source.key, id: record.id } })
+        setEditing(false)
+      },
+    })
+  }
+
+  return (
+    <fieldset className="space-y-2 rounded-xl border border-border p-3" data-testid="person-card">
+      <legend className="px-1 text-sm font-semibold text-foreground">{label}</legend>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className={cn('truncate text-sm font-medium', !name && 'text-muted-foreground')} data-testid="person-name">{name || 'ยังไม่ได้เลือกบุคคล'}</p>
+          {summary && <p className="truncate text-xs text-muted-foreground" data-testid="person-summary">{summary}</p>}
+          {name && (
+            <p className="text-[11px] text-muted-foreground">
+              {external ? 'กรอกเอง (ไม่ได้ผูกกับทะเบียนบุคลากร)' : `จากทะเบียนบุคลากร${obj.asOf ? ` ณ ${formatValue(obj.asOf, 'date-short', 'arabic')}` : ''} — แก้ที่นี่ไม่กระทบทะเบียน`}
+            </p>
+          )}
+        </div>
+        {!disabled && (
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {source && onPickSource && (
+              <Button type="button" variant="outline" size="sm" onClick={pick}>
+                <Link2 />
+                {name ? 'เปลี่ยนบุคคล' : 'เลือกจากทะเบียน'}
+              </Button>
+            )}
+            <Button type="button" variant="ghost" size="sm" aria-expanded={showDetails} onClick={() => setEditing((v) => !v)}>
+              {name ? 'แก้เฉพาะเอกสารนี้' : 'บุคคลภายนอก'}
+            </Button>
+          </div>
+        )}
+      </div>
+      {missing.length > 0 && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-800 dark:bg-amber-950/30" data-testid="person-missing">
+          ทะเบียนบุคลากรยังไม่มี{missing.map((m) => m.label).join(' / ')}ของบุคคลนี้ — กรอกเพิ่มสำหรับเอกสารนี้ได้ด้านล่าง ระบบไม่เติมให้เอง
+        </p>
+      )}
+      {showDetails && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {details.map(([key, child]) => (
+            <FieldEditor
+              key={key} name={key} path={[...path, key]} value={obj[key]} required={schema.required?.includes(key)} {...shared}
+              // typed by hand here: a plain input, and the picker stays on the card
+              schema={{ ...child, 'x-source': undefined, 'x-kind': child['x-kind'] === 'person' ? undefined : child['x-kind'] }}
+              onCommand={(command) => {
+                // a hand edit of the name makes this an external entry: it no longer claims to come from the directory
+                if (key === nameKey && command.type === 'set_field') {
+                  onCommand({ type: 'batch', commands: [command, { type: 'clear_field', path: [...path, 'staffId'] }, { type: 'set_field', path: [...path, 'personSource'], value: 'external' }] })
+                } else onCommand(command)
+              }}
+            />
+          ))}
+        </div>
+      )}
+      {decisions.map(([key, child]) => (
+        <FieldEditor key={key} name={key} schema={child} value={obj[key]} path={[...path, key]} required={schema.required?.includes(key)} {...shared} />
+      ))}
+    </fieldset>
   )
 }
 

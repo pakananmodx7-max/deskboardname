@@ -17,6 +17,7 @@ import {
   type DocumentCategory,
   type DocumentCommand,
   type DocumentRevision,
+  emptyDataFor,
   type DocumentTemplate,
   type NumeralStyle,
   type SmartDocument,
@@ -30,10 +31,15 @@ import { clearStaffSelection, readStaffSelection } from '../directory/ui/selecti
 import { detectDocumentProfile } from '../fidelity/analysis/profile.ts'
 import { SAKNGAM_STANDARD } from '../fidelity/docx/standardize.ts'
 import type { FontPolicyResult } from '../fidelity/fonts/policy.ts'
+import { prefillFromRegistry, schoolInfo } from '../binding/prefill.ts'
+import { buildDocumentDocx, layoutOf } from '../export/build-document.ts'
+import { createHttpRenderer, renderServiceUrl } from '../fidelity/rendering/http-renderer.ts'
+import type { SchoolInfo } from '../layouts/helpers.ts'
 import { buildValidation, validationSummary } from '../validation/build-report.ts'
 import { DocumentCenter, VerificationBadge, type TemplateEntry } from './document-center'
 import { DocumentPreview } from './document-preview'
 import { DynamicForm, type PickSource } from './dynamic-form'
+import { LayoutPreview } from './layout-preview'
 import { ImportSourceDialog } from './import-source-dialog'
 import { PreviewFrame, type PreviewMode } from './preview-frame'
 import { SourcePickerDialog } from './source-picker-dialog'
@@ -84,6 +90,23 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   const [section, setSection] = useState<string | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [inspect, setInspect] = useState<TemplateEntry | null>(null)
+  /** school profile from the Data Source Registry: the layouts print its name, never an invented one */
+  const [school, setSchool] = useState<SchoolInfo>({ name: null })
+  useEffect(() => {
+    let alive = true
+    schoolInfo(registry).then((info) => alive && setSchool(info), () => {})
+    return () => {
+      alive = false
+    }
+  }, [registry])
+  /** pages of the real .docx, made by the Rendering Service on request */
+  const renderer = useMemo(() => {
+    const url = renderServiceUrl()
+    return url ? createHttpRenderer(url) : null
+  }, [])
+  const [rendered, setRendered] = useState<{ documentId: string; seq: number; pages: string[]; pdf: Uint8Array; rendererLabel: string; fontFallback: string[] } | null>(null)
+  const [rendering, setRendering] = useState(false)
+  useEffect(() => () => rendered?.pages.forEach((url) => URL.revokeObjectURL(url)), [rendered])
   const [picker, setPicker] = useState<{ apply: (people: DataSourceRecord[]) => void; initial: string[] } | null>(null)
   const [sourcePick, setSourcePick] = useState<Parameters<PickSource>[0] | null>(null)
   /**
@@ -185,14 +208,16 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     [templates, versions],
   )
   const starters = useMemo(() => {
-    const wanted = ['official_order', 'exam', 'lesson_plan', 'memo']
+    const wanted = ['official_order', 'memo', 'official_letter', 'exam', 'lesson_plan']
     return wanted.map((key) => entries.find((e) => e.template.categoryKey === key)).filter((e): e is TemplateEntry => !!e)
   }, [entries])
 
   const createFrom = (entry: TemplateEntry) =>
     void run(async () => {
       if (!entry.version) throw new DocumentCoreError('version_not_verified', 'แบบฟอร์มนี้ยังไม่มีเวอร์ชันที่ใช้งานได้')
-      return api.createDocument({ templateVersionId: entry.version.id, title: `${entry.template.name} (ฉบับร่าง)` })
+      // what the registry already knows (default signer, school, academic year) is filled in before the user types anything
+      const data = await prefillFromRegistry(entry.version.fieldSchema, emptyDataFor(entry.version.fieldSchema), registry)
+      return api.createDocument({ templateVersionId: entry.version.id, title: `${entry.template.name} (ฉบับร่าง)`, data })
     }, 'สร้างฉบับร่างแล้ว')
 
   if (loadError) {
@@ -334,16 +359,15 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     </div>
   )
 
+  const pageLayout = layoutOf(doc, version, school)
+  const fileName = doc.title.replace(/[\\/:*?"<>|]/g, '_')
+
   const exportDocx = async () => {
     setBusy(true)
     try {
-      const { exportNativeDocx, downloadFile, DOCX_MIME } = await import('../export/native-docx.ts')
-      const bytes = await exportNativeDocx({
-        title: doc.title, schema: version.fieldSchema, data: doc.data, formatters: version.formatters, numeralStyle: doc.numeralStyle,
-        watermarkNote: doc.status === 'draft' ? 'ฉบับร่าง' : doc.status === 'cancelled' ? 'ยกเลิก' : null,
-      })
-      downloadFile(bytes, `${doc.title.replace(/[\\/:*?"<>|]/g, '_')}.docx`, DOCX_MIME)
-      toast('ส่งออกไฟล์ Word แล้ว — เปิดด้วย Microsoft Word เพื่อดูหน้าจริง')
+      const [{ bytes, kind }, { downloadFile, DOCX_MIME }] = await Promise.all([buildDocumentDocx(doc, version, school, api.readSourceFile), import('../export/native-docx.ts')])
+      downloadFile(bytes, `${fileName}.docx`, DOCX_MIME)
+      toast(kind === 'original-file' ? 'เติมข้อมูลลงไฟล์ Word ต้นฉบับแล้ว — รูปแบบเดิมของไฟล์ถูกรักษาไว้' : kind === 'native-layout' ? 'ส่งออกไฟล์ Word ตามแม่แบบของเอกสารแล้ว — เปิดด้วย Microsoft Word เพื่อดูหน้าจริง' : 'ส่งออกไฟล์ Word แล้ว (แม่แบบนี้ยังไม่มีรูปแบบหน้ากระดาษของตนเอง จึงเป็นรายการข้อมูล)')
     } catch (err) {
       toast((err as Error).message || 'ส่งออกไม่สำเร็จ', 'error')
     } finally {
@@ -351,16 +375,53 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     }
   }
 
+  /** the SAME .docx as the export, sent to the Rendering Service; the pages shown are pictures of that file */
+  const renderPages = async () => {
+    if (!renderer) return
+    setRendering(true)
+    try {
+      const { bytes, fonts } = await buildDocumentDocx(doc, version, school, api.readSourceFile)
+      const result = await renderer.render({ file: bytes, format: 'docx', output: 'png-preview', dpi: 110, documentFonts: fonts })
+      setRendered({
+        documentId: doc.id, seq: doc.headSeq, pdf: result.pdf ?? new Uint8Array(), fontFallback: result.fontFallback,
+        rendererLabel: `${renderer.info.label} · ${result.pageCount} หน้า`,
+        pages: (result.pages ?? []).map((png) => URL.createObjectURL(new Blob([png as unknown as BlobPart], { type: 'image/png' }))),
+      })
+    } catch (err) {
+      toast((err as Error).message || 'สร้างหน้าจริงไม่สำเร็จ', 'error')
+    } finally {
+      setRendering(false)
+    }
+  }
+  const renderedHere = rendered?.documentId === doc.id ? rendered : null
+  const fontReady = fontCheck ? fontCheck.policy.requirements.every((r) => r.status === 'available') : undefined
+
   const preview = (
     <PreviewFrame
       mode={previewMode} onModeChange={setPreviewMode}
+      structureKind={pageLayout ? 'layout' : 'fields'}
       onExportDocx={() => void exportDocx()} canExportDocx={!busy}
       exportNote={version.renderStrategy === 'native' ? 'แม่แบบนี้สร้างในระบบ: ไฟล์ Word จะถูกสร้างตามมาตรฐานโรงเรียน (A4 · TH SarabunPSK 16 pt)' : 'แม่แบบนี้มีไฟล์ต้นฉบับ: ระบบจะเติมข้อมูลลงไฟล์เดิมโดยไม่เปลี่ยนรูปแบบ'}
+      canRender={!!renderer} rendering={rendering} onRender={() => void renderPages()}
+      renderedPages={renderedHere?.pages ?? []} rendererName={renderedHere?.rendererLabel ?? null}
+      renderStale={!!renderedHere && renderedHere.seq !== doc.headSeq} renderFontFallback={renderedHere?.fontFallback ?? []}
+      onDownloadPdf={renderedHere?.pdf.length ? () => void import('../export/native-docx.ts').then(({ downloadFile }) => downloadFile(renderedHere.pdf, `${fileName}.pdf`, 'application/pdf')) : undefined}
     >
-      <DocumentPreview
-        heading={doc.title} schema={version.fieldSchema} data={doc.data} formatters={version.formatters} numeralStyle={doc.numeralStyle}
-        watermark={doc.status === 'draft' ? 'ฉบับร่าง' : doc.status === 'cancelled' ? 'ยกเลิก' : null}
-      />
+      {pageLayout ? (
+        <>
+          <LayoutPreview layout={pageLayout} fontReady={fontReady} />
+          {pageLayout.blanks.length > 0 && (
+            <p className="mx-auto mt-2 max-w-[640px] text-center text-[11px] text-muted-foreground" data-testid="layout-blanks">
+              ช่องที่ยังเว้นไว้ในหน้ากระดาษ ({pageLayout.blanks.length}): {pageLayout.blanks.slice(0, 6).join(' · ')}{pageLayout.blanks.length > 6 ? ' …' : ''}
+            </p>
+          )}
+        </>
+      ) : (
+        <DocumentPreview
+          heading={doc.title} schema={version.fieldSchema} data={doc.data} formatters={version.formatters} numeralStyle={doc.numeralStyle}
+          watermark={doc.status === 'draft' ? 'ฉบับร่าง' : doc.status === 'cancelled' ? 'ยกเลิก' : null}
+        />
+      )}
     </PreviewFrame>
   )
 

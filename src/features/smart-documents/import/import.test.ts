@@ -6,9 +6,10 @@ import { analyzeImport } from '../fidelity/analyze-import.ts'
 import { buildCapabilityRegistry } from '../fidelity/capabilities.ts'
 import { inspectDocx } from '../fidelity/docx/inspect.ts'
 import { existingAnchorNames } from '../fidelity/docx/instrument.ts'
-import { openPackage, readPart } from '../fidelity/package.ts'
+import { openPackage, readPart, sameBytes } from '../fidelity/package.ts'
 import { buildDocx, buildOrderDocx, para, run } from '../fidelity/testing/docx-fixtures.ts'
 import { parseXml } from '../fidelity/xml/lossless.ts'
+import { buildDocumentDocx } from '../export/build-document.ts'
 import { saveImportedTemplate } from './save-template.ts'
 
 /**
@@ -140,5 +141,41 @@ describe('saveImportedTemplate keeps the original and saves a DRAFT template', (
     // the standardised copy is kept separately; the original stays as uploaded
     expect(version.instrumentedFileId).not.toBeNull()
     expect(version.notes).toContain('ข้อจำกัด')
+  })
+})
+
+describe('a document made from an imported Word template is filled INTO the original file', () => {
+  it('keeps the emblem/logo, header and tables of the file and changes only the anchored text', async () => {
+    const api = createDocumentApi(createDemoStore())
+    // an "imported" order with a logo in its header (synthetic fixture)
+    const bytes = await buildDocx(
+      [para(run('คำสั่งโรงเรียนตัวอย่างวิทยา')), para([run('ที่ ๔๕/'), run('๒๕๖๘')]), para(run('เรื่อง แต่งตั้งคณะกรรมการ'))].join(''),
+      { header: para(run('โรงเรียนตัวอย่างวิทยา')), headerLogo: true },
+    )
+    const file = fileOf(bytes, 'คำสั่ง.docx', DOCX_MIME)
+    const analysis = await analyzeImport({ name: file.name, bytes, mime: DOCX_MIME }, [])
+    const year = analysis.paragraphs.find((p) => p.text.includes('๒๕๖๘'))!
+    const saved = await saveImportedTemplate(api, {
+      file, bytes, analysis, name: 'คำสั่ง (นำเข้า)', categoryKey: 'official_order', mode: 'preserve',
+      marks: [{ name: 'sd_year', label: 'ปี', paragraph: year.index, text: '๒๕๖๘' }], options: {},
+    })
+    const [version] = await api.listTemplateVersions(saved.templateId)
+
+    const built = await buildDocumentDocx({ data: { sd_year: '๒๕๖๙' }, numeralStyle: 'thai', status: 'draft', title: 'คำสั่ง' }, version, { name: 'โรงเรียนตัวอย่างวิทยา' }, api.readSourceFile)
+    expect(built.kind).toBe('original-file')
+    const after = await inspectDocx(built.bytes)
+    expect(after.paragraphs.map((p) => p.text)).toContain('ที่ ๔๕/๒๕๖๙')
+    // every picture of the original (emblem, logo) is still there, byte for byte
+    const [pkgBefore, pkgAfter] = await Promise.all([openPackage(bytes), openPackage(built.bytes)])
+    const media = [...pkgBefore.parts.keys()].filter((part) => part.startsWith('word/media/'))
+    expect(media.length).toBeGreaterThan(0)
+    for (const part of media) expect(sameBytes(pkgAfter.parts.get(part) as Uint8Array, pkgBefore.parts.get(part) as Uint8Array), part).toBe(true)
+    expect(readPart(pkgAfter, 'word/header1.xml')).toBe(readPart(pkgBefore, 'word/header1.xml'))
+    expect(readPart(pkgAfter, 'word/styles.xml')).toBe(readPart(pkgBefore, 'word/styles.xml'))
+  })
+
+  it('refuses to rebuild the page from the data when the original file cannot be read', async () => {
+    const version = { fieldSchema: { type: 'object' as const, properties: {} }, formatters: {}, renderStrategy: 'docx-patch' as const, repeatableBlocks: [], mappings: [], sourceFileId: 'gone', instrumentedFileId: null }
+    await expect(buildDocumentDocx({ data: {}, numeralStyle: 'thai', status: 'draft', title: 'x' }, version, { name: null })).rejects.toThrow(/ไม่สร้างหน้ากระดาษใหม่/)
   })
 })

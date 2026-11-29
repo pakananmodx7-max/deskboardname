@@ -237,6 +237,8 @@ export function createDocumentApi(store: SmartDocStore) {
       )
     },
 
+    readSourceFile: (sourceFileId: string) => store.readSourceFile(sourceFileId),
+
     async importSourceFile(file: File): Promise<SourceFile> {
       const format = sourceFormatOf(file.name)
       if (!format) throw new DocumentCoreError('validation_failed', 'รองรับเฉพาะไฟล์ Word (.docx), Excel (.xlsx) และ PDF')

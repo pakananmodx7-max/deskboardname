@@ -21,6 +21,8 @@ interface ImportMetaEnv {
   /** "true" turns on the Universal Smart Document Studio (default off).
    * See src/lib/feature-flags.ts. */
   readonly VITE_ENABLE_SMART_DOCUMENTS?: string
+  /** Rendering Service (DOCX → PDF) base URL; unset = DOCX download only */
+  readonly VITE_RENDER_SERVICE_URL?: string
   /** Which deployment this build is ("preview" shows the PREVIEW banner).
    * Unset in Production. See src/lib/app-environment.ts. */
   readonly VITE_APP_ENV?: string
