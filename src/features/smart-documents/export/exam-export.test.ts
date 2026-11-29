@@ -109,4 +109,31 @@ describe('exam export', () => {
     const columns = layoutOf({ data: { ...EXAM_SAMPLES.p100, examLayout: 'columns' }, numeralStyle: 'arabic', status: 'final' }, version, SAMPLE_SCHOOL)!
     expect(columns.columns?.count).toBe(2)
   })
+
+  it('school layout: a question number and its question start the same line — one paragraph, joined, no tab, 0 pt before', async () => {
+    const long = 'ปัจจัยทางภูมิศาสตร์ใดมีความสำคัญต่อการกำเนิดอารยธรรมอียิปต์โบราณมากที่สุดเมื่อพิจารณาจากหลักฐานทางโบราณคดีและเอกสารร่วมสมัย'
+    const data = JSON.parse(JSON.stringify(EXAM_SAMPLES.p100)) as JsonObject
+    ;((data.parts as JsonObject[])[0].items as JsonObject[])[0].text = long
+    const { xml, pkg } = await docx({ ...data, examLayout: 'school-table' })
+    expect(readPart(pkg, 'word/styles.xml')).toMatch(/w:styleId="ClassNNormal".*?<w:spacing w:after="0" w:before="0" w:line="240" w:lineRule="auto"\/>/s)
+    const paragraphs: string[] = xml.match(/<w:p>.*?<\/w:p>|<w:p [^>]*>.*?<\/w:p>/g) ?? []
+    const question = paragraphs.find((p) => p.includes(long))!
+    // the number is in the same paragraph as the question, bold, followed by a no-break space (never a tab or a separate paragraph)
+    expect(question).toMatch(/<w:b\/>.*<w:t xml:space="preserve">1\. <\/w:t>.*<w:b\/>/s)
+    expect(question).not.toContain('<w:tab/>')
+    // 0 pt before and after: the paragraph style's own spacing, not overridden
+    expect(question).not.toMatch(/w:before="[1-9]|w:after="[1-9]/)
+    expect(question).toMatch(/<w:ind w:left="340" w:hanging="340"\/>/)
+    expect(paragraphs.some((p) => /<w:t[^>]*>1\.\s*<\/w:t><\/w:r><\/w:p>/.test(p))).toBe(false) // never a number alone in a paragraph
+    // choices: normal weight, the same hanging indent, no empty paragraph between them
+    const choice = paragraphs.find((p) => p.includes('>ออกซิเจน<'))!
+    expect(choice).not.toContain('<w:b/>')
+    expect(choice).toMatch(/<w:ind w:left="340" w:hanging="340"\/>/)
+    const i = paragraphs.indexOf(choice)
+    expect(paragraphs.slice(i, i + 4).every((p) => /<w:t[^>]*>[ก-ง]\. <\/w:t>/.test(p))).toBe(true)
+    // every no-break space in the paper joins a label to its text, nothing else
+    const joins = (xml.match(/ /g) ?? []).length
+    const labels = (xml.match(/(?:[0-9]+[.)]|[ก-ฮ]\.) /g) ?? []).length
+    expect(joins).toBe(labels)
+  })
 })

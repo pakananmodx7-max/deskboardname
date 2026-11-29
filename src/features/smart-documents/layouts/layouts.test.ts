@@ -30,6 +30,8 @@ const lines = (doc: LayoutDocument): string[] => paragraphs(doc.blocks).map((p) 
 const text = (doc: LayoutDocument) => lines(doc).join('\n')
 /** no-break space, zero-width space / non-joiner / joiner, word joiner, BOM, soft hyphen */
 const INVISIBLE = ['\u00A0', '\u200B', '\u200C', '\u200D', '\u2060', '\uFEFF', '\u00AD']
+/** an exam joins a label ("๑." "ก." "๑)") to its text with a no-break space (layouts/exam.ts LABEL_JOIN) — the one place it is allowed */
+const withoutLabelJoins = (value: string) => value.replace(/([0-9๐-๙]+[.)]|[ก-ฮ]\.)\u00A0/g, '$1 ')
 const invisibleIn = (value: string) => INVISIBLE.filter((ch) => value.includes(ch)).map((ch) => `U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`)
 
 /** every title that appears anywhere in a schema */
@@ -323,7 +325,7 @@ describe('orphan control: a short last word is never alone on a line', () => {
     // and the Word file of every type is free of them, so search, copy and editing in Word behave normally
     for (const key of Object.keys(SAMPLES) as (keyof typeof SAMPLES)[]) {
       const pkg = await openPackage(await exportLayoutDocx(build(key, SAMPLES[key].p100)))
-      expect(invisibleIn(readPart(pkg, 'word/document.xml')), key).toEqual([])
+      expect(invisibleIn(withoutLabelJoins(readPart(pkg, 'word/document.xml'))), key).toEqual([])
     }
   })
 })
@@ -386,7 +388,7 @@ describe('the Word file', () => {
         expect(`${document}${styles}`, where).not.toMatch(/w:val="(thaiDistribute|distribute|lowKashida|mediumKashida|highKashida)"/)
         // a manual line break never; a page break (between the school's exam tables) is not one
         expect(document.replace(/<w:br w:type="page"\/>/g, ''), where).not.toContain('<w:br')
-        expect(invisibleIn(document), where).toEqual([])
+        expect(invisibleIn(withoutLabelJoins(document)), where).toEqual([])
         // inside run properties: no expanded/condensed spacing, no scaling, no fit-text, no kerning override
         for (const rPr of document.match(/<w:rPr>.*?<\/w:rPr>/g) ?? []) expect(rPr, where).not.toMatch(/<w:spacing|<w:w |<w:fitText|<w:kern|<w:position/)
         // every alignment in the file is one of: left, center, right, both

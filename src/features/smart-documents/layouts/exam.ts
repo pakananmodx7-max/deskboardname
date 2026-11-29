@@ -24,6 +24,17 @@ const THAI_LETTERS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ', 'ช', 'ซ']
 const INDENT = 0.9
 const COLUMN_GAP = 0.8
 const PT_CM = 0.03528
+/**
+ * Joins a label to its text: "๑." + LABEL_JOIN + question, "ก." + LABEL_JOIN + choice.
+ * A NO-BREAK SPACE (U+00A0, Word's Ctrl+Shift+Space): it prints as an ordinary
+ * space, but no line may break there — so a question number can never stand
+ * alone on a line with its question starting on the next one. That happens in
+ * Word when it does not segment Thai words (Word for Mac, Word without Thai
+ * word breaking) and a long question has no space early on. Used only here,
+ * between an exam label and its text; it is not one of the zero-width marks
+ * the documents never carry (ADR-0021).
+ */
+export const LABEL_JOIN = '\u00A0'
 
 const list = (v: JsonValue | undefined): JsonObject[] => (Array.isArray(v) ? v.filter(isObject) : [])
 const trim = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''))
@@ -114,10 +125,10 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
     const bold = (runs: Run[]) => (school ? runs.map((x) => (x.blank ? x : { ...x, bold: true })) : runs)
     if (lines.length === 0) {
       blanks.note('โจทย์')
-      return [p([...before, ...bold([t(`${no} `)]), gap(dots(columnWidth - indent) - 6), ...after], { leftCm: indent, hangingCm: indent, beforePt: school ? 2 : 4, keepNext: true })]
+      return [p([...before, ...bold([t(`${no}${LABEL_JOIN}`)]), gap(dots(columnWidth - indent) - 6), ...after], { leftCm: indent, hangingCm: indent, beforePt: school ? 0 : 4, keepNext: true })]
     }
     const runs = (x: ParagraphBlock) => bold(x.runs.map((run) => ({ ...run, text: r.digits(run.text) })))
-    lines[0] = { ...lines[0], runs: [...before, ...bold([t(`${no} `)]), ...runs(lines[0]), ...after], leftCm: indent, hangingCm: indent, beforePt: school ? 2 : 4, keepNext: true }
+    lines[0] = { ...lines[0], runs: [...before, ...bold([t(`${no}${LABEL_JOIN}`)]), ...runs(lines[0]), ...after], leftCm: indent, hangingCm: indent, beforePt: school ? 0 : 4, keepNext: true }
     for (let i = 1; i < lines.length; i++) lines[i] = { ...lines[i], runs: runs(lines[i]), keepNext: true }
     return lines
   }
@@ -166,7 +177,7 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
         unit.push(...extras(q.item, indent))
       } else if (q.kind === 'fill') {
         const prompt = str(q.item.text)
-        const no = `${r.digits(String(q.number))}. `
+        const no = `${r.digits(String(q.number))}.${LABEL_JOIN}`
         if (!prompt) blanks.note('โจทย์')
         // "____" in the question is where the answer goes; without one the gap follows the question
         const pieces = prompt.split(/_{3,}/)
@@ -176,7 +187,7 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
           if (i < pieces.length - 1) runs.push(gap(20))
         })
         if (pieces.length === 1) runs.push(t(' '), gap(24))
-        unit.push(p(runs, { leftCm: indent, hangingCm: indent, beforePt: school ? 2 : 4 }))
+        unit.push(p(runs, { leftCm: indent, hangingCm: indent, beforePt: school ? 0 : 4 }))
         unit.push(...extras(q.item, indent))
       } else {
         unit.push(...head(q, [], scoreNote(q)))
@@ -186,11 +197,11 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
           const choiceRun = (c: JsonObject, i: number): Run[] => {
             const text = str(c.text)
             if (!text) blanks.note('ตัวเลือก')
-            return [t(`${THAI_LETTERS[i] ?? r.digits(String(i + 1))}. `), text ? t(r.digits(text)) : gap(narrow ? 16 : 30)]
+            return [t(`${THAI_LETTERS[i] ?? r.digits(String(i + 1))}.${LABEL_JOIN}`), text ? t(r.digits(text)) : gap(narrow ? 16 : 30)]
           }
           if (school) {
             // one choice to a line, every line kept with the next so a question and its choices stay together
-            choices.forEach((c, i) => unit.push(p(choiceRun(c, i), { leftCm: 0.7, hangingCm: 0.7, keepNext: i < choices.length - 1 })))
+            choices.forEach((c, i) => unit.push(p(choiceRun(c, i), { leftCm: indent, hangingCm: indent, keepNext: i < choices.length - 1 })))
           } else if (choices.length) {
             const width = columnWidth - INDENT
             // short choices two to a row; long ones (relative to the column) one per row
@@ -210,8 +221,8 @@ export function layoutExam(ctx: LayoutContext): LayoutDocument {
             const rightText = str(right?.right)
             if (!leftText || !rightText) blanks.note('คู่ของข้อจับคู่')
             return row([
-              cell(p([gap(6), t(` ${r.digits(String(i + 1))}) `), leftText ? t(r.digits(leftText)) : gap(16)], { leftCm: 0.3 })),
-              cell(p([t(`${THAI_LETTERS[i] ?? r.digits(String(i + 1))}. `), rightText ? t(r.digits(rightText)) : gap(16)], { leftCm: 0.7, hangingCm: 0.7 })),
+              cell(p([gap(6), t(` ${r.digits(String(i + 1))})${LABEL_JOIN}`), leftText ? t(r.digits(leftText)) : gap(16)], { leftCm: 0.3 })),
+              cell(p([t(`${THAI_LETTERS[i] ?? r.digits(String(i + 1))}.${LABEL_JOIN}`), rightText ? t(r.digits(rightText)) : gap(16)], { leftCm: 0.7, hangingCm: 0.7 })),
             ])
           })
           if (rows.length) unit.push({ ...table([width * 0.55, width * 0.45], rows, 'none', { leftCm: indent }), keepTogether: true })
