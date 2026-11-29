@@ -50,8 +50,8 @@
 | 1 Backup | ✅ ซอร์ส `hermes-agent` (ไฟล์ zip ที่ส่งมา) · เพิ่ม: สำรอง `teacher-agent-tools` จาก Dashboard และ bridge บน VPS: `docker exec <hermes> tar --exclude=node_modules --exclude='.env*' -czf - -C /opt/data classn-bridge > ~/classn-bridge-backup.tgz` | ไฟล์ครบ | — | — |
 | 2 Precheck 0038 | ✅ ผ่าน (ข้อ 1) | — | — | — |
 | 3 Deploy `hermes-agent` 1.2.0 **(ต้องอนุมัติ)** | บนเครื่องที่มี repo (branch นี้): `supabase functions deploy hermes-agent --no-verify-jwt` | `ping` ตอบ `"version":"1.2.0"` · Telegram ถาม "ฉันมีห้องเรียนกี่ห้อง" ตอบได้ | Telegram อ่านไม่ได้ / error ใด ๆ | `git checkout 7c79208 -- supabase/functions/hermes-agent supabase/functions/_shared/hermes` แล้ว deploy คำสั่งเดิม (= โค้ดที่ deploy อยู่วันนี้ทุกบรรทัด) |
-| 4 หน้าอนุมัติในเว็บ | เปิด Vercel Preview ของ branch นี้ที่ใช้ Supabase จริง → หน้า Hermes → การ์ด "คำขอจาก Hermes ทาง Telegram" | การ์ดแสดง (0 คำขอ) | ไม่มี Preview → หยุด (ต้อง merge ซึ่งยังไม่อนุมัติ) | — |
-| 5 ทดสอบการอนุมัติด้วยข้อมูลทดสอบ | ในเว็บ: ห้อง "ทดสอบ Hermes" + นักเรียนสมมติ 1 คน (ไม่ผูกบัญชีนักเรียน → ไม่มีการแจ้งเตือน) + งาน 1 ชิ้น · Dashboard → Edge Functions → Secrets: เอา `mark_submission_status` ออกจาก `HERMES_AGENT_DISABLED_TOOLS` · Telegram: "ทำเครื่องหมายว่านักเรียนสมมติส่งงานทดสอบแล้ว" | ตอบ**รออนุมัติ** · เว็บยังไม่เปลี่ยน · การ์ดแสดง "ก่อน → หลัง" · อนุมัติ → เปลี่ยน · เสนอใหม่ แก้เองในเว็บ แล้วอนุมัติ → **ไม่เปลี่ยน (ข้อมูลเปลี่ยนไปแล้ว)** · เสนอใหม่ → ปฏิเสธ → ไม่เปลี่ยน | Hermes บอก "บันทึกแล้ว" ก่อนอนุมัติ หรือข้อมูลเปลี่ยนก่อนอนุมัติ → ตั้ง `HERMES_AGENT_ENABLED=false` ทันที | ใส่ `mark_submission_status` กลับใน `HERMES_AGENT_DISABLED_TOOLS` |
+| 4 หน้าอนุมัติ (UI) | **ไม่ใช้ Vercel Preview กับ Supabase จริง** — ADR-0011 และ `scripts/check-deploy-env.mjs` กำหนดให้ Preview เป็น Demo Mode เสมอ (การ์ดไม่แสดงใน Demo Mode) และเว็บ Production (`da0a35b`) ยังไม่มีการ์ดนี้ · UI ทดสอบด้วย `scripts/hermes-local-stack/ui-it.mjs`: เว็บ Class N จริงจาก branch นี้ใน Chromium กับ Auth/PostgREST/`hermes-agent` ในเครื่อง (ข้อมูลสมมติ) · Preview Demo: เปิดหน้า Hermes ได้ ไม่มี error | ui-it 9/9 (แสดงก่อน→หลัง, ไม่แสดง guard/hash, แก้เองก่อนอนุมัติ → ไม่ทับ, ปฏิเสธ → ไม่เปลี่ยน, อนุมัติ → เปลี่ยนตรงตามที่แสดง) | — | — |
+| 5 ทดสอบการอนุมัติจริง — เฉพาะบัญชีเจ้าของ + ข้อมูลสมมติ **(ต้องอนุมัติ: แก้ Secret ชั่วคราว)** | ดู "การทดสอบอนุมัติจริงแบบจำกัดขอบเขต" ด้านล่าง | ครบทุกข้อในหัวข้อนั้น | Hermes บอก "บันทึกแล้ว" ก่อนอนุมัติ · ข้อมูลเปลี่ยนก่อนอนุมัติ · มี connection อื่นนอกจากของเจ้าของ → ตั้ง `HERMES_AGENT_ENABLED=false` ทันที | ใส่ `mark_submission_status` กลับใน `HERMES_AGENT_DISABLED_TOOLS` |
 | 6 Regression ของ Telegram | ถามห้องเรียน · งานค้างส่ง · โน้ต · ปฏิทิน · งาน · Kanban | ครบ 11 เครื่องมือเหมือนเดิม | เครื่องมือใดหาย/ผิด | ย้อนขั้น 3 |
 
 **ปิด Phase 6B เมื่อขั้น 3–6 ผ่าน**
@@ -62,7 +62,7 @@
 
 ### ตรวจ `status` จาก Browser Console (ไม่แสดง token)
 
-เข้าสู่ระบบในหน้า Class N (Preview หรือเว็บจริง) → F12 → Console → วางทั้งก้อน · โค้ดนี้อ่าน session ของตัวเองเพื่อเรียก `status` อย่างเดียว ไม่พิมพ์ token ไม่เขียนข้อมูล และรันซ้ำได้
+เข้าสู่ระบบที่ **krunameclass.com (Production) ด้วยบัญชีครูเดิม** → F12 → Console → วางทั้งก้อน (Preview ใช้ไม่ได้: Demo Mode ไม่มี session ของ Supabase) · โค้ดนี้อ่าน session ของตัวเองเพื่อเรียก `status` อย่างเดียว ไม่พิมพ์ token ไม่เขียนข้อมูล และรันซ้ำได้
 
 ```js
 (async () => {
@@ -88,7 +88,48 @@
 })()
 ```
 
-ผ่านเมื่อ: `project` = Production · `http` 200 · `enabled` true · `readIdentity` ok · `catalogTools` 22 (รายการฝั่ง function; 11 เครื่องมือที่ Hermes เห็นอยู่ใน bridge บน VPS) · "ยังไม่ถูกปิด" = (ไม่มี) · `http` 0 หรือการ์ดโหลดไม่ได้ = Preview เรียก function ไม่ได้ (เช่น secret `ALLOWED_ORIGIN` จำกัดโดเมน) → หยุด
+ผ่านเมื่อ: `project` = Production · `http` 200 · `enabled` true · `readIdentity` ok · `catalogTools` 22 (รายการฝั่ง function; 11 เครื่องมือที่ Hermes เห็นอยู่ใน bridge บน VPS) · "ยังไม่ถูกปิด" = (ไม่มี) · `http` 0 = เว็บเรียก function ไม่ได้ (CORS/เครือข่าย) → หยุด
+
+### การทดสอบอนุมัติจริงแบบจำกัดขอบเขต (ขั้น 5)
+
+ทำไมกระทบเฉพาะเจ้าของ: `hermes-agent` ทำงานแทนครูที่ผูก connection ไว้เท่านั้น (Production มี connection เดียว) · คำขอผูกกับ `teacher_id` และอนุมัติได้เฉพาะครูคนนั้น · ทดสอบเฉพาะ `mark_submission_status` (เครื่องมือแถวเดียว; เครื่องมือทั้งชุดถูกปฏิเสธจนกว่าจะมี 0039) กับข้อมูลสมมติที่ไม่มีบัญชีนักเรียนผูก (ไม่มีการแจ้งเตือนถึงใคร)
+
+1. **ก่อนเริ่ม — SQL Editor (อ่านอย่างเดียว):** ต้องได้ `1 | 1` และ `teacher_id` คือบัญชีเจ้าของ — ถ้ามากกว่านั้น หยุด
+   ```sql
+   select count(*) filter (where status = 'active') as active_connections, count(distinct teacher_id) filter (where status = 'active') as teachers, min(teacher_id::text) filter (where status = 'active') as teacher_id
+   from public.agent_connections;
+   ```
+2. **ข้อมูลสมมติ (ในเว็บ krunameclass.com ด้วยบัญชีเจ้าของ):** ห้อง "ทดสอบ Hermes" · นักเรียนสมมติ 1 คน (ไม่สร้างรหัส/ไม่ผูกบัญชีนักเรียน) · งาน 1 ชิ้นในห้องนั้น
+3. **เปิดเครื่องมือชั่วคราว (ต้องอนุมัติ):** Dashboard → Edge Functions → Secrets → เอา `mark_submission_status` ออกจาก `HERMES_AGENT_DISABLED_TOOLS` เท่านั้น
+4. **เสนอ:** Telegram "ทำเครื่องหมายว่านักเรียนสมมติส่งงานทดสอบช้า" → Hermes ต้องตอบว่า**รออนุมัติ** และในเว็บสถานะยังไม่เปลี่ยน
+5. **ดูคำขอ — SQL Editor (อ่านอย่างเดียว):** จด `id` และ `args_hash` ของคำขอล่าสุด และดูว่า `before_after` ตรงกับที่เห็นในเว็บ
+   ```sql
+   select id, tool_name, summary, preview -> 'items' as before_after, args_hash, expires_at
+   from public.agent_action_requests where status = 'pending' order by created_at desc limit 3;
+   ```
+6. **อนุมัติ — Console บน krunameclass.com** (คำสั่งเดียวกับที่การ์ดส่ง; ไม่พิมพ์ token): ใส่ `id` และ `args_hash` จากข้อ 5
+   ```js
+   (async () => {
+     const requestId = 'ใส่ id'
+     const argsHash = 'ใส่ args_hash'
+     const key = Object.keys(localStorage).find((k) => /^sb-[a-z0-9]+-auth-token$/.test(k))
+     if (!key) return console.log('ไม่พบ session ของ Supabase — เข้าสู่ระบบในหน้านี้ก่อน')
+     let raw = localStorage.getItem(key) ?? ''
+     if (raw.startsWith('base64-')) raw = atob(raw.slice(7))
+     const accessToken = JSON.parse(raw)?.access_token
+     const res = await fetch(`https://${key.slice(3, -'-auth-token'.length)}.supabase.co/functions/v1/hermes-agent`, {
+       method: 'POST',
+       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+       body: JSON.stringify({ action: 'approve', requestId, argsHash }),
+     })
+     const body = await res.json().catch(() => ({}))
+     console.log('http', res.status, body.status ?? '', body.error?.code ?? '', body.error?.message ?? '')
+   })()
+   ```
+   ผ่านเมื่อ: `http 200 succeeded` และสถานะในเว็บเปลี่ยนเป็น "ส่งช้า" · รันซ้ำ → `not_pending` (ไม่เปลี่ยนซ้ำ)
+7. **กรณีข้อมูลเปลี่ยน:** เสนอใหม่ ("…ส่งแล้ว") → **แก้สถานะเองในเว็บก่อน** → ทำข้อ 5–6 → ต้องได้ `stale_revision` และค่าที่แก้เองยังอยู่
+8. **กรณีไม่อนุมัติ:** เสนอใหม่แล้วไม่ทำอะไร → หลังเวลา `expires_at` คำขอหมดอายุ ไม่มีอะไรเปลี่ยน (ปุ่มปฏิเสธทดสอบแล้วใน ui-it ในเครื่อง)
+9. **ปิดกลับทันที:** ใส่ `mark_submission_status` กลับใน `HERMES_AGENT_DISABLED_TOOLS` → ตรวจด้วย snippet `status` ว่า "ยังไม่ถูกปิด" = (ไม่มี) · ลบหรือเก็บถาวรห้อง "ทดสอบ Hermes"
 
 ## 5. Phase 6C
 
