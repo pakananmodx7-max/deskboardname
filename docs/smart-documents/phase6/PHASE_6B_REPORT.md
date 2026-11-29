@@ -179,7 +179,7 @@ Edge Function: `supabase/functions/hermes-gateway/index.ts` (ใหม่) แ�
 | ฝั่งเว็บ — `hermes-gateway-client.test.ts`, registry, guard ของ Edge Function เดิม | 5 + 13 + 80 ข้อผ่าน | |
 | Worker — `hermes-worker/tests` | **52 ข้อผ่าน** | config, client, adapter, วงรอบงาน, ตรวจซอร์ส |
 | ครบวงจรในเครื่อง — `hermes-worker/scripts/local-e2e.mjs` | **9 ข้อผ่าน** | worker จริง (dist) ↔ SQL จริงของ 0038 ผ่านตัวแทน gateway บน loopback |
-| Regression ของ MCP เดิม — `mcp-bridge` (ไม่ได้แก้ซอร์ส) | **121 ข้อผ่าน** + typecheck + build จากการติดตั้งใหม่ทั้งหมด | เพิ่ม `@types/node` ใน devDependencies เท่านั้น: เดิม `npm run typecheck` / `npm run build` ของ bridge จบด้วยข้อผิดพลาดเมื่อติดตั้งแบบสะอาด (พบจาก CI ของรอบนี้) — ไม่มีผลต่อโค้ดที่รัน |
+| Regression ของ MCP เดิม — `mcp-bridge` (ไม่ได้แก้ซอร์ส) | **121 ข้อผ่าน** + typecheck + build จากการติดตั้งใหม่ทั้งหมด | เพิ่ม `@types/node` ใน devDependencies เท่านั้น: เดิม `npm run typecheck` / `npm run build` ของ bridge จบด้วยข้อผิดพลาดเมื่อติดตั้งใหม่โดยไม่มี node_modules ของโฟลเดอร์แม่ (พบจาก CI ของรอบนี้) — ไม่มีผลต่อโค้ดที่รัน |
 | แผงอนุมัติในเบราว์เซอร์ (Chromium, ข้อมูลจำลอง, ไม่มี gateway จริง) | ผ่าน | จอคอมพิวเตอร์และ iPhone 13: แสดงก่อน/หลัง · อนุมัติ · ปฏิเสธ · ข้อความเมื่อข้อมูลเปลี่ยน · ปุ่มอนุมัติถูกปิดเมื่อระบบปิด · ไม่แสดงเมื่อ gateway ยังไม่ติดตั้ง · ไม่มีการเลื่อนแนวนอน |
 | ทั้ง repo หลังแก้ (รันครั้งเดียว) | 3,583 ผ่าน · 58 ข้าม | lint และ `tsc -b` ผ่าน |
 
