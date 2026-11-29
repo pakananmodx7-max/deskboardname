@@ -1,0 +1,1280 @@
+[
+ {
+  "section": "A table",
+  "object": "agent_action_requests",
+  "detail": {
+   "comment": null,
+   "rls_forced": false,
+   "rls_enabled": true,
+   "estimated_rows": -1
+  }
+ },
+ {
+  "section": "A table",
+  "object": "agent_activity_log",
+  "detail": {
+   "comment": null,
+   "rls_forced": false,
+   "rls_enabled": true,
+   "estimated_rows": -1
+  }
+ },
+ {
+  "section": "A table",
+  "object": "agent_connections",
+  "detail": {
+   "comment": null,
+   "rls_forced": false,
+   "rls_enabled": true,
+   "estimated_rows": 1
+  }
+ },
+ {
+  "section": "A table",
+  "object": "agent_link_codes",
+  "detail": {
+   "comment": null,
+   "rls_forced": false,
+   "rls_enabled": true,
+   "estimated_rows": -1
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.args",
+  "detail": {
+   "udt": "jsonb",
+   "type": "jsonb",
+   "default": null,
+   "nullable": "NO",
+   "position": 5
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.args_hash",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "YES",
+   "position": 6
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.connection_id",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": null,
+   "nullable": "YES",
+   "position": 3
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.created_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": "now()",
+   "nullable": "NO",
+   "position": 11
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.decided_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": null,
+   "nullable": "YES",
+   "position": 13
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.decided_by",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": null,
+   "nullable": "YES",
+   "position": 14
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.error_code",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "YES",
+   "position": 18
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.error_message",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "YES",
+   "position": 19
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.executed_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": null,
+   "nullable": "YES",
+   "position": 15
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.expires_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": null,
+   "nullable": "NO",
+   "position": 12
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.finished_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": null,
+   "nullable": "YES",
+   "position": 16
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.id",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": "gen_random_uuid()",
+   "nullable": "NO",
+   "position": 1
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.idempotency_key",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "NO",
+   "position": 9
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.preview",
+  "detail": {
+   "udt": "jsonb",
+   "type": "jsonb",
+   "default": "'{}'::jsonb",
+   "nullable": "NO",
+   "position": 8
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.result",
+  "detail": {
+   "udt": "jsonb",
+   "type": "jsonb",
+   "default": null,
+   "nullable": "YES",
+   "position": 17
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.status",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": "'pending'::text",
+   "nullable": "NO",
+   "position": 10
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.summary",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "NO",
+   "position": 7
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.teacher_id",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": null,
+   "nullable": "NO",
+   "position": 2
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_action_requests.tool_name",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "NO",
+   "position": 4
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_activity_log.connection_id",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": null,
+   "nullable": "YES",
+   "position": 3
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_activity_log.created_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": "now()",
+   "nullable": "NO",
+   "position": 10
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_activity_log.detail",
+  "detail": {
+   "udt": "jsonb",
+   "type": "jsonb",
+   "default": "'{}'::jsonb",
+   "nullable": "NO",
+   "position": 9
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_activity_log.error_code",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "YES",
+   "position": 8
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_activity_log.event",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "NO",
+   "position": 5
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_activity_log.id",
+  "detail": {
+   "udt": "int8",
+   "type": "bigint",
+   "default": null,
+   "nullable": "NO",
+   "position": 1
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_activity_log.ok",
+  "detail": {
+   "udt": "bool",
+   "type": "boolean",
+   "default": null,
+   "nullable": "NO",
+   "position": 7
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_activity_log.request_id",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": null,
+   "nullable": "YES",
+   "position": 4
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_activity_log.teacher_id",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": null,
+   "nullable": "YES",
+   "position": 2
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_activity_log.tool_name",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "YES",
+   "position": 6
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.bridge_version",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "YES",
+   "position": 12
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.created_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": "now()",
+   "nullable": "NO",
+   "position": 8
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.expires_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": "(now() + '180 days'::interval)",
+   "nullable": "NO",
+   "position": 9
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.id",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": "gen_random_uuid()",
+   "nullable": "NO",
+   "position": 1
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.label",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "NO",
+   "position": 3
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.last_heartbeat_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": null,
+   "nullable": "YES",
+   "position": 11
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.last_used_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": null,
+   "nullable": "YES",
+   "position": 10
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.revoked_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": null,
+   "nullable": "YES",
+   "position": 13
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.revoked_by",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": null,
+   "nullable": "YES",
+   "position": 14
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.status",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": "'active'::text",
+   "nullable": "NO",
+   "position": 7
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.teacher_id",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": null,
+   "nullable": "NO",
+   "position": 2
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.telegram_user_id",
+  "detail": {
+   "udt": "int8",
+   "type": "bigint",
+   "default": null,
+   "nullable": "NO",
+   "position": 6
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.token_hash",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "NO",
+   "position": 4
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_connections.token_hint",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "NO",
+   "position": 5
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_link_codes.attempts",
+  "detail": {
+   "udt": "int4",
+   "type": "integer",
+   "default": "0",
+   "nullable": "NO",
+   "position": 9
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_link_codes.code_hash",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "NO",
+   "position": 3
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_link_codes.connection_id",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": null,
+   "nullable": "YES",
+   "position": 10
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_link_codes.created_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": "now()",
+   "nullable": "NO",
+   "position": 6
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_link_codes.expires_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": null,
+   "nullable": "NO",
+   "position": 7
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_link_codes.id",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": "gen_random_uuid()",
+   "nullable": "NO",
+   "position": 1
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_link_codes.label",
+  "detail": {
+   "udt": "text",
+   "type": "text",
+   "default": null,
+   "nullable": "NO",
+   "position": 5
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_link_codes.teacher_id",
+  "detail": {
+   "udt": "uuid",
+   "type": "uuid",
+   "default": null,
+   "nullable": "NO",
+   "position": 2
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_link_codes.telegram_user_id",
+  "detail": {
+   "udt": "int8",
+   "type": "bigint",
+   "default": null,
+   "nullable": "NO",
+   "position": 4
+  }
+ },
+ {
+  "section": "B column",
+  "object": "agent_link_codes.used_at",
+  "detail": {
+   "udt": "timestamptz",
+   "type": "timestamp with time zone",
+   "default": null,
+   "nullable": "YES",
+   "position": 8
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_args_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((jsonb_typeof(args) = 'object'::text) AND (octet_length((args)::text) <= 65536)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_connection_id_fkey",
+  "detail": {
+   "type": "f",
+   "definition": "FOREIGN KEY (connection_id) REFERENCES agent_connections(id) ON DELETE SET NULL"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_decided_by_fkey",
+  "detail": {
+   "type": "f",
+   "definition": "FOREIGN KEY (decided_by) REFERENCES profiles(id) ON DELETE SET NULL"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_error_code_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((error_code IS NULL) OR (char_length(error_code) <= 60)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_error_message_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((error_message IS NULL) OR (char_length(error_message) <= 500)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_idempotency_key_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((char_length(idempotency_key) >= 8) AND (char_length(idempotency_key) <= 100)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_pkey",
+  "detail": {
+   "type": "p",
+   "definition": "PRIMARY KEY (id)"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_preview_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK ((octet_length((preview)::text) <= 65536))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_result_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((result IS NULL) OR (octet_length((result)::text) <= 65536)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_status_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK ((status = ANY (ARRAY['pending'::text, 'executing'::text, 'succeeded'::text, 'failed'::text, 'rejected'::text, 'expired'::text])))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_summary_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((char_length(summary) >= 1) AND (char_length(summary) <= 2000)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_teacher_id_fkey",
+  "detail": {
+   "type": "f",
+   "definition": "FOREIGN KEY (teacher_id) REFERENCES profiles(id) ON DELETE CASCADE"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_teacher_id_idempotency_key_key",
+  "detail": {
+   "type": "u",
+   "definition": "UNIQUE (teacher_id, idempotency_key)"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_action_requests.agent_action_requests_tool_name_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK ((tool_name ~ '^[a-z][a-z_]{2,59}$'::text))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_activity_log.agent_activity_log_connection_id_fkey",
+  "detail": {
+   "type": "f",
+   "definition": "FOREIGN KEY (connection_id) REFERENCES agent_connections(id) ON DELETE SET NULL"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_activity_log.agent_activity_log_detail_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK ((octet_length((detail)::text) <= 4096))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_activity_log.agent_activity_log_error_code_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((error_code IS NULL) OR (char_length(error_code) <= 60)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_activity_log.agent_activity_log_event_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK ((event = ANY (ARRAY['read'::text, 'propose'::text, 'approve'::text, 'reject'::text, 'execute'::text, 'link_code'::text, 'link'::text, 'revoke'::text, 'heartbeat'::text, 'denied'::text, 'rate_limited'::text])))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_activity_log.agent_activity_log_pkey",
+  "detail": {
+   "type": "p",
+   "definition": "PRIMARY KEY (id)"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_activity_log.agent_activity_log_request_id_fkey",
+  "detail": {
+   "type": "f",
+   "definition": "FOREIGN KEY (request_id) REFERENCES agent_action_requests(id) ON DELETE SET NULL"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_activity_log.agent_activity_log_teacher_id_fkey",
+  "detail": {
+   "type": "f",
+   "definition": "FOREIGN KEY (teacher_id) REFERENCES profiles(id) ON DELETE CASCADE"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_activity_log.agent_activity_log_tool_name_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((tool_name IS NULL) OR (char_length(tool_name) <= 60)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_connections.agent_connections_bridge_version_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((bridge_version IS NULL) OR (char_length(bridge_version) <= 40)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_connections.agent_connections_label_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((char_length(btrim(label)) >= 1) AND (char_length(btrim(label)) <= 60)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_connections.agent_connections_pkey",
+  "detail": {
+   "type": "p",
+   "definition": "PRIMARY KEY (id)"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_connections.agent_connections_revoked_by_fkey",
+  "detail": {
+   "type": "f",
+   "definition": "FOREIGN KEY (revoked_by) REFERENCES profiles(id) ON DELETE SET NULL"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_connections.agent_connections_status_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text])))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_connections.agent_connections_teacher_id_fkey",
+  "detail": {
+   "type": "f",
+   "definition": "FOREIGN KEY (teacher_id) REFERENCES profiles(id) ON DELETE CASCADE"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_connections.agent_connections_telegram_user_id_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK ((telegram_user_id > 0))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_connections.agent_connections_token_hash_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_connections.agent_connections_token_hash_key",
+  "detail": {
+   "type": "u",
+   "definition": "UNIQUE (token_hash)"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_connections.agent_connections_token_hint_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((char_length(token_hint) >= 1) AND (char_length(token_hint) <= 8)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_link_codes.agent_link_codes_attempts_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK ((attempts >= 0))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_link_codes.agent_link_codes_code_hash_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK ((code_hash ~ '^[0-9a-f]{64}$'::text))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_link_codes.agent_link_codes_code_hash_key",
+  "detail": {
+   "type": "u",
+   "definition": "UNIQUE (code_hash)"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_link_codes.agent_link_codes_connection_id_fkey",
+  "detail": {
+   "type": "f",
+   "definition": "FOREIGN KEY (connection_id) REFERENCES agent_connections(id) ON DELETE SET NULL"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_link_codes.agent_link_codes_label_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK (((char_length(btrim(label)) >= 1) AND (char_length(btrim(label)) <= 60)))"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_link_codes.agent_link_codes_pkey",
+  "detail": {
+   "type": "p",
+   "definition": "PRIMARY KEY (id)"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_link_codes.agent_link_codes_teacher_id_fkey",
+  "detail": {
+   "type": "f",
+   "definition": "FOREIGN KEY (teacher_id) REFERENCES profiles(id) ON DELETE CASCADE"
+  }
+ },
+ {
+  "section": "C constraint",
+  "object": "agent_link_codes.agent_link_codes_telegram_user_id_check",
+  "detail": {
+   "type": "c",
+   "definition": "CHECK ((telegram_user_id > 0))"
+  }
+ },
+ {
+  "section": "D policy",
+  "object": "agent_action_requests.agent_action_requests_select_own",
+  "detail": {
+   "cmd": "SELECT",
+   "roles": [
+    "public"
+   ],
+   "using": "(teacher_id = auth.uid())",
+   "with_check": null
+  }
+ },
+ {
+  "section": "D policy",
+  "object": "agent_activity_log.agent_activity_log_select_own",
+  "detail": {
+   "cmd": "SELECT",
+   "roles": [
+    "public"
+   ],
+   "using": "(teacher_id = auth.uid())",
+   "with_check": null
+  }
+ },
+ {
+  "section": "D policy",
+  "object": "agent_connections.agent_connections_select_own",
+  "detail": {
+   "cmd": "SELECT",
+   "roles": [
+    "public"
+   ],
+   "using": "(teacher_id = auth.uid())",
+   "with_check": null
+  }
+ },
+ {
+  "section": "D policy",
+  "object": "agent_link_codes.agent_link_codes_select_own",
+  "detail": {
+   "cmd": "SELECT",
+   "roles": [
+    "public"
+   ],
+   "using": "(teacher_id = auth.uid())",
+   "with_check": null
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_action_requests_freeze()",
+  "detail": {
+   "language": "plpgsql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_action_requests_freeze()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\r\nbegin\r\n  if new.args is distinct from old.args or new.tool_name is distinct from old.tool_name\r\n     or new.teacher_id is distinct from old.teacher_id or new.idempotency_key is distinct from old.idempotency_key\r\n     or new.created_at is distinct from old.created_at then\r\n    raise exception 'agent request arguments cannot be changed' using errcode = '42501';\r\n  end if;\r\n  return new;\r\nend;\r\n$function$\n",
+   "security_definer": false
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_authenticate(p_token_hash text, p_telegram_user_id bigint)",
+  "detail": {
+   "language": "plpgsql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_authenticate(p_token_hash text, p_telegram_user_id bigint)\n RETURNS TABLE(connection_id uuid, teacher_id uuid, telegram_user_id bigint, label text, recent_events integer)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_conn public.agent_connections;\r\nbegin\r\n  select * into v_conn from public.agent_connections c where c.token_hash = p_token_hash;\r\n  if not found or v_conn.status <> 'active' or v_conn.expires_at <= now() then\r\n    return;\r\n  end if;\r\n  if p_telegram_user_id is distinct from v_conn.telegram_user_id then\r\n    insert into public.agent_activity_log (teacher_id, connection_id, event, ok, error_code)\r\n    values (v_conn.teacher_id, v_conn.id, 'denied', false, 'telegram_mismatch');\r\n    return;\r\n  end if;\r\n  if not exists (select 1 from public.profiles p where p.id = v_conn.teacher_id and p.role = 'teacher') then\r\n    return;\r\n  end if;\r\n  update public.agent_connections set last_used_at = now() where id = v_conn.id;\r\n  return query\r\n    select v_conn.id, v_conn.teacher_id, v_conn.telegram_user_id, v_conn.label,\r\n           (select count(*)::integer from public.agent_activity_log a\r\n             where a.connection_id = v_conn.id and a.created_at > now() - interval '1 minute' and a.event in ('read', 'propose', 'denied', 'rate_limited'));\r\nend;\r\n$function$\n",
+   "security_definer": true
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_begin_execution(p_request_id uuid, p_teacher_id uuid, p_args_hash text)",
+  "detail": {
+   "language": "plpgsql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_begin_execution(p_request_id uuid, p_teacher_id uuid, p_args_hash text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_row public.agent_action_requests;\r\nbegin\r\n  select * into v_row from public.agent_action_requests where id = p_request_id and teacher_id = p_teacher_id for update;\r\n  if not found then\r\n    return jsonb_build_object('ok', false, 'code', 'not_found');\r\n  end if;\r\n  if v_row.status <> 'pending' then\r\n    return jsonb_build_object('ok', false, 'code', 'not_pending', 'status', v_row.status);\r\n  end if;\r\n  if v_row.expires_at <= now() then\r\n    update public.agent_action_requests set status = 'expired' where id = p_request_id;\r\n    return jsonb_build_object('ok', false, 'code', 'expired');\r\n  end if;\r\n  if v_row.args_hash <> p_args_hash then\r\n    return jsonb_build_object('ok', false, 'code', 'args_mismatch');\r\n  end if;\r\n  if v_row.connection_id is not null and not exists (select 1 from public.agent_connections c where c.id = v_row.connection_id and c.status = 'active') then\r\n    update public.agent_action_requests set status = 'rejected', decided_at = now(), error_code = 'connection_revoked' where id = p_request_id;\r\n    return jsonb_build_object('ok', false, 'code', 'connection_revoked');\r\n  end if;\r\n  update public.agent_action_requests\r\n     set status = 'executing', decided_at = now(), decided_by = p_teacher_id, executed_at = now()\r\n   where id = p_request_id;\r\n  insert into public.agent_activity_log (teacher_id, connection_id, request_id, event, tool_name, ok)\r\n  values (p_teacher_id, v_row.connection_id, p_request_id, 'approve', v_row.tool_name, true);\r\n  return jsonb_build_object('ok', true, 'tool_name', v_row.tool_name, 'args', v_row.args, 'connection_id', v_row.connection_id);\r\nend;\r\n$function$\n",
+   "security_definer": true
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_caller_is_teacher()",
+  "detail": {
+   "language": "sql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_caller_is_teacher()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  select exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'teacher');\r\n$function$\n",
+   "security_definer": true
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_create_link_code(p_telegram_user_id bigint, p_label text)",
+  "detail": {
+   "language": "plpgsql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_create_link_code(p_telegram_user_id bigint, p_label text)\n RETURNS TABLE(code text, expires_at timestamp with time zone)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';\r\n  v_bytes bytea := decode(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'hex');\r\n  v_raw text := '';\r\n  v_code text;\r\n  v_expires timestamptz := now() + interval '10 minutes';\r\n  i integer;\r\nbegin\r\n  if not public.agent_caller_is_teacher() then\r\n    raise exception 'only teacher accounts can link Hermes' using errcode = '42501';\r\n  end if;\r\n  if p_telegram_user_id is null or p_telegram_user_id <= 0 or p_telegram_user_id > 9999999999999 then\r\n    raise exception 'invalid Telegram user id' using errcode = '22023';\r\n  end if;\r\n  if p_label is null or char_length(btrim(p_label)) not between 1 and 60 then\r\n    raise exception 'label must be 1-60 characters' using errcode = '22023';\r\n  end if;\r\n  if exists (select 1 from public.agent_connections c where c.telegram_user_id = p_telegram_user_id and c.status = 'active' and c.teacher_id <> auth.uid()) then\r\n    raise exception 'this Telegram account is already linked to another Class N account' using errcode = '23505';\r\n  end if;\r\n  if (select count(*) from public.agent_link_codes l where l.teacher_id = auth.uid() and l.used_at is null and l.expires_at > now()) >= 3 then\r\n    raise exception 'too many open link codes; wait for them to expire' using errcode = '54000';\r\n  end if;\r\n\r\n  -- uuid v4 has fixed version/variant nibbles; take bytes that are fully random.\r\n  for i in 0..9 loop\r\n    v_raw := v_raw || substr(v_alphabet, (get_byte(v_bytes, (array[0,1,2,3,4,5,10,11,12,13])[i + 1]) % 32) + 1, 1);\r\n  end loop;\r\n  v_code := 'CN-' || substr(v_raw, 1, 5) || '-' || substr(v_raw, 6, 5);\r\n\r\n  insert into public.agent_link_codes (teacher_id, code_hash, telegram_user_id, label, expires_at)\r\n  values (auth.uid(), public.agent_sha256_hex(v_code), p_telegram_user_id, btrim(p_label), v_expires);\r\n\r\n  insert into public.agent_activity_log (teacher_id, event, ok, detail)\r\n  values (auth.uid(), 'link_code', true, jsonb_build_object('telegram_user_id_suffix', right(p_telegram_user_id::text, 3)));\r\n\r\n  return query select v_code, v_expires;\r\nend;\r\n$function$\n",
+   "security_definer": true
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_create_request(p_teacher_id uuid, p_connection_id uuid, p_tool text, p_args jsonb, p_summary text, p_preview jsonb, p_idempotency_key text, p_ttl_minutes integer)",
+  "detail": {
+   "language": "plpgsql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_create_request(p_teacher_id uuid, p_connection_id uuid, p_tool text, p_args jsonb, p_summary text, p_preview jsonb, p_idempotency_key text, p_ttl_minutes integer)\n RETURNS SETOF agent_action_requests\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_existing public.agent_action_requests;\r\nbegin\r\n  select * into v_existing from public.agent_action_requests r where r.teacher_id = p_teacher_id and r.idempotency_key = p_idempotency_key;\r\n  if found then\r\n    if v_existing.args_hash <> public.agent_sha256_hex(p_args::text) or v_existing.tool_name <> p_tool then\r\n      raise exception 'idempotency key reused with different arguments' using errcode = '23505';\r\n    end if;\r\n    return next v_existing;\r\n    return;\r\n  end if;\r\n  if (select count(*) from public.agent_action_requests r where r.connection_id = p_connection_id and r.status = 'pending' and r.expires_at > now()) >= 20 then\r\n    raise exception 'too many pending requests for this connection' using errcode = '54000';\r\n  end if;\r\n  return query\r\n    insert into public.agent_action_requests (teacher_id, connection_id, tool_name, args, summary, preview, idempotency_key, expires_at)\r\n    values (p_teacher_id, p_connection_id, p_tool, p_args, p_summary, coalesce(p_preview, '{}'::jsonb), p_idempotency_key,\r\n            now() + make_interval(mins => greatest(1, least(coalesce(p_ttl_minutes, 30), 1440))))\r\n    returning *;\r\nend;\r\n$function$\n",
+   "security_definer": true
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_finish_execution(p_request_id uuid, p_ok boolean, p_result jsonb, p_error_code text, p_error_message text)",
+  "detail": {
+   "language": "plpgsql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_finish_execution(p_request_id uuid, p_ok boolean, p_result jsonb, p_error_code text, p_error_message text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_row public.agent_action_requests;\r\nbegin\r\n  select * into v_row from public.agent_action_requests where id = p_request_id for update;\r\n  if not found or v_row.status <> 'executing' then\r\n    raise exception 'request is not executing' using errcode = '55000';\r\n  end if;\r\n  update public.agent_action_requests\r\n     set status = case when p_ok then 'succeeded' else 'failed' end,\r\n         finished_at = now(),\r\n         result = case when p_result is null or octet_length(p_result::text) > 65536 then null else p_result end,\r\n         error_code = left(p_error_code, 60),\r\n         error_message = left(p_error_message, 500)\r\n   where id = p_request_id;\r\n  insert into public.agent_activity_log (teacher_id, connection_id, request_id, event, tool_name, ok, error_code)\r\n  values (v_row.teacher_id, v_row.connection_id, p_request_id, 'execute', v_row.tool_name, p_ok, left(p_error_code, 60));\r\nend;\r\n$function$\n",
+   "security_definer": true
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_heartbeat(p_connection_id uuid, p_bridge_version text)",
+  "detail": {
+   "language": "sql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_heartbeat(p_connection_id uuid, p_bridge_version text)\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  update public.agent_connections\r\n     set last_heartbeat_at = now(), bridge_version = left(p_bridge_version, 40)\r\n   where id = p_connection_id and status = 'active';\r\n$function$\n",
+   "security_definer": true
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_log(p_teacher_id uuid, p_connection_id uuid, p_request_id uuid, p_event text, p_tool text, p_ok boolean, p_error_code text, p_detail jsonb)",
+  "detail": {
+   "language": "sql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_log(p_teacher_id uuid, p_connection_id uuid, p_request_id uuid, p_event text, p_tool text, p_ok boolean, p_error_code text, p_detail jsonb)\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  insert into public.agent_activity_log (teacher_id, connection_id, request_id, event, tool_name, ok, error_code, detail)\r\n  values (p_teacher_id, p_connection_id, p_request_id, p_event, p_tool, p_ok, left(p_error_code, 60), coalesce(p_detail, '{}'::jsonb));\r\n$function$\n",
+   "security_definer": true
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_redeem_link_code(p_code_hash text, p_telegram_user_id bigint, p_token_hash text, p_token_hint text)",
+  "detail": {
+   "language": "plpgsql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_redeem_link_code(p_code_hash text, p_telegram_user_id bigint, p_token_hash text, p_token_hint text)\n RETURNS TABLE(connection_id uuid, teacher_label text, outcome text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_code public.agent_link_codes;\r\n  v_conn_id uuid;\r\nbegin\r\n  select * into v_code from public.agent_link_codes l where l.code_hash = p_code_hash for update;\r\n  if not found then\r\n    return query select null::uuid, null::text, 'invalid_code';\r\n    return;\r\n  end if;\r\n  if v_code.used_at is not null then\r\n    return query select null::uuid, null::text, 'code_used';\r\n    return;\r\n  end if;\r\n  if v_code.expires_at <= now() then\r\n    return query select null::uuid, null::text, 'code_expired';\r\n    return;\r\n  end if;\r\n  if v_code.attempts >= 5 then\r\n    return query select null::uuid, null::text, 'code_locked';\r\n    return;\r\n  end if;\r\n  if p_telegram_user_id is distinct from v_code.telegram_user_id then\r\n    update public.agent_link_codes set attempts = attempts + 1 where id = v_code.id;\r\n    insert into public.agent_activity_log (teacher_id, event, ok, error_code) values (v_code.teacher_id, 'link', false, 'telegram_mismatch');\r\n    return query select null::uuid, null::text, 'telegram_mismatch';\r\n    return;\r\n  end if;\r\n  if not exists (select 1 from public.profiles p where p.id = v_code.teacher_id and p.role = 'teacher') then\r\n    return query select null::uuid, null::text, 'not_teacher';\r\n    return;\r\n  end if;\r\n  -- Re-linking the same Telegram account replaces its previous connection.\r\n  update public.agent_connections set status = 'revoked', revoked_at = now(), revoked_by = v_code.teacher_id\r\n   where telegram_user_id = p_telegram_user_id and status = 'active' and teacher_id = v_code.teacher_id;\r\n  if exists (select 1 from public.agent_connections c where c.telegram_user_id = p_telegram_user_id and c.status = 'active') then\r\n    return query select null::uuid, null::text, 'telegram_taken';\r\n    return;\r\n  end if;\r\n  insert into public.agent_connections (teacher_id, label, token_hash, token_hint, telegram_user_id)\r\n  values (v_code.teacher_id, v_code.label, p_token_hash, p_token_hint, p_telegram_user_id)\r\n  returning id into v_conn_id;\r\n  update public.agent_link_codes set used_at = now(), connection_id = v_conn_id where id = v_code.id;\r\n  insert into public.agent_activity_log (teacher_id, connection_id, event, ok) values (v_code.teacher_id, v_conn_id, 'link', true);\r\n  return query select v_conn_id, v_code.label, 'linked';\r\nend;\r\n$function$\n",
+   "security_definer": true
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_reject_request(p_request_id uuid)",
+  "detail": {
+   "language": "plpgsql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_reject_request(p_request_id uuid)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_row public.agent_action_requests;\r\nbegin\r\n  select * into v_row from public.agent_action_requests where id = p_request_id and teacher_id = auth.uid() for update;\r\n  if not found then\r\n    raise exception 'request not found' using errcode = 'P0002';\r\n  end if;\r\n  if v_row.status <> 'pending' then\r\n    return v_row.status;\r\n  end if;\r\n  if v_row.expires_at <= now() then\r\n    update public.agent_action_requests set status = 'expired' where id = p_request_id;\r\n    return 'expired';\r\n  end if;\r\n  update public.agent_action_requests set status = 'rejected', decided_at = now(), decided_by = auth.uid() where id = p_request_id;\r\n  insert into public.agent_activity_log (teacher_id, connection_id, request_id, event, tool_name, ok)\r\n  values (auth.uid(), v_row.connection_id, p_request_id, 'reject', v_row.tool_name, true);\r\n  return 'rejected';\r\nend;\r\n$function$\n",
+   "security_definer": true
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_revoke_connection(p_connection_id uuid)",
+  "detail": {
+   "language": "plpgsql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_revoke_connection(p_connection_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_found boolean;\r\nbegin\r\n  update public.agent_connections\r\n     set status = 'revoked', revoked_at = now(), revoked_by = auth.uid()\r\n   where id = p_connection_id and teacher_id = auth.uid() and status = 'active'\r\n  returning true into v_found;\r\n  if coalesce(v_found, false) then\r\n    -- Pending proposals from a revoked connection can no longer be approved.\r\n    update public.agent_action_requests set status = 'rejected', decided_at = now(), decided_by = auth.uid(), error_code = 'connection_revoked'\r\n     where connection_id = p_connection_id and status = 'pending';\r\n    insert into public.agent_activity_log (teacher_id, connection_id, event, ok) values (auth.uid(), p_connection_id, 'revoke', true);\r\n  end if;\r\n  return coalesce(v_found, false);\r\nend;\r\n$function$\n",
+   "security_definer": true
+  }
+ },
+ {
+  "section": "E function",
+  "object": "agent_sha256_hex(p_text text)",
+  "detail": {
+   "language": "sql",
+   "definition": "CREATE OR REPLACE FUNCTION public.agent_sha256_hex(p_text text)\n RETURNS text\n LANGUAGE sql\n IMMUTABLE STRICT\n SET search_path TO 'public'\nAS $function$\r\n  select encode(sha256(convert_to(p_text, 'UTF8')), 'hex');\r\n$function$\n",
+   "security_definer": false
+  }
+ },
+ {
+  "section": "F trigger",
+  "object": "agent_action_requests.agent_action_requests_freeze",
+  "detail": {
+   "event": "UPDATE",
+   "timing": "BEFORE",
+   "statement": "EXECUTE FUNCTION agent_action_requests_freeze()"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_action_requests.agent_action_requests_connection_idx",
+  "detail": {
+   "definition": "CREATE INDEX agent_action_requests_connection_idx ON public.agent_action_requests USING btree (connection_id, created_at DESC)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_action_requests.agent_action_requests_pkey",
+  "detail": {
+   "definition": "CREATE UNIQUE INDEX agent_action_requests_pkey ON public.agent_action_requests USING btree (id)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_action_requests.agent_action_requests_teacher_id_idempotency_key_key",
+  "detail": {
+   "definition": "CREATE UNIQUE INDEX agent_action_requests_teacher_id_idempotency_key_key ON public.agent_action_requests USING btree (teacher_id, idempotency_key)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_action_requests.agent_action_requests_teacher_status_idx",
+  "detail": {
+   "definition": "CREATE INDEX agent_action_requests_teacher_status_idx ON public.agent_action_requests USING btree (teacher_id, status, created_at DESC)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_activity_log.agent_activity_log_connection_idx",
+  "detail": {
+   "definition": "CREATE INDEX agent_activity_log_connection_idx ON public.agent_activity_log USING btree (connection_id, created_at DESC)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_activity_log.agent_activity_log_pkey",
+  "detail": {
+   "definition": "CREATE UNIQUE INDEX agent_activity_log_pkey ON public.agent_activity_log USING btree (id)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_activity_log.agent_activity_log_teacher_idx",
+  "detail": {
+   "definition": "CREATE INDEX agent_activity_log_teacher_idx ON public.agent_activity_log USING btree (teacher_id, created_at DESC)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_connections.agent_connections_active_telegram_idx",
+  "detail": {
+   "definition": "CREATE UNIQUE INDEX agent_connections_active_telegram_idx ON public.agent_connections USING btree (telegram_user_id) WHERE (status = 'active'::text)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_connections.agent_connections_pkey",
+  "detail": {
+   "definition": "CREATE UNIQUE INDEX agent_connections_pkey ON public.agent_connections USING btree (id)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_connections.agent_connections_teacher_idx",
+  "detail": {
+   "definition": "CREATE INDEX agent_connections_teacher_idx ON public.agent_connections USING btree (teacher_id, created_at DESC)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_connections.agent_connections_token_hash_key",
+  "detail": {
+   "definition": "CREATE UNIQUE INDEX agent_connections_token_hash_key ON public.agent_connections USING btree (token_hash)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_link_codes.agent_link_codes_code_hash_key",
+  "detail": {
+   "definition": "CREATE UNIQUE INDEX agent_link_codes_code_hash_key ON public.agent_link_codes USING btree (code_hash)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_link_codes.agent_link_codes_pkey",
+  "detail": {
+   "definition": "CREATE UNIQUE INDEX agent_link_codes_pkey ON public.agent_link_codes USING btree (id)"
+  }
+ },
+ {
+  "section": "G index",
+  "object": "agent_link_codes.agent_link_codes_teacher_idx",
+  "detail": {
+   "definition": "CREATE INDEX agent_link_codes_teacher_idx ON public.agent_link_codes USING btree (teacher_id, created_at DESC)"
+  }
+ },
+ {
+  "section": "H grant",
+  "object": "agent_action_requests → authenticated",
+  "detail": {
+   "privileges": "SELECT"
+  }
+ },
+ {
+  "section": "H grant",
+  "object": "agent_action_requests → service_role",
+  "detail": {
+   "privileges": "DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+  }
+ },
+ {
+  "section": "H grant",
+  "object": "agent_activity_log → authenticated",
+  "detail": {
+   "privileges": "SELECT"
+  }
+ },
+ {
+  "section": "H grant",
+  "object": "agent_activity_log → service_role",
+  "detail": {
+   "privileges": "DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+  }
+ },
+ {
+  "section": "H grant",
+  "object": "agent_connections → authenticated",
+  "detail": {
+   "privileges": "SELECT"
+  }
+ },
+ {
+  "section": "H grant",
+  "object": "agent_connections → service_role",
+  "detail": {
+   "privileges": "DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+  }
+ },
+ {
+  "section": "H grant",
+  "object": "agent_link_codes → authenticated",
+  "detail": {
+   "privileges": "SELECT"
+  }
+ },
+ {
+  "section": "H grant",
+  "object": "agent_link_codes → service_role",
+  "detail": {
+   "privileges": "DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+  }
+ },
+ {
+  "section": "J extension",
+  "object": "supabase_vault",
+  "detail": {
+   "version": "0.3.1"
+  }
+ }
+]

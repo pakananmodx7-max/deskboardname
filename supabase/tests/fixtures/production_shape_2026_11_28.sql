@@ -46,11 +46,8 @@ set storage.allow_delete_query = 'true';
 delete from storage.buckets where id = 'avatars';
 reset storage.allow_delete_query;
 
-create table public.agent_action_requests (id uuid primary key default gen_random_uuid());
-create table public.agent_activity_log (id bigserial primary key);
-create table public.agent_connections (id uuid primary key default gen_random_uuid());
-create table public.agent_link_codes (code text primary key);
-alter table public.agent_action_requests enable row level security;
-alter table public.agent_activity_log enable row level security;
-alter table public.agent_connections enable row level security;
-alter table public.agent_link_codes enable row level security;
+-- The four agent_* tables: on 2026-11-28 only their names were known and this
+-- file created empty stand-ins. Since the owner's inventory of 2026-11-29 their
+-- real shape is in supabase/migrations/0037_agent_tables_baseline.sql;
+-- scripts/verify-migrations-local.sh applies that file right after this one
+-- in the prod scenario — it stands for "Production already had them".

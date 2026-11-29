@@ -1,5 +1,7 @@
 # Migration ที่จำเป็น · สิ่งที่เจ้าของต้องทำ · ค่าใช้จ่ายและข้อจำกัดของ Runtime (Phase 6A)
 
+> **อัปเดต 29 พ.ย. 2569 (Phase 6B):** เจ้าของส่งผล SQL ทั้งสองไฟล์ ข้อมูล runtime และการตัดสิน D1–D8 แล้ว — blocker B1/B3/B4 ของเอกสารนี้ปิดบางส่วน สถานะล่าสุด blocker ที่เหลือ และขั้นตอนถัดไปอยู่ใน [PHASE_6B_REPORT.md §11–12](PHASE_6B_REPORT.md) และ [PHASE_6B_RUNBOOK.md](PHASE_6B_RUNBOOK.md) ชื่อตารางที่เสนอไว้ในข้อ 2 (`agent_jobs` ฯลฯ) ถูกสร้างจริงในชื่อ `hermes_*` (migration 0038) ส่วนคำขอรออนุมัติใช้ตาราง `agent_action_requests` เดิมของ Production
+
 วันที่ 29 พ.ย. 2569
 
 ## 1. Blocker ของการสำรวจ และวิธีตรวจ

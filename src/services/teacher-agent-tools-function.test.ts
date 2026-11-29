@@ -26,6 +26,7 @@ const readTools = readFn('teacher-agent-tools/tools/read-tools.ts')
 const writeTools = readFn('teacher-agent-tools/tools/write-tools.ts')
 const sharedTools = readFn('teacher-agent-tools/tools/shared.ts')
 const supabaseAdmin = readFn('_shared/supabase-admin.ts')
+const toolCall = readFn('_shared/hermes/tool-call.ts')
 const allToolFiles = readTools + writeTools + sharedTools
 
 describe('index.ts — single POST endpoint, request/response shape', () => {
@@ -39,7 +40,9 @@ describe('index.ts — single POST endpoint, request/response shape', () => {
   })
 
   it('returns { ok: true, tool, data } on success', () => {
-    expect(index).toMatch(/jsonResponse\(\{\s*ok:\s*true,\s*tool:\s*toolName,\s*data\s*\}\)/)
+    // Phase 6B: the envelope is built by the shared tool-call orchestrator and relayed unchanged
+    expect(toolCall).toMatch(/body:\s*\{\s*ok:\s*true,\s*tool:\s*name,\s*data\s*\}/)
+    expect(index).toContain('return jsonResponse(outcome.body, outcome.status)')
   })
 
   it('returns { ok: false, tool, error: { code, message } } on every error path', () => {
@@ -66,10 +69,12 @@ describe('index.ts — malformed tool name / malformed arguments', () => {
   it('args are schema-validated BEFORE the handler (and before auth) is ever invoked', () => {
     const validateIndex = index.indexOf('validateArgs(tool.inputSchema, rawArgs)')
     const authIndex = index.indexOf('requireTeacherContext(req)')
-    const handlerIndex = index.indexOf('tool.handler(ctx, rawArgs)')
+    // Phase 6B: index.ts no longer calls a handler itself — the orchestrator decides whether one may run
+    const handlerIndex = index.indexOf('await runToolCall(')
     expect(validateIndex).toBeGreaterThan(-1)
     expect(validateIndex).toBeLessThan(authIndex)
     expect(authIndex).toBeLessThan(handlerIndex)
+    expect(index).not.toContain('tool.handler(')
   })
 
   it('a failed validation returns 400 invalid_arguments and never reaches auth or the handler', () => {

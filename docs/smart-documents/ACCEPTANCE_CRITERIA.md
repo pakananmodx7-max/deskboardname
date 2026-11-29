@@ -393,10 +393,14 @@
 - [x] บริบทของหน้าเป็น pointer ที่มีขอบเขตขนาด (รวมนักเรียน งาน ช่องคะแนนที่เลือก) และซองข้อมูลกัน prompt injection (`agent/context.ts`, มี test)
 - [x] SQL อ่านอย่างเดียวสองไฟล์สำหรับ Production (`agent_tables_inventory.sql`, `phase6_schema_inventory.sql`) — ทดลองกับ PostgreSQL ในเครื่องแล้ว รายงาน drift ได้ถูกต้อง
 - [x] ไม่ติดตั้งบริการ ไม่เรียก Gemini Flash ไม่มี migration ไม่แตะ Production ไม่เปิด flag ไม่แก้ Document Engine/Builder ไม่ลดความสามารถเครื่องมือเดิม
-- [ ] เจ้าของส่งผล SQL สองไฟล์และข้อมูล Hermes runtime ([MIGRATIONS_OWNER_COSTS §3](phase6/MIGRATIONS_OWNER_COSTS.md)) — **ก่อนเริ่ม 6B**
-- [ ] เจ้าของตัดสิน D1–D8 (สถาปัตยกรรม · อนุญาตเขียน migration · ข้อมูลที่ส่งโมเดล · Telegram · audit · Hermes ร่วม/แยก · ติดตั้ง worker)
+- [x] เจ้าของส่งผล SQL สองไฟล์และข้อมูล Hermes runtime (29 พ.ย. 2569) — วิเคราะห์ใน [PHASE_6B_REPORT §1–2](phase6/PHASE_6B_REPORT.md)
+- [x] เจ้าของตัดสิน D1–D8 (29 พ.ย. 2569): คิว + worker · เขียน migration ได้ ยังไม่รัน · ส่งโมเดลเท่าที่จำเป็น · คง Telegram/Bridge · บังคับอนุมัติฝั่งเซิร์ฟเวอร์ใน 6B · ประวัติคะแนนผ่าน Hermes ก่อน · runtime เดียวแยกผู้ใช้ · worker ทดสอบในเครื่องเท่านั้น
 
-### Phase 6B–6H
+### Phase 6B — Secure Universal Hermes Gateway (29 พ.ย. 2569 · ADR-0029 · [รายงาน](phase6/PHASE_6B_REPORT.md))
+
+เขียนและทดสอบในเครื่องแล้ว **ยังไม่ติดตั้งที่ใด** — รายการเกณฑ์พร้อมสถานะรายข้ออยู่ใน [phase6/ACCEPTANCE_6B_6H.md](phase6/ACCEPTANCE_6B_6H.md); ที่ยังเปิดอยู่: รัน Edge Function บน staging · adapter กับ Hermes จริง · ฝั่ง bridge สำหรับงานจากเว็บ · การตรวจของเจ้าของ
+
+### Phase 6C–6H
 
 เกณฑ์ผ่านรายระยะอยู่ใน [phase6/ACCEPTANCE_6B_6H.md](phase6/ACCEPTANCE_6B_6H.md) — รายการด้านล่างเป็นเกณฑ์เดิมของ Phase 6 (เอกสาร) ซึ่งยังใช้กับ 6D
 

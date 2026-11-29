@@ -10,7 +10,8 @@
 #
 # For each: preflight → 0034 → post-check (+ baseline comparison) →
 # rollback → preflight again (baseline identical) → re-apply → the same
-# cycle for 0035 and 0036 → SQL tests.
+# cycle for 0035 and 0036 → 0037 (agent_* baseline, compared with the
+# Production inventory) → the same cycle for 0038 → SQL tests.
 #
 # NEVER point this at Supabase. It creates and drops its own databases and
 # refuses to run against a non-local host. Used by .github/workflows/ci.yml.
@@ -79,7 +80,9 @@ run_scenario() {
 
   if [ "$name" = "prod" ]; then
     psql_db -f supabase/tests/fixtures/production_shape_2026_11_28.sql >/dev/null
-    echo "  reshaped to Production (2026-11-28 preflight)"
+    # Production had the agent_* tables before any of 0034–0038 (owner's inventory, 2026-11-29)
+    psql_db -f supabase/migrations/0037_agent_tables_baseline.sql >/dev/null
+    echo "  reshaped to Production (2026-11-28 preflight + 2026-11-29 agent_* inventory)"
   fi
 
   # synthetic rows in existing tables so the baseline is not all zeros
@@ -171,6 +174,34 @@ SQL
   if psql_db -f supabase/migrations/0036_smart_doc_template_verification.sql >/dev/null 2>&1; then echo "  FAIL 0036 ran twice"; exit 1; fi
   echo "  ok 0036: preflight, apply, post-check (counts identical), rollback round-trip, re-apply, second run refused"
 
+  # ── 0037 (agent_* baseline): creates on a fresh database, refuses where the tables exist ──
+  agent_shape() { psql_db -A -t -F $'\t' -f supabase/diagnostics/agent_tables_inventory.sql | python3 scripts/compare-agent-inventory.py; }
+  if [ "$name" = "prod" ]; then
+    if psql_db -f supabase/migrations/0037_agent_tables_baseline.sql >/dev/null 2>&1; then echo "  FAIL 0037 ran where the agent_* tables exist"; exit 1; fi
+    echo "  ok 0037: refused where the agent_* tables already exist (Production); nothing changed"
+  else
+    psql_db -f supabase/migrations/0037_agent_tables_baseline.sql >/dev/null
+    if psql_db -f supabase/migrations/0037_agent_tables_baseline.sql >/dev/null 2>&1; then echo "  FAIL 0037 ran twice"; exit 1; fi
+    echo "  ok 0037: applied on a fresh database; second run refused"
+  fi
+  agent_shape || { echo "  FAIL 0037: the agent_* objects differ from the Production inventory"; exit 1; }
+
+  # ── 0038 (Hermes gateway): preflight, apply, post-check, rollback round-trip, re-apply ──
+  local pre38 base38 post38 after38
+  pre38="$(assert_checks supabase/checks/0038_precheck.sql)"
+  base38="$(printf '%s\n' "$pre38" | awk -F'|' '$1=="B1"{print $5}')"
+  psql_db -f supabase/migrations/0038_hermes_gateway.sql >/dev/null
+  post38="$(assert_checks supabase/checks/0038_postcheck.sql)"
+  after38="$(printf '%s\n' "$post38" | awk -F'|' '$1=="P9"{print $5}')"
+  if [ "$after38" != "$base38" ]; then echo "  FAIL 0038 baseline: expected [$base38] got [$after38]"; exit 1; fi
+  psql_db -f supabase/checks/0038_rollback.sql >/dev/null
+  if [ "$(printf '%s\n' "$(assert_checks supabase/checks/0038_precheck.sql)" | awk -F'|' '$1=="B1"{print $5}')" != "$base38" ]; then echo "  FAIL 0038 rollback baseline"; exit 1; fi
+  agent_shape >/dev/null || { echo "  FAIL 0038 rollback: the agent_* objects are not back to the Production inventory"; exit 1; }
+  psql_db -f supabase/migrations/0038_hermes_gateway.sql >/dev/null
+  assert_checks supabase/checks/0038_postcheck.sql >/dev/null
+  if psql_db -f supabase/migrations/0038_hermes_gateway.sql >/dev/null 2>&1; then echo "  FAIL 0038 ran twice"; exit 1; fi
+  echo "  ok 0038: preflight, apply, post-check (counts identical, switches off), rollback restores the agent_* inventory, re-apply, second run refused"
+
   local out oks
   out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0034_smart_documents_core.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
   printf '%s\n' "$out" | grep -q 'ALL 0034 SMART DOCUMENT TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
@@ -184,6 +215,10 @@ SQL
   printf '%s\n' "$out" | grep -q 'ALL 0036 TEMPLATE VERIFICATION TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
   oks="$(printf '%s\n' "$out" | grep -c 'ok - ' || true)"
   echo "  ok 0036: $oks SQL assertions"
+  out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0038_hermes_gateway.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
+  printf '%s\n' "$out" | grep -q 'ALL 0038 HERMES GATEWAY TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
+  oks="$(printf '%s\n' "$out" | grep -c 'ok - ' || true)"
+  echo "  ok 0038: $oks SQL assertions"
 }
 
 run_scenario full ""

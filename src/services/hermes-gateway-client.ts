@@ -1,0 +1,178 @@
+import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase'
+
+/**
+ * Browser-side client of the Hermes Gateway (Phase 6B, ADR-0029).
+ *
+ * The teacher's own session is the only credential: reading goes through
+ * RLS (a teacher sees only their own requests and jobs), deciding goes
+ * through the hermes-gateway Edge Function, which runs the approval as the
+ * signed-in teacher. Nothing here can approve for someone else, and nothing
+ * here holds a key.
+ *
+ * Until migration 0038 and the function are installed every call answers
+ * "not available" — the page then shows nothing new.
+ */
+
+const FUNCTION_NAME = 'hermes-gateway'
+
+export interface GatewayFailure {
+  ok: false
+  code: string
+  message: string
+}
+export type GatewayReply<T> = ({ ok: true } & T) | GatewayFailure
+
+export interface HermesGatewayStatus {
+  available: boolean
+  enabled: boolean
+  webJobsEnabled: boolean
+  workerOnline: boolean
+  writeTools: string[]
+}
+
+export interface PendingActionItem {
+  key: string
+  label: string
+  before: Record<string, unknown> | null
+  after: Record<string, unknown>
+  problem?: string
+}
+
+export interface PendingAction {
+  id: string
+  toolName: string
+  summary: string
+  title: string
+  items: PendingActionItem[]
+  itemCount: number
+  problemCount: number
+  truncated: boolean
+  channel: string
+  createdAt: string
+  expiresAt: string
+}
+
+const OFF: HermesGatewayStatus = { available: false, enabled: false, webJobsEnabled: false, workerOnline: false, writeTools: [] }
+const GENERIC = 'ไม่สามารถดำเนินการได้ กรุณาลองใหม่อีกครั้ง'
+
+type Loose = Record<string, unknown>
+const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v)
+const text = (v: unknown): string => (typeof v === 'string' ? v : '')
+
+/** hermes_status() → what the page may show; anything unexpected is "not available". */
+export function parseStatus(value: unknown): HermesGatewayStatus {
+  if (!isObject(value)) return OFF
+  return {
+    available: true,
+    enabled: value.enabled === true,
+    webJobsEnabled: value.web_jobs_enabled === true,
+    workerOnline: value.worker_online === true,
+    writeTools: Array.isArray(value.write_tools) ? value.write_tools.filter((t): t is string => typeof t === 'string') : [],
+  }
+}
+
+/** One agent_action_requests row → what the approval card renders. The preview was written by the server, but is still treated as data. */
+export function parsePendingAction(row: unknown): PendingAction | null {
+  if (!isObject(row) || !text(row.id)) return null
+  const preview = isObject(row.preview) ? row.preview : {}
+  const items = (Array.isArray(preview.items) ? preview.items : []).filter(isObject).map((item) => ({
+    key: text(item.key),
+    label: text(item.label).slice(0, 200),
+    before: isObject(item.before) ? item.before : null,
+    after: isObject(item.after) ? item.after : {},
+    ...(text(item.problem) ? { problem: text(item.problem).slice(0, 200) } : {}),
+  }))
+  return {
+    id: text(row.id),
+    toolName: text(row.tool_name),
+    summary: text(row.summary),
+    title: text(preview.title) || text(row.summary),
+    items,
+    itemCount: typeof preview.itemCount === 'number' ? preview.itemCount : items.length,
+    problemCount: typeof preview.problemCount === 'number' ? preview.problemCount : items.filter((i) => i.problem).length,
+    truncated: preview.truncated === true,
+    channel: text(row.channel),
+    createdAt: text(row.created_at),
+    expiresAt: text(row.expires_at),
+  }
+}
+
+/** A value of a before/after cell, for people: scores as numbers, statuses in Thai. */
+const LABELS: Record<string, string> = {
+  not_submitted: 'ยังไม่ส่ง',
+  submitted: 'ส่งแล้ว',
+  late: 'ส่งช้า / มาสาย',
+  missing: 'ขาดส่ง',
+  present: 'มา',
+  leave: 'ลา',
+  absent: 'ขาด',
+}
+export function describeValue(value: Record<string, unknown> | null): string {
+  if (!value) return '—'
+  const parts: string[] = []
+  if (typeof value.title === 'string') parts.push(value.title)
+  if (typeof value.score === 'number') parts.push(typeof value.maxScore === 'number' ? `${value.score}/${value.maxScore}` : String(value.score))
+  else if (value.score === null && 'score' in value) parts.push('ยังไม่มีคะแนน')
+  if (typeof value.status === 'string') parts.push(LABELS[value.status] ?? value.status)
+  if (typeof value.maxScore === 'number' && typeof value.score !== 'number' && typeof value.title === 'string') parts.push(`เต็ม ${value.maxScore}`)
+  if (typeof value.dueDate === 'string' && value.dueDate) parts.push(`ส่งภายใน ${value.dueDate}`)
+  return parts.length > 0 ? parts.join(' · ') : '—'
+}
+
+/** supabase.functions.invoke's { data, error } → one reply shape; never throws, never shows a token. */
+export async function parseInvoke<T>(result: { data: unknown; error: unknown }): Promise<GatewayReply<T>> {
+  const scrub = (s: string) => s.replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted]')
+  let body: unknown = result.data
+  if (result.error) {
+    const context = (result.error as { context?: Response }).context
+    body = context ? await context.json().catch(() => null) : null
+  }
+  if (isObject(body) && body.ok === true) return body as { ok: true } & T
+  const error = isObject(body) && isObject(body.error) ? body.error : {}
+  return { ok: false, code: text(error.code) || 'network_error', message: scrub(text(error.message)) || GENERIC }
+}
+
+async function invoke<T>(body: Record<string, unknown>): Promise<GatewayReply<T>> {
+  if (!isSupabaseConfigured) return { ok: false, code: 'not_available', message: GENERIC }
+  try {
+    return await parseInvoke<T>(await getSupabaseClient().functions.invoke(FUNCTION_NAME, { body }))
+  } catch {
+    return { ok: false, code: 'network_error', message: GENERIC }
+  }
+}
+
+export async function getHermesGatewayStatus(): Promise<HermesGatewayStatus> {
+  if (!isSupabaseConfigured) return OFF
+  try {
+    const { data, error } = await getSupabaseClient().rpc('hermes_status')
+    return error ? OFF : parseStatus(data)
+  } catch {
+    return OFF
+  }
+}
+
+export async function listPendingActions(): Promise<PendingAction[]> {
+  if (!isSupabaseConfigured) return []
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('agent_action_requests')
+      .select('id, tool_name, summary, preview, channel, created_at, expires_at')
+      .eq('status', 'pending')
+      .neq('channel', 'legacy')
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false })
+      .limit(20)
+    if (error) return []
+    return ((data ?? []) as unknown[]).map(parsePendingAction).filter((a): a is PendingAction => a !== null)
+  } catch {
+    return []
+  }
+}
+
+export const approveAction = (requestId: string) => invoke<{ requestId: string; tool: string; status: string; data: unknown }>({ action: 'approve_action', requestId })
+export const rejectAction = (requestId: string) => invoke<{ status: string }>({ action: 'reject_action', requestId })
+
+/** Phase 6C will call these from the floating assistant; the gateway already serves them. */
+export const submitHermesJob = (input: { kind: 'chat' | 'classroom'; prompt: string; context: unknown; idempotencyKey: string; conversationId?: string }) =>
+  invoke<{ duplicate: boolean; job: { id: string; status: string; conversation_id: string } }>({ action: 'submit_job', ...input })
+export const cancelHermesJob = (jobId: string) => invoke<{ status: string }>({ action: 'cancel_job', jobId })

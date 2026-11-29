@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { DOCUMENT_TOOLS } from '../../smart-documents/agent/tool-map.ts'
 import { HERMES_READ_TOOLS, HERMES_WRITE_TOOLS } from '../hermes-status.ts'
-import { PRODUCTION_ONLY_TABLES, PROPOSED_TABLES, RESTRICTED, TOOL_REGISTRY, toolById } from './tool-registry.ts'
+import { GATEWAY_TABLES, PRODUCTION_ONLY_TABLES, PROPOSED_TABLES, RESTRICTED, TOOL_REGISTRY, toolById } from './tool-registry.ts'
 
 const repo = new URL('../../../../', import.meta.url)
 const source = (path: string) => readFileSync(new URL(path, repo), 'utf-8')
@@ -74,8 +74,15 @@ describe('Universal Tool Registry (Phase 6A proposal)', () => {
     for (const t of TOOL_REGISTRY) for (const table of t.tables) expect(known.has(table), `${t.id} → ${table}`).toBe(true)
     // the score and SGS tables the proposal relies on are really in the repository
     for (const table of ['assignments', 'assignment_submissions', 'assignment_submission_resources', 'attendance_sessions', 'attendance_records', 'sgs_score_columns', 'sgs_scores', 'students']) expect(migrationTables.has(table), table).toBe(true)
-    // and the agent tables are NOT — their shape must come from Production
-    for (const table of PRODUCTION_ONLY_TABLES) expect(migrationTables.has(table), table).toBe(false)
+    // Phase 6B: the agent tables are in the repository as a baseline generated from Production's inventory (0037)
+    const baseline = readFileSync(new URL('../../../../supabase/migrations/0037_agent_tables_baseline.sql', import.meta.url), 'utf-8')
+    for (const table of PRODUCTION_ONLY_TABLES) {
+      expect(migrationTables.has(table), table).toBe(true)
+      expect(baseline, table).toContain(`create table public.${table} (`)
+    }
+    // and the gateway tables of 0038 exist, while what is still only proposed does not
+    for (const table of GATEWAY_TABLES) expect(migrationTables.has(table), table).toBe(true)
+    for (const table of PROPOSED_TABLES) expect(migrationTables.has(table), table).toBe(false)
   })
 
   it('carries the 12 document tools of the document tool map, none of them a direct write', () => {

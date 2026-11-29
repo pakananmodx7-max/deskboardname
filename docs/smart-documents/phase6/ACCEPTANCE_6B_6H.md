@@ -5,24 +5,33 @@
 
 ## เงื่อนไขก่อนเริ่ม 6B (จาก 6A)
 
-- [ ] เจ้าของส่งผล `agent_tables_inventory.sql` และ `phase6_schema_inventory.sql` จาก Production
-- [ ] เจ้าของส่งข้อมูล Hermes runtime ตาม [MIGRATIONS_OWNER_COSTS §3](MIGRATIONS_OWNER_COSTS.md) (รุ่น ที่ตั้ง API server โมเดล cron การอนุญาต Telegram)
-- [ ] เจ้าของตัดสิน: สถาปัตยกรรม (ADR-0028) · อนุญาตเตรียม migration · นโยบายข้อมูลที่ส่งโมเดล · การยืนยันก่อนเขียนทาง Telegram
+- [x] เจ้าของส่งผล `agent_tables_inventory.sql` และ `phase6_schema_inventory.sql` จาก Production (29 พ.ย. 2569)
+- [x] เจ้าของส่งข้อมูล Hermes runtime (Windows · Gateway เป็น Scheduled Task · MCP stdio · 5 เครื่องมือ · Cron 0 · API ในเครื่องปิด · โมเดลเริ่มต้นไม่ใช่ Gemini Flash)
+- [x] เจ้าของตัดสิน D1–D8
 
-## Phase 6B — Secure Integration Gateway
+## Phase 6B — Secure Universal Hermes Gateway
 
-- [ ] เลือกตัวขนส่งจากความสามารถจริงของ runtime และบันทึกเหตุผล (คิว + worker เป็นค่าเริ่มต้น; Direct API เฉพาะเมื่อ Hermes อยู่บนโฮสต์ที่มี TLS และยืนยัน API server แล้ว)
-- [ ] migration ของคิว/เหตุการณ์/worker/การใช้ token/kill switch พร้อม precheck · postcheck · rollback — ผ่าน `scripts/verify-migrations-local.sh` ทั้งสถานการณ์ full และ prod-shape; **ยังไม่รันบน Production**
-- [ ] ถ้าตาราง `agent_*` ใน Production ทำหน้าที่เดียวกัน: ต่อยอดตารางนั้น ไม่สร้างซ้ำ (บันทึกการตัดสินใน ADR)
-- [ ] สร้างงานได้ด้วย session ของครูเท่านั้น; งานของครู ก ไม่ปรากฏและใช้ไม่ได้กับครู ข (test)
-- [ ] worker: credential เฉพาะ เก็บเป็น hash เพิกถอนได้; ทำได้แค่ claim / heartbeat / report / เครื่องมือของงานที่ตน claim; ไม่มี service role หรือ connection string ในเครื่อง Hermes
-- [ ] เครื่องมือทำงาน**ในนามผู้สั่งใต้ RLS** (พิสูจน์วิธีออกตัวตน agent: JWT อายุสั้นที่มี `smart_doc_actor`, หรือ RPC ที่รับ actor) — test ว่า agent อ่านได้เท่าผู้สั่งและยอมรับ/ลบไม่ได้
-- [ ] ตัวตนและรหัสงานไม่ผ่านมือโมเดล (bridge แนบเอง); worker ทำทีละงานต่อ Hermes
-- [ ] lease หมดแล้วงานกลับคิว (≤ 3 ครั้ง); idempotency key กันงานซ้ำ; ผู้ใช้ยกเลิกงานได้และ worker หยุดเรียกเครื่องมือ
-- [ ] kill switch: ปิดแล้วสร้างงาน/claim/เรียกเครื่องมือไม่ได้ และงานหลักของ Class N ไม่กระทบ
-- [ ] heartbeat ของ worker → หน้าเว็บรู้สถานะ Hermes จริง (ออนไลน์/ออฟไลน์)
-- [ ] เส้นทาง Telegram และ bridge เดิมยังทำงานเหมือนเดิม (test เดิมของ bridge ผ่านทั้งหมด)
-- [ ] ไม่มี secret/token ใน log, ในบริบท หรือในผลของเครื่องมือ (test)
+สถานะ 29 พ.ย. 2569: **เขียนและทดสอบในเครื่องแล้ว ยังไม่ติดตั้งที่ใด** — รายงาน [PHASE_6B_REPORT.md](PHASE_6B_REPORT.md) · [ADR-0029](../adr/0029-secure-hermes-gateway-and-server-side-approval.md)
+`[x]` = ทำและมี test · `[~]` = ทำบางส่วน เหตุผลกำกับ · `[ ]` = ยังไม่ได้ทำ
+
+- [x] เลือกตัวขนส่งและบันทึกเหตุผล: คิว Supabase + worker (D1); Direct API ไม่ใช้ — API ในเครื่องปิดอยู่และไม่เปิดพอร์ตสู่อินเทอร์เน็ต
+- [x] migration ของคิว/เหตุการณ์/worker/การใช้/kill switch พร้อม precheck · postcheck · rollback — ผ่าน `scripts/verify-migrations-local.sh` ทั้ง full และ prod-shape; **ยังไม่รันบน Production**
+- [x] ต่อยอดตาราง `agent_*` ของ Production (คำขอรออนุมัติ + audit log) ไม่สร้างซ้ำ; baseline 0037 ตรงกับ Production 137/137 แถว
+- [x] สร้างงานได้ด้วย session ของครูจากหน้าเว็บเท่านั้น; งานของครู ก ไม่ปรากฏและใช้ไม่ได้กับครู ข (SQL test)
+- [x] worker: credential เฉพาะ เก็บเป็น hash เพิกถอนได้; ทำได้แค่ heartbeat / claim / renew / report / เครื่องมือของงานที่ตน claim; ปฏิเสธการเริ่มถ้ามี service role หรือ connection string
+- [~] เครื่องมือทำงานในนามผู้สั่งใต้ RLS — JWT อายุสั้นที่มี `hermes_actor` + `smart_doc_actor`; ฝั่งฐานข้อมูล (อ่านได้ เขียน/อนุมัติไม่ได้) มี test แล้ว; **การออก JWT ยังไม่ได้รันบน Supabase จริง** และต้องรู้วิธีลงนาม JWT ของโปรเจกต์
+- [~] ตัวตนและรหัสงานไม่ผ่านมือโมเดล; worker ทำทีละงาน — worker และ gateway ทำแล้ว; **ฝั่ง bridge ที่รับ tool token ของงาน ("job mode") ยังไม่สร้าง** รอผลตรวจ runtime จริง
+- [x] lease หมดแล้วงานกลับคิว (ไม่เกิน `max_attempts` = 2); idempotency key กันงานซ้ำ; ผู้ใช้ยกเลิกงานได้และ tool token ของงานใช้ไม่ได้ทันที
+- [x] kill switch: ปิดแล้วเสนอ/อนุมัติ/สร้างงาน/claim/เรียกเครื่องมือของงานไม่ได้ และงานหลักของ Class N ไม่ผ่านสวิตช์นี้
+- [x] heartbeat ของ worker → `hermes_status()` บอกหน้าเว็บว่าออนไลน์จริงหรือไม่
+- [x] เส้นทาง Telegram และ bridge เดิม: โค้ด bridge ไม่ถูกแก้ test เดิมผ่านทั้งหมด (121 ข้อ); ฟังก์ชัน `agent_*` เดิมยังทำงานกับคำขอ `legacy`
+- [x] ไม่มี secret/token ใน log, ในบริบท หรือในผลของเครื่องมือ (test ของ worker, client และแกนกลาง)
+- [x] **(เพิ่มตาม D5)** การอนุมัติฝั่งเซิร์ฟเวอร์ครอบคลุมเครื่องมือเขียนเดิมทั้ง 6 ตัว: pending · preview ก่อน/หลัง · ผูกผู้ใช้ · หมดอายุ · ครั้งเดียว · ตรวจ revision · audit · ปฏิเสธ · ยกเลิก · กันการเรียก API ตรง
+- [x] **(เพิ่มตาม D6)** ประวัติการแก้คะแนนผ่าน Hermes (`hermes_score_change_log`) ก่อน/หลัง ผู้อนุมัติ เวลา
+- [x] การป้องกันคะแนน: การเสนอไม่เขียน `assignment_submissions`/`sgs_scores` และไม่แจ้งนักเรียน; session แบบ agent เขียน 7 ตารางไม่ได้
+- [ ] รัน Edge Function ทั้งสองบน staging จริง (ที่นี่ไม่มี Deno/Supabase)
+- [ ] adapter `api`/`cli` กับ Hermes จริง; worker บน Windows และ Linux ARM64 จริง
+- [~] แผงอนุมัติในหน้า Hermes — ทดสอบในเบราว์เซอร์ (จอคอมพิวเตอร์ + iPhone 13) ด้วยข้อมูลจำลองแล้ว; **ยังไม่ได้ทดสอบกับ gateway จริง**
 
 ## Phase 6C — Global Floating Hermes Assistant
 

@@ -1,21 +1,33 @@
-// Teacher Agent Tool Layer — Phase 1 of the Hermes / AI Teacher
-// Assistant integration.
+// Teacher Agent Tool Layer — the one endpoint a tool call arrives at.
 //
-// This is the ONLY entry point an external agent (Hermes, later) is
-// meant to call. It never executes caller-supplied SQL and never lets a
-// caller name an arbitrary table/column — every operation is one of the
-// fixed handlers in registry.ts, each of which queries Postgres through
-// the CALLER'S OWN RLS-scoped Supabase client (see
-// _shared/agent-context.ts). The service-role key is used ONLY to
-// verify the caller's session JWT and is never used to read or write
-// application data here.
+// It never executes caller-supplied SQL and never lets a caller name an
+// arbitrary table/column — every operation is one of the fixed handlers in
+// registry.ts, each of which queries Postgres through the CALLER'S OWN
+// RLS-scoped Supabase client (see _shared/agent-context.ts).
+//
+// Phase 6B — server-side approval. Who is calling decides what a WRITE tool
+// does (see _shared/hermes/policy.ts):
+//   • the teacher in the web app  → the handler runs, as it always has;
+//   • an agent (the MCP bridge)   → NOTHING is written: the call becomes a
+//     pending request the teacher approves in the web app.
+// A read tool runs for both. The service-role client is used only to verify
+// the session, to store that pending request through hermes_propose_action
+// and to write the audit log — never to read or write class data.
 //
 // Request shape:  POST { "tool": "<name>", "args": { ... } }
 // Response shape: { "ok": true,  "tool": "<name>", "data": ... }
 //              or  { "ok": false, "tool": "<name>" | null, "error": { "code", "message" } }
+// A write that became a request answers ok: true with
+//   data: { status: "pending_approval", written: false, requestId, summary, expiresAt, ... }
 import { handleCorsPreflight, jsonResponse } from '../_shared/cors.ts'
 import { ForbiddenError, NotFoundError, requireTeacherContext, UnauthorizedError, ValidationError } from '../_shared/agent-context.ts'
+import { createAdminClient } from '../_shared/supabase-admin.ts'
 import { validateArgs } from '../_shared/tool-schema.ts'
+import { planWrite } from '../_shared/hermes/plan.ts'
+import { supabasePlanDb } from '../_shared/hermes/plan-db.ts'
+import { classifyChannel, parseAllowedOrigins, readJwtClaims } from '../_shared/hermes/policy.ts'
+import { logToolEvent, proposeAction } from '../_shared/hermes/store.ts'
+import { runToolCall } from '../_shared/hermes/tool-call.ts'
 import { findTool } from './registry.ts'
 
 interface AgentToolRequestBody {
@@ -60,8 +72,33 @@ Deno.serve(async (req: Request) => {
 
   try {
     const ctx = await requireTeacherContext(req)
-    const data = await tool.handler(ctx, rawArgs)
-    return jsonResponse({ ok: true, tool: toolName, data })
+    // the token was verified by requireTeacherContext; its claims are only read here
+    const claims = readJwtClaims((req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''))
+    const channel = classifyChannel({
+      origin: req.headers.get('Origin'),
+      // HERMES_WEB_ORIGINS may list several origins (apex, www); ALLOWED_ORIGIN is the single one CORS already uses
+      allowedOrigins: parseAllowedOrigins(Deno.env.get('HERMES_WEB_ORIGINS') ?? Deno.env.get('ALLOWED_ORIGIN')),
+      agentClaim: claims.hermes_actor === 'agent',
+      jobToken: false,
+    })
+    const admin = createAdminClient()
+    const outcome = await runToolCall(
+      {
+        ctx,
+        plan: (name, args) => planWrite(supabasePlanDb(ctx.client), name, args),
+        propose: (input) => proposeAction(admin, input),
+        log: (entry) => logToolEvent(admin, ctx.teacherId, entry, { channel }),
+      },
+      {
+        tool,
+        args: rawArgs,
+        channel,
+        teacherId: ctx.teacherId,
+        sessionId: typeof claims.session_id === 'string' ? claims.session_id : null,
+        jobId: null,
+      },
+    )
+    return jsonResponse(outcome.body, outcome.status)
   } catch (err) {
     if (err instanceof UnauthorizedError) return errorResponse(toolName, 401, 'unauthorized', err.message)
     if (err instanceof ForbiddenError) return errorResponse(toolName, 403, 'forbidden', err.message)

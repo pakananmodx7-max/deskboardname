@@ -1,0 +1,27 @@
+{
+  "name": "class-n-hermes-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prototype worker that sits next to an existing Hermes runtime: it takes queued jobs from the Class N hermes-gateway Edge Function over outbound HTTPS, hands them to the runtime through an adapter and reports the result. It has no database access and holds no project key.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "class-n-hermes-worker": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "start": "node dist/index.js run",
+    "probe": "node dist/index.js probe"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.3",
+    "vitest": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

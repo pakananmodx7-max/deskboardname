@@ -3,6 +3,7 @@ import { Bot, CheckCircle2, HelpCircle, Lock, ShieldCheck } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Disclosure } from '@/components/ui/disclosure'
 import { HERMES_READ_TOOLS, HERMES_WRITE_TOOLS, type HermesToolInfo } from '@/features/hermes/hermes-status'
+import { PendingApprovals } from '@/features/hermes/pending-approvals'
 
 function CapabilityRow({ tool }: { tool: HermesToolInfo }) {
   return (
@@ -67,6 +68,9 @@ export function HermesAgentPage() {
           </p>
         </CardContent>
       </Card>
+
+      {/* Phase 6B: appears only where the gateway (migration 0038 + hermes-gateway) is installed */}
+      <PendingApprovals />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>

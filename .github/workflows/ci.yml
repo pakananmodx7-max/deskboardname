@@ -34,6 +34,31 @@ jobs:
       # environment identity guard, which must pass for a plain build.
       - run: npm run build
 
+  packages:
+    name: Standalone packages (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # mcp-bridge: the MCP server behind Telegram (regression check).
+        # hermes-worker: the Phase 6B worker prototype. Neither is deployed from here.
+        package: [mcp-bridge, hermes-worker]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ matrix.package }}/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
   migrations:
     name: Replay migrations on disposable Postgres
     runs-on: ubuntu-latest

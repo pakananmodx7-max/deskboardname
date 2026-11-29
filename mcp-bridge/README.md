@@ -15,6 +15,25 @@ submissions, creating an assignment, copying one, recording attendance)
 comes from the Edge Function and the Row Level Security policies behind
 it, exactly as it does for the real web app.
 
+## Phase 6B: a write is a proposal (when the Phase 6B Edge Function is deployed)
+
+Nothing in this bridge changed. What changes is the answer of the Edge
+Function it calls: once the Phase 6B version of `teacher-agent-tools` is
+deployed, a WRITE tool called through this bridge no longer writes. The
+server stores a pending request and answers
+
+    { "status": "pending_approval", "written": false, "requestId": "...", "summary": "...", ... }
+
+and the change happens only when the teacher approves it in the Class N web
+app (Hermes page). Read tools answer exactly as before. The statements
+below that a write tool "mutates real production data" describe the Edge
+Function deployed before Phase 6B. See
+`docs/smart-documents/adr/0029-secure-hermes-gateway-and-server-side-approval.md`.
+
+Do not rebuild this bridge on a machine that still shows only the five read
+tools until that Edge Function is deployed and checked — a rebuild exposes
+the six write tools.
+
 ## What this is not
 
 - Not a new Supabase Edge Function, and it does not modify the deployed

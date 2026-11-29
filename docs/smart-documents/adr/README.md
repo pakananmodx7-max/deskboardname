@@ -29,5 +29,6 @@
 | [0026](0026-smart-lesson-plan-builder.md) | Smart Lesson Plan Builder: แบบฟอร์มสำเร็จรูป ขั้นการสอน แบบประเมิน ใบงาน วางแผนทั้งฉบับ รายการหลักสูตรใน snapshot | Accepted · รอเจ้าของตรวจใน Word · registry ยังรอ migration
 | [0027](0027-bulk-learning-activity-import.md) | Bulk Learning Activity Import: วางกิจกรรมทั้งหมดด้วย parser เดิม คำถามกระตุ้นคิด สื่อ เวลา เพิ่มต่อ/แทนที่ คำสั่งเดียว | Accepted · รอเจ้าของตรวจ
 | [0028](0028-hermes-class-n-integration-architecture.md) | Hermes × Class N (Universal AI Secretary): deterministic · Universal Tool Registry ใน registry เดิม · authenticated job queue + worker · การอนุมัติฝั่งเซิร์ฟเวอร์; บริบทเป็น pointer | เสนอ (Phase 6A) · ส่วนที่ขึ้นกับ runtime จริงรอ spike ใน 6B
+| [0029](0029-secure-hermes-gateway-and-server-side-approval.md) | Secure Universal Hermes Gateway (Phase 6B): ต่อยอดตาราง `agent_*` ของ Production · สามช่องทาง web/bridge/job · การอนุมัติฝั่งเซิร์ฟเวอร์ครอบคลุมเครื่องมือเขียนเดิม · คิว + worker + Runtime Adapter · การป้องกันคะแนน | เสนอ · เขียนและทดสอบในเครื่อง · ยังไม่ติดตั้งที่ใด
 
 การเปลี่ยน ADR ที่ `Accepted` ให้เขียน ADR ใหม่ที่ระบุว่าแทนที่ฉบับใด ไม่แก้ฉบับเดิมย้อนหลัง

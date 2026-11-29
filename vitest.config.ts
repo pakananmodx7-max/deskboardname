@@ -17,6 +17,8 @@ export default defineConfig({
     // by this root suite. Spreading configDefaults.exclude keeps
     // Vitest's own default ignores (node_modules, dist, etc.) — setting
     // `exclude` replaces rather than merges with them.
-    exclude: [...configDefaults.exclude, 'mcp-bridge/**'],
+    // hermes-worker/ (Phase 6B) is the same kind of standalone package:
+    // its own package.json, tsconfig and tests, run from inside it.
+    exclude: [...configDefaults.exclude, 'mcp-bridge/**', 'hermes-worker/**'],
   },
 })

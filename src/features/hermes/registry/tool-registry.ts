@@ -169,9 +169,17 @@ export const TOOL_REGISTRY: ToolSpec[] = [
 ]
 
 /** tables Phase 6 would add — each needs an approved migration (or the Production `agent_*` tables, once their shape is known) */
-export const PROPOSED_TABLES = ['agent_jobs', 'agent_job_events', 'agent_workers', 'agent_usage', 'agent_score_proposals', 'agent_grading_rubrics', 'agent_memory'] as const
+/** tables Phase 6B built (migration 0038, written — not yet run on Production) */
+export const GATEWAY_TABLES = ['hermes_settings', 'hermes_tools', 'hermes_workers', 'hermes_jobs', 'hermes_job_events', 'hermes_score_change_log'] as const
 
-/** tables that exist on Production but not in this repository's migrations (0034 precheck, 2026-11-28) — shape unknown until the owner runs the inventory */
+/** tables still only proposed — each needs its own approved migration in the phase that uses it */
+export const PROPOSED_TABLES = ['agent_score_proposals', 'agent_grading_rubrics', 'agent_memory'] as const
+
+/**
+ * tables Production had before any migration of this repository created them
+ * (0034 precheck, 2026-11-28). Their shape is known since the owner's inventory
+ * of 2026-11-29 and is reproduced by the baseline 0037 for fresh databases.
+ */
 export const PRODUCTION_ONLY_TABLES = ['agent_connections', 'agent_link_codes', 'agent_action_requests', 'agent_activity_log'] as const
 
 /** Level 4 — Restricted: nothing in the registry may do these, in any phase */

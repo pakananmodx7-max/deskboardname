@@ -250,5 +250,6 @@
 - **มีใน migration ของ repo** (test เทียบชื่อ): ห้องเรียน นักเรียน การเข้าเรียน งาน งานที่ส่ง ไฟล์งานที่ส่ง ช่องและคะแนน SGS เอกสารและ Change Set
   — **Production อาจต่างจาก repo**: ต้องรัน `supabase/diagnostics/phase6_schema_inventory.sql` ก่อนพัฒนาเครื่องมือของแต่ละระยะ
 - **มีเฉพาะใน Production** (ไม่รู้โครงสร้าง): `agent_connections`, `agent_link_codes`, `agent_action_requests`, `agent_activity_log` — ต้องรัน `agent_tables_inventory.sql`
-- **เสนอใหม่ (ต้องมี migration ที่อนุมัติ)**: `agent_jobs`, `agent_job_events`, `agent_workers`, `agent_usage`, `agent_score_proposals`, `agent_grading_rubrics`, `agent_memory`
+- **สร้างแล้วใน Phase 6B (migration 0038 — เขียนแล้ว ยังไม่รันบน Production)**: `hermes_settings`, `hermes_tools`, `hermes_workers`, `hermes_jobs`, `hermes_job_events`, `hermes_score_change_log`
+- **ยังเป็นข้อเสนอ (ต้องมี migration ที่อนุมัติในระยะที่ใช้)**: `agent_score_proposals`, `agent_grading_rubrics`, `agent_memory`
   — ดู [MIGRATIONS_OWNER_COSTS](MIGRATIONS_OWNER_COSTS.md)
