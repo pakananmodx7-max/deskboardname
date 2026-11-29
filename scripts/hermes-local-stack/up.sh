@@ -117,12 +117,15 @@ echo "== Edge Functions (Deno) on :$PORT_TOOLS and :$PORT_GATEWAY, API on :$PORT
 if command -v deno >/dev/null 2>&1; then DENO_BIN="$(command -v deno)"; else DENO_BIN="$(npx --yes deno@2.9.6 eval 'console.log(Deno.execPath())')"; fi
 DENO=("$DENO_BIN")
 # the functions are type-checked by Deno before they are started (serving alone would not check types)
-DENO_CERT="${DENO_CERT:-${SSL_CERT_FILE:-}}" NO_COLOR=1 "$DENO_BIN" check supabase/functions/teacher-agent-tools/index.ts supabase/functions/hermes-gateway/index.ts >"$STATE/deno-check.log" 2>&1 || {
+# a CA bundle is passed to Deno only where one is configured (an empty value makes Deno fail every request)
+if [ -z "${DENO_CERT:-}" ] && [ -n "${SSL_CERT_FILE:-}" ]; then export DENO_CERT="$SSL_CERT_FILE"; fi
+if [ -z "${DENO_CERT:-}" ]; then unset DENO_CERT; fi
+NO_COLOR=1 "$DENO_BIN" check supabase/functions/teacher-agent-tools/index.ts supabase/functions/hermes-gateway/index.ts >"$STATE/deno-check.log" 2>&1 || {
   tail -30 "$STATE/deno-check.log"
   echo "Deno type check failed" >&2
   exit 1
 }
-fn_env=(SUPABASE_URL="http://127.0.0.1:$PORT_API" SUPABASE_ANON_KEY="$STACK_ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$STACK_SERVICE_KEY" DENO_CERT="${DENO_CERT:-${SSL_CERT_FILE:-}}")
+fn_env=(SUPABASE_URL="http://127.0.0.1:$PORT_API" SUPABASE_ANON_KEY="$STACK_ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$STACK_SERVICE_KEY")
 # STACK_AGENT_MODE=hs256: the functions sign agent sessions themselves with this stack's own secret
 if [ "${STACK_AGENT_MODE:-}" = "hs256" ]; then fn_env+=(HERMES_AGENT_SESSION_MODE=hs256 "HERMES_JWT_SECRET=$STACK_JWT_SECRET"); fi
 if [ -n "${STACK_FUNCTION_EXTRA_ENV:-}" ]; then
