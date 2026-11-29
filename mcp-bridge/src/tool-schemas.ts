@@ -316,3 +316,18 @@ export const WRITE_TOOL_NAMES = [
   'mark_submission_status_bulk',
   'set_assignment_scores_bulk',
 ] as const satisfies readonly ToolName[]
+
+/**
+ * Phase 6B.2 — in token mode a write tool does not write: the server turns
+ * the call into a request the teacher approves in Class N. The description
+ * says so, so the agent tells the teacher the truth ("waiting for your
+ * approval"), never "saved".
+ */
+export const PROPOSAL_PREFIX =
+  '[PROPOSAL — nothing is saved until the teacher approves it in the Class N web app; the result is a pending request id] '
+
+export function describeTool(name: ToolName, mode: 'teacher' | 'agent'): string {
+  const description: string = toolSchemas[name].description
+  if (mode !== 'agent' || !description.startsWith(WRITE_WARNING_PREFIX)) return description
+  return PROPOSAL_PREFIX + description.slice(WRITE_WARNING_PREFIX.length)
+}

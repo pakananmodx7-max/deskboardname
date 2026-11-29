@@ -126,3 +126,14 @@ export const registerAgentSession = (admin: any, input: { sessionId: string; use
     p_job_id: input.jobId,
     p_connection_id: input.connectionId,
   })
+
+/** Records that an agent connection's bridge is running (Production's own agent_heartbeat), and whether Hermes is switched on. */
+export async function agentHeartbeat(admin: any, connectionId: string, version: string): Promise<{ hermesEnabled: boolean | null }> {
+  await rpc(admin, 'agent_heartbeat', { p_connection_id: connectionId, p_bridge_version: version.slice(0, 40) })
+  try {
+    return { hermesEnabled: Boolean(await rpc(admin, 'hermes_enabled', {})) }
+  } catch {
+    // migration 0038 not installed: the heartbeat still counts, the switch is simply unknown
+    return { hermesEnabled: null }
+  }
+}

@@ -9,7 +9,7 @@
 //   the teacher            Authorization: Bearer <their own session>
 //       status · submit_job · cancel_job · approve_action · reject_action · agent_selftest
 //   an agent (bridge)      x-agent-token + x-agent-telegram-id
-//       agent_link (once, with a link code the teacher made in the web app)
+//       agent_link (once, with a link code the teacher made in the web app) · agent_heartbeat
 //       — its tool calls go to teacher-agent-tools
 //   the worker             x-hermes-worker-token
 //       worker_heartbeat · worker_claim · worker_renew · worker_complete · worker_fail
@@ -41,7 +41,9 @@ import { planWrite } from '../_shared/hermes/plan.ts'
 import { supabasePlanDb } from '../_shared/hermes/plan-db.ts'
 import { GATEWAY_LIMITS, messageForCode, presentedCredential, statusForCode, toolsForJobKind } from '../_shared/hermes/policy.ts'
 import {
+  agentHeartbeat,
   approveBegin,
+  authenticateAgent,
   cancelJob,
   claimJob,
   completeJob,
@@ -180,6 +182,16 @@ Deno.serve(async (req: Request) => {
       })
       // one answer for every failure: a wrong code and a used code look the same from outside
       return linked.outcome === 'linked' ? jsonResponse({ ok: true, connectionId: linked.connectionId }) : refuse('unauthorized')
+    }
+
+    // ── an agent saying "I am running" (no data is read) ──────────────
+    if (action === 'agent_heartbeat') {
+      const credential = presentedCredential((name) => req.headers.get(name))
+      if (credential.kind !== 'agent') return refuse('unauthorized')
+      const agent = await authenticateAgent(admin, await sha256Hex(credential.token), credential.telegramUserId)
+      if (!agent) return refuse('unauthorized')
+      const beat = await agentHeartbeat(admin, agent.connectionId, text(body.version, 40) || 'unknown')
+      return jsonResponse({ ok: true, hermesEnabled: beat.hermesEnabled })
     }
 
     // ── the teacher, with their own session ──────────────────────────

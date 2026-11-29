@@ -15,27 +15,39 @@ submissions, creating an assignment, copying one, recording attendance)
 comes from the Edge Function and the Row Level Security policies behind
 it, exactly as it does for the real web app.
 
-## Phase 6B.1: this bridge signs in as the teacher — keep it read-only
+## Two modes
 
-This bridge authenticates with a TEACHER'S email and password. To the
-server, every call it makes is therefore the teacher's own: with the Phase
-6B.1 Edge Function deployed, a write tool called through THIS bridge would
-write directly, exactly like the web app's own grading — no approval can
-be enforced against a caller that holds the teacher's password (ADR-0030).
+**Teacher-login mode (unchanged).** `SUPABASE_TEACHER_EMAIL` +
+`SUPABASE_TEACHER_PASSWORD` (or a refresh token). To the server every call
+is the teacher's own; a write tool writes directly. Keep it read-only: do
+not rebuild an old build that shows five tools, and do not give the agent
+that runs it any way to read this configuration (the password is in it).
 
-So, until the bridge is moved to an agent connection token:
+**Token mode (Phase 6B.2).** The bridge holds its own connection token
+instead of a login — bound on the server to one teacher and one Telegram
+account, stored there only as a SHA-256, revocable from the Class N Hermes
+page. A read runs as that teacher; a write becomes a request the teacher
+approves in Class N. Needs the Phase 6B.1 Edge Functions and migration 0038
+on the project.
 
-- do not rebuild it on a machine that still shows only the five read tools
-  — a rebuild exposes the six write tools;
-- do not give the agent that runs it any way to read this bridge's
-  configuration (the password is in it).
+```
+SUPABASE_URL, SUPABASE_ANON_KEY   (the public key, as before)
+CLASSN_AGENT_TELEGRAM_ID          the Telegram user id the code was made for
+CLASSN_AGENT_TOKEN_FILE           where `link` wrote the token
+CLASSN_BRIDGE_PROPOSALS=1         optional: also expose the six write tools, as proposals
+```
 
-The safe path for writes is an AGENT credential (`x-agent-token`, linked
-with a one-time code the teacher makes in the web app): with it a read runs
-under an agent session of the teacher and a write becomes a pending request
-the teacher approves in Class N. That mode is not in this bridge yet. The
-statements below that a write tool "mutates real production data" are true
-for this bridge as it is.
+The bridge refuses to start in token mode while any `SUPABASE_TEACHER_*`
+variable is set.
+
+```
+node dist/index.js link CN-XXXXX-XXXXX --replace-existing-connection   # once
+node dist/index.js probe                                               # no model, no change
+```
+
+`link` replaces the Telegram account's current connection (one active
+connection per account) — which stops any other bridge that uses it. See
+docs/smart-documents/phase6/PHASE_6B2.md before running it.
 
 ## What this is not
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { describeValue, parseInvoke, parsePendingAction, parseStatus } from './hermes-gateway-client'
+import { describeValue, parseConnection, parseInvoke, parsePendingAction, parseStatus } from './hermes-gateway-client'
 
 describe('hermes gateway client (browser side)', () => {
   it('reads the status the database reports and treats anything else as not available', () => {
@@ -62,5 +62,14 @@ describe('hermes gateway client (browser side)', () => {
     const leaky = { context: new Response(JSON.stringify({ ok: false, error: { code: 'x', message: 'bad eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl here' } }), { status: 500 }) }
     const reply = await parseInvoke({ data: null, error: leaky })
     expect(reply).toMatchObject({ ok: false, message: 'bad [redacted] here' })
+  })
+
+  it('shows a connection without its token or full Telegram id', () => {
+    const c = parseConnection({ id: 'c1', label: 'Hermes bridge', status: 'active', telegram_user_id: 1234567890, token_hash: 'a'.repeat(64), created_at: 'x', last_heartbeat_at: null, bridge_version: 'bridge-0.2.0', expires_at: 'y' })
+    expect(c).toMatchObject({ id: 'c1', status: 'active', telegramSuffix: '890', bridgeVersion: 'bridge-0.2.0', lastHeartbeatAt: null })
+    expect(JSON.stringify(c)).not.toContain('aaaa')
+    expect(JSON.stringify(c)).not.toContain('1234567890')
+    expect(parseConnection({ id: 'c2', status: 'weird' })?.status).toBe('revoked')
+    expect(parseConnection(null)).toBeNull()
   })
 })

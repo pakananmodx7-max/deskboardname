@@ -183,3 +183,66 @@ export const runAgentSelfTest = () => invoke<{ mode: string; agentSession: boole
 export const submitHermesJob = (input: { kind: 'chat' | 'classroom'; prompt: string; context: unknown; idempotencyKey: string; conversationId?: string }) =>
   invoke<{ duplicate: boolean; job: { id: string; status: string; conversation_id: string } }>({ action: 'submit_job', ...input })
 export const cancelHermesJob = (jobId: string) => invoke<{ status: string }>({ action: 'cancel_job', jobId })
+
+// ── Agent connections (Phase 6B.2) ───────────────────────────────────
+// These use only what Production already has (agent_connections with its
+// own RLS, agent_create_link_code, agent_revoke_connection) — no 0038 needed.
+
+export interface AgentConnection {
+  id: string
+  label: string
+  status: 'active' | 'revoked'
+  telegramSuffix: string
+  createdAt: string
+  lastUsedAt: string | null
+  lastHeartbeatAt: string | null
+  bridgeVersion: string | null
+  expiresAt: string
+}
+
+export function parseConnection(row: unknown): AgentConnection | null {
+  if (!isObject(row) || !text(row.id)) return null
+  return {
+    id: text(row.id),
+    label: text(row.label).slice(0, 60),
+    status: row.status === 'active' ? 'active' : 'revoked',
+    // the full Telegram id is not shown; the last three digits are enough to tell accounts apart
+    telegramSuffix: String(row.telegram_user_id ?? '').slice(-3),
+    createdAt: text(row.created_at),
+    lastUsedAt: text(row.last_used_at) || null,
+    lastHeartbeatAt: text(row.last_heartbeat_at) || null,
+    bridgeVersion: text(row.bridge_version) || null,
+    expiresAt: text(row.expires_at),
+  }
+}
+
+export async function listAgentConnections(): Promise<AgentConnection[] | null> {
+  if (!isSupabaseConfigured) return null
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('agent_connections')
+      .select('id, label, status, telegram_user_id, created_at, last_used_at, last_heartbeat_at, bridge_version, expires_at')
+      .order('created_at', { ascending: false })
+      .limit(10)
+    if (error) return null
+    return ((data ?? []) as unknown[]).map(parseConnection).filter((c): c is AgentConnection => c !== null)
+  } catch {
+    return null
+  }
+}
+
+/** A one-time code (10 minutes) that a bridge trades for its own token. Linking replaces this Telegram account's current connection. */
+export async function createLinkCode(telegramUserId: string, label: string): Promise<GatewayReply<{ code: string; expiresAt: string }>> {
+  if (!/^[1-9][0-9]{0,12}$/.test(telegramUserId.trim())) return { ok: false, code: 'invalid_arguments', message: 'Telegram user id ต้องเป็นตัวเลข' }
+  if (!isSupabaseConfigured) return { ok: false, code: 'not_available', message: GENERIC }
+  const { data, error } = await getSupabaseClient().rpc('agent_create_link_code', { p_telegram_user_id: Number(telegramUserId.trim()), p_label: label.trim() || 'Hermes bridge' })
+  const row = Array.isArray(data) ? data[0] : null
+  if (error || !isObject(row)) return { ok: false, code: 'failed', message: error?.message?.slice(0, 200) || GENERIC }
+  return { ok: true, code: text(row.code), expiresAt: text(row.expires_at) }
+}
+
+export async function revokeAgentConnection(connectionId: string): Promise<boolean> {
+  if (!isSupabaseConfigured) return false
+  const { data, error } = await getSupabaseClient().rpc('agent_revoke_connection', { p_connection_id: connectionId })
+  return !error && data === true
+}

@@ -1,6 +1,9 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 
-import type { BridgeConfig } from './config.js'
+import type { BridgeConfig, TeacherAuthConfig } from './config.js'
+
+/** A bridge configured with a teacher login (password or refresh-token mode). */
+export type TeacherBridgeConfig = Omit<BridgeConfig, 'auth'> & { auth: TeacherAuthConfig }
 import { scrub } from './logger.js'
 
 /**
@@ -31,10 +34,10 @@ const EXPIRY_SAFETY_MARGIN_MS = 60_000
  */
 export class TeacherSession {
   private readonly client: SupabaseClient
-  private readonly config: BridgeConfig
+  private readonly config: TeacherBridgeConfig
   private session: Session | null = null
 
-  constructor(config: BridgeConfig, client?: SupabaseClient) {
+  constructor(config: TeacherBridgeConfig, client?: SupabaseClient) {
     this.config = config
     this.client =
       client ??

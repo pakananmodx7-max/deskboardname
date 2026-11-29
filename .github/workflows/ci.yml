@@ -94,8 +94,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: mcp-bridge
       - run: scripts/hermes-local-stack/up.sh ${{ matrix.signing }}
       - run: node scripts/hermes-local-stack/it.mjs
+      # the built MCP bridge in token mode, started as Hermes starts it, driven by an MCP client
+      - run: node scripts/hermes-local-stack/bridge-it.mjs
       - name: Function logs on failure
         if: failure()
         run: tail -n 60 /tmp/classn-hermes-stack/*.log || true

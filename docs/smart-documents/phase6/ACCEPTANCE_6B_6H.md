@@ -46,6 +46,15 @@
 - [ ] รหัสผ่านครูออกจากเครื่อง Hermes — เงื่อนไขที่ทำให้การอนุมัติบังคับได้จริง
 - [ ] ทดสอบบนโปรเจกต์จริง (function gateway ของแพลตฟอร์ม, rate limit ของ Auth, single-session) และกับ Hermes Runtime จริง
 
+### Phase 6B.2 — Runtime Reconciliation & Token-based Bridge (29 พ.ย. 2569 · [PHASE_6B2.md](PHASE_6B2.md))
+
+- [x] bridge โหมด token: ไม่มีรหัสผ่านครู · ไม่มี service role · เขียน = คำขอรออนุมัติ · เพิกถอนได้ · kill switch สองชั้น · ไม่มีงานตั้งเวลา; โหมดเดิมไม่เปลี่ยน
+- [x] ทดสอบ bridge ที่ build แล้วผ่าน MCP client จริงกับ stack จริงในเครื่อง 20/20 (HS256, ES256); รันใน CI
+- [x] การ์ดการเชื่อมต่อในหน้า Hermes (รายการ · ยกเลิก · รหัสเชื่อม) ใช้ของที่ Production มีอยู่
+- [ ] ระบุว่า Telegram ใช้ Hermes ชุดไหน และตำแหน่งของ `bridge-0.2.0`; ตรวจซอร์ส `hermes-agent`
+- [ ] สำรองซอร์ส Edge Functions ที่ deploy อยู่ (เจ้าของ)
+- [ ] ทดสอบกับ Hermes Runtime จริงและโมเดลที่ตั้งไว้ (รอการอนุมัติ)
+
 ## Phase 6C — Global Floating Hermes Assistant
 
 - [ ] ปุ่มลอยรูปหุ่นยนต์ในวงกลม ไล่เฉดฟ้า–ม่วง วงแหวนเคลื่อนไหวขณะทำงาน; `prefers-reduced-motion` = ไม่มีการเคลื่อนไหว
