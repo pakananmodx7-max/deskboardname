@@ -173,14 +173,73 @@ export const A4_CM = { width: 21, height: 29.7 }
 /** text width of a layout, in cm */
 export const textWidthCm = (doc: Pick<LayoutDocument, 'page'>) => A4_CM.width - doc.page.marginsCm.left - doc.page.marginsCm.right
 
-/** The paragraph as it is actually set: the role's defaults, then the block's own exceptions. */
-export function resolveParagraph(block: ParagraphBlock, style: LayoutStyle) {
+/** Thai marks that sit above or below a consonant and take no width of their own */
+const ZERO_WIDTH = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E\u200B-\u200D\u2060\uFEFF]/g
+
+/**
+ * Average advance of a character of the document font, as a share of the
+ * font size. Measured on TH SarabunPSK body text (about 0.217 cm per
+ * character at 16 pt). It is only used to tell a SHORT paragraph from a long
+ * one — never to break lines.
+ */
+const AVERAGE_ADVANCE_EM = 0.385
+
+/** how the text of a paragraph compares to the room it has: estimated lines, and the spaces a line would have */
+export function paragraphMeasure(block: ParagraphBlock, style: LayoutStyle, widthCm?: number): { lines: number; spacesPerLine: number } {
+  const text = block.runs.map((run) => run.text).join('')
+  const sizeCm = style.fontSizePt * 0.03528
+  const room = Math.max(1, (widthCm ?? A4_CM.width - style.marginsCm.left - style.marginsCm.right) - (block.leftCm ?? 0))
+  const firstLine = block.hangingCm ? 0 : (block.firstLineCm ?? (block.role === 'body' ? style.firstLineCm : 0))
+  const lines = (text.replace(ZERO_WIDTH, '').length * sizeCm * AVERAGE_ADVANCE_EM + firstLine) / room
+  const spaces = (text.trim().match(/\s+/g) ?? []).length
+  return { lines, spacesPerLine: lines > 0 ? spaces / Math.max(1, lines) : 0 }
+}
+
+/**
+ * Whether a paragraph that ASKS for justification is actually justified.
+ * This is the one rule for the on-screen page and the Word file alike.
+ *
+ * Justify (w:jc="both") puts the slack of a line into its SPACES, and Thai
+ * text has few of them. So a paragraph is only justified when it is safe:
+ *   - the template has not switched justification off
+ *   - it has no dotted gap (one unbreakable chunk)
+ *   - it clearly runs over more than one line — a short paragraph, or one
+ *     still being written, is set flush left
+ *   - a line has enough spaces to share the slack; otherwise a single gap
+ *     would be stretched across the line
+ * Thai Distributed spreads the slack between letters instead, so the last
+ * condition does not apply to it.
+ */
+export function justifies(block: ParagraphBlock, style: LayoutStyle, widthCm?: number): boolean {
+  if (style.justify === 'left' || block.runs.some((run) => run.blank)) return false
+  // the style definition itself (no text) keeps the role's nominal alignment
+  if (block.runs.every((run) => run.text === '')) return true
+  const { lines, spacesPerLine } = paragraphMeasure(block, style, widthCm)
+  if (lines < 1.6) return false
+  return style.justify === 'thai-distribute' || spacesPerLine >= 2
+}
+
+/**
+ * Height of a single-spaced line of TH SarabunPSK as a share of the font size
+ * (what Word and LibreOffice give a line at spacing 1.0). The on-screen page
+ * multiplies it by the style's line spacing, so its lines are as tall as the file's.
+ */
+export const SINGLE_LINE_EM = 1.135
+
+/** room for text beside the cell border of an alignment table / a ruled table, in points — shared by both writers */
+export const CELL_PADDING_PT = { plain: { top: 0, right: 3, bottom: 0, left: 0 }, ruled: { top: 2, right: 5, bottom: 2, left: 5 } } as const
+
+/**
+ * The paragraph as it is actually set: the role's defaults, then the block's
+ * own exceptions. BOTH writers (the Word file and the on-screen page) take
+ * every paragraph value from here — alignment, indents, spacing — so there
+ * is one layout configuration, not two.
+ */
+export function resolveParagraph(block: ParagraphBlock, style: LayoutStyle, widthCm?: number) {
   const role = block.role ?? 'plain'
   const hangingCm = block.hangingCm ?? 0
   const wanted = block.align ?? (role === 'body' ? 'justify' : role === 'center' ? 'center' : 'left')
-  // A paragraph that still has a dotted gap is not justified: a gap is one
-  // unbreakable chunk, and justifying around it would stretch the line.
-  const align = wanted === 'justify' && (style.justify === 'left' || block.runs.some((run) => run.blank)) ? 'left' : wanted
+  const align = wanted === 'justify' && !justifies(block, style, widthCm) ? 'left' : wanted
   return {
     role,
     align,

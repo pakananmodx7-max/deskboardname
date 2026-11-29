@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 
 import { GARUDA_PNG_BASE64, GARUDA_PNG_HEIGHT, GARUDA_PNG_WIDTH } from '../assets/garuda-emblem.ts'
 import { committedText } from '../editor/page-format.ts'
-import { A4_CM, resolveParagraph, type Block, type ImageBlock, type LayoutDocument, type LayoutStyle, type ParagraphBlock, type Run, type TableBlock } from '../layouts/model.ts'
+import { A4_CM, CELL_PADDING_PT, SINGLE_LINE_EM, resolveParagraph, type Block, type ImageBlock, type LayoutDocument, type LayoutStyle, type ParagraphBlock, type Run, type TableBlock } from '../layouts/model.ts'
 
 /**
  * On-screen view of a Native Document Layout: the same blocks the .docx is
@@ -104,7 +104,7 @@ function Paragraph({ block, style }: { block: ParagraphBlock; style: LayoutStyle
     marginTop: r.beforePt ? pt(r.beforePt) : undefined,
     marginBottom: r.afterPt ? pt(r.afterPt) : undefined,
     borderBottom: block.ruleBelow ? `${pt(0.9)} solid #000` : undefined,
-    minHeight: pt(style.fontSizePt * 1.13 * style.lineSpacing),
+    minHeight: pt(style.fontSizePt * SINGLE_LINE_EM * style.lineSpacing),
     overflowWrap: 'break-word',
   }
   // tab stops: the text before the first tab starts at the hanging position, each later piece at its stop
@@ -156,7 +156,7 @@ function Table({ block, style, logo }: { block: TableBlock; style: LayoutStyle; 
                   verticalAlign: c.vAlign === 'bottom' ? 'bottom' : c.vAlign === 'center' ? 'middle' : 'top',
                   border: ruled ? line : undefined,
                   borderBottom: c.bottom === 'dotted' ? `${pt(0.75)} dotted #000` : c.bottom === 'single' || ruled ? line : undefined,
-                  padding: ruled ? `${pt(2)} ${pt(5)}` : `0 ${pt(5)} 0 0`,
+                  padding: (['top', 'right', 'bottom', 'left'] as const).map((side) => pt(CELL_PADDING_PT[ruled ? 'ruled' : 'plain'][side])).join(' '),
                   background: c.shade ? '#f2f2f2' : undefined,
                 }}
               >
@@ -208,8 +208,7 @@ export function LayoutPreview({ layout, schoolLogo, fontReady, className, editin
             padding: `${cm(m.top)} ${cm(m.right)} ${cm(m.bottom)} ${cm(m.left)}`,
             fontFamily: `"${layout.font.family}", "TH Sarabun New", "Sarabun", sans-serif`,
             fontSize: pt(layout.font.sizePt),
-            // TH SarabunPSK's own line height at spacing 1.0 is about 1.13 × the point size
-            lineHeight: 1.13 * layout.style.lineSpacing,
+            lineHeight: SINGLE_LINE_EM * layout.style.lineSpacing,
           }}
         >
           {layout.watermark && (

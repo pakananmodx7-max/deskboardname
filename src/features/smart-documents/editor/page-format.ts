@@ -1,5 +1,5 @@
 import type { DocumentCommand, FieldSchema, JsonObject, JsonValue } from '../core/index.ts'
-import type { Align, Block, LayoutDocument, LayoutStyle, ParagraphBlock, Run } from '../layouts/model.ts'
+import { justifies, type Align, type Block, type LayoutDocument, type LayoutStyle, type ParagraphBlock, type Run } from '../layouts/model.ts'
 
 /**
  * Page format of ONE document (Phase 4.3, ADR-0022): what the user changed
@@ -124,6 +124,8 @@ export function applyMarks(doc: LayoutDocument, marks: FieldMark[]): LayoutDocum
       align = mark.align ?? align
       return { ...run, bold: mark.bold ?? run.bold, italic: mark.italic ?? run.italic, underline: mark.underline ?? run.underline }
     })
+    // Justify on a line that cannot be justified safely (a heading, a short line) keeps the template's own alignment
+    if (align === 'justify' && !justifies({ ...block, align }, doc.style)) align = undefined
     if (align) {
       block.align = align
       // an alignment chosen by the user is the whole line's: a first-line indent would push centred text off centre

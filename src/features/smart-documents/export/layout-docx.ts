@@ -1,4 +1,4 @@
-import { resolveParagraph, type ImageBlock, type LayoutDocument, type ParagraphBlock, type ParagraphRole, type Run, type TableBlock } from '../layouts/model.ts'
+import { CELL_PADDING_PT, resolveParagraph, type ImageBlock, type LayoutDocument, type ParagraphBlock, type ParagraphRole, type Run, type TableBlock } from '../layouts/model.ts'
 
 /**
  * Writes a Native Document Layout as a real .docx (A4, the layout's font
@@ -128,7 +128,7 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
       indent: { size: Math.round((b.leftCm ?? 0) * CM), type: WidthType.DXA },
       borders: { top: edge, bottom: edge, left: edge, right: edge, insideHorizontal: edge, insideVertical: edge },
       // alignment tables keep the text on the page margin; ruled tables get normal cell padding
-      margins: ruled ? { top: 40, bottom: 40, left: 100, right: 100 } : { top: 0, bottom: 0, left: 0, right: 60 },
+      margins: Object.fromEntries(Object.entries(CELL_PADDING_PT[ruled ? 'ruled' : 'plain']).map(([side, points]) => [side, points * 20])) as { top: number; right: number; bottom: number; left: number },
       rows: b.rows.map((r) => {
         let column = 0
         return new TableRow({

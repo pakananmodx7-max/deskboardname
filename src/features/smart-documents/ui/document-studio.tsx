@@ -109,6 +109,8 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   /** revisions to go back / forward to; every change is already a saved revision, so undo is a restore */
   const [history, setHistory] = useState<{ documentId: string; undo: number[]; redo: number[] }>({ documentId: '', undo: [], redo: [] })
   const [settingsOpen, setSettingsOpen] = useState(false)
+  /** page mode: 'edit' = Interactive Preview (drawn by the browser), 'check' = Actual PDF Render of the exported file */
+  const [pageView, setPageView] = useState<'edit' | 'check'>('edit')
   /** edits made on the page are saved one after another, each against the revision the previous one produced */
   const latest = useRef<LoadedDocument | null>(null)
   const saving = useRef<Promise<void>>(Promise.resolve())
@@ -475,6 +477,12 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
       onSettings={() => setSettingsOpen(true)}
     />
   )
+  const renderedHere = rendered?.documentId === doc.id ? rendered : null
+  const renderStale = !!renderedHere && renderedHere.seq !== doc.headSeq
+  const showCheck = () => {
+    setPageView('check')
+    if (renderer && !rendering && (!renderedHere || renderStale)) void renderPages()
+  }
   const newDraft = () => void run(() => api.reuseDocument(doc.id, { title: `${doc.title} (ฉบับแก้ไข)` }), 'สร้างฉบับร่างใหม่จากเอกสารนี้แล้ว')
   const pageEditor = (
     <div className="space-y-2" data-testid="page-editor">
@@ -485,15 +493,55 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
           {editBlock === 'imported-file' && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void exportDocx()}><FileDown />ส่งออก Word</Button>}
         </div>
       )}
-      {pageLayout && <LayoutPreview layout={pageLayout} fontReady={fontReady} editing={editing} wide />}
-      {pageLayout && !editBlock && (
+      {pageLayout && (
+        <div className="mx-auto flex max-w-[960px] flex-wrap items-center gap-2" data-testid="page-view">
+          <div role="radiogroup" aria-label="มุมมองหน้ากระดาษ" className="flex gap-1 rounded-full bg-background p-1 shadow-sm ring-1 ring-border">
+            {([['edit', 'แก้ไขเอกสาร', () => setPageView('edit')], ['check', 'ตรวจสอบหน้ากระดาษ', showCheck]] as const).map(([key, label, go]) => (
+              <button key={key} type="button" role="radio" aria-checked={pageView === key} onClick={go}
+                className={cn('rounded-full px-3 py-1 text-xs font-medium transition-colors', pageView === key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="text-[11px] text-muted-foreground" data-testid="page-view-kind">
+            {pageView === 'edit'
+              ? 'Interactive Preview — เบราว์เซอร์วาดเอง การตัดบรรทัดและการแบ่งหน้าอาจต่างจากไฟล์จริง'
+              : 'Actual PDF Render — ภาพจากไฟล์ Word ฉบับเดียวกับที่ดาวน์โหลด แปลงโดย Rendering Service (LibreOffice) ยังไม่ใช่การยืนยันผลใน Microsoft Word'}
+          </span>
+        </div>
+      )}
+      {pageLayout && pageView === 'edit' && <LayoutPreview layout={pageLayout} fontReady={fontReady} editing={editing} wide />}
+      {pageLayout && pageView === 'check' && (
+        <div className="mx-auto max-w-[960px] space-y-2" data-testid="actual-render">
+          {!renderer ? (
+            <div className="rounded-xl border border-dashed border-border bg-background p-4 text-sm">
+              <p className="font-medium">ยังไม่ได้เชื่อม Rendering Service</p>
+              <p className="mt-1 text-xs text-muted-foreground">หน้าจริงสร้างจากไฟล์ Word ที่ส่งออก ระบบจะไม่นำภาพที่เบราว์เซอร์วาดมาแสดงแทน — ระหว่างนี้ให้ส่งออก Word แล้วเปิดใน Microsoft Word เพื่อตรวจหน้ากระดาษ</p>
+              <Button type="button" size="sm" variant="outline" className="mt-2" disabled={busy} onClick={() => void exportDocx()}><FileDown />ส่งออก Word</Button>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span>{rendering ? 'กำลังสร้างหน้าจริงจากไฟล์ Word…' : renderedHere ? renderedHere.rendererLabel : 'ยังไม่ได้สร้างหน้าจริง'}</span>
+                {renderStale && !rendering && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800" data-testid="render-stale">เอกสารถูกแก้หลังสร้างภาพนี้</span>}
+                <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={rendering} onClick={() => void renderPages()}>{renderedHere ? 'สร้างใหม่จากฉบับล่าสุด' : 'สร้างหน้าจริง'}</Button>
+                {renderedHere?.pdf.length ? <Button type="button" size="sm" variant="outline" onClick={() => void import('../export/native-docx.ts').then(({ downloadFile }) => downloadFile(renderedHere.pdf, `${fileName}.pdf`, 'application/pdf'))}><FileDown />PDF</Button> : null}
+              </div>
+              {renderedHere && renderedHere.fontFallback.length > 0 && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800" data-testid="render-font-fallback">บริการแปลงไฟล์ไม่มีฟอนต์ {renderedHere.fontFallback.join(', ')} จึงใช้ฟอนต์อื่นแทน — ภาพนี้ยังใช้ตรวจหน้ากระดาษไม่ได้</p>
+              )}
+              {renderedHere?.pages.map((src, i) => <img key={src} src={src} alt={`หน้า ${i + 1}`} className="w-full bg-white shadow-sm ring-1 ring-border" />)}
+            </>
+          )}
+        </div>
+      )}
+      {pageLayout && !editBlock && pageView === 'edit' && (
         <p className="mx-auto max-w-[960px] text-center text-[11px] text-muted-foreground">
           แก้ได้เฉพาะข้อความที่มีเส้นใต้สีฟ้า (ผูกกับช่องในแบบฟอร์ม) — รายชื่อบุคลากร ตาราง ตราครุฑ และข้อความคงที่ของแม่แบบ แก้ในแบบฟอร์มหรือใน Microsoft Word หลังส่งออก · หน้านี้เป็นภาพโดยประมาณ หน้าจริงคือไฟล์ Word
         </p>
       )}
     </div>
   )
-  const renderedHere = rendered?.documentId === doc.id ? rendered : null
 
   const preview = (
     <PreviewFrame
@@ -503,7 +551,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
       exportNote={version.renderStrategy === 'native' ? 'แม่แบบนี้สร้างในระบบ: ไฟล์ Word จะถูกสร้างตามมาตรฐานโรงเรียน (A4 · TH SarabunPSK 16 pt)' : 'แม่แบบนี้มีไฟล์ต้นฉบับ: ระบบจะเติมข้อมูลลงไฟล์เดิมโดยไม่เปลี่ยนรูปแบบ'}
       canRender={!!renderer} rendering={rendering} onRender={() => void renderPages()}
       renderedPages={renderedHere?.pages ?? []} rendererName={renderedHere?.rendererLabel ?? null}
-      renderStale={!!renderedHere && renderedHere.seq !== doc.headSeq} renderFontFallback={renderedHere?.fontFallback ?? []}
+      renderStale={renderStale} renderFontFallback={renderedHere?.fontFallback ?? []}
       onDownloadPdf={renderedHere?.pdf.length ? () => void import('../export/native-docx.ts').then(({ downloadFile }) => downloadFile(renderedHere.pdf, `${fileName}.pdf`, 'application/pdf')) : undefined}
     >
       {pageLayout ? (
