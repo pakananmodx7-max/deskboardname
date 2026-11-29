@@ -28,5 +28,6 @@
 | [0021](0021-word-typography-content-parts-render-service.md) | Word Typography Fix (Justify `both`, ไม่แทรกอักขระ), ส่วนเนื้อหาของคำสั่ง, Rendering Service สำหรับ Oracle VPS | Accepted · รอเจ้าของตรวจผลใน Word · บริการยังไม่ติดตั้ง |
 | [0026](0026-smart-lesson-plan-builder.md) | Smart Lesson Plan Builder: แบบฟอร์มสำเร็จรูป ขั้นการสอน แบบประเมิน ใบงาน วางแผนทั้งฉบับ รายการหลักสูตรใน snapshot | Accepted · รอเจ้าของตรวจใน Word · registry ยังรอ migration
 | [0027](0027-bulk-learning-activity-import.md) | Bulk Learning Activity Import: วางกิจกรรมทั้งหมดด้วย parser เดิม คำถามกระตุ้นคิด สื่อ เวลา เพิ่มต่อ/แทนที่ คำสั่งเดียว | Accepted · รอเจ้าของตรวจ
+| [0028](0028-hermes-class-n-integration-architecture.md) | Hermes × Class N: สามชั้น (deterministic · document tools ใน registry เดิม · authenticated job queue + worker), บริบทเป็น pointer, ความปลอดภัย | เสนอ (Phase 6A) · ส่วนที่ขึ้นกับ runtime จริงรอ spike
 
 การเปลี่ยน ADR ที่ `Accepted` ให้เขียน ADR ใหม่ที่ระบุว่าแทนที่ฉบับใด ไม่แก้ฉบับเดิมย้อนหลัง
