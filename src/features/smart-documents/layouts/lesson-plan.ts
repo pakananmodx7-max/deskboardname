@@ -173,7 +173,8 @@ export function layoutLessonPlan(ctx: LayoutContext): LayoutDocument {
       if (!phases.some((x) => x.numbered === false && /^ขั้นสอน$/.test(x.name))) plan.push(p(b('ขั้นสอน', { underline: true }), { leftCm: 0.75, beforePt: 4, keepNext: true }))
     }
     const name = phase.name ? r.digits(phase.name) : DOTS(30)
-    plan.push(p(b(no !== null ? `ขั้นที่ ${n(no)} ${name}` : name, { underline: true }), { leftCm: 0.75, beforePt: 4, keepNext: true }))
+    const time: Run[] = phase.minutes ? [t(` (${n(phase.minutes)} นาที)`)] : []
+    plan.push(p([b(no !== null ? `ขั้นที่ ${n(no)} ${name}` : name, { underline: true }), ...time], { leftCm: 0.75, beforePt: 4, keepNext: true }))
     if (phase.activity) plan.push(p(b(r.digits(phase.activity)), { leftCm: 1.25, keepNext: true }))
     if (phase.steps.length === 0) {
       blanks.note('กิจกรรมในขั้นการสอน')
@@ -191,7 +192,11 @@ export function layoutLessonPlan(ctx: LayoutContext): LayoutDocument {
       }
       const picture = imageDataOf(step.image as JsonValue)
       if (picture) plan.push({ kind: 'image', asset: 'data', data: picture, heightCm: 4, maxWidthCm: TEXT_WIDTH - 2, align: 'center', afterPt: 4 })
-      if (str(step.note)) plan.push(p([b('ตัวอย่างคำตอบ '), t(r.digits(str(step.note)))], { leftCm: 1.9, align: 'justify' }))
+      // the labelled parts of an activity, each line as written
+      const labelled = (label: string, value: string) => value.split('\n').forEach((line, k) => plan.push(p([...(k === 0 ? [b(`${label} `)] : []), t(r.digits(line.trim()))], { leftCm: k === 0 ? 1.9 : 2.5, align: 'justify' })))
+      if (str(step.question)) labelled('คำถามกระตุ้นคิด', str(step.question))
+      if (str(step.note)) labelled('ตัวอย่างคำตอบ', str(step.note))
+      if (str(step.media)) labelled('สื่อ', str(step.media))
     })
   })
 

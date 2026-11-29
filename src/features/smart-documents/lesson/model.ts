@@ -47,10 +47,10 @@ export function modelLabel(data: JsonObject): string {
   return model
 }
 
-export interface Phase { index: number; name: string; numbered: boolean; activity: string; steps: JsonObject[]; item: JsonObject }
+export interface Phase { index: number; name: string; numbered: boolean; activity: string; minutes: number | null; steps: JsonObject[]; item: JsonObject }
 
 export function phasesOf(data: JsonObject): Phase[] {
-  return list(data.phases).map((item, index) => ({ index, item, name: text(item.name), numbered: item.numbered === true, activity: text(item.activity), steps: list(item.steps) }))
+  return list(data.phases).map((item, index) => ({ index, item, name: text(item.name), numbered: item.numbered === true, activity: text(item.activity), minutes: typeof item.minutes === 'number' ? item.minutes : null, steps: list(item.steps) }))
 }
 
 /** "ขั้นที่ n" of each numbered stage (n counts the numbered stages only) */
@@ -85,12 +85,12 @@ const move = (path: DataPath, from: number, to: number, count: number): Document
 export const addPhaseCommand = (name: string, numbered: boolean, at?: number): DocumentCommand => ({ type: 'add_block_item', path: ['phases'], item: { name, numbered, steps: [] }, ...(at === undefined ? {} : { index: at }) })
 export const removePhaseCommand = (phase: number): DocumentCommand => ({ type: 'remove_block_item', path: ['phases'], index: phase })
 export const movePhaseCommand = (data: JsonObject, phase: number, to: number) => move(['phases'], phase, to, phasesOf(data).length)
-export const setPhaseCommand = (phase: number, key: 'name' | 'numbered' | 'activity', value: JsonValue): DocumentCommand =>
-  value === '' ? { type: 'clear_field', path: [...phasePath(phase), key] } : { type: 'set_field', path: [...phasePath(phase), key], value }
+export const setPhaseCommand = (phase: number, key: 'name' | 'numbered' | 'activity' | 'minutes', value: JsonValue): DocumentCommand =>
+  value === '' || value === null ? { type: 'clear_field', path: [...phasePath(phase), key] } : { type: 'set_field', path: [...phasePath(phase), key], value }
 
 export const addStepCommand = (phase: number, textValue = '', at?: number): DocumentCommand => ({ type: 'add_block_item', path: stepsPath(phase), item: { text: textValue }, ...(at === undefined ? {} : { index: at }) })
 export const removeStepCommand = (phase: number, index: number): DocumentCommand => ({ type: 'remove_block_item', path: stepsPath(phase), index })
-export const setStepCommand = (phase: number, index: number, key: 'text' | 'note' | 'image', value: JsonValue): DocumentCommand =>
+export const setStepCommand = (phase: number, index: number, key: 'text' | 'note' | 'question' | 'media' | 'image', value: JsonValue): DocumentCommand =>
   value === '' || value === null ? { type: 'clear_field', path: [...stepsPath(phase), index, key] } : { type: 'set_field', path: [...stepsPath(phase), index, key], value }
 
 /** up/down within a stage; past its first or last activity it goes on into the stage before or after */

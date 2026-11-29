@@ -18,6 +18,7 @@ import {
 import { validateLesson, type LessonFinding } from '../lesson/validate.ts'
 import { LESSON_MODELS, SHEET_KIND_LABELS, type SheetKind } from '../templates/lesson-template.ts'
 import { Field, Icon } from './builder-controls'
+import { ActivitiesImportDialog } from './activities-import-dialog'
 import { ImageInput } from './field-inputs'
 import { LessonCurriculumDialog } from './lesson-curriculum-dialog'
 import { LessonImportDialog } from './lesson-import-dialog'
@@ -309,9 +310,12 @@ function ActivitiesTab({ data, disabled, onCommand, onNotice }: LessonBuilderPro
   const phases = phasesOf(data)
   const numbers = stageNumbers(phases)
   const model = text(data.model)
+  const [pasting, setPasting] = useState(false)
   return (
     <>
-      <Card title="7. กระบวนการจัดการเรียนรู้" testId="lesson-model">
+      <Card title="7. กระบวนการจัดการเรียนรู้" testId="lesson-model" actions={
+        <Button type="button" size="sm" disabled={disabled} onClick={() => setPasting(true)} data-testid="open-activities-paste"><ClipboardPaste />วางเนื้อหากิจกรรมทั้งหมด</Button>
+      }>
         {row('รูปแบบการสอน', (
           <NativeSelect aria-label="รูปแบบการสอน" className="h-8 text-sm" disabled={disabled} value={model}
             onChange={(e) => {
@@ -322,10 +326,21 @@ function ActivitiesTab({ data, disabled, onCommand, onNotice }: LessonBuilderPro
             {LESSON_MODELS.map((m) => <option key={m} value={m}>{m}</option>)}
           </NativeSelect>
         ))}
+        {model && (
+          <Button type="button" size="sm" variant="outline" className="self-start" disabled={disabled} data-testid="apply-model-stages"
+            onClick={() => onCommand((d) => applyModelCommand(d, model), 'สร้างขั้นตอนตามรูปแบบแล้ว — กิจกรรมเดิมอยู่ในขั้นชื่อเดียวกัน')}>
+            <ListPlus />สร้างขั้นตอนมาตรฐานของรูปแบบนี้
+          </Button>
+        )}
         {model === CUSTOM_MODEL && row('ชื่อรูปแบบ', <Field label="ชื่อรูปแบบที่กำหนดเอง" value={data.modelName} disabled={disabled} onCommit={(v) => onCommand(() => setField('modelName', v))} />)}
         <p className="text-[11px] text-muted-foreground">ขั้นที่ติ๊ก "มีเลข" พิมพ์เป็น "ขั้นที่ 1, 2, …" ใต้ "ขั้นสอน" · เปลี่ยนรูปแบบแล้วกิจกรรมเดิมไม่หาย</p>
-        {phases.length === 0 && <p className="rounded-lg bg-primary/10 px-2.5 py-1.5 text-xs text-primary" data-testid="lesson-model-hint">เลือกรูปแบบการสอนด้านบน ระบบใส่ขั้นการสอนตามรูปแบบให้ (ขั้นนำ · ขั้นที่ 1, 2, … · ขั้นสรุป) แล้วเพิ่มกิจกรรมในแต่ละขั้น — หรือกด "วางแผนการสอน" เพื่อวางแผนทั้งฉบับ</p>}
+        {phases.length === 0 && <p className="rounded-lg bg-primary/10 px-2.5 py-1.5 text-xs text-primary" data-testid="lesson-model-hint">เลือกรูปแบบการสอน ระบบสร้างขั้นการสอนให้ (ขั้นนำ · ขั้นที่ 1, 2, … · ขั้นสรุป) — หรือกด "วางเนื้อหากิจกรรมทั้งหมด" เพื่อวางกิจกรรมทั้งชุดในครั้งเดียว</p>}
       </Card>
+      {pasting && (
+        <ActivitiesImportDialog data={data} onClose={() => setPasting(false)}
+          onImport={(command, summary) => { onCommand(() => command, summary); setPasting(false) }}
+          onHermes={() => onNotice('การให้ Hermes แยกและจัดโครงสร้างจะเชื่อมใน Phase 6 — ตอนนี้ระบบแยกตามหัวข้อที่พบ ตรวจตัวอย่างก่อนนำเข้าได้')} />
+      )}
       {phases.map((phase) => (
         <Card key={phase.index} testId="lesson-phase"
           title={<span>{numbers[phase.index] !== null ? `ขั้นที่ ${numbers[phase.index]} ` : ''}{phase.name || 'ขั้นการสอน'}</span>}
@@ -339,6 +354,7 @@ function ActivitiesTab({ data, disabled, onCommand, onNotice }: LessonBuilderPro
           </div>}>
           <div className="flex flex-wrap items-center gap-2">
             <Field label={`ชื่อขั้นที่ ${phase.index + 1}`} value={phase.name} disabled={disabled} className="min-w-0 flex-1" onCommit={(v) => onCommand(() => setPhaseCommand(phase.index, 'name', v))} />
+            <Field label={`เวลาของขั้นที่ ${phase.index + 1} (นาที)`} type="number" value={phase.minutes ?? ''} placeholder="นาที" disabled={disabled} className="w-20" onCommit={(v) => onCommand(() => setPhaseCommand(phase.index, 'minutes', v ? Number(v) : null))} />
             <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={phase.numbered} disabled={disabled} onChange={(e) => onCommand(() => setPhaseCommand(phase.index, 'numbered', e.target.checked))} />มีเลข</label>
           </div>
           <Field label={`ชื่อกิจกรรมของขั้นที่ ${phase.index + 1}`} value={phase.activity} placeholder='ชื่อกิจกรรม เช่น กิจกรรม “…” (ถ้ามี)' disabled={disabled} onCommit={(v) => onCommand(() => setPhaseCommand(phase.index, 'activity', v))} />
@@ -360,8 +376,10 @@ function ActivitiesTab({ data, disabled, onCommand, onNotice }: LessonBuilderPro
                   </NativeSelect>
                   <Icon label="ลบกิจกรรม" danger disabled={disabled} onClick={() => onCommand(() => removeStepCommand(phase.index, i))}><Trash2 /></Icon>
                 </div>
-                <details className="pl-6" open={!!step.image}>
-                  <summary className="cursor-pointer text-xs text-muted-foreground">ภาพประกอบ{step.image ? ' (มีภาพ)' : ''}</summary>
+                <details className="space-y-1 pl-6" open={!!(step.image || step.question || step.media)}>
+                  <summary className="cursor-pointer text-xs text-muted-foreground">คำถามกระตุ้นคิด · สื่อ · ภาพ{[step.question && 'คำถาม', step.media && 'สื่อ', step.image && 'ภาพ'].filter(Boolean).length ? ` (มี${[step.question && 'คำถาม', step.media && 'สื่อ', step.image && 'ภาพ'].filter(Boolean).join(' ')})` : ''}</summary>
+                  <Field label={`คำถามกระตุ้นคิดของกิจกรรมที่ ${i + 1}`} value={step.question} multiline placeholder="คำถามกระตุ้นคิด" disabled={disabled} onCommit={(v) => onCommand(() => setStepCommand(phase.index, i, 'question', v))} />
+                  <Field label={`สื่อของกิจกรรมที่ ${i + 1}`} value={step.media} placeholder="สื่อประกอบ" disabled={disabled} onCommit={(v) => onCommand(() => setStepCommand(phase.index, i, 'media', v))} />
                   <ImageInput value={step.image} disabled={disabled} onChange={(img) => onCommand(() => setStepCommand(phase.index, i, 'image', (img ?? null) as JsonValue))} onError={onNotice} />
                 </details>
               </li>

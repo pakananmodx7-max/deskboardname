@@ -20,8 +20,17 @@ import { CUSTOM_MODEL } from './model.ts'
  * No model is called; the text never leaves the browser.
  */
 
-export interface ParsedStep { text: string; note?: string }
-export interface ParsedPhase { name: string; numbered: boolean; activity?: string; steps: ParsedStep[] }
+export interface ParsedStep { text: string; note?: string; question?: string; media?: string }
+export interface ParsedPhase { name: string; numbered: boolean; activity?: string; minutes?: number; steps: ParsedStep[] }
+
+export interface ParseOptions {
+  /**
+   * 'activities': the text is only the learning activities (5C.1 "วางเนื้อหากิจกรรมทั้งหมด") —
+   * every line belongs to the process section, and lines that merely start with another
+   * section's words ("สื่อการเรียนรู้: …") stay with their activity
+   */
+  only?: 'activities'
+}
 export interface ParsedLesson {
   /** header fields and single values (planNo, subject, minutes, essence, objectiveK …) */
   fields: JsonObject
@@ -219,7 +228,7 @@ function pickOptions(lines: string[], options: string[], label: string, issues: 
   return options.filter((o) => chosen.has(o))
 }
 
-export function parseLessonText(input: string): ParsedLesson {
+export function parseLessonText(input: string, options: ParseOptions = {}): ParsedLesson {
   const raw = input.replace(/\r\n?/g, '\n').split('\n')
   // a PDF's text keeps its layout: wrapped lines of a paragraph come one after another, its first line indented
   const indented = raw.filter((l) => /^ {3,}\S/.test(l)).length
@@ -231,7 +240,9 @@ export function parseLessonText(input: string): ParsedLesson {
   }
   const seen = new Map<Mode, number>()
   const count = (mode: Mode, by = 1) => seen.set(mode, (seen.get(mode) ?? 0) + by)
-  let mode: Mode = 'header'
+  const activitiesOnly = options.only === 'activities'
+  let mode: Mode = activitiesOnly ? 'process' : 'header'
+  if (activitiesOnly) seen.set('process', 0)
   let objective: 'objectiveK' | 'objectiveP' | 'objectiveA' | null = null
   let objectiveGuessed = false
   const checklist: Record<'characteristics' | 'competencies', string[]> = { characteristics: [], competencies: [] }
@@ -246,8 +257,19 @@ export function parseLessonText(input: string): ParsedLesson {
     else target.push(line)
   }
   let phase: ParsedPhase | null = null
-  let stepNote = false
-  const ensurePhase = () => (phase ??= (out.phases.push({ name: 'ขั้นนำ', numbered: false, steps: [] }), out.phases[out.phases.length - 1]))
+  /** where a continuation line of the current activity goes */
+  let into: 'text' | 'note' | 'question' | 'media' = 'text'
+  /** "ขั้นสอน" was written: stages under it are its sub-stages; activities right under it go into a stage of that name */
+  let teaching = false
+  let looseActivities = false
+  const ensurePhase = () => {
+    if (!phase) {
+      phase = { name: teaching ? 'ขั้นสอน' : 'ขั้นนำ', numbered: false, steps: [] }
+      out.phases.push(phase)
+      if (!teaching) looseActivities = true
+    }
+    return phase
+  }
   const assessmentLines: string[] = []
   let instrumentTitle = ''
 
@@ -260,9 +282,12 @@ export function parseLessonText(input: string): ParsedLesson {
     // a heading: short, its words at the start — never a sub-numbered entry ("8.4 ใบความรู้ …" is an item of its list)
     const subNumbered = /^\s*\d+\.\d+/.test(arabic(line))
     if (bare.length <= 90 && (!subNumbered || mode === 'standards' || mode === 'indicators' || mode === 'header')) {
-      const hit = HEADINGS.find(([re]) => re.test(bare))
+      const found = HEADINGS.find(([re]) => re.test(bare))
+      // among the activities a heading is a line of its own ("8. สื่อและแหล่งการเรียนรู้"), never "สื่อการเรียนรู้: ใบงาน"
+      const whole = !!found && (found[0].exec(bare)?.[0].length ?? 0) >= bare.replace(/[\s:：]+$/, '').length - 1
+      const hit: [RegExp, Mode] | undefined = activitiesOnly ? undefined : mode === 'process' && found && found[1] !== 'process' && !whole ? undefined : found
       if (hit && !(mode === 'objectives' && /^(?:ด้าน)?(?:ความรู้|ทักษะ|คุณลักษณะ|เจตคติ)/.test(bare) && hit[1] !== 'characteristics')) {
-        const next = hit[1]
+        const next: Mode = hit[1]
         if (next === 'standards' && /ตัวชี้วัด/.test(bare)) count('standards', 0)
         mode = next
         count(mode, 0)
@@ -369,50 +394,101 @@ export function parseLessonText(input: string): ParsedLesson {
         else out.career!.activity = out.career!.activity ? joinWrapped(out.career!.activity, bare) : bare
         break
       case 'process': {
-        const numbered = /^ขั้นที่\s*(\d+)\s*[.:]?\s*(.*)$/.exec(arabic(line))
+        // a stage: "ขั้นที่ ๑ …", "ขั้นนำ (10 นาที)", "ขั้นสรุป" — its time is read from the heading and kept
+        const timed = (name: string): { name: string; minutes?: number } => {
+          const t = /\s*[(（]?\s*(?:เวลา\s*)?([0-9๐-๙]+)\s*นาที\s*[)）]?\s*$/.exec(name)
+          return t && t.index > 0 ? { name: name.slice(0, t.index).replace(/\s*[:：]$/, '').trim(), minutes: Number(arabic(t[1])) } : { name: name.replace(/\s*[:：]$/, '').trim() }
+        }
+        const numbered = /^ขั้นที่\s*([0-9๐-๙]+)\s*[.:：)]?\s*(.*)$/.exec(line)
         if (numbered) {
-          phase = { name: numbered[2].trim() || `ขั้นที่ ${numbered[1]}`, numbered: true, steps: [] }
+          const t = timed(numbered[2])
+          phase = { name: t.name || `ขั้นที่ ${numbered[1]}`, numbered: true, steps: [], ...(t.minutes ? { minutes: t.minutes } : {}) }
           out.phases.push(phase)
-          stepNote = false
+          into = 'text'
           break
         }
-        if (/^ขั้นสอน\s*:?$/.test(line)) break // the label over the numbered stages
-        if (/^ขั้น[ก-๙]/.test(line) && line.length <= 50) {
-          phase = { name: line.replace(/\s*:$/, ''), numbered: false, steps: [] }
-          out.phases.push(phase)
-          stepNote = false
+        const stageLine = /^(?:[0-9๐-๙]+\s*[.)]\s*)?(ขั้น[ก-๙][^]*)$/.exec(line)
+        if (stageLine && timed(stageLine[1]).name.length <= 50 && !/[.?!]$/.test(stageLine[1])) {
+          const t = timed(stageLine[1])
+          if (/^ขั้นสอน$/.test(t.name)) {
+            // the label over the numbered stages ("ขั้นสอน (35 นาที)" keeps its time on the stage that will hold loose activities)
+            teaching = true
+            phase = null
+            if (t.minutes) {
+              phase = { name: 'ขั้นสอน', numbered: false, steps: [], minutes: t.minutes }
+              out.phases.push(phase)
+            }
+            into = 'text'
+            break
+          }
+          const closing = /^ขั้น(?:สรุป|ประเมิน|ยุติ)/.test(t.name)
+          // under "ขั้นสอน", a stage named by the model ("ขั้นสำรวจและค้นหา") is one of its numbered stages
+          const sub = teaching && !closing
+          if (closing) teaching = false
+          phase = { name: sub ? t.name.replace(/^ขั้น\s*/, '') : t.name, numbered: sub, steps: [], ...(t.minutes ? { minutes: t.minutes } : {}) }
+          if (phase && out.phases.length && out.phases[out.phases.length - 1].name === 'ขั้นสอน' && out.phases[out.phases.length - 1].steps.length === 0 && sub) {
+            // the time written on "ขั้นสอน" stays with the first sub-stage rather than an empty stage
+            const empty = out.phases.pop()!
+            if (empty.minutes && !phase.minutes) phase.minutes = empty.minutes
+          }
+          out.phases.push(phase!)
+          into = 'text'
           break
         }
-        if (/^(?:รูปแบบ|วิธีการจัดการเรียนรู้|วิธีสอน)/.test(line) && !out.model) {
+        if (/^(?:รูปแบบ|วิธีการจัดการเรียนรู้|วิธีสอน)/.test(line) && !out.model && line.length <= 90) {
           const m = modelFrom(line)
-          if (m) [out.model, out.modelName] = [m.model, m.name]
-          break
+          if (m) {
+            ;[out.model, out.modelName] = [m.model, m.name]
+            break
+          }
         }
         const current = ensurePhase()
-        if (/^กิจกรรม\s*[“"«']/.test(line) && current.steps.length === 0 && !current.activity) {
-          current.activity = line
-          break
-        }
-        const stepStart = /^(\d+)\s*[.)]\s*(.*)$/.exec(arabic(line))
-        if (stepStart) {
-          current.steps.push({ text: stepStart[2] })
-          stepNote = false
-          break
-        }
-        const note = /^ตัวอย่างคำตอบ\s*:?\s*(.*)$/.exec(line)
         const last = current.steps[current.steps.length - 1]
-        if (note) {
-          if (last) last.note = note[1]
-          else current.steps.push({ text: '', note: note[1] })
-          stepNote = true
+        const time = /^(?:ระยะ)?เวลา\s*[:：]?\s*([0-9๐-๙]+)\s*นาที\s*$/.exec(line)
+        if (time && !last && !current.minutes) {
+          current.minutes = Number(arabic(time[1]))
+          break
+        }
+        if ((/^กิจกรรม\s*[“"«']/.test(line) || /^ชื่อกิจกรรม\s*[:：]/.test(line)) && current.steps.length === 0 && !current.activity) {
+          current.activity = line.replace(/^ชื่อกิจกรรม\s*[:：]\s*/, '')
+          break
+        }
+        const stepStart = /^([0-9๐-๙]+)\s*[.)]\s*(.*)$/.exec(line)
+        if (stepStart && !/^[0-9๐-๙]+\.[0-9๐-๙]/.test(line)) {
+          current.steps.push({ text: stepStart[2] })
+          into = 'text'
+          break
+        }
+        // labelled parts of an activity: its example answer, its think question, its media
+        const labelled: [RegExp, 'note' | 'question' | 'media'][] = [
+          [/^(?:ตัวอย่างคำตอบ|แนวคำตอบ|คำตอบที่คาดหวัง)\s*[:：]?\s*([^]*)$/, 'note'],
+          [/^(?:คำถามกระตุ้น(?:การ)?คิด|คำถามชวนคิด|คำถามนำ|คำถามสำคัญ)\s*[:：]?\s*([^]*)$/, 'question'],
+          [/^คำถาม\s*[:：]\s*([^]*)$/, 'question'],
+          [/^(?:สื่อ(?:ประกอบ|การเรียนรู้|และแหล่ง(?:การ)?เรียนรู้|\/แหล่งเรียนรู้)?|อุปกรณ์)\s*[:：]\s*([^]*)$/, 'media'],
+          [/^สื่อประกอบ\s+([^]*)$/, 'media'],
+        ]
+        const label = labelled.map(([re, key]) => [re.exec(line), key] as const).find(([m]) => m)
+        if (label) {
+          const [m, key] = label
+          let step = last
+          if (!step) {
+            step = { text: '' }
+            current.steps.push(step)
+          }
+          step[key] = step[key] ? `${step[key]}\n${m![1]}` : m![1]
+          into = key
           break
         }
         const bullet = /^\s*[-•o▪●◦]\s+(.*)$/.exec(rawLine.replace(/\u00A0/g, ' ').trim()) ?? /^[-•o▪●◦]\s+(.*)$/.exec(line)
-        if (!last) current.steps.push({ text: bullet ? `- ${bullet[1]}` : line })
-        else if (stepNote) last.note = joinWrapped(last.note ?? '', line)
-        else if (bullet) last.text = `${last.text}\n- ${bullet[1]}`
-        else if (wrapped && !/^ {3,}/.test(rawLine)) last.text = joinWrapped(last.text, line)
-        else last.text = last.text ? `${last.text}\n${line}` : line
+        if (!last) {
+          current.steps.push({ text: bullet ? `- ${bullet[1]}` : line })
+          into = 'text'
+          break
+        }
+        const piece = bullet ? `- ${bullet[1]}` : line
+        const value = last[into] ?? ''
+        // a PDF's wrapped line continues its sentence; anything else keeps its own line
+        last[into] = !value ? piece : wrapped && !bullet && !/^ {3,}/.test(rawLine) ? joinWrapped(value, line) : `${value}\n${piece}`
         break
       }
       case 'assessment':
@@ -470,7 +546,8 @@ export function parseLessonText(input: string): ParsedLesson {
     out.issues.push('มาตรฐาน/ตัวชี้วัดบางรายการไม่มีรหัสในข้อความ — ระบบไม่สร้างรหัสให้ กรอกหรือเลือกจากรายการหลักสูตร')
     break
   }
-  if (out.phases.some((p) => p.steps.some((s) => !s.text))) out.issues.push('มีตัวอย่างคำตอบที่ไม่มีกิจกรรมนำหน้า — ตรวจในแท็บกิจกรรม')
+  if (out.phases.some((p) => p.steps.some((s) => !s.text))) out.issues.push('มีตัวอย่างคำตอบ คำถาม หรือสื่อที่ไม่มีกิจกรรมนำหน้า — ตรวจในแท็บกิจกรรม')
+  if (looseActivities) out.issues.push(out.phases.length === 1 ? 'ไม่พบหัวข้อขั้นการสอน — นำเข้าทุกกิจกรรมไว้ใน "ขั้นนำ" โปรดย้ายไปขั้นที่ถูกต้อง หรือสร้างขั้นตามรูปแบบก่อนแล้ววางใหม่' : 'มีกิจกรรมก่อนหัวข้อขั้นแรก — นำเข้าไว้ใน "ขั้นนำ" โปรดตรวจ')
 
   const sizes: Partial<Record<Mode, number>> = {
     header: Object.keys(out.fields).filter((k) => !['essence', 'reflection', 'content', 'objectiveK', 'objectiveP', 'objectiveA'].includes(k)).length,

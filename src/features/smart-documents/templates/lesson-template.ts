@@ -36,7 +36,9 @@ export const LESSON_MODELS = LEARNING_MODELS
 const STEP_ITEM = group('กิจกรรม', {
   text: rich('กิจกรรม', { 'x-order': 1 }),
   note: field('ตัวอย่างคำตอบ / หมายเหตุ', { 'x-kind': 'long-text', 'x-order': 2 }),
-  image: { type: 'object', title: 'ภาพประกอบ', 'x-kind': 'image', 'x-order': 3 },
+  question: field('คำถามกระตุ้นคิด', { 'x-kind': 'long-text', 'x-order': 3 }),
+  media: field('สื่อประกอบ', { 'x-kind': 'long-text', 'x-order': 4 }),
+  image: { type: 'object', title: 'ภาพประกอบ', 'x-kind': 'image', 'x-order': 5 },
 }, { required: ['text'] })
 
 const PHASE_ITEM = group('ขั้นการสอน', {
@@ -44,7 +46,8 @@ const PHASE_ITEM = group('ขั้นการสอน', {
   // "ขั้นที่ 1 …" under "ขั้นสอน": the teaching steps of the model are numbered, the opening and the summary are not
   numbered: { type: 'boolean', title: 'เป็นขั้นที่มีเลข (ขั้นที่ 1, 2, …)', 'x-order': 2 },
   activity: field('ชื่อกิจกรรม', { 'x-order': 3, 'x-placeholder': 'กิจกรรม “…”' }),
-  steps: list('กิจกรรม', STEP_ITEM, { 'x-order': 4 }),
+  minutes: { type: 'integer', title: 'เวลา (นาที)', minimum: 0, maximum: 600, 'x-order': 4 },
+  steps: list('กิจกรรม', STEP_ITEM, { 'x-order': 5 }),
 }, { required: ['name'] })
 
 const CRITERION_ITEM = group('เกณฑ์', {

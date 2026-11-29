@@ -1,7 +1,7 @@
 import { isObject, type DocumentCommand, type JsonObject, type JsonValue } from '../core/index.ts'
 import type { IntentSpec, Proposal } from '../fidelity/intents.ts'
 import { LEARNING_MODELS } from '../templates/shared.ts'
-import { lessonImportCommand } from './import.ts'
+import { activitiesImportCommand, lessonImportCommand } from './import.ts'
 import {
   addInstrumentCommand, addSheetCommand, addStepCommand, applyModelCommand, assessmentFromObjectives, INSTRUMENT_PRESETS, moveStepCommand, newInstrument, newSheet,
   phasesOf, sheetsOf, toggleSectionCommand, type InstrumentPreset, type OptionalSection,
@@ -29,6 +29,8 @@ export const LESSON_INTENTS: IntentSpec[] = [
   { name: 'lesson.assessment_from_objectives', summary: 'สร้างแถวตารางวัดผลให้ทุกจุดประสงค์ K P A ที่ยังไม่มี', llm: false, parameters: {}, example: 'ทำตารางวัดผลจากจุดประสงค์' },
   { name: 'lesson.add_sheet', summary: 'เพิ่มใบงาน ใบความรู้ หรือเอกสารแนบในชุดเดียวกับแผน', llm: false, parameters: { kind: 'worksheet|knowledge|attachment' }, example: 'เพิ่มใบงานอีก 1 ใบ' },
   { name: 'lesson.import_text', summary: 'นำเข้าแผนการสอนจากข้อความ (เติมเฉพาะส่วนที่ว่าง หรือแทนที่ส่วนที่พบ)', llm: false, parameters: { text: 'string', mode: 'fill-empty|replace' }, example: 'นำแผนนี้เข้าระบบ' },
+  { name: 'lesson.import_activities', summary: 'นำเข้ากิจกรรมการเรียนรู้จากข้อความ (เพิ่มต่อจากเดิม หรือแทนที่ทั้งหมด)', llm: false, parameters: { text: 'string', mode: 'append|replace' }, example: 'วางกิจกรรมเหล่านี้ลงในแผน' },
+  { name: 'lesson.structure_activities', summary: 'แยกและจัดโครงสร้างกิจกรรมจากข้อความที่ไม่มีรูปแบบชัดเจน (ใช้ Hermes ใน Phase 6)', llm: true, parameters: { text: 'string' }, example: 'ช่วยจัดกิจกรรมนี้เป็นขั้นตามรูปแบบ 5E' },
   { name: 'lesson.check', summary: 'ตรวจความครบถ้วนและความสอดคล้อง มาตรฐาน–จุดประสงค์–กิจกรรม–การวัดผล', llm: false, parameters: {}, example: 'ตรวจแผนให้หน่อย' },
   { name: 'lesson.draft_section', summary: 'ร่างสาระสำคัญ จุดประสงค์ กิจกรรม ใบงาน หรือ Rubric (ร่างด้วย Hermes ใน Phase 6)', llm: true, parameters: { section: 'essence|objectives|activities|worksheet|rubric' }, example: 'ช่วยร่างสาระสำคัญ' },
 ]
@@ -79,6 +81,17 @@ export function compileLessonIntent(name: string, params: JsonObject, data: Json
       const parsed = parseLessonText(String(params.text ?? ''))
       const { command, applied, kept } = lessonImportCommand(data, parsed, params.mode === 'replace' ? 'replace' : 'fill-empty')
       return proposal(`นำเข้า: ${applied.join(', ') || 'ไม่มี'}`, [command], [...parsed.issues, ...(kept.length ? [`คงของเดิมไว้: ${kept.join(', ')}`] : [])], 'structural_change')
+    }
+    case 'lesson.import_activities': {
+      const parsed = parseLessonText(String(params.text ?? ''), { only: 'activities' })
+      const command = activitiesImportCommand(data, parsed, params.mode === 'replace' ? 'replace' : 'append')
+      const count = parsed.phases.reduce((n, p) => n + p.steps.length, 0)
+      return proposal(command ? `นำเข้า ${parsed.phases.length} ขั้น ${count} กิจกรรม` : 'ไม่พบกิจกรรมในข้อความ', [command], parsed.issues, 'structural_change')
+    }
+    case 'lesson.structure_activities': {
+      // Phase 6: Hermes reads the loose text and proposes stages; today the deterministic split is offered, and nothing is invented
+      const parsed = parseLessonText(String(params.text ?? ''), { only: 'activities' })
+      return proposal('การจัดโครงสร้างด้วย Hermes ใช้ได้ใน Phase 6', [], [`แยกอัตโนมัติได้ ${parsed.phases.length} ขั้น — ใช้ "วางเนื้อหากิจกรรมทั้งหมด" ระหว่างนี้; Hermes จะเสนอการจัดขั้นเป็น Change Set โดยไม่ตัดหรือเปลี่ยนเนื้อหา`])
     }
     case 'lesson.check': {
       const findings = validateLesson(data)

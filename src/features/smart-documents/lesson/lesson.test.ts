@@ -10,7 +10,7 @@ import { addToListCommand, parseCurriculumList, pickCommand, previousPlanEntries
 import { compileLessonIntent, LESSON_INTENTS } from './hermes.ts'
 import { lessonImportCommand } from './import.ts'
 import {
-  applyModelCommand, assessmentFromObjectives, defaultBands, instrumentsOf, moveStepCommand, newInstrument, phasesOf, setScaleCommand, setStudentsCommand, stageNumbers, toggleSectionCommand,
+  addStepCommand, applyModelCommand, assessmentFromObjectives, defaultBands, instrumentsOf, moveStepCommand, newInstrument, phasesOf, setScaleCommand, setStudentsCommand, stageNumbers, toggleSectionCommand,
 } from './model.ts'
 import { parseLessonText, thaiDate } from './parse.ts'
 import { validateLesson } from './validate.ts'
@@ -267,7 +267,7 @@ describe('checks and Hermes intents (no model called)', () => {
   })
 
   it('every intent compiles to commands that apply; only the drafting one would need a model', () => {
-    expect(LESSON_INTENTS.filter((i) => i.llm).map((i) => i.name)).toEqual(['lesson.draft_section'])
+    expect(LESSON_INTENTS.filter((i) => i.llm).map((i) => i.name)).toEqual(['lesson.structure_activities', 'lesson.draft_section'])
     const data = LESSON_SAMPLES.p100
     for (const [name, params] of [['lesson.apply_model', { model: LEARNING_MODELS[0] }], ['lesson.add_activity', { phase: 0, text: 'ทบทวน' }], ['lesson.add_instrument', { preset: 'characteristics' }], ['lesson.add_sheet', { kind: 'knowledge' }], ['lesson.toggle_section', { section: 'career', on: true }], ['lesson.import_text', { text: PDF_LIKE }]] as [string, JsonObject][]) {
       const proposal = compileLessonIntent(name, params, data)
@@ -296,5 +296,106 @@ describe('the package in Word', () => {
     expect(sheet).toContain('ใบความรู้ที่ 1 ธาตุและสารประกอบ')
     expect(sheet).not.toContain('ใบงานที่ 1 เรื่อง')
     expect(readPart(await openPackage((await buildDocumentDocx(doc, version, SAMPLE_SCHOOL)).bytes), 'word/styles.xml')).toMatch(/TH SarabunPSK.*w:val="32"/s)
+  })
+})
+
+describe('5C.1 — paste all activities at once (the same parser, activities only)', () => {
+  const ACTIVITIES = [
+    'ขั้นนำเข้าสู่บทเรียน (๑๐ นาที)',
+    '๑. ครูนำภาพแผ่นดินเหนียวมาให้นักเรียนสังเกต',
+    'แล้วให้จดสิ่งที่เห็นลงสมุด',
+    'คำถามกระตุ้นคิด: ภาพนี้บอกอะไรเกี่ยวกับผู้คนในอดีต?',
+    'ตัวอย่างคำตอบ: เขามีการบันทึก',
+    'มีระบบการเขียน',
+    'ขั้นสอน',
+    'ขั้นที่ ๑ กำหนดประเด็นปัญหา (10 นาที)',
+    'กิจกรรม “นักสืบหลักฐาน”',
+    '1. ครูเล่าสถานการณ์ปัญหา',
+    'สื่อการเรียนรู้: คลิปวิดีโอสั้น',
+    '2. นักเรียนจับกลุ่มละ 4 คน',
+    '- กลุ่มที่ 1 หลักฐานลายลักษณ์อักษร',
+    '- กลุ่มที่ 2 หลักฐานโบราณสถาน',
+    'ขั้นที่ 2 สรุปความรู้ของกลุ่ม',
+    '1. แต่ละกลุ่มเขียนสรุปลงกระดาษ',
+    'ขั้นสรุป',
+    '1. ครูและนักเรียนร่วมกันสรุป',
+  ].join('\n')
+  const parsed = parseLessonText(ACTIVITIES, { only: 'activities' })
+
+  it('splits stages, the teaching label, numbered sub-stages, titles, times — Thai and Arabic numbers alike', () => {
+    expect(parsed.phases.map((p) => [p.name, p.numbered, p.minutes ?? null])).toEqual([
+      ['ขั้นนำเข้าสู่บทเรียน', false, 10], ['กำหนดประเด็นปัญหา', true, 10], ['สรุปความรู้ของกลุ่ม', true, null], ['ขั้นสรุป', false, null],
+    ])
+    expect(parsed.phases[1].activity).toBe('กิจกรรม “นักสืบหลักฐาน”')
+    expect(parsed.issues).toEqual([])
+  })
+
+  it('keeps every line of an activity as written: its text, think question, example answer and media', () => {
+    expect(parsed.phases[0].steps).toEqual([{ text: 'ครูนำภาพแผ่นดินเหนียวมาให้นักเรียนสังเกต\nแล้วให้จดสิ่งที่เห็นลงสมุด', question: 'ภาพนี้บอกอะไรเกี่ยวกับผู้คนในอดีต?', note: 'เขามีการบันทึก\nมีระบบการเขียน' }])
+    // "สื่อการเรียนรู้: …" among the activities is the activity's media, not a new section of the plan
+    expect(parsed.phases[1].steps[0]).toEqual({ text: 'ครูเล่าสถานการณ์ปัญหา', media: 'คลิปวิดีโอสั้น' })
+    expect(parsed.phases[1].steps[1].text).toBe('นักเรียนจับกลุ่มละ 4 คน\n- กลุ่มที่ 1 หลักฐานลายลักษณ์อักษร\n- กลุ่มที่ 2 หลักฐานโบราณสถาน')
+    // nothing of the source is lost: every word of every line is in the result
+    const result = JSON.stringify(parsed.phases)
+    for (const line of ACTIVITIES.split('\n')) {
+      const words = line.replace(/^(?:[๐-๙0-9]+\.|-|ขั้นที่ [๐-๙0-9]+|คำถามกระตุ้นคิด:|ตัวอย่างคำตอบ:|สื่อการเรียนรู้:)\s*/, '').replace(/\s*\((?:[๐-๙0-9]+) นาที\)$/, '')
+      if (words && words !== 'ขั้นสอน') expect(result, line).toContain(words)
+    }
+  })
+
+  it('"ขั้นสอน" with no numbered stages under it holds its own activities; 5E stages under it are numbered', () => {
+    const plain = parseLessonText('ขั้นนำ\n1. ทักทาย\nขั้นสอน\n1. อธิบาย\n2. ฝึก\nขั้นสรุป\n1. สรุป', { only: 'activities' })
+    expect(plain.phases.map((p) => [p.name, p.numbered, p.steps.length])).toEqual([['ขั้นนำ', false, 1], ['ขั้นสอน', false, 2], ['ขั้นสรุป', false, 1]])
+    const five = parseLessonText('ขั้นสอน\nขั้นสร้างความสนใจ (Engage)\n1. ถามคำถาม\nขั้นสำรวจและค้นหา (Explore)\n1. ทดลอง', { only: 'activities' })
+    expect(five.phases.map((p) => [p.name, p.numbered])).toEqual([['สร้างความสนใจ (Engage)', true], ['สำรวจและค้นหา (Explore)', true]])
+  })
+
+  it('text with no stage heading: all of it lands, and the preview says where', () => {
+    const loose = parseLessonText('ครูทักทายนักเรียน\nนักเรียนทำแบบฝึกหัด', { only: 'activities' })
+    expect(loose.phases).toEqual([{ name: 'ขั้นนำ', numbered: false, steps: [{ text: 'ครูทักทายนักเรียน\nนักเรียนทำแบบฝึกหัด' }] }])
+    expect(loose.issues.some((i) => i.includes('ไม่พบหัวข้อขั้นการสอน'))).toBe(true)
+  })
+
+  it('append: activities join the plan\'s stage of the same name; a new numbered stage goes before the summary — one command', async () => {
+    const { activitiesImportCommand } = await import('./import.ts')
+    const plan = apply(LESSON_TEMPLATE.sample, applyModelCommand(LESSON_TEMPLATE.sample, LEARNING_MODELS[0]), addStepCommand(0, 'กิจกรรมเดิมของครู'))
+    const command = activitiesImportCommand(plan, parsed, 'append')!
+    expect(command.type === 'set_field' || command.type === 'batch').toBe(true)
+    const after = apply(plan, command)
+    const phases = phasesOf(after)
+    expect(phases[0].steps.map((s) => s.text)).toEqual(['กิจกรรมเดิมของครู', 'ครูนำภาพแผ่นดินเหนียวมาให้นักเรียนสังเกต\nแล้วให้จดสิ่งที่เห็นลงสมุด'])
+    expect(phases[0].minutes).toBe(10)
+    expect(phases.find((p) => p.name === 'สรุปความรู้ของกลุ่ม')!.index).toBeLessThan(phases.findIndex((p) => p.name === 'ขั้นสรุป'))
+    expect(phases[phases.length - 1].steps.map((s) => s.text)).toEqual(['ครูและนักเรียนร่วมกันสรุป'])
+  })
+
+  it('replace: the stages become the pasted ones; the printed plan shows times, think questions and media', async () => {
+    const { activitiesImportCommand } = await import('./import.ts')
+    const after = apply(LESSON_SAMPLES.p100, activitiesImportCommand(LESSON_SAMPLES.p100, parsed, 'replace'))
+    expect(phasesOf(after).length).toBe(4)
+    const lines = layoutOf({ data: after, numeralStyle: 'arabic', status: 'draft' }, version, SAMPLE_SCHOOL, { part: 'plan' })!.blocks.flatMap((b) => (b.kind === 'paragraph' ? [b.runs.map((r) => r.text).join('')] : []))
+    expect(lines).toContain('ขั้นนำเข้าสู่บทเรียน (10 นาที)')
+    expect(lines).toContain('ขั้นที่ 1 กำหนดประเด็นปัญหา (10 นาที)')
+    expect(lines).toContain('คำถามกระตุ้นคิด ภาพนี้บอกอะไรเกี่ยวกับผู้คนในอดีต?')
+    expect(lines).toContain('ตัวอย่างคำตอบ เขามีการบันทึก')
+    expect(lines).toContain('มีระบบการเขียน')
+    expect(lines).toContain('สื่อ คลิปวิดีโอสั้น')
+  })
+
+  it('Hermes: importing activities is a plain command; structuring loose text waits for Phase 6 and changes nothing', () => {
+    const imported = compileLessonIntent('lesson.import_activities', { text: ACTIVITIES, mode: 'append' }, LESSON_SAMPLES.p100)
+    expect(imported.commands.length).toBe(1)
+    expect(() => apply(LESSON_SAMPLES.p100, ...imported.commands)).not.toThrow()
+    expect(compileLessonIntent('lesson.structure_activities', { text: 'ข้อความ' }, LESSON_SAMPLES.p100).commands).toEqual([])
+  })
+})
+
+describe('5C.1 — stage names match loosely when appending', () => {
+  it('"กำหนดประเด็นปัญหา" joins the model\'s "การกำหนดประเด็นปัญหา"', async () => {
+    const { activitiesImportCommand } = await import('./import.ts')
+    const plan = apply(LESSON_TEMPLATE.sample, applyModelCommand(LESSON_TEMPLATE.sample, LEARNING_MODELS[0]))
+    const after = apply(plan, activitiesImportCommand(plan, parseLessonText('ขั้นที่ 1 กำหนดประเด็นปัญหา\n1. เล่าสถานการณ์', { only: 'activities' }), 'append'))
+    expect(phasesOf(after).length).toBe(phasesOf(plan).length)
+    expect(phasesOf(after).find((p) => p.name === 'การกำหนดประเด็นปัญหา')!.steps.map((s) => s.text)).toEqual(['เล่าสถานการณ์'])
   })
 })
