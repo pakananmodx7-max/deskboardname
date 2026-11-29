@@ -14,7 +14,7 @@ const LAST_YEAR: JsonObject = {
     { name: 'คณะกรรมการอำนวยการ', members: [member('s1', 'นายสมมติ ผู้นำ', '', 'ประธานกรรมการ')], duties: [{ text: 'ให้คำปรึกษา แนะนำ' }], subs: [] },
     {
       name: 'คณะกรรมการฝ่ายสถานที่', members: [member('s2', 'นางสาวจำลอง ใจดี', 'คศ.1', 'ประธานกรรมการ'), member('gone', 'นายย้าย แล้ว', 'คศ.2', 'กรรมการ')],
-      duties: [{ text: 'จัดเตรียมสถานที่' }, { text: 'ดูแลความสะอาด' }],
+      duties: [{ text: 'จัดเตรียมสถานที่' }, { text: 'ดูแลความเรียบร้อย' }],
       subs: [{ name: 'ฝ่ายเครื่องเสียง', members: [], duties: [{ text: 'ติดตั้งเครื่องเสียง' }] }],
     },
   ],
@@ -40,7 +40,7 @@ describe('reusing earlier orders', () => {
 
   it('offers duties a division really had, newest first, each set once', () => {
     const offers = dutySuggestions(DOCS, 'current', 'ฝ่ายสถานที่')
-    expect(offers.map((o) => o.duties)).toEqual([['จัดเตรียมสถานที่', 'ดูแลความสะอาด'], ['จัดโต๊ะเก้าอี้']])
+    expect(offers.map((o) => o.duties)).toEqual([['จัดเตรียมสถานที่', 'ดูแลความเรียบร้อย'], ['จัดโต๊ะเก้าอี้']])
     expect(offers[0].documentTitle).toBe('คำสั่งปี 2568')
     expect(dutySuggestions(DOCS, 'current', 'ฝ่ายที่ไม่เคยมี')).toEqual([])
     expect(dutySuggestions(DOCS, 'current', '')).toEqual([])
