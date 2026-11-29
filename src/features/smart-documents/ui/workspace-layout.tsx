@@ -42,7 +42,7 @@ export interface WorkspaceLayoutProps {
   /** shown above the sheet in the page and hermes modes */
   toolbar?: ReactNode
   /** the builder of this document type; its mode is offered only when given */
-  builder?: { label: string; content: ReactNode }
+  builder?: { label: string; short?: string; content: ReactNode }
 }
 
 const DEFAULT_LABELS: Record<WorkspacePane, string> = { form: 'กรอกข้อมูล', assistant: 'ผู้ช่วย', preview: 'ตัวอย่าง' }
@@ -96,7 +96,7 @@ export function WorkspaceLayout({ form, assistant, preview, header, labels = DEF
               <button key={key} type="button" role="radio" aria-checked={mode === key} aria-label={key === 'builder' && builder ? builder.label : label} onClick={() => changeMode(key)}
                 className={cn('inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-medium sm:px-3 transition-colors sm:flex-none [&_svg]:size-3.5', mode === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
                 <Icon className="hidden sm:block" />
-                <span className="sm:hidden">{short}</span>
+                <span className="sm:hidden">{key === 'builder' && builder?.short ? builder.short : short}</span>
                 <span className="hidden sm:inline">{key === 'builder' && builder ? builder.label : label}</span>
               </button>
             ))}

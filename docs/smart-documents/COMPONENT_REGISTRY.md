@@ -8,7 +8,7 @@ Component = ชุดของ (1) โปรไฟล์เอกสาร (2) s
 | Component | โปรไฟล์ | สถานะ | Phase | แหล่งข้อมูลที่ใช้ | ชุดตรวจ |
 |---|---|---|---|---|---|
 | **Committee Builder** | `appointment_order` | **ใช้งานได้ (Phase 5A, ADR-0023)**: โหมด "จัดคณะกรรมการ" ของ Workspace — `committee/model.ts`, `committee/reuse.ts`, `ui/committee-builder.tsx` | 5A | staff, org_units, learning_areas, เอกสารเดิมของผู้ใช้ | `checks/committee.ts` (ทุกฝ่ายและฝ่ายย่อย) |
-| **Exam Builder** | `exam` | engine + ตัวตรวจ + เลขข้อข้ามบล็อก พร้อม (ทดสอบกับ .docx จริง); UI ยังไม่ทำ | 5 | subjects, semester, classrooms | `checks/exam.ts` |
+| **Exam Builder** | `exam` | **ใช้งานได้ (Phase 5B, ADR-0024)**: โหมด "จัดข้อสอบ" — `exam/*.ts`, `ui/exam-builder.tsx`; ชุด A/B และเฉลยแยก | 5B | subjects, classrooms, learning_areas, profile, school | `exam/validate.ts` (แม่แบบในระบบ) · `checks/exam.ts` (ข้อสอบที่นำเข้า) |
 | **Lesson Plan Builder** | `lesson_plan` | ข้อกำหนด + กรณีทดสอบความยืดหยุ่นของ engine (Phase 3); ฟอร์ม Phase 4; Builder Phase 5 | 4–5 | subjects, classrooms, profile/staff, semester, **Local Curriculum Registry (ใหม่)** | (จะเพิ่ม) ความสอดคล้อง มาตรฐาน–จุดประสงค์–กิจกรรม–การประเมิน |
 | Memo / Official Letter | `memo`, `official_letter` | รู้จำโปรไฟล์ได้; ยังไม่มีชุดตรวจ | 5+ | staff, signers, school | (จะเพิ่ม) |
 | Roster / Signature / Table blocks | — | ใช้ repeatable block ของ engine | 4 | ตามแม่แบบ | — |

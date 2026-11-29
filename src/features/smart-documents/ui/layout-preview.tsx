@@ -107,6 +107,8 @@ function Paragraph({ block, style }: { block: ParagraphBlock; style: LayoutStyle
     marginBottom: r.afterPt ? pt(r.afterPt) : undefined,
     borderBottom: block.ruleBelow ? `${pt(0.9)} solid #000` : undefined,
     minHeight: pt(style.fontSizePt * SINGLE_LINE_EM * style.lineSpacing),
+    // "keep with next" of the Word file: a question stays with its choices, also across a column break
+    breakAfter: r.keepNext ? 'avoid' : undefined,
     overflowWrap: 'break-word',
   }
   // tab stops: the text before the first tab starts at the hanging position, each later piece at its stop
