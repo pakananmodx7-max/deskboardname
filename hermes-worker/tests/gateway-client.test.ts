@@ -24,10 +24,12 @@ describe('gateway client', () => {
 
   it('sends the public key when the platform asks for one — as apikey, never as the worker token', async () => {
     const fetchImpl = vi.fn((_url: string | URL | Request, _init?: RequestInit) => answer({ ok: true, job: null }))
-    await new GatewayClient({ ...config, publicKey: 'public-key' }, fetchImpl as unknown as typeof fetch).claim()
+    await new GatewayClient({ ...config, publicKey: 'sb_publishable_example' }, fetchImpl as unknown as typeof fetch).claim()
     const headers = fetchImpl.mock.calls[0][1]?.headers as Record<string, string>
-    expect(headers.apikey).toBe('public-key')
-    expect(headers.Authorization).toBe('Bearer public-key')
+    expect(headers.apikey).toBe('sb_publishable_example')
+    expect(headers.Authorization).toBeUndefined()
+    await new GatewayClient({ ...config, publicKey: 'aaa.bbb.ccc' }, fetchImpl as unknown as typeof fetch).claim()
+    expect((fetchImpl.mock.calls[1][1]?.headers as Record<string, string>).Authorization).toBe('Bearer aaa.bbb.ccc')
     expect(headers['x-hermes-worker-token']).toBe(TOKEN)
   })
 

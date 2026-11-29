@@ -55,6 +55,15 @@
 - [ ] สำรองซอร์ส Edge Functions ที่ deploy อยู่ (เจ้าของ)
 - [ ] ทดสอบกับ Hermes Runtime จริงและโมเดลที่ตั้งไว้ (รอการอนุมัติ)
 
+### Phase 6B.3 — Actual Runtime Integration Readiness (29 พ.ย. 2569 · [PHASE_6B3.md](PHASE_6B3.md))
+
+- [x] runtime เป้าหมายคือ Hermes v0.23.0 ใน Docker บน VPS; Windows ไม่ใช่เป้าหมาย
+- [x] ใช้ connection token เดิมได้โดยไม่เชื่อมใหม่และไม่ยกเลิกอะไร; bridge เสนออย่างเดียว (`CLASSN_BRIDGE_TOOLS=proposals`) อยู่คู่กับ `classn` เดิมโดยไม่ซ้ำเครื่องมือ — ทดสอบ 23/23
+- [x] worker image สำหรับ Docker/Linux: non-root, ไม่มี secret ใน image, เชื่อม Hermes ผ่าน loopback ของ container
+- [x] แผนติดตั้งที่สั้นที่สุดและคำสั่งตรวจบน VPS
+- [ ] ยืนยันจากซอร์ส: ปลายทาง วิธีตรวจ token และการอ่านข้อมูลของ bridge บน VPS และ `hermes-agent`
+- [ ] ยืนยันการเชื่อมต่อและการอนุมัติบน runtime จริง (ข้อ 5 ของ PHASE_6B3) — เงื่อนไขก่อนเริ่ม 6C
+
 ## Phase 6C — Global Floating Hermes Assistant
 
 - [ ] ปุ่มลอยรูปหุ่นยนต์ในวงกลม ไล่เฉดฟ้า–ม่วง วงแหวนเคลื่อนไหวขณะทำงาน; `prefers-reduced-motion` = ไม่มีการเคลื่อนไหว

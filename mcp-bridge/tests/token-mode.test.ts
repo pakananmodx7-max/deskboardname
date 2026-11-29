@@ -44,6 +44,12 @@ describe('token mode — configuration', () => {
     expect(loadConfig({ ...base, CLASSN_AGENT_TOKEN: TOKEN, CLASSN_AGENT_TELEGRAM_ID: '1', CLASSN_BRIDGE_PROPOSALS: 'yes' } as NodeJS.ProcessEnv).proposals).toBe(false)
   })
 
+  it('CLASSN_BRIDGE_TOOLS=proposals: write tools only, to sit next to a bridge that already reads', () => {
+    const config = loadConfig({ ...base, CLASSN_AGENT_TOKEN: TOKEN, CLASSN_AGENT_TELEGRAM_ID: '1', CLASSN_BRIDGE_TOOLS: 'proposals' } as NodeJS.ProcessEnv)
+    expect(config).toMatchObject({ proposals: true, proposalsOnly: true })
+    expect(() => loadConfig({ ...base, CLASSN_AGENT_TOKEN: TOKEN, CLASSN_AGENT_TELEGRAM_ID: '1', CLASSN_BRIDGE_TOOLS: 'everything' } as NodeJS.ProcessEnv)).toThrow(/proposals/)
+  })
+
   it('teacher-login mode is unchanged', () => {
     const config = loadConfig({ ...base, SUPABASE_TEACHER_EMAIL: 'a@example.com', SUPABASE_TEACHER_PASSWORD: 'p' } as NodeJS.ProcessEnv)
     expect(config.auth.mode).toBe('password')
@@ -57,7 +63,12 @@ describe('token mode — the client sends an agent credential, never a session',
     expect(await client.callTool('list_classrooms', {})).toEqual({ ok: true, tool: 'list_classrooms', data: { classrooms: [] } })
     const [url, init] = fetchImpl.mock.calls[0]
     expect(url).toBe('https://project.example.co/functions/v1/teacher-agent-tools')
-    expect(init?.headers).toMatchObject({ apikey: 'public-key', Authorization: 'Bearer public-key', 'x-agent-token': TOKEN, 'x-agent-telegram-id': '7000001' })
+    expect(init?.headers).toMatchObject({ apikey: 'public-key', 'x-agent-token': TOKEN, 'x-agent-telegram-id': '7000001' })
+    // a new-style publishable key is not a JWT, so it is not sent as a bearer token
+    expect((init?.headers as Record<string, string>).Authorization).toBeUndefined()
+    const legacy = vi.fn((_u: string | URL | Request, _i?: RequestInit) => json(200, { ok: true, tool: 'x', data: {} }))
+    await new AgentEdgeFunctionClient({ token: TOKEN, telegramUserId: '1' }, 'https://p.example.co', 'aaa.bbb.ccc', legacy as unknown as typeof fetch).callTool('list_classrooms', {})
+    expect((legacy.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBe('Bearer aaa.bbb.ccc')
     expect(init?.body).not.toContain(TOKEN)
   })
 

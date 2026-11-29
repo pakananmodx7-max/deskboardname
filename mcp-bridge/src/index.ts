@@ -7,7 +7,7 @@ import { EdgeFunctionClient } from './edge-function-client.js'
 import { link } from './link.js'
 import { logError, logInfo } from './logger.js'
 import { createServer, type ToolCaller } from './server.js'
-import { ALL_TOOL_NAMES, READ_TOOL_NAMES } from './tool-schemas.js'
+import { ALL_TOOL_NAMES, READ_TOOL_NAMES, WRITE_TOOL_NAMES } from './tool-schemas.js'
 import { TeacherAuthError, TeacherSession, type TeacherBridgeConfig } from './teacher-session.js'
 
 export const BRIDGE_VERSION = 'repo-0.3.0'
@@ -33,9 +33,11 @@ function makeCaller(config: BridgeConfig): { caller: ToolCaller; agent: AgentEdg
   return { caller: new EdgeFunctionClient(session, config.supabaseUrl, config.supabaseAnonKey), agent: null, session }
 }
 
-/** token mode exposes read tools only, unless CLASSN_BRIDGE_PROPOSALS=1 */
+/** token mode: read tools only by default; CLASSN_BRIDGE_PROPOSALS=1 adds the write tools; CLASSN_BRIDGE_TOOLS=proposals gives the write tools alone */
 function toolsFor(config: BridgeConfig) {
-  return config.auth.mode === 'agent_token' && !config.proposals ? READ_TOOL_NAMES : ALL_TOOL_NAMES
+  if (config.auth.mode !== 'agent_token') return ALL_TOOL_NAMES
+  if (config.proposalsOnly) return WRITE_TOOL_NAMES
+  return config.proposals ? ALL_TOOL_NAMES : READ_TOOL_NAMES
 }
 
 async function serve(): Promise<void> {

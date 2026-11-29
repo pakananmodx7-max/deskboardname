@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# packaged bridge archives (mcp-bridge: npm run package)
+classn-bridge-*.tgz

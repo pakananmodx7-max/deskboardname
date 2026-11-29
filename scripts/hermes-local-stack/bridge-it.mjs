@@ -14,7 +14,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -77,6 +77,30 @@ const linkCode = async () => (await teacher.rpc('agent_create_link_code', { p_te
 const dir = mkdtempSync(join(tmpdir(), 'bridge-it-'))
 const base = { PATH: process.env.PATH, SUPABASE_URL: API, SUPABASE_ANON_KEY: env.STACK_ANON_KEY, CLASSN_AGENT_TELEGRAM_ID: telegram }
 const bridgeCmd = (args, extra = {}) => spawnSync(process.execPath, [BRIDGE, ...args], { env: { ...base, ...extra }, encoding: 'utf8', timeout: 60_000 })
+
+// ── reuse: an EXISTING connection token (like the VPS bridge's) used as-is ──
+console.log('\n── reuse an existing connection token — no link, nothing revoked')
+const vpsTelegram = String(Number(telegram) + 1)
+const vpsToken = randomBytes(32).toString('hex')
+const vpsCode = (await teacher.rpc('agent_create_link_code', { p_telegram_user_id: Number(vpsTelegram), p_label: 'existing VPS bridge' })).data[0].code
+await fetch(`${API}/functions/v1/hermes-gateway`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', apikey: env.STACK_ANON_KEY, Authorization: `Bearer ${env.STACK_ANON_KEY}`, 'x-agent-token': vpsToken, 'x-agent-telegram-id': vpsTelegram },
+  body: JSON.stringify({ action: 'agent_link', code: vpsCode }),
+})
+const vpsFile = join(dir, 'existing-token')
+writeFileSync(vpsFile, vpsToken, { mode: 0o600 })
+{
+  const client = new Client({ name: 'bridge-it', version: '0' })
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [BRIDGE], env: { ...base, CLASSN_AGENT_TELEGRAM_ID: vpsTelegram, CLASSN_AGENT_TOKEN_FILE: vpsFile, CLASSN_BRIDGE_TOOLS: 'proposals' }, stderr: 'ignore' }))
+  const listed = (await client.listTools()).tools
+  check(listed.length === 6 && listed.every((t) => t.description.startsWith('[PROPOSAL')), 'CLASSN_BRIDGE_TOOLS=proposals: only the six write tools, as proposals — no read tool duplicated')
+  const proposed = await client.callTool({ name: 'set_assignment_scores_bulk', arguments: { updates: [{ assignmentId: assignment, studentId: student, score: 5 }] } })
+  check(!proposed.isError && proposed.structuredContent?.status === 'pending_approval' && score() === '4', 'the existing token, reused as-is, proposes; the score is unchanged')
+  await client.close()
+}
+check(sql(`select count(*) from public.agent_connections where telegram_user_id = :'g' and status = 'active'`, { g: vpsTelegram }) === '1', 'the existing connection is still active — reuse revoked nothing')
+sql(`update public.agent_action_requests set status = 'rejected' where status = 'pending'`)
 
 // ── an existing connection stands in for bridge-0.2.0 ────────────────
 console.log('\n── link: the warning is real')

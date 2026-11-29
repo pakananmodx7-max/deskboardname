@@ -35,6 +35,9 @@ SUPABASE_URL, SUPABASE_ANON_KEY   (the public key, as before)
 CLASSN_AGENT_TELEGRAM_ID          the Telegram user id the code was made for
 CLASSN_AGENT_TOKEN_FILE           where `link` wrote the token
 CLASSN_BRIDGE_PROPOSALS=1         optional: also expose the six write tools, as proposals
+CLASSN_BRIDGE_TOOLS=proposals     optional: ONLY the six write tools (as proposals) — to run next to
+                                  another bridge that already provides the read tools
+CLASSN_AGENT_TOKEN                alternative to the file: the token itself (e.g. an existing one)
 ```
 
 The bridge refuses to start in token mode while any `SUPABASE_TEACHER_*`
@@ -44,6 +47,9 @@ variable is set.
 node dist/index.js link CN-XXXXX-XXXXX --replace-existing-connection   # once
 node dist/index.js probe                                               # no model, no change
 ```
+
+`npm run package` builds `classn-bridge-<version>.tgz`: dist + production
+dependencies, no configuration and no secret — for copying to a Linux host.
 
 `link` replaces the Telegram account's current connection (one active
 connection per account) — which stops any other bridge that uses it. See

@@ -51,6 +51,13 @@ export interface BridgeConfig {
    * server's own).
    */
   proposals: boolean
+  /**
+   * Token mode only, CLASSN_BRIDGE_TOOLS=proposals: register ONLY the six
+   * write tools (as proposals). For running next to another bridge that
+   * already provides the read tools — e.g. the existing `classn` server on
+   * the Hermes VPS — so the model never sees the same read tool twice.
+   */
+  proposalsOnly: boolean
   /** True when a SUPABASE_SERVICE_ROLE_KEY env var is present — its
    * value is never read, only its presence is used to emit a startup
    * warning (see index.ts). */
@@ -113,7 +120,16 @@ export function loadConfig(env: NodeJS.ProcessEnv, readFile: (path: string) => s
   const serviceRoleKeyPresentButIgnored = Boolean(env.SUPABASE_SERVICE_ROLE_KEY)
   const agent = loadAgentAuth(env, readFile)
   if (agent) {
-    return { supabaseUrl, supabaseAnonKey, auth: agent, proposals: env.CLASSN_BRIDGE_PROPOSALS === '1', serviceRoleKeyPresentButIgnored }
+    const toolSet = requireNonEmpty(env, 'CLASSN_BRIDGE_TOOLS')
+    if (toolSet && toolSet !== 'proposals') throw new ConfigError('CLASSN_BRIDGE_TOOLS accepts only "proposals" (leave it unset for the default).')
+    return {
+      supabaseUrl,
+      supabaseAnonKey,
+      auth: agent,
+      proposals: env.CLASSN_BRIDGE_PROPOSALS === '1' || toolSet === 'proposals',
+      proposalsOnly: toolSet === 'proposals',
+      serviceRoleKeyPresentButIgnored,
+    }
   }
 
   const email = requireNonEmpty(env, 'SUPABASE_TEACHER_EMAIL')
@@ -138,6 +154,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, readFile: (path: string) => s
     supabaseAnonKey,
     auth,
     proposals: false,
+    proposalsOnly: false,
     serviceRoleKeyPresentButIgnored,
   }
 }

@@ -4,7 +4,7 @@ import type { AgentToolFailure, AgentToolResult } from './edge-function-client.j
  * Phase 6B.2 — the token-mode counterpart of EdgeFunctionClient. It holds
  * an AGENT connection token, never a teacher session:
  *
- *   Authorization: Bearer <the project's PUBLIC key>   (what the platform asks of any caller)
+ *   apikey: <the project's PUBLIC key>                  (and as Authorization only if it is a legacy JWT key)
  *   x-agent-token: <this bridge's connection token>     (who is calling: an agent of one teacher)
  *   x-agent-telegram-id: <the Telegram account it was linked for>
  *
@@ -38,7 +38,8 @@ export class AgentEdgeFunctionClient {
     return {
       'Content-Type': 'application/json',
       apikey: this.publicKey,
-      Authorization: `Bearer ${this.publicKey}`,
+      // a legacy anon key is a JWT and may go in Authorization; a new sb_publishable_ key is not and goes in apikey only
+      ...(isJwt(this.publicKey) ? { Authorization: `Bearer ${this.publicKey}` } : {}),
       'x-agent-token': this.credentials.token,
       'x-agent-telegram-id': this.credentials.telegramUserId,
     }
@@ -87,6 +88,8 @@ export class AgentEdgeFunctionClient {
     return { ok: false, code: typeof error.code === 'string' ? error.code : `http_${reply.status}` }
   }
 }
+
+const isJwt = (key: string): boolean => key.split('.').length === 3
 
 function failure(tool: string, code: string, message: string): AgentToolFailure {
   return { ok: false, tool, error: { code, message } }

@@ -53,7 +53,8 @@ export class GatewayClient implements GatewayPort {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
     if (this.config.publicKey) {
       headers.apikey = this.config.publicKey
-      headers.Authorization = `Bearer ${this.config.publicKey}`
+      // only a legacy (JWT) anon key may go in Authorization; a new sb_publishable_ key goes in apikey only
+      if (this.config.publicKey.split('.').length === 3) headers.Authorization = `Bearer ${this.config.publicKey}`
     }
     if ('worker' in auth) headers['x-hermes-worker-token'] = this.config.workerToken
     else headers['x-hermes-job-token'] = auth.jobToken
