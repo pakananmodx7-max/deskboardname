@@ -7,7 +7,7 @@ Component = ชุดของ (1) โปรไฟล์เอกสาร (2) s
 
 | Component | โปรไฟล์ | สถานะ | Phase | แหล่งข้อมูลที่ใช้ | ชุดตรวจ |
 |---|---|---|---|---|---|
-| **Committee Builder** | `appointment_order` | engine + ตัวตรวจ + Smart Staff Mapping พร้อม; UI ยังไม่ทำ | 5 | staff, org_units, signers, school | `checks/committee.ts` |
+| **Committee Builder** | `appointment_order` | **ใช้งานได้ (Phase 5A, ADR-0023)**: โหมด "จัดคณะกรรมการ" ของ Workspace — `committee/model.ts`, `committee/reuse.ts`, `ui/committee-builder.tsx` | 5A | staff, org_units, learning_areas, เอกสารเดิมของผู้ใช้ | `checks/committee.ts` (ทุกฝ่ายและฝ่ายย่อย) |
 | **Exam Builder** | `exam` | engine + ตัวตรวจ + เลขข้อข้ามบล็อก พร้อม (ทดสอบกับ .docx จริง); UI ยังไม่ทำ | 5 | subjects, semester, classrooms | `checks/exam.ts` |
 | **Lesson Plan Builder** | `lesson_plan` | ข้อกำหนด + กรณีทดสอบความยืดหยุ่นของ engine (Phase 3); ฟอร์ม Phase 4; Builder Phase 5 | 4–5 | subjects, classrooms, profile/staff, semester, **Local Curriculum Registry (ใหม่)** | (จะเพิ่ม) ความสอดคล้อง มาตรฐาน–จุดประสงค์–กิจกรรม–การประเมิน |
 | Memo / Official Letter | `memo`, `official_letter` | รู้จำโปรไฟล์ได้; ยังไม่มีชุดตรวจ | 5+ | staff, signers, school | (จะเพิ่ม) |

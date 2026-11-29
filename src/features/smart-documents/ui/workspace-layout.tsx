@@ -1,4 +1,4 @@
-import { Columns3, FileText, Maximize2, PanelLeftClose, PanelLeftOpen, PencilLine, Sparkles } from 'lucide-react'
+import { Columns3, FileText, Maximize2, PanelLeftClose, PanelLeftOpen, PencilLine, Sparkles, Users } from 'lucide-react'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -18,11 +18,14 @@ import { cn } from '@/lib/utils'
  *   page     edit on the page: a large sheet under a toolbar; the form
  *            becomes a drawer that can be opened beside it
  *   hermes   the large sheet with the assistant panel at its side
+ *   builder  a builder of the document type (the Committee Builder of an
+ *            order) beside the page it produces — only when one is given
  */
 
-export type WorkspaceMode = 'form' | 'page' | 'hermes'
+export type WorkspaceMode = 'form' | 'builder' | 'page' | 'hermes'
 
-const MODES: [WorkspaceMode, string, typeof FileText][] = [['form', 'กรอกแบบฟอร์ม', FileText], ['page', 'แก้ไขบนหน้ากระดาษ', PencilLine], ['hermes', 'ให้ Hermes ช่วย', Sparkles]]
+/** [mode, label, short label for a phone, icon] */
+const MODES: [WorkspaceMode, string, string, typeof FileText][] = [['form', 'กรอกแบบฟอร์ม', 'ฟอร์ม', FileText], ['builder', 'จัดคณะกรรมการ', 'จัดกรรมการ', Users], ['page', 'แก้ไขบนหน้ากระดาษ', 'หน้ากระดาษ', PencilLine], ['hermes', 'ให้ Hermes ช่วย', 'Hermes', Sparkles]]
 
 
 export type WorkspacePane = 'form' | 'assistant' | 'preview'
@@ -38,18 +41,21 @@ export interface WorkspaceLayoutProps {
   onModeChange?: (mode: WorkspaceMode) => void
   /** shown above the sheet in the page and hermes modes */
   toolbar?: ReactNode
+  /** the builder of this document type; its mode is offered only when given */
+  builder?: { label: string; content: ReactNode }
 }
 
 const DEFAULT_LABELS: Record<WorkspacePane, string> = { form: 'กรอกข้อมูล', assistant: 'ผู้ช่วย', preview: 'ตัวอย่าง' }
 
-export function WorkspaceLayout({ form, assistant, preview, header, labels = DEFAULT_LABELS, mode = 'form', onModeChange, toolbar }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ form, assistant, preview, header, labels = DEFAULT_LABELS, mode = 'form', onModeChange, toolbar, builder }: WorkspaceLayoutProps) {
   const [pane, setPane] = useState<WorkspacePane>('form')
   /** the form drawer of the page / hermes modes */
   const [formOpen, setFormOpen] = useState(false)
-  const onPage = mode !== 'form'
+  const onPage = mode === 'page' || mode === 'hermes'
+  const onBuilder = mode === 'builder' && !!builder
   const changeMode = (next: WorkspaceMode) => {
     onModeChange?.(next)
-    setPane(next === 'form' ? 'form' : next === 'page' ? 'preview' : 'assistant')
+    setPane(next === 'form' || next === 'builder' ? 'form' : next === 'page' ? 'preview' : 'assistant')
   }
   const [assistantOpen, setAssistantOpen] = useState(true)
   const [fullPreview, setFullPreview] = useState(false)
@@ -86,16 +92,18 @@ export function WorkspaceLayout({ form, assistant, preview, header, labels = DEF
         {header}
         {onModeChange && (
           <div role="radiogroup" aria-label="วิธีทำงานกับเอกสาร" data-testid="workspace-mode" className="order-last flex w-full gap-1 rounded-full bg-muted p-1 sm:order-none sm:ml-auto sm:w-auto">
-            {MODES.map(([key, label, Icon]) => (
-              <button key={key} type="button" role="radio" aria-checked={mode === key} onClick={() => changeMode(key)}
-                className={cn('inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:flex-none [&_svg]:size-3.5', mode === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
-                <Icon />{label}
+            {MODES.filter(([key]) => key !== 'builder' || builder).map(([key, label, short, Icon]) => (
+              <button key={key} type="button" role="radio" aria-checked={mode === key} aria-label={key === 'builder' && builder ? builder.label : label} onClick={() => changeMode(key)}
+                className={cn('inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-medium sm:px-3 transition-colors sm:flex-none [&_svg]:size-3.5', mode === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                <Icon className="hidden sm:block" />
+                <span className="sm:hidden">{short}</span>
+                <span className="hidden sm:inline">{key === 'builder' && builder ? builder.label : label}</span>
               </button>
             ))}
           </div>
         )}
         <div className={cn('hidden items-center gap-1 lg:flex', !onModeChange && 'ml-auto')}>
-          {onPage ? (
+              {onBuilder ? null : onPage ? (
             <Button type="button" variant="ghost" size="sm" onClick={() => setFormOpen((v) => !v)} aria-pressed={formOpen} disabled={fullPreview}>
               {formOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
               {formOpen ? 'ซ่อนแบบฟอร์ม' : 'แสดงแบบฟอร์ม'}
@@ -108,7 +116,7 @@ export function WorkspaceLayout({ form, assistant, preview, header, labels = DEF
           )}
           <Button type="button" variant="ghost" size="sm" onClick={() => setFullPreview((v) => !v)} aria-pressed={fullPreview}>
             {fullPreview ? <Columns3 /> : <Maximize2 />}
-            {fullPreview ? 'กลับมุมมองปกติ' : onPage ? 'เต็มจอ' : 'ตัวอย่างเต็มจอ'}
+            {onBuilder ? (fullPreview ? 'แสดงหน้ากระดาษ' : 'ซ่อนหน้ากระดาษ') : fullPreview ? 'กลับมุมมองปกติ' : onPage ? 'เต็มจอ' : 'ตัวอย่างเต็มจอ'}
           </Button>
         </div>
       </div>
@@ -123,13 +131,18 @@ export function WorkspaceLayout({ form, assistant, preview, header, labels = DEF
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto lg:hidden">
-        {pane === 'form' && form}
+        {pane === 'form' && (onBuilder ? builder!.content : form)}
         {pane === 'assistant' && assistant}
         {pane === 'preview' && <div className="space-y-2">{onPage && toolbar}{preview}</div>}
       </div>
 
       {/* desktop: resizable columns */}
-      {onPage ? (
+      {onBuilder ? (
+        <div className="hidden min-h-0 flex-1 gap-3 lg:flex" data-testid="builder-mode">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">{builder!.content}</div>
+          {!fullPreview && <div className="flex w-[34%] min-w-[18rem] shrink-0 flex-col overflow-y-auto rounded-2xl bg-muted/50 p-3" data-testid="builder-preview">{preview}</div>}
+        </div>
+      ) : onPage ? (
         <div className="hidden min-h-0 flex-1 gap-3 lg:flex" data-testid="page-mode">
           {formOpen && !fullPreview && <div className="flex w-[24rem] min-w-[18rem] shrink-0 flex-col overflow-y-auto pr-1" data-testid="form-drawer">{form}</div>}
           <div className="flex min-w-0 flex-1 flex-col gap-2">

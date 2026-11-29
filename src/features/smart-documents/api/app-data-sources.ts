@@ -200,6 +200,8 @@ function directorySources(dir: DirectoryStore): DataSource[] {
             units: mine.map((a) => unitName.get(a.orgUnitId) ?? '').filter(Boolean),
             primaryUnit: primary ? (unitName.get(primary.orgUnitId) ?? null) : null,
             roleInPrimaryUnit: primary?.roleInUnit ?? null,
+            // lets a reused order report people who have left since (committee/model.ts refreshPositions)
+            workStatus: s.workStatus,
           },
         }
       })

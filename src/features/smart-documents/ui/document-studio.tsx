@@ -43,7 +43,9 @@ import { DynamicForm, type PickPrevious, type PickSource } from './dynamic-form'
 import { PreviousTextDialog, type PreviousText } from './previous-text-dialog'
 import { EDIT_BLOCK_MESSAGE, editBlockOf, type EditorSelectionContext } from '../editor/adapter.ts'
 import { commandPath, fieldTitle, markCommand, markOf, pageFormatValue, resetCommand, styleCommand, supportsPageFormat, templateStyleFrom } from '../editor/page-format.ts'
-import { nativeLayoutFor } from '../layouts/registry.ts'
+import { layoutKeyOf, nativeLayoutFor } from '../layouts/registry.ts'
+import { memberItemSchema } from '../committee/model.ts'
+import { CommitteeBuilder } from './committee-builder'
 import { resolveStyle } from '../layouts/style.ts'
 import { LayoutPreview, type PageEditing } from './layout-preview'
 import { PageToolbar } from './page-toolbar'
@@ -331,14 +333,17 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     void run(() => api.executeCommands(doc.id, [command], doc.headSeq))
   }
   /** autosave of the page: queued, so a second edit never races the first one's revision */
-  const savePageEdit = (build: (data: SmartDocument['data']) => DocumentCommand) => {
+  const savePageEdit = (build: (data: SmartDocument['data']) => DocumentCommand | null, success?: string) => {
     saving.current = saving.current.then(async () => {
       const now = latest.current?.document
       if (!now || now.id !== doc.id || now.status !== 'draft') return
+      // built from the LATEST revision, so indices and names are those the user sees now
+      const command = build(now.data)
+      if (!command) return
       remember(now.headSeq)
-      await run(() => api.executeCommands(now.id, [build(now.data)], now.headSeq))
+      await run(() => api.executeCommands(now.id, [command], now.headSeq), success)
       // let React show the new revision before the next queued edit reads it
-      await new Promise((resolve) => setTimeout(resolve))
+      for (let i = 0; i < 40 && latest.current?.document.headSeq === now.headSeq; i++) await new Promise((resolve) => setTimeout(resolve, 10))
     })
   }
   const travel = (from: 'undo' | 'redo') => {
@@ -484,6 +489,24 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     if (renderer && !rendering && (!renderedHere || renderStale)) void renderPages()
   }
   const newDraft = () => void run(() => api.reuseDocument(doc.id, { title: `${doc.title} (ฉบับแก้ไข)` }), 'สร้างฉบับร่างใหม่จากเอกสารนี้แล้ว')
+  // ── Smart Committee Builder (Phase 5A): orders laid out as official orders ──
+  const committeeBuilder = layoutKeyOf(version.fieldSchema) === 'official-order' && memberItemSchema(version.fieldSchema) ? (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {!isDraft && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200" data-testid="builder-block">
+          <span className="min-w-0 flex-1">{EDIT_BLOCK_MESSAGE[doc.status === 'cancelled' ? 'cancelled' : 'final']}</span>
+          {doc.status === 'final' && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={newDraft}>สร้างฉบับร่างใหม่</Button>}
+        </div>
+      )}
+      <CommitteeBuilder
+        data={doc.data} schema={version.fieldSchema} disabled={!isDraft}
+        asOf={typeof doc.data.issueDate === 'string' && doc.data.issueDate ? doc.data.issueDate : new Date().toISOString().slice(0, 10)}
+        registry={registry ?? null} documents={documents} documentId={doc.id}
+        onCommand={(build, success) => savePageEdit(build, success)}
+        onNotice={(message) => toast(message)}
+      />
+    </div>
+  ) : null
   const pageEditor = (
     <div className="space-y-2" data-testid="page-editor">
       {editBlock && (
@@ -589,6 +612,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         // a document without a page of its own keeps the ordinary preview in every mode
         preview={mode !== 'form' && pageLayout ? pageEditor : mode !== 'form' && editBlock ? <div className="space-y-2">{pageEditor}{preview}</div> : preview}
         toolbar={pageToolbar}
+        builder={committeeBuilder ? { label: 'จัดคณะกรรมการ', content: committeeBuilder } : undefined}
         mode={mode}
         onModeChange={(next) => {
           setMode(next)
