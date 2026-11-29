@@ -383,21 +383,22 @@
 
 ## Phase 6 — Hermes Document Integration
 
-### Phase 6A — Hermes Runtime Audit & Integration Architecture (29 พ.ย. 2569 · ADR-0028 · [รายงาน](phase6/PHASE_6A_REPORT.md))
+### Phase 6A — Universal Architecture Audit (29 พ.ย. 2569 · ADR-0028 · [รายงาน](phase6/PHASE_6A_REPORT.md))
 
-- [x] สำรวจจาก repo: MCP Bridge, Edge Function `teacher-agent-tools`, การยืนยันตัวตน, สิทธิ์เครื่องมือ, ฝั่งฐานข้อมูลของ agent (0034), หน้าเว็บ Hermes — แยก "ตรวจแล้ว / เอกสารสาธารณะ / ต้องขอข้อมูล"
-- [x] MCP Tool Inventory: 12 เครื่องมือเดิม (อ่าน 6 เขียน 6) และสัญญาเครื่องมือเอกสาร 12 ตัวที่จะเพิ่ม (`agent/tool-map.ts`, มี test)
-- [x] เปรียบเทียบ Direct API Gateway / Authenticated Job Queue / MCP Bridge / สิ่งที่ Hermes รองรับ และเลือกสถาปัตยกรรมสามชั้น — ใช้ Supabase และ Vercel เดิม ไม่เพิ่ม D1 ไม่สร้าง LLM backend
-- [x] บริบทของหน้าเป็น pointer ที่มีขอบเขตขนาด ไม่ส่งข้อมูลทั้งฐานหรือทั้งเอกสาร (`agent/context.ts`, มี test ว่าไม่รั่วข้อมูลและโทเคน)
-- [x] แบบจำลองความปลอดภัย: สิทธิ์ทุกคำสั่ง ไม่มี key ในเบราว์เซอร์ ไม่ข้าม RLS เครื่องมือตามชนิดงาน ตรวจ revision ซองข้อมูลกัน prompt injection (มี test) ยืนยันก่อนแก้ audit kill switch ไม่มี scheduled job
-- [x] ข้อเสนอ UI ผู้ช่วยตัวเดียว (ปุ่มลอยลากได้ จำตำแหน่ง แผงแชต รวมกับแผงใน Workspace), แผนประหยัด token, ข้อกำหนดการติดตั้ง, แผน 6B–6F
-- [x] SQL อ่านอย่างเดียวสำหรับตาราง `agent_*` ใน Production (`supabase/diagnostics/agent_tables_inventory.sql`) — ทดลองกับ PostgreSQL ในเครื่องแล้ว
-- [x] ไม่ติดตั้งบริการ ไม่เรียก Gemini Flash ไม่มี migration ไม่แตะ Production ไม่แก้ Document Engine/Builder
-- [ ] เจ้าของส่งผล SQL ของตาราง `agent_*` และข้อมูล Hermes runtime (รายงาน §9) — **ก่อนเริ่ม 6B**
-- [ ] เจ้าของตัดสิน: ยอมรับ ADR-0028 · อนุญาตเตรียม migration คิวงาน (6C) · การยืนยันก่อนเขียนข้อมูลห้องเรียนจากเว็บ
+- [x] สำรวจจาก repo: MCP Bridge, Edge Function `teacher-agent-tools`, การยืนยันตัวตน, สิทธิ์เครื่องมือ, ฝั่งฐานข้อมูลของ agent (0034), หน้าเว็บ Hermes — แยก "ตรวจแล้ว / เอกสารสาธารณะ / ต้องขอข้อมูล"; รายงาน blocker ที่เข้าถึง runtime จริงไม่ได้พร้อมวิธีตรวจ
+- [x] ตรวจ implementation ของเครื่องมือเดิม: จริง 12 ตัว (หน้าเว็บแสดง 10); การยืนยันก่อนเขียนเป็น MCP annotation ไม่ได้บังคับฝั่งเซิร์ฟเวอร์
+- [x] สำรวจระบบคะแนน งานที่ส่ง การเข้าเรียน และ SGS จาก migration/บริการ: ไม่มี Rubric/ประเภทงาน/เกณฑ์ตัดเกรด/ตารางสอน/audit ของคะแนน; บันทึกคะแนนแจ้งนักเรียนทันที; ไม่มีการเชื่อมเว็บไซต์ SGS
+- [x] Universal Tool Registry 66 เครื่องมือ ครบ 13 ฟิลด์ (`src/features/hermes/registry/tool-registry.ts`, test เทียบกับเครื่องมือที่ deploy และตารางใน migration) — [TOOL_REGISTRY](phase6/TOOL_REGISTRY.md)
+- [x] [Permission Matrix](phase6/PERMISSION_MATRIX.md) สี่ระดับ · [Architecture](phase6/ARCHITECTURE.md) · [Data Flow ตรวจงานและคะแนน](phase6/GRADING_DATA_FLOW.md) · [UI Wireframes](phase6/UI_WIREFRAMES.md) · [Threat Model](phase6/THREAT_MODEL.md) · [เกณฑ์ 6B–6H](phase6/ACCEPTANCE_6B_6H.md) · [Migration/เจ้าของ/ค่าใช้จ่าย](phase6/MIGRATIONS_OWNER_COSTS.md)
+- [x] บริบทของหน้าเป็น pointer ที่มีขอบเขตขนาด (รวมนักเรียน งาน ช่องคะแนนที่เลือก) และซองข้อมูลกัน prompt injection (`agent/context.ts`, มี test)
+- [x] SQL อ่านอย่างเดียวสองไฟล์สำหรับ Production (`agent_tables_inventory.sql`, `phase6_schema_inventory.sql`) — ทดลองกับ PostgreSQL ในเครื่องแล้ว รายงาน drift ได้ถูกต้อง
+- [x] ไม่ติดตั้งบริการ ไม่เรียก Gemini Flash ไม่มี migration ไม่แตะ Production ไม่เปิด flag ไม่แก้ Document Engine/Builder ไม่ลดความสามารถเครื่องมือเดิม
+- [ ] เจ้าของส่งผล SQL สองไฟล์และข้อมูล Hermes runtime ([MIGRATIONS_OWNER_COSTS §3](phase6/MIGRATIONS_OWNER_COSTS.md)) — **ก่อนเริ่ม 6B**
+- [ ] เจ้าของตัดสิน D1–D8 (สถาปัตยกรรม · อนุญาตเขียน migration · ข้อมูลที่ส่งโมเดล · Telegram · audit · Hermes ร่วม/แยก · ติดตั้ง worker)
 
+### Phase 6B–6H
 
-ข้อเท็จจริงตั้งต้น (ADR-0005 §0): มี Hermes Agent Runtime + Gemini Flash + MCP Bridge เดิม; **ความสามารถด้านเอกสารทั้งหมดด้านล่างเป็นสิ่งที่ต้องพัฒนา**
+เกณฑ์ผ่านรายระยะอยู่ใน [phase6/ACCEPTANCE_6B_6H.md](phase6/ACCEPTANCE_6B_6H.md) — รายการด้านล่างเป็นเกณฑ์เดิมของ Phase 6 (เอกสาร) ซึ่งยังใช้กับ 6D
 
 - [ ] สำรวจความสามารถจริงของ Hermes และ MCP Bridge เสร็จก่อนออกแบบ integration ขั้นสุดท้าย (รายการใน ADR-0005 §0)
 - [ ] ใช้ runtime เดิม; LLM หลักคือ Gemini Flash และเปลี่ยน/เพิ่ม provider ได้โดยไม่แก้ฝั่ง Class N

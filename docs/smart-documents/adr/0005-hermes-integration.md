@@ -3,7 +3,10 @@
 สถานะ: **Proposed** — ส่วนที่ 1–3 พร้อมใช้เป็นข้อกำหนด; ส่วนที่ 4–5 (ช่องทางในหน้าเว็บ / Oracle VPS) รอตรวจ Hermes runtime จริง
 · 28 พ.ย. 2569 · ปรับครั้งที่ 2 (Phase 0B): เพิ่มส่วนที่ 5 · **ปรับครั้งที่ 3 (Phase 3): เพิ่มส่วนที่ 0 — ข้อเท็จจริงของ Hermes ปัจจุบัน**
 
-> **Phase 6A (29 พ.ย. 2569):** ผลสำรวจ runtime และสถาปัตยกรรมที่เสนอสำหรับ §4–§5 อยู่ใน [ADR-0028](0028-hermes-class-n-integration-architecture.md) และ [PHASE_6A_REPORT](../phase6/PHASE_6A_REPORT.md)
+> **Phase 6A (29 พ.ย. 2569) — ขอบเขตขยายเป็น Universal Hermes AI Secretary:** Hermes เป็นผู้ช่วยของงานครูทั้งระบบ (นักเรียน การเข้าเรียน งาน ตรวจงาน คะแนน SGS เอกสาร ค้นคว้า ความจำ) ไม่ใช่เฉพาะเอกสาร
+> ผลสำรวจ runtime, สถาปัตยกรรมสำหรับ §4–§5, Universal Tool Registry, Permission Matrix, Threat Model และเกณฑ์ 6B–6H อยู่ใน [ADR-0028](0028-hermes-class-n-integration-architecture.md) และ [docs/smart-documents/phase6/](../phase6/PHASE_6A_REPORT.md)
+> ข้อค้นพบที่แก้ข้อความด้านล่าง: (1) เครื่องมือจริงมี 12 (หน้าเว็บแสดง 10) (2) การ "ยืนยันก่อนเขียน" ปัจจุบันเป็น MCP annotation ไม่ได้บังคับฝั่งเซิร์ฟเวอร์ (3) Production มีตาราง `agent_*` นอก repo ที่ต้องดูโครงสร้างก่อนออกแบบคิว/การอนุมัติ
+> (4) §3 "Class N ไม่เรียก LLM และไม่เก็บ API key ของโมเดล" ยังคงเป็นข้อกำหนด
 
 ## 0. ข้อเท็จจริงของ Hermes ณ ปัจจุบัน (ยืนยันโดยเจ้าของ 28 พ.ย. 2569)
 

@@ -29,7 +29,7 @@ export const CONTEXT_LIMITS = {
 export interface AssistantContext {
   /** the page: route pattern and feature, never query strings */
   route: string
-  feature: 'documents' | 'classroom' | 'subject' | 'attendance' | 'assignments' | 'home' | 'other'
+  feature: 'documents' | 'classroom' | 'subject' | 'student' | 'attendance' | 'assignments' | 'grading' | 'scores' | 'sgs' | 'home' | 'other'
   document?: {
     id: string
     templateVersionId: string | null
@@ -53,6 +53,10 @@ export interface AssistantContext {
   }
   classroomId?: string
   subjectId?: string
+  /** the student, assignment or score column the page has selected (ids only — names and scores are read by tools) */
+  studentId?: string
+  assignmentId?: string
+  scoreColumnId?: string
   academicYear?: number
   semester?: string
   /** 'th' — the assistant answers in the user's language */
@@ -64,7 +68,7 @@ const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null
 const clip = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() !== '' ? v.slice(0, max) : null)
 const id = (v: unknown): string | undefined => (typeof v === 'string' && /^[A-Za-z0-9_.:-]{1,64}$/.test(v) ? v : undefined)
 
-const FEATURES: AssistantContext['feature'][] = ['documents', 'classroom', 'subject', 'attendance', 'assignments', 'home', 'other']
+const FEATURES: AssistantContext['feature'][] = ['documents', 'classroom', 'subject', 'student', 'attendance', 'assignments', 'grading', 'scores', 'sgs', 'home', 'other']
 const STATUSES = ['draft', 'final', 'cancelled'] as const
 
 /** the route without its query string or fragment (they may carry tokens or search text) */
@@ -104,10 +108,10 @@ export function buildAssistantContext(input: unknown): AssistantContext {
       truncated: full.length > CONTEXT_LIMITS.selection || (fieldFull?.length ?? 0) > CONTEXT_LIMITS.fieldText,
     }
   }
-  const classroomId = id(src.classroomId)
-  const subjectId = id(src.subjectId)
-  if (classroomId) out.classroomId = classroomId
-  if (subjectId) out.subjectId = subjectId
+  for (const key of ['classroomId', 'subjectId', 'studentId', 'assignmentId', 'scoreColumnId'] as const) {
+    const value = id(src[key])
+    if (value) out[key] = value
+  }
   if (typeof src.academicYear === 'number' && src.academicYear >= 2400 && src.academicYear <= 2700) out.academicYear = src.academicYear
   if (typeof src.semester === 'string' && /^[1-3]$/.test(src.semester)) out.semester = src.semester
 

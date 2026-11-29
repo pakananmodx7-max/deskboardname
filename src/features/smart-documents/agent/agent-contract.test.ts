@@ -89,6 +89,12 @@ describe('Assistant Context: a pointer to the page, never the data', () => {
     for (const leaked of ['ข้อมูลทั้งฉบับ', 'ชื่อเอกสาร', 'เด็กชายสมมติ', 'eyJ', 'token=secret']) expect(json).not.toContain(leaked)
   })
 
+  it('carries the selections of a classroom page as ids only: student, assignment, score column', () => {
+    const ctx = buildAssistantContext({ route: '/teacher/subjects/s1/scores', feature: 'scores', classroomId: 'room-1', subjectId: 'sub-1', studentId: 'stu-9', assignmentId: 'asg-3', scoreColumnId: 'col-2', studentName: 'เด็กหญิงสมมติ', score: 7.5 })
+    expect(ctx).toMatchObject({ feature: 'scores', studentId: 'stu-9', assignmentId: 'asg-3', scoreColumnId: 'col-2' })
+    expect(JSON.stringify(ctx)).not.toMatch(/เด็กหญิงสมมติ|7\.5/)
+  })
+
   it('the route loses its query string and fragment', () => {
     expect(routeOnly('/teacher/documents/studio?doc=1&token=x#frag')).toBe('/teacher/documents/studio')
     expect(buildAssistantContext(page).route).toBe('/teacher/documents/studio')
