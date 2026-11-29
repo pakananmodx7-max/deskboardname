@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, ShieldAlert, X } from 'lucide-react'
+import { Check, ShieldAlert, ShieldCheck, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,6 +9,7 @@ import {
   getHermesGatewayStatus,
   listPendingActions,
   rejectAction,
+  runAgentSelfTest,
   type HermesGatewayStatus,
   type PendingAction,
 } from '@/services/hermes-gateway-client'
@@ -42,6 +43,18 @@ export function PendingApprovals() {
 
   if (!status?.available) return null
 
+  const selfTest = async () => {
+    setBusy('selftest')
+    setNotice(null)
+    const reply = await runAgentSelfTest()
+    setBusy(null)
+    setNotice(
+      reply.ok && reply.agentSession && reply.scoreWriteBlocked
+        ? { tone: 'ok', text: 'ผ่าน: ผู้ช่วยอ่านข้อมูลได้ในนามคุณ แต่เขียนคะแนนเองไม่ได้ (ไม่มีข้อมูลใดถูกเปลี่ยน)' }
+        : { tone: 'error', text: `ไม่ผ่าน: ${reply.ok ? 'ผู้ช่วยยังไม่ถูกจำกัดสิทธิ์อย่างถูกต้อง' : reply.message}` },
+    )
+  }
+
   const decide = async (action: PendingAction, approve: boolean) => {
     setBusy(action.id)
     setNotice(null)
@@ -68,6 +81,11 @@ export function PendingApprovals() {
           </p>
         )}
         {actions.length === 0 && <p className="text-sm text-muted-foreground">ไม่มีคำขอที่รออยู่</p>}
+        <div>
+          <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void selfTest()} data-testid="hermes-selftest">
+            <ShieldCheck className="size-4" /> ตรวจการจำกัดสิทธิ์ของผู้ช่วย
+          </Button>
+        </div>
         {actions.map((action) => (
           <div key={action.id} className="space-y-3 rounded-md border p-3" data-testid="hermes-pending-action">
             <div>

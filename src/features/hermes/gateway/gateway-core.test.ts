@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 
 import { mintAgentJwt, verifyAgentJwt } from '../../../../supabase/functions/_shared/hermes/agent-jwt.ts'
+import { AgentSessionError, openAgentSession, type AgentSessionDeps } from '../../../../supabase/functions/_shared/hermes/agent-session.ts'
 import { runApproval, type ApprovalPorts, type BeginResult } from '../../../../supabase/functions/_shared/hermes/approval.ts'
 import { canonicalJson, proposalKey, randomToken, sha256Hex } from '../../../../supabase/functions/_shared/hermes/canonical.ts'
 import {
@@ -16,9 +17,8 @@ import {
   type PlanSubmission,
 } from '../../../../supabase/functions/_shared/hermes/plan.ts'
 import {
-  classifyChannel,
   JOB_KINDS,
-  parseAllowedOrigins,
+  presentedCredential,
   READ_TOOLS,
   readJwtClaims,
   statusForCode,
@@ -115,34 +115,47 @@ describe('policy — which tools exist and who is calling', () => {
     expect([...PLANNED_TOOLS].sort()).toEqual([...WRITE_TOOLS].sort())
   })
 
-  it('reads ALLOWED_ORIGIN as a list and ignores "*"', () => {
-    expect(parseAllowedOrigins('https://app.example.com/')).toEqual(['https://app.example.com'])
-    expect(parseAllowedOrigins('https://a.example.com, https://b.example.com')).toEqual(['https://a.example.com', 'https://b.example.com'])
-    expect(parseAllowedOrigins('*')).toEqual([])
-    expect(parseAllowedOrigins(undefined)).toEqual([])
+  const headers = (map: Record<string, string>) => (name: string) => map[name.toLowerCase()] ?? null
+  const TOKEN_A = 'a'.repeat(64)
+  const SESSION = 'eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln'
+
+  it('identity comes from the credential presented — a teacher session, an agent token or a job token', () => {
+    expect(presentedCredential(headers({ authorization: `Bearer ${SESSION}` }))).toEqual({ kind: 'user', token: SESSION })
+    expect(presentedCredential(headers({ 'x-agent-token': TOKEN_A, 'x-agent-telegram-id': '7000001' }))).toEqual({ kind: 'agent', token: TOKEN_A, telegramUserId: '7000001' })
+    expect(presentedCredential(headers({ 'x-hermes-job-token': TOKEN_A }))).toEqual({ kind: 'job', token: TOKEN_A })
+    expect(presentedCredential(headers({}))).toEqual({ kind: 'none' })
+    // the project's public key is not a session
+    expect(presentedCredential(headers({ authorization: 'Bearer sb_publishable_abc' }))).toEqual({ kind: 'none' })
   })
 
-  it('calls it the web app only for a browser origin the project allows', () => {
-    const allowed = ['https://app.example.com']
-    const base = { allowedOrigins: allowed, agentClaim: false, jobToken: false }
-    expect(classifyChannel({ ...base, origin: 'https://app.example.com' })).toBe('web')
-    // the MCP bridge: a Node fetch sends no Origin header
-    expect(classifyChannel({ ...base, origin: null })).toBe('bridge')
-    expect(classifyChannel({ ...base, origin: '' })).toBe('bridge')
-    expect(classifyChannel({ ...base, origin: 'null' })).toBe('bridge')
-    expect(classifyChannel({ ...base, origin: 'https://evil.example.net' })).toBe('bridge')
-    expect(classifyChannel({ ...base, origin: 'app.example.com' })).toBe('bridge')
+  it('Origin spoofing: no header a client can make up changes who the caller is', () => {
+    const spoof = { origin: 'https://krunameclass.com', referer: 'https://krunameclass.com/teacher', 'sec-fetch-site': 'same-origin', 'user-agent': 'Mozilla/5.0', 'x-forwarded-for': '127.0.0.1', 'x-classn-client': 'web' }
+    expect(presentedCredential(headers({ ...spoof, 'x-agent-token': TOKEN_A, 'x-agent-telegram-id': '7000001' })).kind).toBe('agent')
+    expect(presentedCredential(headers({ ...spoof, 'x-hermes-job-token': TOKEN_A })).kind).toBe('job')
+    expect(presentedCredential(headers(spoof)).kind).toBe('none')
+    const source = read('supabase/functions/_shared/hermes/policy.ts')
+    expect(source).not.toMatch(/header\(['"](origin|referer|user-agent|sec-fetch[a-z-]*|x-forwarded[a-z-]*)['"]\)/i)
   })
 
-  it('an agent-scoped session or a job token is an agent whatever its Origin says', () => {
-    const allowed = ['https://app.example.com']
-    expect(classifyChannel({ origin: 'https://app.example.com', allowedOrigins: allowed, agentClaim: true, jobToken: false })).toBe('job')
-    expect(classifyChannel({ origin: 'https://app.example.com', allowedOrigins: allowed, agentClaim: false, jobToken: true })).toBe('job')
+  it('an agent credential can only narrow: with a user session next to it the caller is still an agent', () => {
+    expect(presentedCredential(headers({ authorization: `Bearer ${SESSION}`, 'x-agent-token': TOKEN_A, 'x-agent-telegram-id': '7000001' })).kind).toBe('agent')
+    expect(presentedCredential(headers({ authorization: `Bearer ${SESSION}`, 'x-hermes-job-token': TOKEN_A })).kind).toBe('job')
   })
 
-  it('without a configured origin any browser origin is the web app, and no origin is still an agent', () => {
-    expect(classifyChannel({ origin: 'https://preview.example.dev', allowedOrigins: [], agentClaim: false, jobToken: false })).toBe('web')
-    expect(classifyChannel({ origin: null, allowedOrigins: [], agentClaim: false, jobToken: false })).toBe('bridge')
+  it('agent identity impersonation: a malformed or half-given agent credential is an error, never "the teacher"', () => {
+    const malformed: Record<string, string>[] = [
+      { 'x-agent-token': 'short', 'x-agent-telegram-id': '7000001' },
+      { 'x-agent-token': TOKEN_A },
+      { 'x-agent-token': TOKEN_A, 'x-agent-telegram-id': '0' },
+      { 'x-agent-token': TOKEN_A, 'x-agent-telegram-id': '12 or 1=1' },
+      { 'x-agent-token': TOKEN_A.toUpperCase(), 'x-agent-telegram-id': '7000001' },
+      { 'x-hermes-job-token': 'nope' },
+      { 'x-hermes-job-token': '' },
+      { 'x-agent-token': TOKEN_A, 'x-agent-telegram-id': '7000001', 'x-hermes-job-token': TOKEN_A },
+    ]
+    for (const bad of malformed) {
+      expect(presentedCredential(headers({ authorization: `Bearer ${SESSION}`, ...bad })).kind, JSON.stringify(bad)).toBe('invalid')
+    }
   })
 
   it('gives a job only the tools of its kind, decided by the server', () => {
@@ -164,7 +177,7 @@ describe('policy — which tools exist and who is calling', () => {
   })
 
   it('maps refusals to HTTP statuses that never look like success', () => {
-    for (const code of ['hermes_disabled', 'tool_disabled', 'approval_unavailable', 'same_session', 'agent_forbidden', 'stale_revision', 'expired', 'not_pending', 'anything_else']) {
+    for (const code of ['hermes_disabled', 'tool_disabled', 'approval_unavailable', 'connection_scope', 'connection_revoked', 'agent_session_unavailable', 'agent_forbidden', 'stale_revision', 'expired', 'not_pending', 'anything_else']) {
       expect(statusForCode(code)).toBeGreaterThanOrEqual(400)
     }
   })
@@ -181,7 +194,7 @@ describe('canonical — one text for one value', () => {
   })
 
   it('gives a repeated proposal the same key and anything else a different one', async () => {
-    const base = { teacherId: T, channel: 'bridge', tool: 'set_assignment_scores_bulk', args: { updates: [{ assignmentId: A1, studentId: S1, score: 8 }] } }
+    const base = { teacherId: T, channel: 'agent', tool: 'set_assignment_scores_bulk', args: { updates: [{ assignmentId: A1, studentId: S1, score: 8 }] } }
     const key = await proposalKey(base)
     expect(key).toMatch(/^[a-f0-9]{40}$/)
     expect(await proposalKey({ ...base, args: { updates: [{ score: 8, studentId: S1, assignmentId: A1 }] } })).toBe(key)
@@ -217,6 +230,88 @@ describe('agent session — a one-minute, read-only identity for one tool call',
     await expect(mintAgentJwt({ ...input, secret: '' })).rejects.toThrow()
     await expect(mintAgentJwt({ ...input, secret: 'short' })).rejects.toThrow()
     await expect(mintAgentJwt({ ...input, userId: '' })).rejects.toThrow()
+  })
+})
+
+describe('agent session — opened by the Auth server, proved before use', () => {
+  const USER = 'aaaaaaaa-0000-4000-8000-000000000001'
+  const tokenWith = (claims: object) => `h.${btoa(JSON.stringify(claims)).replace(/=+$/, '')}.s`
+
+  function setup(overrides: { actor?: string; sub?: string; noSessionId?: boolean; verifyError?: boolean; mode?: 'auth_admin' | 'hs256'; secret?: string } = {}) {
+    const order: string[] = []
+    const registered: unknown[] = []
+    const signedOut: string[] = []
+    const used: string[] = []
+    const token = tokenWith({ sub: overrides.sub ?? USER, exp: 1_800_003_600, ...(overrides.noSessionId ? {} : { session_id: 'sess-123' }) })
+    const deps: AgentSessionDeps = {
+      mode: overrides.mode ?? 'auth_admin',
+      hs256Secret: overrides.secret,
+      now: () => 1_800_000_000_000,
+      admin: {
+        auth: {
+          admin: {
+            getUserById: () => Promise.resolve({ data: { user: { email: 'teacher@example.com' } }, error: null }),
+            generateLink: () => Promise.resolve({ data: { properties: { hashed_token: 'hashed' } }, error: null }),
+            signOut: (t: string) => {
+              signedOut.push(t)
+              return Promise.resolve({ error: null })
+            },
+          },
+        },
+      },
+      anonClient: () => ({ auth: { verifyOtp: () => Promise.resolve(overrides.verifyError ? { data: { session: null }, error: { message: 'x' } } : { data: { session: { access_token: token } }, error: null }) } }),
+      clientFor: (accessToken: string) => {
+        order.push('client')
+        used.push(accessToken)
+        return { rpc: (name: string) => Promise.resolve({ data: name === 'hermes_actor' ? (overrides.actor ?? 'agent') : null, error: null }) }
+      },
+      register: (input) => {
+        order.push('register')
+        registered.push(input)
+        return Promise.resolve()
+      },
+    }
+    return { deps, order, registered, signedOut, used, token }
+  }
+
+  it('records the session as an agent session BEFORE its first use, then proves it', async () => {
+    const { deps, order, registered, signedOut, token } = setup()
+    const session = await openAgentSession(deps, { userId: USER, jobId: null, connectionId: 'conn-1' })
+    expect(order).toEqual(['register', 'client'])
+    expect(registered).toEqual([{ sessionId: 'sess-123', userId: USER, expiresAt: '2027-01-15T09:00:00.000Z', jobId: null, connectionId: 'conn-1' }])
+    await session.close()
+    expect(signedOut).toEqual([token])
+  })
+
+  it('fails closed when the database does not see the session as an agent session', async () => {
+    const { deps, signedOut } = setup({ actor: 'user' })
+    await expect(openAgentSession(deps, { userId: USER, jobId: 'job-1', connectionId: null })).rejects.toBeInstanceOf(AgentSessionError)
+    // the session that could not be proved is ended, not left behind
+    expect(signedOut).toHaveLength(1)
+  })
+
+  it('refuses a session that is not the expected user, has no id, or was not issued', async () => {
+    await expect(openAgentSession(setup({ sub: 'someone-else' }).deps, { userId: USER, jobId: null, connectionId: 'c' })).rejects.toBeInstanceOf(AgentSessionError)
+    await expect(openAgentSession(setup({ noSessionId: true }).deps, { userId: USER, jobId: null, connectionId: 'c' })).rejects.toBeInstanceOf(AgentSessionError)
+    const failed = setup({ verifyError: true })
+    await expect(openAgentSession(failed.deps, { userId: USER, jobId: null, connectionId: 'c' })).rejects.toBeInstanceOf(AgentSessionError)
+    expect(failed.used).toHaveLength(0)
+  })
+
+  it('shared-secret mode is never assumed: without a secret it refuses, and it too must be proved', async () => {
+    await expect(openAgentSession(setup({ mode: 'hs256' }).deps, { userId: USER, jobId: null, connectionId: 'c' })).rejects.toBeInstanceOf(AgentSessionError)
+    const secret = 'synthetic-test-secret-that-is-long-enough-0123456789'
+    const rejected = setup({ mode: 'hs256', secret, actor: 'user' })
+    await expect(openAgentSession(rejected.deps, { userId: USER, jobId: 'eeeeeeee-0000-4000-8000-000000000001', connectionId: null })).rejects.toBeInstanceOf(AgentSessionError)
+    const accepted = setup({ mode: 'hs256', secret })
+    await openAgentSession(accepted.deps, { userId: USER, jobId: 'eeeeeeee-0000-4000-8000-000000000001', connectionId: null })
+    expect(readJwtClaims(accepted.used[0])).toMatchObject({ sub: USER, hermes_actor: 'agent' })
+    expect(accepted.registered).toHaveLength(0)
+  })
+
+  it('the default is the Auth server, not a signature of our own', () => {
+    const runtime = read('supabase/functions/_shared/hermes-runtime.ts')
+    expect(runtime).toContain("Deno.env.get('HERMES_AGENT_SESSION_MODE') === 'hs256' && secret.length >= 32 ? 'hs256' : 'auth_admin'")
   })
 })
 
@@ -343,14 +438,14 @@ describe('tool call — an agent never reaches a write handler', () => {
       },
       ...overrides,
     }
-    const call = (name: string, channel: 'web' | 'bridge' | 'job', args: unknown = scoreArgs, extra: { sessionId?: string | null; jobId?: string | null } = {}) =>
-      runToolCall(ports, { tool: { name, handler }, args, channel, teacherId: T, sessionId: extra.sessionId ?? null, jobId: extra.jobId ?? null })
+    const call = (name: string, channel: 'user' | 'agent' | 'job', args: unknown = scoreArgs, extra: { connectionId?: string | null; jobId?: string | null } = {}) =>
+      runToolCall(ports, { tool: { name, handler }, args, channel, teacherId: T, connectionId: extra.connectionId ?? null, jobId: extra.jobId ?? null })
     return { handler, proposals, logged, call }
   }
 
   it('a read runs on every channel and is logged for the agent', async () => {
     const { handler, proposals, logged, call } = setup()
-    for (const channel of ['web', 'bridge', 'job'] as const) {
+    for (const channel of ['user', 'agent', 'job'] as const) {
       const outcome = await call('list_classrooms', channel, {})
       expect(outcome).toMatchObject({ status: 200, body: { ok: true, tool: 'list_classrooms', data: { changedCount: 1 } } })
     }
@@ -362,16 +457,16 @@ describe('tool call — an agent never reaches a write handler', () => {
     ])
   })
 
-  it('regression: the teacher in the web app still writes directly (bulk grading, submission matrix)', async () => {
+  it('regression: the teacher\'s own session still writes directly (bulk grading, submission matrix)', async () => {
     const { handler, proposals, call } = setup()
-    const outcome = await call('set_assignment_scores_bulk', 'web')
+    const outcome = await call('set_assignment_scores_bulk', 'user')
     expect(handler).toHaveBeenCalledOnce()
     expect(handler).toHaveBeenCalledWith({ teacherId: T }, scoreArgs)
     expect(proposals).toHaveLength(0)
     expect(outcome.body).toEqual({ ok: true, tool: 'set_assignment_scores_bulk', data: { changedCount: 1 } })
   })
 
-  it('approval bypass: every write tool called by the bridge becomes a pending request and its handler never runs', async () => {
+  it('approval bypass: every write tool called with an agent credential becomes a pending request and its handler never runs', async () => {
     const argsFor: Record<string, unknown> = {
       create_assignment: { classroomId: C1, title: 'ใบงาน', maxScore: 10 },
       copy_assignment_to_classrooms: { assignmentId: A1, targetClassroomIds: [C1] },
@@ -382,10 +477,10 @@ describe('tool call — an agent never reaches a write handler', () => {
     }
     for (const name of WRITE_TOOLS) {
       const { handler, proposals, call } = setup()
-      const outcome = await call(name, 'bridge', argsFor[name], { sessionId: 'sess-bridge' })
+      const outcome = await call(name, 'agent', argsFor[name], { connectionId: 'conn-1' })
       expect(handler, name).not.toHaveBeenCalled()
       expect(proposals, name).toHaveLength(1)
-      expect(proposals[0]).toMatchObject({ teacherId: T, tool: name, args: argsFor[name], channel: 'bridge', session: 'sess-bridge', jobId: null })
+      expect(proposals[0]).toMatchObject({ teacherId: T, tool: name, args: argsFor[name], channel: 'agent', connectionId: 'conn-1', jobId: null })
       expect(outcome.status).toBe(200)
       expect(outcome.body).toMatchObject({ ok: true, tool: name, data: { status: 'pending_approval', written: false, requestId: 'req-1' } })
     }
@@ -393,8 +488,8 @@ describe('tool call — an agent never reaches a write handler', () => {
 
   it('nothing in the arguments can turn a proposal into a write', async () => {
     const { handler, proposals, call } = setup()
-    for (const extra of [{ confirmed: true }, { approved: true }, { confirm: 'yes', force: true, skipApproval: true }, { channel: 'web' }]) {
-      await call('set_assignment_scores_bulk', 'bridge', { ...scoreArgs, ...extra })
+    for (const extra of [{ confirmed: true }, { approved: true }, { confirm: 'yes', force: true, skipApproval: true }, { channel: 'user' }]) {
+      await call('set_assignment_scores_bulk', 'agent', { ...scoreArgs, ...extra })
       await call('set_assignment_scores_bulk', 'job', { ...scoreArgs, ...extra }, { jobId: 'job-1' })
     }
     expect(handler).not.toHaveBeenCalled()
@@ -404,13 +499,13 @@ describe('tool call — an agent never reaches a write handler', () => {
   it('a job proposes under its own job id', async () => {
     const { proposals, call } = setup()
     await call('set_assignment_scores_bulk', 'job', scoreArgs, { jobId: 'job-7' })
-    expect(proposals[0]).toMatchObject({ channel: 'job', jobId: 'job-7', session: null })
+    expect(proposals[0]).toMatchObject({ channel: 'job', jobId: 'job-7', connectionId: null })
     expect(proposals[0].idempotencyKey).toMatch(/^[a-f0-9]{40}$/)
   })
 
   it('the agent is told it is NOT written and gets no names or old values back', async () => {
     const { call } = setup()
-    const outcome = await call('set_assignment_scores_bulk', 'bridge')
+    const outcome = await call('set_assignment_scores_bulk', 'agent')
     const text = JSON.stringify(outcome.body)
     expect(text).toContain('ยังไม่ได้บันทึก')
     expect(text).not.toContain('นักเรียน หนึ่ง')
@@ -420,14 +515,14 @@ describe('tool call — an agent never reaches a write handler', () => {
 
   it('what the teacher will see (the stored preview) does carry names, before and after', async () => {
     const { proposals, call } = setup()
-    await call('set_assignment_scores_bulk', 'bridge')
+    await call('set_assignment_scores_bulk', 'agent')
     expect(JSON.stringify(proposals[0].preview)).toContain('นักเรียน หนึ่ง')
     expect(proposals[0].guard).toMatchObject({ version: 1 })
   })
 
   it('fails closed when the approval store is missing or refuses', async () => {
     const missing = setup({ propose: () => Promise.reject(new Error('function hermes_propose_action does not exist')) })
-    const a = await missing.call('set_assignment_scores_bulk', 'bridge')
+    const a = await missing.call('set_assignment_scores_bulk', 'agent')
     expect(missing.handler).not.toHaveBeenCalled()
     expect(a).toMatchObject({ status: 503, body: { ok: false, error: { code: 'approval_unavailable' } } })
 
@@ -442,7 +537,7 @@ describe('tool call — an agent never reaches a write handler', () => {
 
   it('a plan that cannot be made is refused before anything is stored', async () => {
     const { handler, proposals, call } = setup()
-    const outcome = await call('set_assignment_scores_bulk', 'bridge', { updates: [{ assignmentId: A1, studentId: S1, score: 999 }] })
+    const outcome = await call('set_assignment_scores_bulk', 'agent', { updates: [{ assignmentId: A1, studentId: S1, score: 999 }] })
     expect(outcome).toMatchObject({ status: 400, body: { ok: false, error: { code: 'invalid_arguments' } } })
     expect(handler).not.toHaveBeenCalled()
     expect(proposals).toHaveLength(0)
@@ -450,14 +545,14 @@ describe('tool call — an agent never reaches a write handler', () => {
 
   it('a tool the policy does not know is never run for an agent', async () => {
     const { handler, call } = setup()
-    const outcome = await call('brand_new_tool', 'bridge', {})
+    const outcome = await call('brand_new_tool', 'agent', {})
     expect(handler).not.toHaveBeenCalled()
     expect(outcome.body.ok).toBe(false)
   })
 
   it('a failing audit write does not fail a read', async () => {
     const { call } = setup({ log: () => Promise.reject(new Error('log down')) })
-    expect((await call('list_classrooms', 'bridge', {})).status).toBe(200)
+    expect((await call('list_classrooms', 'agent', {})).status).toBe(200)
   })
 })
 
@@ -496,7 +591,7 @@ describe('approval — the write happens once, with the frozen arguments, or not
   })
 
   it('every refusal of the database stops here: nothing runs, nothing is reported', async () => {
-    for (const code of ['not_found', 'not_pending', 'expired', 'agent_forbidden', 'same_session', 'hermes_disabled', 'tool_disabled', 'forbidden', 'unauthorized', 'not_supported']) {
+    for (const code of ['not_found', 'not_pending', 'expired', 'agent_forbidden', 'connection_revoked', 'hermes_disabled', 'tool_disabled', 'forbidden', 'unauthorized', 'not_supported']) {
       const { handler, finished, run } = await setup({}, { ok: false, code })
       const outcome = await run()
       expect(handler, code).not.toHaveBeenCalled()
@@ -548,69 +643,68 @@ describe('approval — the write happens once, with the frozen arguments, or not
   })
 })
 
-describe('Edge Function sources — the rules that cannot be executed under Node', () => {
+describe('Edge Function sources — structure the integration test relies on', () => {
+  // Behaviour is proved by scripts/hermes-local-stack/it.mjs against the real functions.
+  // These guards only pin the structure that makes that behaviour hard to break by accident.
   const tools = read('supabase/functions/teacher-agent-tools/index.ts')
   const gateway = read('supabase/functions/hermes-gateway/index.ts')
   const store = read('supabase/functions/_shared/hermes/store.ts')
-  const shared = ['policy.ts', 'canonical.ts', 'agent-jwt.ts', 'plan.ts', 'plan-db.ts', 'tool-call.ts', 'approval.ts', 'store.ts'].map((f) => read(`supabase/functions/_shared/hermes/${f}`)).join('\n')
+  const runtime = read('supabase/functions/_shared/hermes-runtime.ts')
+  const sharedFiles = ['policy.ts', 'canonical.ts', 'agent-jwt.ts', 'agent-session.ts', 'plan.ts', 'plan-db.ts', 'tool-call.ts', 'approval.ts', 'store.ts']
+  const shared = sharedFiles.map((f) => read(`supabase/functions/_shared/hermes/${f}`)).join('\n')
+  const everything = [tools, gateway, runtime, shared].join('\n')
 
   it('neither entry point calls a tool handler itself', () => {
     expect(tools).not.toContain('.handler(')
     expect(gateway).not.toContain('.handler(')
-    expect(tools).toContain('await runToolCall(')
+    expect(tools.match(/await runToolCall\(/g)?.length).toBe(2)
     expect(gateway).toContain('await runToolCall(')
     expect(gateway).toContain('await runApproval(')
   })
 
-  it('the channel is decided on the server from the request, never from the body', () => {
-    expect(tools).toContain("origin: req.headers.get('Origin')")
-    expect(tools).not.toMatch(/body\.(channel|confirmed|approved|approve)/)
-    expect(gateway).not.toMatch(/body\.(channel|confirmed|approved|teacherId|userId|user_id)/)
+  it('no request header that a client can make up is read anywhere', () => {
+    expect(everything).not.toMatch(/headers\.get\(['"](origin|referer|user-agent|sec-fetch[a-z-]*|x-forwarded[a-z-]*|host)['"]\)/i)
+    expect(everything).not.toMatch(/ALLOWED_ORIGIN|HERMES_WEB_ORIGINS|classifyChannel/)
+    expect(tools).toContain('presentedCredential((name) => req.headers.get(name))')
+    expect(gateway).toContain('presentedCredential((name) => req.headers.get(name))')
   })
 
-  it('the service-role client only calls functions — it never touches a table', () => {
-    for (const source of [tools, gateway, store]) expect(source).not.toMatch(/admin\s*\.\s*from\(/)
+  it('nothing in a request body decides identity, channel or approval', () => {
+    expect(tools).not.toMatch(/body\.(channel|confirmed|approved|approve|teacherId|userId)/)
+    expect(gateway).not.toMatch(/body\.(channel|confirmed|approved|teacherId|userId|user_id|tools|allowedTools|allowed_tools)/)
+    expect(gateway).toContain('toolsForJobKind(')
+  })
+
+  it('the service-role client only calls the Auth admin API and functions — it never touches a table', () => {
+    for (const source of [tools, gateway, store, runtime]) expect(source).not.toMatch(/admin\s*\.\s*from\(/)
     expect(store).not.toContain('.from(')
-    // the plan reads through the caller's own client
-    expect(tools).toContain('planWrite(supabasePlanDb(ctx.client)')
+    expect(tools).toContain('planWrite(supabasePlanDb(session.client)')
+    expect(gateway).toContain('planWrite(supabasePlanDb(session.client)')
     expect(gateway).toContain('planWrite(supabasePlanDb(ctx.client)')
-    expect(gateway).toContain('planWrite(supabasePlanDb(client)')
   })
 
-  it('approval runs as the signed-in teacher; only the outcome is reported by the server', () => {
+  it('a teacher action needs the teacher\'s own session and no agent credential next to it', () => {
+    expect(gateway).toContain("if (credential.kind !== 'user' || req.headers.get('x-hermes-worker-token') !== null) {")
+    const teacherSection = gateway.slice(gateway.indexOf('const ctx = await requireTeacher(req)'))
+    for (const action of ['status', 'agent_selftest', 'submit_job', 'cancel_job', 'reject_action', 'approve_action']) expect(teacherSection).toContain(`case '${action}':`)
     expect(gateway).toContain('begin: (id) => approveBegin(ctx.client, id)')
     expect(gateway).toContain('finish: (input) => finishAction(admin, ctx.teacherId, input)')
-    expect(store).toContain("rpc(userClient, 'hermes_approve_begin'")
   })
 
-  it('approving, rejecting, cancelling and submitting need the web app, not an agent', () => {
-    expect(gateway).toContain("if (channel !== 'web') throw new ForbiddenError(")
-    const userSection = gateway.slice(gateway.indexOf('const ctx = await requireWebTeacher(req)'))
-    for (const action of ['status', 'submit_job', 'cancel_job', 'reject_action', 'approve_action']) expect(userSection).toContain(`case '${action}':`)
+  it('an agent session is closed on every path and its token is never put in a response', () => {
+    expect(tools.match(/await session\.close\(\)/g)?.length).toBe(1)
+    expect(gateway.match(/await session\.close\(\)/g)?.length).toBe(2)
+    expect(tools).toContain('} finally {')
+    for (const source of [tools, gateway]) expect(source).not.toMatch(/access_token|accessToken/)
+    expect(gateway).not.toMatch(/SERVICE_ROLE/)
   })
 
-  it('a job is given its tools by kind and the worker is given no identity', () => {
-    expect(gateway).toContain('toolsForJobKind(')
-    expect(gateway).not.toMatch(/body\.(tools|allowedTools|allowed_tools)/)
+  it('the worker is given no identity, and tokens are compared only as hashes', () => {
     const claim = read('supabase/migrations/0038_hermes_gateway.sql')
     const payload = claim.slice(claim.indexOf("'job', jsonb_build_object(", claim.indexOf('create function public.hermes_claim_job')), claim.indexOf('create function public.hermes_renew_job'))
     expect(payload).toContain("'session_key'")
     expect(payload).not.toContain("'user_id'")
-  })
-
-  it('the agent session is made and used inside the function and never returned', () => {
-    expect(gateway).toContain('const jwt = await mintAgentJwt(')
-    // declared once, used once (as the Authorization of the job's own client) — never put in a response
-    expect(gateway.match(/\bjwt\b(?!\.ts)/g)?.length).toBe(2)
-    expect(gateway).toContain('Authorization: `Bearer ${jwt}`')
-    expect(gateway).toContain("return refuse('agent_session_unavailable')")
-    expect(gateway).not.toMatch(/SERVICE_ROLE/)
-  })
-
-  it('worker and job tokens are 256-bit secrets, compared only as hashes', () => {
-    expect(gateway).toContain("req.headers.get('x-hermes-worker-token')")
-    expect(gateway).toContain("req.headers.get('x-hermes-job-token')")
-    expect(gateway.match(/\/\^\[0-9a-f\]\{64\}\$\//g)?.length).toBe(2)
+    expect(tools).toContain('await sha256Hex(credential.token)')
     expect(gateway).toContain('await sha256Hex(token)')
   })
 
@@ -620,6 +714,6 @@ describe('Edge Function sources — the rules that cannot be executed under Node
   })
 
   it('no model, provider or key is named anywhere in the gateway', () => {
-    for (const source of [tools, gateway, shared]) expect(source).not.toMatch(/gemini|openai|anthropic|solar|GEMINI_API_KEY|api[_-]?key\s*[:=]\s*['"]/i)
+    expect(everything).not.toMatch(/gemini|openai|anthropic|solar|GEMINI_API_KEY|api[_-]?key\s*[:=]\s*['"]/i)
   })
 })

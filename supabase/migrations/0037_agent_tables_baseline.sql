@@ -12,17 +12,15 @@
 -- guard below raises an exception and nothing is changed — it never alters,
 -- replaces or re-grants an existing object.
 --
--- Two details are NOT in the inventory and are INFERRED (marked below); the
--- follow-up diagnostic supabase/diagnostics/phase6b_followup.sql reports the
--- real values (rows X1, X2, X3):
---   1. agent_action_requests.args_hash — a stored generated column. Nothing
---      in the thirteen functions writes it, both of them compare with it, and
---      agent_sha256_hex() is IMMUTABLE STRICT (what a generated column needs).
---   2. agent_activity_log.id — an identity column (bigint, NOT NULL, no
---      default, and every insert omits it).
---   3. EXECUTE privileges of the functions. Here: user-facing functions (they
---      use auth.uid()) to authenticated, everything else to service_role only.
--- Migration 0038 works with either shape of (1) and never depends on (3).
+-- Three details were not in that inventory. They were first inferred, and
+-- CONFIRMED on Production by supabase/diagnostics/phase6b_followup.sql on
+-- 2026-11-29 (rows X1, X2, X3):
+--   1. agent_action_requests.args_hash IS a stored generated column:
+--      agent_sha256_hex((args)::text).
+--   2. agent_activity_log.id IS an identity column (generated always).
+--   3. EXECUTE privileges are exactly as granted below: agent_caller_is_teacher,
+--      agent_create_link_code, agent_reject_request, agent_revoke_connection and
+--      agent_sha256_hex to authenticated; everything else to service_role only.
 --
 -- Undo (fresh databases only): supabase/checks/0037_rollback.sql
 
@@ -115,7 +113,7 @@ create table public.agent_action_requests (
   connection_id uuid,
   tool_name text not null,
   args jsonb not null,
-  args_hash text generated always as (public.agent_sha256_hex(args::text)) stored,  -- INFERRED, see header
+  args_hash text generated always as (public.agent_sha256_hex(args::text)) stored,  -- confirmed on Production, see header
   summary text not null,
   preview jsonb default '{}'::jsonb not null,
   idempotency_key text not null,
@@ -148,7 +146,7 @@ alter table public.agent_action_requests enable row level security;
 
 -- ── agent_activity_log ──────────────────────────────────────────
 create table public.agent_activity_log (
-  id bigint generated always as identity,  -- INFERRED, see header
+  id bigint generated always as identity,  -- confirmed on Production, see header
   teacher_id uuid,
   connection_id uuid,
   request_id uuid,
@@ -505,7 +503,7 @@ revoke all on public.agent_connections, public.agent_link_codes, public.agent_ac
 grant select on public.agent_connections, public.agent_link_codes, public.agent_action_requests, public.agent_activity_log to authenticated;
 grant all on public.agent_connections, public.agent_link_codes, public.agent_action_requests, public.agent_activity_log to service_role;
 
--- ── function privileges (INFERRED, see header) ─────────────────────────
+-- ── function privileges (confirmed on Production, see header) ──────────
 revoke all on function public.agent_action_requests_freeze() from public, anon, authenticated;
 grant execute on function public.agent_action_requests_freeze() to service_role;
 revoke all on function public.agent_authenticate(text, bigint) from public, anon, authenticated;

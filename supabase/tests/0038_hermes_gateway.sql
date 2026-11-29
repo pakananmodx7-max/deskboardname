@@ -84,6 +84,11 @@ insert into public.assignments (id, subject_id, classroom_id, title, max_score, 
   ('38000000-0004-0000-0000-000000000001', '38000000-0003-0000-0000-00000000000a', '38000000-0001-0000-0000-00000000000a', 'TEST0038: งานที่ 1', 10,
    '38000000-0000-0000-0000-00000000000a');
 
+-- agent credentials: one active connection per teacher (the token itself is never stored, only its hash)
+insert into public.agent_connections (id, teacher_id, label, token_hash, token_hint, telegram_user_id) values
+  ('38000000-0005-0000-0000-00000000000a', '38000000-0000-0000-0000-00000000000a', 'TEST0038 A', repeat('a', 63) || '1', 'aaaa', 380001),
+  ('38000000-0005-0000-0000-00000000000b', '38000000-0000-0000-0000-00000000000b', 'TEST0038 B', repeat('b', 63) || '1', 'bbbb', 380002);
+
 select hermes_test38.put('args_scores', '{"updates":[{"assignmentId":"38000000-0004-0000-0000-000000000001","studentId":"38000000-0002-0000-0000-000000000001","score":8}]}');
 select hermes_test38.put('n_submissions', to_jsonb((select count(*) from public.assignment_submissions)));
 select hermes_test38.put('n_notifications', to_jsonb((select count(*) from public.notifications)));
@@ -94,7 +99,7 @@ set role service_role;
 select hermes_test38.ok(not public.hermes_enabled(), 'the kill switch is off after the migration');
 select hermes_test38.ok(
   public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'),
-    'ให้คะแนน 1 รายการ', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'bridge') ->> 'code' = 'hermes_disabled',
+    'ให้คะแนน 1 รายการ', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'agent', null, '38000000-0005-0000-0000-00000000000a') ->> 'code' = 'hermes_disabled',
   'kill switch off: a proposal is refused');
 select hermes_test38.ok(
   public.hermes_submit_job('38000000-0000-0000-0000-00000000000a', 'chat', 'สวัสดี', '{}', array['list_classrooms'], 'bbbbbbbbbbbbbbbb') ->> 'code' = 'hermes_disabled',
@@ -108,11 +113,11 @@ select hermes_test38.ok(
   'web jobs have their own switch: still refused while web_jobs_enabled is off');
 select hermes_test38.ok(
   public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'),
-    'ให้คะแนน 1 รายการ', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'bridge') ->> 'code' = 'tool_disabled',
+    'ให้คะแนน 1 รายการ', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'agent', null, '38000000-0005-0000-0000-00000000000a') ->> 'code' = 'tool_disabled',
   'a write tool is off until the owner turns it on');
 select hermes_test38.ok(
-  public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'list_classrooms', '{}', 'x', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'bridge') ->> 'code' = 'unknown_tool'
-  and public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'drop_everything', '{}', 'x', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'bridge') ->> 'code' = 'unknown_tool',
+  public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'list_classrooms', '{}', 'x', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'agent', null, '38000000-0005-0000-0000-00000000000a') ->> 'code' = 'unknown_tool'
+  and public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'drop_everything', '{}', 'x', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'agent', null, '38000000-0005-0000-0000-00000000000a') ->> 'code' = 'unknown_tool',
   'only a listed write tool can be proposed');
 reset role;
 update public.hermes_tools set enabled = true where name in ('set_assignment_scores_bulk', 'mark_attendance_bulk');
@@ -121,33 +126,40 @@ update public.hermes_settings set web_jobs_enabled = true;
 -- ── 2. a proposal is a pending row and nothing else ──────────────────
 set role service_role;
 select hermes_test38.put('r1', public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk',
-  hermes_test38.get('args_scores'), 'ให้คะแนน 1 รายการ', '{"items":[{"before":null,"after":8}]}', '{"fingerprint":"f1"}', 'aaaaaaaaaaaaaaaa', 'bridge', null, 'sess-bridge'));
+  hermes_test38.get('args_scores'), 'ให้คะแนน 1 รายการ', '{"items":[{"before":null,"after":8}]}', '{"fingerprint":"f1"}', 'aaaaaaaaaaaaaaaa', 'agent', null, '38000000-0005-0000-0000-00000000000a'));
 select hermes_test38.ok((hermes_test38.get('r1') ->> 'ok')::boolean and hermes_test38.get('r1') -> 'request' ->> 'status' = 'pending',
   'a write tool called by an agent becomes a pending request');
 select hermes_test38.ok(
-  public.hermes_propose_action('38000000-0000-0000-0000-00000000000e', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'), 'x', '{}', '{}', 'cccccccccccccccc', 'bridge') ->> 'code' = 'forbidden',
+  public.hermes_propose_action('38000000-0000-0000-0000-00000000000e', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'), 'x', '{}', '{}', 'cccccccccccccccc', 'agent', null, '38000000-0005-0000-0000-00000000000a') ->> 'code' = 'forbidden',
   'a student account cannot have a proposal made for it');
+select hermes_test38.ok(
+  public.hermes_propose_action('38000000-0000-0000-0000-00000000000b', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'), 'x', '{}', '{}', 'cccccccccccccccc', 'agent', null, '38000000-0005-0000-0000-00000000000a') ->> 'code' = 'connection_scope',
+  'agent identity: a proposal for teacher B through teacher A''s connection is refused');
+select hermes_test38.ok(
+  public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'), 'x', '{}', '{}', 'cccccccccccccccc', 'agent', null, gen_random_uuid()) ->> 'code' = 'connection_scope'
+  and public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'), 'x', '{}', '{}', 'cccccccccccccccc', 'agent') ->> 'code' = 'connection_scope',
+  'agent identity: a proposal that names no real, active connection is refused');
 reset role;
 select hermes_test38.ok((select count(*) from public.assignment_submissions) = (hermes_test38.get('n_submissions'))::text::bigint,
   'score protection: the proposal wrote nothing to assignment_submissions');
 select hermes_test38.ok((select count(*) from public.notifications) = (hermes_test38.get('n_notifications'))::text::bigint,
   'score protection: no student was notified by the proposal');
-select hermes_test38.ok((select channel = 'bridge' and guard ->> 'fingerprint' = 'f1' and proposer_session = 'sess-bridge'
-  from public.agent_action_requests where id = (hermes_test38.get('r1') -> 'request' ->> 'id')::uuid), 'the request keeps channel, guard and the proposing session');
-select hermes_test38.ok((select count(*) = 1 from public.agent_activity_log where request_id = (hermes_test38.get('r1') -> 'request' ->> 'id')::uuid and event = 'propose'),
-  'the proposal is in the audit log');
+select hermes_test38.ok((select channel = 'agent' and guard ->> 'fingerprint' = 'f1' and connection_id = '38000000-0005-0000-0000-00000000000a'
+  from public.agent_action_requests where id = (hermes_test38.get('r1') -> 'request' ->> 'id')::uuid), 'the request keeps its channel, its guard and the connection it came through');
+select hermes_test38.ok((select count(*) = 1 from public.agent_activity_log where request_id = (hermes_test38.get('r1') -> 'request' ->> 'id')::uuid and event = 'propose'
+  and connection_id = '38000000-0005-0000-0000-00000000000a'), 'the proposal is in the audit log, with the connection that made it');
 
 -- idempotency
 set role service_role;
 select hermes_test38.ok(
   (select (j ->> 'duplicate')::boolean and j -> 'request' ->> 'id' = hermes_test38.get('r1') -> 'request' ->> 'id'
-     from public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'), 'ซ้ำ', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'bridge') j),
+     from public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'), 'ซ้ำ', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'agent', null, '38000000-0005-0000-0000-00000000000a') j),
   'the same proposal again returns the same pending request');
 select hermes_test38.ok(
-  public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', '{"updates":[]}', 'x', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'bridge') ->> 'code' = 'idempotency_conflict',
+  public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', '{"updates":[]}', 'x', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'agent', null, '38000000-0005-0000-0000-00000000000a') ->> 'code' = 'idempotency_conflict',
   'the same key with other arguments is refused');
 select hermes_test38.ok(
-  public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'), 'x', '{}', '{}', 'not-hex', 'bridge') ->> 'code' = 'invalid_idempotency_key',
+  public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'), 'x', '{}', '{}', 'not-hex', 'agent', null, '38000000-0005-0000-0000-00000000000a') ->> 'code' = 'invalid_idempotency_key',
   'a malformed idempotency key is refused');
 select hermes_test38.expect_error(
   format($q$update public.agent_action_requests set preview = '{"items":[]}' where id = %L$q$, hermes_test38.get('r1') -> 'request' ->> 'id'), '%cannot be changed%');
@@ -161,7 +173,7 @@ reset role;
 -- ── 3. direct API calls: a signed-in user cannot reach the server-only functions ──
 set role authenticated;
 select set_test_claims('38000000-0000-0000-0000-00000000000a', '{"session_id":"sess-browser"}');
-select hermes_test38.expect_error($q$select public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', '{}', 'x', '{}', '{}', 'dddddddddddddddd', 'bridge')$q$, '42501');
+select hermes_test38.expect_error($q$select public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', '{}', 'x', '{}', '{}', 'dddddddddddddddd', 'agent', null, '38000000-0005-0000-0000-00000000000a')$q$, '42501');
 select hermes_test38.expect_error($q$select public.hermes_finish_action('38000000-0000-0000-0000-000000000001', '38000000-0000-0000-0000-00000000000a', true, '{}')$q$, '42501');
 select hermes_test38.expect_error($q$select public.hermes_submit_job('38000000-0000-0000-0000-00000000000a', 'chat', 'x', '{}', '{}', 'eeeeeeeeeeeeeeee')$q$, '42501');
 select hermes_test38.expect_error($q$select public.hermes_claim_job(repeat('a', 64), repeat('b', 64))$q$, '42501');
@@ -202,6 +214,24 @@ select hermes_test38.expect_error($q$update public.sgs_scores set score = 1$q$, 
 select hermes_test38.expect_error($q$insert into public.attendance_sessions (classroom_id, attendance_date, created_by) values ('38000000-0001-0000-0000-00000000000a', current_date, '38000000-0000-0000-0000-00000000000a')$q$, '%agent session cannot write%');
 select hermes_test38.ok(true, 'score protection: an agent session cannot write scores, assignments, attendance or students — by table or by RPC');
 
+-- the same holds for a session the gateway REGISTERED as an agent's — no custom claim involved,
+-- which is how it works when the project signs tokens with a key the gateway does not have
+reset role;
+select public.hermes_register_agent_session('sess-registered-agent', '38000000-0000-0000-0000-00000000000a', now() + interval '1 hour', null, '38000000-0005-0000-0000-00000000000a');
+set role authenticated;
+select set_test_claims('38000000-0000-0000-0000-00000000000a', '{"session_id":"sess-registered-agent"}');
+select hermes_test38.ok(public.hermes_actor() = 'agent', 'agent identity: a session registered by the gateway is an agent session, without any claim');
+select hermes_test38.ok((select count(*) = 1 from public.classrooms), 'it reads the teacher''s own classroom');
+select hermes_test38.ok(public.hermes_approve_begin((hermes_test38.get('r1') -> 'request' ->> 'id')::uuid) ->> 'code' = 'agent_forbidden', 'approval bypass: a registered agent session cannot approve');
+select hermes_test38.expect_error($q$update public.assignment_submissions set score = 10$q$, '%agent session cannot write%');
+select hermes_test38.expect_error($q$insert into public.assignment_submissions (assignment_id, student_id, status, score) values ('38000000-0004-0000-0000-000000000001', '38000000-0002-0000-0000-000000000001', 'submitted', 10)$q$, '%agent session cannot write%');
+select hermes_test38.expect_error($q$select public.hermes_register_agent_session('x-session-id', '38000000-0000-0000-0000-00000000000a', now())$q$, '42501');
+select hermes_test38.expect_error($q$select * from public.hermes_agent_sessions$q$, '42501');
+select hermes_test38.expect_error($q$delete from public.hermes_agent_sessions$q$, '42501');
+select hermes_test38.ok(true, 'direct score mutation: a registered agent session cannot write scores, and cannot unregister itself');
+select set_test_claims('38000000-0000-0000-0000-00000000000b', '{"session_id":"sess-registered-agent-other"}');
+select hermes_test38.ok(public.hermes_actor() = 'user', 'a session that was not registered is an ordinary user session');
+
 -- the same teacher in a normal browser session writes as always
 select set_test_claims('38000000-0000-0000-0000-00000000000a', '{"session_id":"sess-browser"}');
 insert into public.assignment_submissions (assignment_id, student_id, status, score)
@@ -209,13 +239,7 @@ insert into public.assignment_submissions (assignment_id, student_id, status, sc
 select hermes_test38.ok((select count(*) = 1 from public.assignment_submissions where student_id = '38000000-0002-0000-0000-000000000002'),
   'regression: the teacher''s own session still writes scores directly');
 
--- ── 6. the proposing session cannot approve; another session can, once ──
-select set_test_claims('38000000-0000-0000-0000-00000000000a', '{"session_id":"sess-bridge"}');
-select hermes_test38.ok(public.hermes_approve_begin((hermes_test38.get('r1') -> 'request' ->> 'id')::uuid) ->> 'code' = 'same_session',
-  'approval bypass: the login that proposed (the bridge) cannot approve its own proposal');
-select set_test_claims('38000000-0000-0000-0000-00000000000a', '{}');
-select hermes_test38.ok(public.hermes_approve_begin((hermes_test38.get('r1') -> 'request' ->> 'id')::uuid) ->> 'code' = 'same_session',
-  'a session that cannot be told apart from the proposer is refused too');
+-- ── 6. the teacher's own session approves, once ──────────────────────
 select set_test_claims('38000000-0000-0000-0000-00000000000a', '{"session_id":"sess-browser"}');
 select hermes_test38.put('a1', public.hermes_approve_begin((hermes_test38.get('r1') -> 'request' ->> 'id')::uuid));
 select hermes_test38.ok((hermes_test38.get('a1') ->> 'ok')::boolean and hermes_test38.get('a1') ->> 'tool_name' = 'set_assignment_scores_bulk'
@@ -238,8 +262,10 @@ select hermes_test38.ok((select status = 'succeeded' and decided_by = '38000000-
   from public.agent_action_requests where id = (hermes_test38.get('r1') -> 'request' ->> 'id')::uuid), 'the request is succeeded and names who approved');
 select hermes_test38.ok((select count(*) = 1 and bool_and(new_score = 8 and old_score is null) from public.hermes_score_change_log where request_id = (hermes_test38.get('r1') -> 'request' ->> 'id')::uuid),
   'the score change (before and after) is in the score change log');
-select hermes_test38.ok((select array_agg(event order by id) = array['propose', 'denied', 'denied', 'approve', 'execute'] from public.agent_activity_log
-  where request_id = (hermes_test38.get('r1') -> 'request' ->> 'id')::uuid), 'audit trail: propose, two refused approvals, approve, execute');
+select hermes_test38.ok((select array_agg(event order by id) = array['propose', 'approve', 'execute'] from public.agent_activity_log
+  where request_id = (hermes_test38.get('r1') -> 'request' ->> 'id')::uuid), 'audit trail of the request: propose, approve, execute');
+select hermes_test38.ok((select count(*) >= 2 from public.agent_activity_log where teacher_id = '38000000-0000-0000-0000-00000000000a' and event = 'denied' and error_code = 'agent_cannot_approve'),
+  'and every approval an agent session attempted is on record as denied');
 set role authenticated;
 select set_test_claims('38000000-0000-0000-0000-00000000000b', '{"session_id":"sess-b"}');
 select hermes_test38.ok((select count(*) = 0 from public.hermes_score_change_log), 'RLS: teacher B sees none of A''s score changes');
@@ -251,7 +277,7 @@ select hermes_test38.ok(true, 'the score change log cannot be edited');
 
 -- a decided proposal can be proposed again as a new request
 set role service_role;
-select hermes_test38.put('r1b', public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'), 'อีกครั้ง', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'bridge'));
+select hermes_test38.put('r1b', public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'set_assignment_scores_bulk', hermes_test38.get('args_scores'), 'อีกครั้ง', '{}', '{}', 'aaaaaaaaaaaaaaaa', 'agent', null, '38000000-0005-0000-0000-00000000000a'));
 select hermes_test38.ok((hermes_test38.get('r1b') ->> 'ok')::boolean and not (hermes_test38.get('r1b') ->> 'duplicate')::boolean
   and hermes_test38.get('r1b') -> 'request' ->> 'id' <> hermes_test38.get('r1') -> 'request' ->> 'id', 'after a decision the same proposal is a new request');
 
@@ -264,15 +290,15 @@ select hermes_test38.ok(public.hermes_approve_begin((hermes_test38.get('r1b') ->
 select hermes_test38.ok((select status = 'expired' from public.agent_action_requests where id = (hermes_test38.get('r1b') -> 'request' ->> 'id')::uuid), 'and it is marked expired');
 
 set role service_role;
-select hermes_test38.put('r2', public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'mark_attendance_bulk', '{"classroomId":"38000000-0001-0000-0000-00000000000a"}', 'เช็กชื่อ', '{}', '{}', '1111111111111111', 'bridge'));
+select hermes_test38.put('r2', public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'mark_attendance_bulk', '{"classroomId":"38000000-0001-0000-0000-00000000000a"}', 'เช็กชื่อ', '{}', '{}', '1111111111111111', 'agent', null, '38000000-0005-0000-0000-00000000000a'));
 set role authenticated;
 select hermes_test38.ok(public.hermes_reject_action((hermes_test38.get('r2') -> 'request' ->> 'id')::uuid) ->> 'status' = 'rejected', 'the teacher rejects a request');
 select hermes_test38.ok(public.hermes_approve_begin((hermes_test38.get('r2') -> 'request' ->> 'id')::uuid) ->> 'code' = 'not_pending', 'a rejected request cannot be approved');
 reset role;
 update public.hermes_settings set max_pending_actions = 1;
 set role service_role;
-select hermes_test38.put('r3', public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'mark_attendance_bulk', '{"n":1}', 'x', '{}', '{}', '2222222222222222', 'bridge'));
-select hermes_test38.ok(public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'mark_attendance_bulk', '{"n":2}', 'x', '{}', '{}', '3333333333333333', 'bridge') ->> 'code' = 'too_many_pending',
+select hermes_test38.put('r3', public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'mark_attendance_bulk', '{"n":1}', 'x', '{}', '{}', '2222222222222222', 'agent', null, '38000000-0005-0000-0000-00000000000a'));
+select hermes_test38.ok(public.hermes_propose_action('38000000-0000-0000-0000-00000000000a', 'mark_attendance_bulk', '{"n":2}', 'x', '{}', '{}', '3333333333333333', 'agent', null, '38000000-0005-0000-0000-00000000000a') ->> 'code' = 'too_many_pending',
   'the number of pending requests per teacher is limited');
 reset role;
 update public.hermes_settings set max_pending_actions = 20;
@@ -281,6 +307,20 @@ set role authenticated;
 select hermes_test38.ok(public.hermes_approve_begin((hermes_test38.get('r3') -> 'request' ->> 'id')::uuid) ->> 'code' = 'tool_disabled', 'a tool switched off after the proposal cannot be approved');
 reset role;
 update public.hermes_tools set enabled = true where name = 'mark_attendance_bulk';
+
+-- a proposal made through a connection that has since been revoked cannot be approved
+set role service_role;
+select hermes_test38.put('r5', public.hermes_propose_action('38000000-0000-0000-0000-00000000000b', 'mark_attendance_bulk', '{"n":5}', 'ของครู ข', '{}', '{}', '5555555555555550', 'agent', null, '38000000-0005-0000-0000-00000000000b'));
+reset role;
+update public.agent_connections set status = 'revoked', revoked_at = now() where id = '38000000-0005-0000-0000-00000000000b';
+set role authenticated;
+select set_test_claims('38000000-0000-0000-0000-00000000000b', '{"session_id":"sess-b"}');
+select hermes_test38.ok(public.hermes_approve_begin((hermes_test38.get('r5') -> 'request' ->> 'id')::uuid) ->> 'code' = 'connection_revoked', 'expired credentials: a proposal from a revoked connection cannot be approved');
+set role service_role;
+select hermes_test38.ok(public.hermes_propose_action('38000000-0000-0000-0000-00000000000b', 'mark_attendance_bulk', '{"n":6}', 'x', '{}', '{}', '5555555555555551', 'agent', null, '38000000-0005-0000-0000-00000000000b') ->> 'code' = 'connection_scope',
+  'expired credentials: a revoked connection can propose nothing more');
+reset role;
+select set_test_claims('38000000-0000-0000-0000-00000000000a', '{"session_id":"sess-browser"}');
 
 -- ── 8. the earlier agent_* flow is untouched ─────────────────────────
 set role service_role;

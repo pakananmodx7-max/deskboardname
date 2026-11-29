@@ -9,7 +9,8 @@
 --
 -- WHAT IT ADDS (every new object is prefixed hermes_)
 --   1. Kill switch and per-tool switches     hermes_settings, hermes_tools
---   2. Server-side approval                  4 columns + 1 trigger on
+--      Agent sessions                        hermes_agent_sessions, hermes_actor()
+--   2. Server-side approval                  3 columns + 1 trigger on
 --      agent_action_requests, hermes_propose_action / hermes_approve_begin /
 --      hermes_finish_action / hermes_reject_action
 --   3. Grade protection                      hermes_score_change_log and a
@@ -20,12 +21,18 @@
 --      the hermes-gateway Edge Function
 --
 -- WHAT IT CHANGES IN EXISTING OBJECTS — and nothing else:
---   • agent_action_requests: + channel, job_id, guard, proposer_session
+--   • agent_action_requests: + channel, job_id, guard
 --     (existing rows get channel = 'legacy'; no existing column, constraint,
 --     policy, function or trigger of the agent_* tables is altered)
 --   • 7 tables get ONE statement-level trigger each (hermes_block_agent_writes).
---     It does nothing unless the session's JWT carries hermes_actor = 'agent',
---     a claim only the gateway can mint; browser sessions never have it.
+--     It does nothing unless the session is an AGENT session: one the gateway
+--     opened for an agent credential and registered in hermes_agent_sessions
+--     (or, where the project still signs with a shared secret, one carrying
+--     the claim hermes_actor = 'agent'). A teacher's own session never is.
+--
+-- WHO IS AN AGENT is decided by the credential that was presented, checked
+-- on the server against a stored hash — never by a request header such as
+-- Origin, which any HTTP client can set (ADR-0030).
 --
 -- Everything ships OFF: hermes_settings.enabled = false and every write tool
 -- disabled. While it is off, a proposal, an approval, a job and a worker
@@ -53,8 +60,8 @@ begin
     raise exception '0038 cannot be applied; missing: %. Nothing was changed.', array_to_string(v_missing, ', ');
   end if;
   if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'agent_action_requests'
-              and column_name in ('channel', 'job_id', 'guard', 'proposer_session')) then
-    raise exception '0038 cannot be applied; agent_action_requests already has one of channel / job_id / guard / proposer_session. Nothing was changed.';
+              and column_name in ('channel', 'job_id', 'guard')) then
+    raise exception '0038 cannot be applied; agent_action_requests already has one of channel / job_id / guard. Nothing was changed.';
   end if;
 end;
 $$;
@@ -108,14 +115,61 @@ insert into public.hermes_tools (name, access, enabled) values
   ('mark_submission_status_bulk', 'write', false),
   ('set_assignment_scores_bulk', 'write', false);
 
--- 'agent' when the JWT was minted by the gateway for a job; 'user' otherwise.
+-- Sessions the gateway opened FOR AN AGENT. A tool call made with an agent
+-- credential (a connection token, or a job's tool token) runs under a real,
+-- short-lived session of the user the credential belongs to, so Row Level
+-- Security applies exactly as for that user. The gateway records the id of
+-- that session here BEFORE it uses it; from then on the database knows the
+-- session is an agent's — whatever key the project signs its tokens with,
+-- and without any custom claim.
+create table public.hermes_agent_sessions (
+  session_id text primary key check (char_length(session_id) between 8 and 80),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  job_id uuid,
+  connection_id uuid,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create index hermes_agent_sessions_expiry_idx on public.hermes_agent_sessions (expires_at);
+alter table public.hermes_agent_sessions enable row level security;
+
+-- 'agent' for a registered agent session (or the claim hermes_actor = 'agent',
+-- which only a holder of the project's signing secret could mint); 'user'
+-- otherwise. A registered session stays an agent session for its whole life.
 create function public.hermes_actor()
 returns text
 language sql
 stable
+security definer
 set search_path = public, pg_temp
 as $$
-  select case when coalesce(auth.jwt() ->> 'hermes_actor', '') = 'agent' then 'agent' else 'user' end
+  select case
+    when coalesce(auth.jwt() ->> 'hermes_actor', '') = 'agent' then 'agent'
+    when nullif(auth.jwt() ->> 'session_id', '') is not null
+         and exists (select 1 from public.hermes_agent_sessions s where s.session_id = auth.jwt() ->> 'session_id') then 'agent'
+    else 'user'
+  end
+$$;
+
+create function public.hermes_register_agent_session(
+  p_session_id text,
+  p_user_id uuid,
+  p_expires_at timestamptz,
+  p_job_id uuid default null,
+  p_connection_id uuid default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  -- lazy sweep (no cron): rows are kept a day past their token's expiry
+  delete from public.hermes_agent_sessions where expires_at < now() - interval '1 day';
+  insert into public.hermes_agent_sessions (session_id, user_id, expires_at, job_id, connection_id)
+  values (p_session_id, p_user_id, p_expires_at, p_job_id, p_connection_id)
+  on conflict (session_id) do nothing;
+end;
 $$;
 
 create function public.hermes_enabled()
@@ -136,10 +190,8 @@ alter table public.agent_action_requests
   add column channel text not null default 'legacy',
   add column job_id uuid,
   add column guard jsonb not null default '{}'::jsonb,
-  add column proposer_session text,
-  add constraint hermes_action_channel_check check (channel in ('legacy', 'bridge', 'job')),
-  add constraint hermes_action_guard_check check (jsonb_typeof(guard) = 'object' and octet_length(guard::text) <= 16384),
-  add constraint hermes_action_session_check check (proposer_session is null or char_length(proposer_session) <= 80);
+  add constraint hermes_action_channel_check check (channel in ('legacy', 'agent', 'job')),
+  add constraint hermes_action_guard_check check (jsonb_typeof(guard) = 'object' and octet_length(guard::text) <= 16384);
 
 create index hermes_action_requests_job_idx on public.agent_action_requests (job_id) where job_id is not null;
 
@@ -153,7 +205,7 @@ set search_path = public, pg_temp
 as $$
 begin
   if new.channel is distinct from old.channel or new.job_id is distinct from old.job_id
-     or new.proposer_session is distinct from old.proposer_session or new.guard is distinct from old.guard then
+     or new.guard is distinct from old.guard then
     raise exception 'the origin of an agent request cannot be changed' using errcode = '42501';
   end if;
   if old.channel <> 'legacy' and (new.summary is distinct from old.summary or new.preview is distinct from old.preview
@@ -185,9 +237,11 @@ as $$
 $$;
 
 -- A write tool called by an agent ends HERE — a pending row, never a write.
--- Called only by the Edge Functions (service_role) after they verified who
--- is calling; summary, preview and guard are computed by server code from
--- the arguments, never taken from the agent.
+-- Called only by the Edge Functions (service_role) after they verified the
+-- agent's credential; summary, preview and guard are computed by server code
+-- from the arguments, never taken from the agent. The credential is checked
+-- AGAIN here: a proposal must name the active connection ('agent') or the
+-- running job ('job') it came through, and that must belong to the teacher.
 create function public.hermes_propose_action(
   p_teacher_id uuid,
   p_tool text,
@@ -198,7 +252,7 @@ create function public.hermes_propose_action(
   p_idempotency_key text,
   p_channel text,
   p_job_id uuid default null,
-  p_session text default null
+  p_connection_id uuid default null
 )
 returns jsonb
 language plpgsql
@@ -216,7 +270,7 @@ begin
   if not coalesce(v_set.enabled, false) then
     return jsonb_build_object('ok', false, 'code', 'hermes_disabled');
   end if;
-  if p_channel is null or p_channel not in ('bridge', 'job') then
+  if p_channel is null or p_channel not in ('agent', 'job') then
     return jsonb_build_object('ok', false, 'code', 'invalid_channel');
   end if;
   if p_idempotency_key is null or p_idempotency_key !~ '^[a-f0-9]{16,64}$' then
@@ -244,6 +298,13 @@ begin
     insert into public.agent_activity_log (teacher_id, event, tool_name, ok, error_code, detail)
     values (p_teacher_id, 'denied', p_tool, false, 'job_scope', jsonb_build_object('channel', p_channel, 'job_id', p_job_id));
     return jsonb_build_object('ok', false, 'code', 'job_scope');
+  end if;
+  if p_channel = 'agent' and not exists (
+       select 1 from public.agent_connections c
+        where c.id = p_connection_id and c.teacher_id = p_teacher_id and c.status = 'active' and c.expires_at > now()) then
+    insert into public.agent_activity_log (teacher_id, event, tool_name, ok, error_code, detail)
+    values (p_teacher_id, 'denied', p_tool, false, 'connection_scope', jsonb_build_object('channel', p_channel));
+    return jsonb_build_object('ok', false, 'code', 'connection_scope');
   end if;
 
   perform public.hermes_expire_actions(p_teacher_id);
@@ -277,14 +338,15 @@ begin
   end if;
 
   insert into public.agent_action_requests
-    (teacher_id, tool_name, args, summary, preview, idempotency_key, expires_at, channel, job_id, guard, proposer_session)
+    (teacher_id, connection_id, tool_name, args, summary, preview, idempotency_key, expires_at, channel, job_id, guard)
   values
-    (p_teacher_id, p_tool, p_args, left(coalesce(nullif(btrim(p_summary), ''), p_tool), 2000), coalesce(p_preview, '{}'::jsonb), v_key,
-     now() + make_interval(mins => v_set.action_ttl_minutes), p_channel, p_job_id, coalesce(p_guard, '{}'::jsonb), left(p_session, 80))
+    (p_teacher_id, case when p_channel = 'agent' then p_connection_id end, p_tool, p_args,
+     left(coalesce(nullif(btrim(p_summary), ''), p_tool), 2000), coalesce(p_preview, '{}'::jsonb), v_key,
+     now() + make_interval(mins => v_set.action_ttl_minutes), p_channel, p_job_id, coalesce(p_guard, '{}'::jsonb))
   returning * into v_row;
 
-  insert into public.agent_activity_log (teacher_id, request_id, event, tool_name, ok, detail)
-  values (p_teacher_id, v_row.id, 'propose', p_tool, true, jsonb_build_object('channel', p_channel, 'job_id', p_job_id));
+  insert into public.agent_activity_log (teacher_id, connection_id, request_id, event, tool_name, ok, detail)
+  values (p_teacher_id, v_row.connection_id, v_row.id, 'propose', p_tool, true, jsonb_build_object('channel', p_channel, 'job_id', p_job_id));
 
   return jsonb_build_object('ok', true, 'duplicate', false, 'request', jsonb_build_object(
     'id', v_row.id, 'status', v_row.status, 'expires_at', v_row.expires_at, 'summary', v_row.summary));
@@ -294,7 +356,8 @@ $$;
 -- The approval. Runs as the signed-in teacher (auth.uid()), so the database
 -- itself decides who approves — not a parameter. Moves pending → executing
 -- exactly once (row lock) and hands back the frozen arguments. Refused for an
--- agent session, for the session that proposed, when expired, when off.
+-- agent session, for another teacher, when expired, when off, and when the
+-- connection the proposal came through was revoked in the meantime.
 create function public.hermes_approve_begin(p_request_id uuid)
 returns jsonb
 language plpgsql
@@ -303,7 +366,6 @@ set search_path = public, pg_temp
 as $$
 declare
   v_uid uuid := auth.uid();
-  v_session text := nullif(auth.jwt() ->> 'session_id', '');
   v_row public.agent_action_requests;
 begin
   if v_uid is null then
@@ -338,11 +400,10 @@ begin
   if not exists (select 1 from public.hermes_tools t where t.name = v_row.tool_name and t.access = 'write' and t.enabled) then
     return jsonb_build_object('ok', false, 'code', 'tool_disabled');
   end if;
-  -- the login that proposed (the bridge's own session) can never approve
-  if v_row.proposer_session is not null and (v_session is null or v_session = v_row.proposer_session) then
-    insert into public.agent_activity_log (teacher_id, request_id, event, tool_name, ok, error_code)
-    values (v_uid, p_request_id, 'denied', v_row.tool_name, false, 'same_session');
-    return jsonb_build_object('ok', false, 'code', 'same_session');
+  if v_row.connection_id is not null and not exists (
+       select 1 from public.agent_connections c where c.id = v_row.connection_id and c.status = 'active') then
+    update public.agent_action_requests set status = 'rejected', decided_at = now(), error_code = 'connection_revoked' where id = p_request_id;
+    return jsonb_build_object('ok', false, 'code', 'connection_revoked');
   end if;
 
   update public.agent_action_requests
@@ -1072,9 +1133,9 @@ $$;
 -- ==================================================
 
 revoke all on public.hermes_settings, public.hermes_tools, public.hermes_workers, public.hermes_jobs,
-              public.hermes_job_events, public.hermes_score_change_log from public, anon, authenticated;
+              public.hermes_job_events, public.hermes_score_change_log, public.hermes_agent_sessions from public, anon, authenticated;
 grant all on public.hermes_settings, public.hermes_tools, public.hermes_workers, public.hermes_jobs,
-             public.hermes_job_events, public.hermes_score_change_log to service_role;
+             public.hermes_job_events, public.hermes_score_change_log, public.hermes_agent_sessions to service_role;
 grant select on public.hermes_job_events, public.hermes_score_change_log to authenticated;
 -- a user reads their own jobs, but never the hash of a tool token
 grant select (id, user_id, conversation_id, kind, status, prompt, context, allowed_tools, attempt, cancel_requested_at, tool_calls,
@@ -1094,7 +1155,8 @@ revoke all on function public.hermes_action_requests_freeze() from public, anon,
 revoke all on function public.hermes_no_update() from public, anon, authenticated;
 revoke all on function public.hermes_block_agent_writes() from public, anon, authenticated;
 revoke all on function public.hermes_expire_actions(uuid) from public, anon, authenticated;
-revoke all on function public.hermes_propose_action(uuid, text, jsonb, text, jsonb, jsonb, text, text, uuid, text) from public, anon, authenticated;
+revoke all on function public.hermes_propose_action(uuid, text, jsonb, text, jsonb, jsonb, text, text, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.hermes_register_agent_session(text, uuid, timestamptz, uuid, uuid) from public, anon, authenticated;
 revoke all on function public.hermes_finish_action(uuid, uuid, boolean, jsonb, text, text, jsonb) from public, anon, authenticated;
 revoke all on function public.hermes_register_worker(text, text) from public, anon, authenticated;
 revoke all on function public.hermes_revoke_worker(uuid) from public, anon, authenticated;
@@ -1109,7 +1171,8 @@ revoke all on function public.hermes_fail_job(text, uuid, text, text, boolean) f
 revoke all on function public.hermes_job_tool_context(text, text) from public, anon, authenticated;
 grant execute on function
   public.hermes_expire_actions(uuid),
-  public.hermes_propose_action(uuid, text, jsonb, text, jsonb, jsonb, text, text, uuid, text),
+  public.hermes_propose_action(uuid, text, jsonb, text, jsonb, jsonb, text, text, uuid, uuid),
+  public.hermes_register_agent_session(text, uuid, timestamptz, uuid, uuid),
   public.hermes_finish_action(uuid, uuid, boolean, jsonb, text, text, jsonb),
   public.hermes_register_worker(text, text),
   public.hermes_revoke_worker(uuid),

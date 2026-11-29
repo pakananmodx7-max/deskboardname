@@ -1,8 +1,8 @@
 /**
  * One tool call, on any channel (Phase 6B, ADR-0029 §3).
  *
- * THE RULE THIS FILE EXISTS FOR: on an agent channel a write tool's handler
- * is never invoked. The call is turned into a plan and stored as a pending
+ * THE RULE THIS FILE EXISTS FOR: for an agent credential a write tool's
+ * handler is never invoked. The call is turned into a plan and stored as a pending
  * request; the handler runs later, once, when the teacher approves in the
  * web app (approval.ts). Nothing in a request body can change that — there
  * is no "confirmed" flag to send.
@@ -15,7 +15,9 @@ import { messageForCode, statusForCode, toolAccess, type Channel } from './polic
 
 export interface ToolLike {
   name: string
-  handler: (ctx: unknown, args: unknown) => Promise<unknown>
+  // the registry's handlers take their own context type; this core only passes the context through
+  // deno-lint-ignore no-explicit-any
+  handler: (ctx: any, args: any) => Promise<unknown>
 }
 
 export interface ProposeInput {
@@ -26,9 +28,9 @@ export interface ProposeInput {
   preview: unknown
   guard: unknown
   idempotencyKey: string
-  channel: 'bridge' | 'job'
+  channel: 'agent' | 'job'
   jobId: string | null
-  session: string | null
+  connectionId: string | null
 }
 
 export type ProposeResult =
@@ -49,8 +51,8 @@ export interface ToolCallInput {
   args: unknown
   channel: Channel
   teacherId: string
-  /** the proposing login's session id (bridge) — it can never approve its own proposal */
-  sessionId: string | null
+  /** the agent connection the call was authenticated with (channel 'agent') */
+  connectionId: string | null
   jobId: string | null
 }
 
@@ -67,10 +69,10 @@ export async function runToolCall(ports: ToolCallPorts, input: ToolCallInput): P
   const name = input.tool.name
   const access = toolAccess(name)
 
-  // the teacher at the web app, or any read: the handler runs under the caller's own RLS
-  if (access === 'read' || input.channel === 'web') {
+  // the teacher's own session, or any read: the handler runs under the caller's own RLS
+  if (access === 'read' || input.channel === 'user') {
     const data = await input.tool.handler(ports.ctx, input.args)
-    if (input.channel !== 'web') await ports.log({ event: 'read', tool: name, ok: true }).catch(() => undefined)
+    if (input.channel !== 'user') await ports.log({ event: 'read', tool: name, ok: true }).catch(() => undefined)
     return { status: 200, body: { ok: true, tool: name, data } }
   }
 
@@ -92,10 +94,10 @@ export async function runToolCall(ports: ToolCallPorts, input: ToolCallInput): P
       summary: plan.summary,
       preview: plan.preview,
       guard: plan.guard,
-      idempotencyKey: await proposalKey({ teacherId: input.teacherId, channel: input.channel, tool: name, args: input.args, scope: input.jobId }),
+      idempotencyKey: await proposalKey({ teacherId: input.teacherId, channel: input.channel, tool: name, args: input.args, scope: input.jobId ?? input.connectionId }),
       channel: input.channel,
       jobId: input.jobId,
-      session: input.sessionId,
+      connectionId: input.connectionId,
     })
   } catch {
     // the approval store is not installed or not reachable: fail closed

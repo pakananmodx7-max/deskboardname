@@ -20,7 +20,7 @@ describe('hermes gateway client (browser side)', () => {
       id: 'req-1',
       tool_name: 'set_assignment_scores_bulk',
       summary: 'ให้คะแนน 2 รายการ ใน 1 งาน',
-      channel: 'bridge',
+      channel: 'agent',
       created_at: '2026-11-29T09:00:00Z',
       expires_at: '2026-11-29T09:30:00Z',
       preview: {
@@ -35,7 +35,7 @@ describe('hermes gateway client (browser side)', () => {
         ],
       },
     })
-    expect(action).toMatchObject({ id: 'req-1', title: 'ให้คะแนน', itemCount: 2, problemCount: 1, channel: 'bridge' })
+    expect(action).toMatchObject({ id: 'req-1', title: 'ให้คะแนน', itemCount: 2, problemCount: 1, channel: 'agent' })
     expect(action?.items).toHaveLength(2)
     expect(action?.items[1].label).toHaveLength(200)
     expect(action?.items[1].problem).toBe('คะแนนต้องไม่เกิน 10')

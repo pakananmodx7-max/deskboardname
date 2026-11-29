@@ -1,5 +1,7 @@
 # ADR-0029: Secure Universal Hermes Gateway และการอนุมัติฝั่งเซิร์ฟเวอร์ (Phase 6B)
 
+> **แก้โดย [ADR-0030](0030-agent-identity-by-credential.md) (Phase 6B.1):** ข้อ 2.1 (แยกช่องทางด้วย `Origin`), ข้อ 2.5 (JWT ที่ gateway ลงนามเองด้วย HS256 เป็นค่าเริ่มต้น) และข้อ 6 (แผนเปลี่ยนผ่าน) **ถูกแทนที่แล้ว** — `Origin` ไม่ใช่หลักฐานตัวตน และห้ามสมมติวิธีลงนาม JWT คอลัมน์ `proposer_session` ถูกถอดออก ส่วนอื่นของเอกสารนี้ยังใช้ตามเดิม
+
 - สถานะ: **เสนอ — เขียนและทดสอบในเครื่องแล้ว ยังไม่ติดตั้งที่ใด** (ไม่มี migration บน Production, ไม่มี Edge Function ที่ deploy, ไม่มี worker บนเครื่องจริง)
 - วันที่: 29 พ.ย. 2569
 - ต่อจาก: [ADR-0028](0028-hermes-class-n-integration-architecture.md) (สถาปัตยกรรมที่เจ้าของอนุมัติในหลักการ) · [ADR-0005](0005-hermes-integration.md)

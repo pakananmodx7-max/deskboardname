@@ -400,6 +400,10 @@
 
 เขียนและทดสอบในเครื่องแล้ว **ยังไม่ติดตั้งที่ใด** — รายการเกณฑ์พร้อมสถานะรายข้ออยู่ใน [phase6/ACCEPTANCE_6B_6H.md](phase6/ACCEPTANCE_6B_6H.md); ที่ยังเปิดอยู่: รัน Edge Function บน staging · adapter กับ Hermes จริง · ฝั่ง bridge สำหรับงานจากเว็บ · การตรวจของเจ้าของ
 
+### Phase 6B.1 — Hardening & Deployment Readiness (29 พ.ย. 2569 · ADR-0030 · [รายงาน](phase6/PHASE_6B1_REPORT.md))
+
+ตัวตนของ agent ตัดสินจาก credential ไม่ใช่ Origin; ทดสอบกับ Edge Function, Supabase Auth และ PostgREST ของจริงในเครื่อง (71 ข้อ, HS256 และ ES256) — รายการเกณฑ์อยู่ใน [phase6/ACCEPTANCE_6B_6H.md](phase6/ACCEPTANCE_6B_6H.md); ที่ยังเปิดอยู่: รหัสผ่านครูต้องออกจากเครื่อง Hermes · bridge โหมด token · ทดสอบบนโปรเจกต์จริงและกับ Hermes จริง
+
 ### Phase 6C–6H
 
 เกณฑ์ผ่านรายระยะอยู่ใน [phase6/ACCEPTANCE_6B_6H.md](phase6/ACCEPTANCE_6B_6H.md) — รายการด้านล่างเป็นเกณฑ์เดิมของ Phase 6 (เอกสาร) ซึ่งยังใช้กับ 6D

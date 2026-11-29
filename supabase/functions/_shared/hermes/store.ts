@@ -26,15 +26,21 @@ export async function proposeAction(admin: any, input: ProposeInput): Promise<Pr
     p_idempotency_key: input.idempotencyKey,
     p_channel: input.channel,
     p_job_id: input.jobId,
-    p_session: input.session,
+    p_connection_id: input.connectionId,
   })) as ProposeResult
 }
 
 /** `agent_log` is the audit function Production already has; reads on an agent channel are recorded with it. */
-export async function logToolEvent(admin: any, teacherId: string, entry: { event: 'read' | 'denied'; tool: string; ok: boolean; errorCode?: string }, detail: Record<string, unknown> = {}): Promise<void> {
+export async function logToolEvent(
+  admin: any,
+  teacherId: string,
+  entry: { event: 'read' | 'denied' | 'rate_limited'; tool: string; ok: boolean; errorCode?: string },
+  detail: Record<string, unknown> = {},
+  connectionId: string | null = null,
+): Promise<void> {
   await rpc(admin, 'agent_log', {
     p_teacher_id: teacherId,
-    p_connection_id: null,
+    p_connection_id: connectionId,
     p_request_id: null,
     p_event: entry.event,
     p_tool: entry.tool,
@@ -86,3 +92,37 @@ export const completeJob = (admin: any, tokenHash: string, jobId: string, result
 export const failJob = (admin: any, tokenHash: string, jobId: string, code: string, message: string, retryable: boolean) =>
   rpc(admin, 'hermes_fail_job', { p_token_hash: tokenHash, p_job_id: jobId, p_error_code: code, p_error_message: message, p_retryable: retryable })
 export const jobToolContext = (admin: any, toolTokenHash: string, tool: string) => rpc(admin, 'hermes_job_tool_context', { p_tool_token_hash: toolTokenHash, p_tool: tool })
+
+/**
+ * An agent connection token → the teacher it is bound to. `agent_authenticate`
+ * is the function Production already has: it checks the hash, the Telegram
+ * account the connection was linked for, expiry, revocation and that the
+ * owner is still a teacher, and counts the connection's calls of the last minute.
+ */
+export async function authenticateAgent(admin: any, tokenHash: string, telegramUserId: string): Promise<{ connectionId: string; teacherId: string; recentEvents: number } | null> {
+  const rows = (await rpc(admin, 'agent_authenticate', { p_token_hash: tokenHash, p_telegram_user_id: Number(telegramUserId) })) as any[] | null
+  const row = Array.isArray(rows) ? rows[0] : rows
+  if (!row || !row.teacher_id || !row.connection_id) return null
+  return { connectionId: row.connection_id as string, teacherId: row.teacher_id as string, recentEvents: Number(row.recent_events ?? 0) }
+}
+
+/** Trades a one-time link code (made by the teacher in the web app) for a connection; the agent keeps the token, the database its hash. */
+export async function redeemLinkCode(admin: any, input: { codeHash: string; telegramUserId: string; tokenHash: string; tokenHint: string }): Promise<{ outcome: string; connectionId: string | null }> {
+  const rows = (await rpc(admin, 'agent_redeem_link_code', {
+    p_code_hash: input.codeHash,
+    p_telegram_user_id: Number(input.telegramUserId),
+    p_token_hash: input.tokenHash,
+    p_token_hint: input.tokenHint,
+  })) as any[] | null
+  const row = Array.isArray(rows) ? rows[0] : rows
+  return { outcome: String(row?.outcome ?? 'invalid_code'), connectionId: (row?.connection_id as string | null) ?? null }
+}
+
+export const registerAgentSession = (admin: any, input: { sessionId: string; userId: string; expiresAt: string; jobId: string | null; connectionId: string | null }) =>
+  rpc(admin, 'hermes_register_agent_session', {
+    p_session_id: input.sessionId,
+    p_user_id: input.userId,
+    p_expires_at: input.expiresAt,
+    p_job_id: input.jobId,
+    p_connection_id: input.connectionId,
+  })

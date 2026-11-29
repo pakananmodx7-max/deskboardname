@@ -2,17 +2,20 @@
 //
 // It never executes caller-supplied SQL and never lets a caller name an
 // arbitrary table/column — every operation is one of the fixed handlers in
-// registry.ts, each of which queries Postgres through the CALLER'S OWN
-// RLS-scoped Supabase client (see _shared/agent-context.ts).
+// registry.ts, each of which queries Postgres through an RLS-scoped client
+// of the user the call is made for (see _shared/agent-context.ts).
 //
-// Phase 6B — server-side approval. Who is calling decides what a WRITE tool
-// does (see _shared/hermes/policy.ts):
-//   • the teacher in the web app  → the handler runs, as it always has;
-//   • an agent (the MCP bridge)   → NOTHING is written: the call becomes a
-//     pending request the teacher approves in the web app.
-// A read tool runs for both. The service-role client is used only to verify
-// the session, to store that pending request through hermes_propose_action
-// and to write the audit log — never to read or write class data.
+// Phase 6B.1 — who is calling is decided by the CREDENTIAL presented
+// (see _shared/hermes/policy.ts), never by a header such as Origin:
+//   • a teacher's own session  → the handler runs, as it always has
+//     (the web app's bulk grading and submission matrix use this);
+//   • an agent connection token (x-agent-token) → a READ runs under an
+//     agent session of the teacher the token is bound to; a WRITE writes
+//     NOTHING: it becomes a pending request the teacher approves in the
+//     web app.
+// The service-role client is used only to verify the credential, to open
+// and register the agent session, to store that pending request and to
+// write the audit log — never to read or write class data.
 //
 // Request shape:  POST { "tool": "<name>", "args": { ... } }
 // Response shape: { "ok": true,  "tool": "<name>", "data": ... }
@@ -23,10 +26,13 @@ import { handleCorsPreflight, jsonResponse } from '../_shared/cors.ts'
 import { ForbiddenError, NotFoundError, requireTeacherContext, UnauthorizedError, ValidationError } from '../_shared/agent-context.ts'
 import { createAdminClient } from '../_shared/supabase-admin.ts'
 import { validateArgs } from '../_shared/tool-schema.ts'
+import { agentSessionDeps } from '../_shared/hermes-runtime.ts'
+import { AgentSessionError, openAgentSession } from '../_shared/hermes/agent-session.ts'
+import { sha256Hex } from '../_shared/hermes/canonical.ts'
 import { planWrite } from '../_shared/hermes/plan.ts'
 import { supabasePlanDb } from '../_shared/hermes/plan-db.ts'
-import { classifyChannel, parseAllowedOrigins, readJwtClaims } from '../_shared/hermes/policy.ts'
-import { logToolEvent, proposeAction } from '../_shared/hermes/store.ts'
+import { AGENT_CALLS_PER_MINUTE, messageForCode, presentedCredential } from '../_shared/hermes/policy.ts'
+import { authenticateAgent, logToolEvent, proposeAction } from '../_shared/hermes/store.ts'
 import { runToolCall } from '../_shared/hermes/tool-call.ts'
 import { findTool } from './registry.ts'
 
@@ -71,32 +77,50 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const credential = presentedCredential((name) => req.headers.get(name))
+
+    // ── an agent: its own token, never the teacher's session ─────────
+    if (credential.kind === 'agent') {
+      const admin = createAdminClient()
+      const agent = await authenticateAgent(admin, await sha256Hex(credential.token), credential.telegramUserId)
+      if (!agent) return errorResponse(toolName, 401, 'unauthorized', messageForCode('unauthorized'))
+      if (agent.recentEvents >= AGENT_CALLS_PER_MINUTE) {
+        await logToolEvent(admin, agent.teacherId, { event: 'rate_limited', tool: toolName, ok: false, errorCode: 'rate_limited' }, {}, agent.connectionId).catch(() => undefined)
+        return errorResponse(toolName, 429, 'rate_limited', messageForCode('rate_limited'))
+      }
+      const session = await openAgentSession(agentSessionDeps(admin), { userId: agent.teacherId, jobId: null, connectionId: agent.connectionId })
+      try {
+        const ctx = { teacherId: agent.teacherId, client: session.client }
+        const outcome = await runToolCall(
+          {
+            ctx,
+            plan: (name, args) => planWrite(supabasePlanDb(session.client), name, args),
+            propose: (input) => proposeAction(admin, input),
+            log: (entry) => logToolEvent(admin, agent.teacherId, entry, { channel: 'agent' }, agent.connectionId),
+          },
+          { tool, args: rawArgs, channel: 'agent', teacherId: agent.teacherId, connectionId: agent.connectionId, jobId: null },
+        )
+        return jsonResponse(outcome.body, outcome.status)
+      } finally {
+        await session.close()
+      }
+    }
+    // a job token belongs to hermes-gateway; a malformed agent credential is never "the teacher"
+    if (credential.kind === 'job' || credential.kind === 'invalid') {
+      return errorResponse(toolName, 401, 'unauthorized', messageForCode('unauthorized'))
+    }
+
+    // ── the teacher's own session ────────────────────────────────────
     const ctx = await requireTeacherContext(req)
-    // the token was verified by requireTeacherContext; its claims are only read here
-    const claims = readJwtClaims((req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''))
-    const channel = classifyChannel({
-      origin: req.headers.get('Origin'),
-      // HERMES_WEB_ORIGINS may list several origins (apex, www); ALLOWED_ORIGIN is the single one CORS already uses
-      allowedOrigins: parseAllowedOrigins(Deno.env.get('HERMES_WEB_ORIGINS') ?? Deno.env.get('ALLOWED_ORIGIN')),
-      agentClaim: claims.hermes_actor === 'agent',
-      jobToken: false,
-    })
-    const admin = createAdminClient()
     const outcome = await runToolCall(
       {
         ctx,
+        // never reached for a teacher's own session: runToolCall runs the handler directly
         plan: (name, args) => planWrite(supabasePlanDb(ctx.client), name, args),
-        propose: (input) => proposeAction(admin, input),
-        log: (entry) => logToolEvent(admin, ctx.teacherId, entry, { channel }),
+        propose: () => Promise.resolve({ ok: false, code: 'invalid_channel' }),
+        log: () => Promise.resolve(),
       },
-      {
-        tool,
-        args: rawArgs,
-        channel,
-        teacherId: ctx.teacherId,
-        sessionId: typeof claims.session_id === 'string' ? claims.session_id : null,
-        jobId: null,
-      },
+      { tool, args: rawArgs, channel: 'user', teacherId: ctx.teacherId, connectionId: null, jobId: null },
     )
     return jsonResponse(outcome.body, outcome.status)
   } catch (err) {
@@ -104,7 +128,8 @@ Deno.serve(async (req: Request) => {
     if (err instanceof ForbiddenError) return errorResponse(toolName, 403, 'forbidden', err.message)
     if (err instanceof NotFoundError) return errorResponse(toolName, 404, 'not_found', err.message)
     if (err instanceof ValidationError) return errorResponse(toolName, 400, 'invalid_arguments', err.message)
-    console.error(`[teacher-agent-tools] tool="${toolName}"`, err)
+    if (err instanceof AgentSessionError) return errorResponse(toolName, 503, 'agent_session_unavailable', messageForCode('agent_session_unavailable'))
+    console.error(`[teacher-agent-tools] tool="${toolName}"`, err instanceof Error ? err.message : err)
     return errorResponse(toolName, 500, 'internal_error', 'เกิดข้อผิดพลาดในการประมวลผลคำขอ')
   }
 })

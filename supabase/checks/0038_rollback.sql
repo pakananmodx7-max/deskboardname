@@ -1,12 +1,12 @@
 -- KrunameClass — ROLLBACK of migration 0038 (Secure Universal Hermes Gateway).
 --
--- Removes ONLY what 0038 created: six hermes_* tables, the hermes_*
+-- Removes ONLY what 0038 created: seven hermes_* tables, the hermes_*
 -- functions, seven statement triggers, one row trigger, one index and the
--- four columns it added to agent_action_requests. The agent_* tables, their
+-- three columns it added to agent_action_requests. The agent_* tables, their
 -- own functions and every older object stay exactly as they were.
 --
 -- Rows that are lost: the job queue, worker registrations, the score change
--- log and — on requests proposed through 0038 — channel / guard / session.
+-- log and — on requests proposed through 0038 — channel / guard.
 -- Export what matters first:
 --   select * from public.hermes_score_change_log;
 -- Requests proposed through 0038 that are still pending are marked expired,
@@ -42,7 +42,7 @@ drop function if exists public.hermes_register_worker(text, text);
 drop function if exists public.hermes_finish_action(uuid, uuid, boolean, jsonb, text, text, jsonb);
 drop function if exists public.hermes_reject_action(uuid);
 drop function if exists public.hermes_approve_begin(uuid);
-drop function if exists public.hermes_propose_action(uuid, text, jsonb, text, jsonb, jsonb, text, text, uuid, text);
+drop function if exists public.hermes_propose_action(uuid, text, jsonb, text, jsonb, jsonb, text, text, uuid, uuid);
 drop function if exists public.hermes_expire_actions(uuid);
 drop function if exists public.hermes_block_agent_writes();
 drop function if exists public.hermes_action_requests_freeze();
@@ -55,16 +55,16 @@ drop function if exists public.hermes_no_update();
 drop table if exists public.hermes_tools;
 drop table if exists public.hermes_settings;
 drop function if exists public.hermes_enabled();
+drop function if exists public.hermes_register_agent_session(text, uuid, timestamptz, uuid, uuid);
 drop function if exists public.hermes_actor();
+drop table if exists public.hermes_agent_sessions;
 
 drop index if exists public.hermes_action_requests_job_idx;
 alter table public.agent_action_requests
   drop constraint if exists hermes_action_channel_check,
   drop constraint if exists hermes_action_guard_check,
-  drop constraint if exists hermes_action_session_check,
   drop column if exists channel,
   drop column if exists job_id,
-  drop column if exists guard,
-  drop column if exists proposer_session;
+  drop column if exists guard;
 
 commit;

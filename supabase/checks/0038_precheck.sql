@@ -57,8 +57,8 @@ checks(step, kind, ok, check_name, detail) as (
     'no hermes_* function exists yet', null
   union all
   select 'A3', 'required', not exists (select 1 from information_schema.columns where table_schema = 'public'
-       and table_name = 'agent_action_requests' and column_name in ('channel', 'job_id', 'guard', 'proposer_session')),
-    'agent_action_requests has none of the four columns 0038 adds', null
+       and table_name = 'agent_action_requests' and column_name in ('channel', 'job_id', 'guard')),
+    'agent_action_requests has none of the three columns 0038 adds', null
   union all
   select 'A4', 'required', not exists (select 1 from pg_trigger t where not t.tgisinternal and t.tgname like 'hermes\_%'),
     'no hermes_* trigger exists yet', null

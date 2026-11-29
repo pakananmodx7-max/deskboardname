@@ -172,6 +172,13 @@ export async function listPendingActions(): Promise<PendingAction[]> {
 export const approveAction = (requestId: string) => invoke<{ requestId: string; tool: string; status: string; data: unknown }>({ action: 'approve_action', requestId })
 export const rejectAction = (requestId: string) => invoke<{ status: string }>({ action: 'reject_action', requestId })
 
+/**
+ * Asks the gateway to prove, with the signed-in teacher's own account, that an
+ * agent session can be opened on this project, is seen as an agent's by the
+ * database and cannot write a score. It changes nothing.
+ */
+export const runAgentSelfTest = () => invoke<{ mode: string; agentSession: boolean; scoreWriteBlocked: boolean }>({ action: 'agent_selftest' })
+
 /** Phase 6C will call these from the floating assistant; the gateway already serves them. */
 export const submitHermesJob = (input: { kind: 'chat' | 'classroom'; prompt: string; context: unknown; idempotencyKey: string; conversationId?: string }) =>
   invoke<{ duplicate: boolean; job: { id: string; status: string; conversation_id: string } }>({ action: 'submit_job', ...input })

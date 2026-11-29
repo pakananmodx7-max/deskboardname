@@ -1,42 +1,45 @@
 // deno-lint-ignore-file no-explicit-any
-// Hermes Gateway — Phase 6B (ADR-0029). The one door between the Class N
-// web app, the Hermes worker and the tool layer.
+// Hermes Gateway — Phase 6B.1 (ADR-0029, ADR-0030). The one door between
+// the Class N web app, agents, the Hermes worker and the tool layer.
 //
-// Three kinds of caller, three credentials, and none can stand in for
-// another:
+// Four kinds of caller, four credentials, and none can stand in for
+// another. Which one a request is, is decided by the credential it
+// presents — never by Origin or any other header a client can make up:
 //
-//   the teacher (web app)  Authorization: Bearer <their session>
-//       status · submit_job · cancel_job · approve_action · reject_action
-//   the worker             x-hermes-worker-token: <secret made on its own machine>
+//   the teacher            Authorization: Bearer <their own session>
+//       status · submit_job · cancel_job · approve_action · reject_action · agent_selftest
+//   an agent (bridge)      x-agent-token + x-agent-telegram-id
+//       agent_link (once, with a link code the teacher made in the web app)
+//       — its tool calls go to teacher-agent-tools
+//   the worker             x-hermes-worker-token
 //       worker_heartbeat · worker_claim · worker_renew · worker_complete · worker_fail
-//   a running job          x-hermes-job-token: <secret made for that one claim>
+//   a running job          x-hermes-job-token
 //       tool
 //
-// The worker never receives a user id, a user session or any key of the
-// project: it gets a prompt, a bounded page context, the names of the tools
-// the job may call, and the job's own tool token. The service-role client
-// below calls only the server-only hermes_* functions and the audit log;
-// class data is always read through the caller's own RLS — the teacher's
-// session, or for a job a one-minute agent-scoped session that the database
-// keeps read-only (see _shared/hermes/agent-jwt.ts).
+// A request carrying an agent, worker or job credential can never use a
+// teacher action, whatever else it carries. The worker never receives a
+// user id, a user session or any key of the project. The service-role
+// client below calls only the Auth admin API (to open agent sessions), the
+// server-only hermes_* / agent_* functions and the audit log; class data is
+// always read through RLS — the teacher's session, or an agent session of
+// the teacher that the database keeps read-only (_shared/hermes/agent-session.ts).
 //
 // Deploy with JWT verification off for this function: it authenticates
-// every caller itself, and two of the three do not carry a user JWT.
+// every caller itself, and three of the four do not carry a user JWT.
 //
 // Request:  POST { "action": "<name>", ... }
 // Response: { "ok": true, ... } or { "ok": false, "error": { "code", "message" } }
-import { createClient } from 'npm:@supabase/supabase-js@2'
-
 import { handleCorsPreflight, jsonResponse } from '../_shared/cors.ts'
 import { ForbiddenError, NotFoundError, requireTeacherContext, UnauthorizedError, ValidationError } from '../_shared/agent-context.ts'
 import { createAdminClient } from '../_shared/supabase-admin.ts'
 import { validateArgs } from '../_shared/tool-schema.ts'
-import { mintAgentJwt } from '../_shared/hermes/agent-jwt.ts'
+import { agentSessionDeps } from '../_shared/hermes-runtime.ts'
+import { AgentSessionError, openAgentSession } from '../_shared/hermes/agent-session.ts'
 import { runApproval } from '../_shared/hermes/approval.ts'
 import { randomToken, sha256Hex } from '../_shared/hermes/canonical.ts'
 import { planWrite } from '../_shared/hermes/plan.ts'
 import { supabasePlanDb } from '../_shared/hermes/plan-db.ts'
-import { classifyChannel, GATEWAY_LIMITS, messageForCode, parseAllowedOrigins, readJwtClaims, statusForCode, toolsForJobKind } from '../_shared/hermes/policy.ts'
+import { GATEWAY_LIMITS, messageForCode, presentedCredential, statusForCode, toolsForJobKind } from '../_shared/hermes/policy.ts'
 import {
   approveBegin,
   cancelJob,
@@ -47,6 +50,7 @@ import {
   gatewayStatus,
   jobToolContext,
   proposeAction,
+  redeemLinkCode,
   rejectAction,
   renewJob,
   submitJob,
@@ -64,19 +68,17 @@ const relay = (result: any): Response => (result && result.ok === false ? refuse
 const text = (value: unknown, max: number): string => (typeof value === 'string' ? value.slice(0, max) : '')
 const uuid = (value: unknown): string | null => (typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : null)
 
-/** The teacher at the web app: a real session, not an agent's, from the app's own origin. */
-async function requireWebTeacher(req: Request) {
-  const ctx = await requireTeacherContext(req)
-  const claims = readJwtClaims((req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''))
-  const channel = classifyChannel({
-    origin: req.headers.get('Origin'),
-    // HERMES_WEB_ORIGINS may list several origins (apex, www); ALLOWED_ORIGIN is the single one CORS already uses
-    allowedOrigins: parseAllowedOrigins(Deno.env.get('HERMES_WEB_ORIGINS') ?? Deno.env.get('ALLOWED_ORIGIN')),
-    agentClaim: claims.hermes_actor === 'agent',
-    jobToken: false,
-  })
-  if (channel !== 'web') throw new ForbiddenError('คำสั่งนี้ทำได้จากหน้าเว็บ Class N เท่านั้น')
-  return ctx
+/**
+ * A teacher action needs the teacher's OWN session and nothing else: a
+ * request that presents any agent credential is refused, and the database
+ * refuses an agent session as an approver on top of that.
+ */
+async function requireTeacher(req: Request) {
+  const credential = presentedCredential((name) => req.headers.get(name))
+  if (credential.kind !== 'user' || req.headers.get('x-hermes-worker-token') !== null) {
+    throw new ForbiddenError(messageForCode('agent_forbidden'))
+  }
+  return await requireTeacherContext(req)
 }
 
 async function workerHash(req: Request): Promise<string | null> {
@@ -86,8 +88,9 @@ async function workerHash(req: Request): Promise<string | null> {
 
 /** One tool call of a running job, under an agent-scoped session for the job's own user. */
 async function jobTool(req: Request, admin: any, body: any): Promise<Response> {
-  const token = req.headers.get('x-hermes-job-token') ?? ''
-  if (!/^[0-9a-f]{64}$/.test(token)) return refuse('unauthorized')
+  const credential = presentedCredential((name) => req.headers.get(name))
+  if (credential.kind !== 'job') return refuse('unauthorized')
+  const token = credential.token
   const toolName = text(body.tool, 60)
   const tool = findTool(toolName)
   if (!tool) return refuse('unknown_tool')
@@ -98,24 +101,23 @@ async function jobTool(req: Request, admin: any, body: any): Promise<Response> {
   const scope = await jobToolContext(admin, await sha256Hex(token), toolName)
   if (!scope?.ok) return refuse(String(scope?.code ?? 'unauthorized'))
 
-  const secret = Deno.env.get('HERMES_JWT_SECRET') ?? ''
-  const url = Deno.env.get('SUPABASE_URL')
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
-  if (secret.length < 32 || !url || !anonKey) return refuse('agent_session_unavailable')
-  const jwt = await mintAgentJwt({ secret, userId: scope.user_id, jobId: scope.job_id, now: Math.floor(Date.now() / 1000), ttlSeconds: GATEWAY_LIMITS.agentJwtSeconds })
-  const client = createClient(url, anonKey, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } })
-  const ctx = { teacherId: scope.user_id as string, client }
-
-  const outcome = await runToolCall(
-    {
-      ctx,
-      plan: (name, a) => planWrite(supabasePlanDb(client), name, a),
-      propose: (input) => proposeAction(admin, input),
-      // hermes_job_tool_context already recorded this call in hermes_job_events
-      log: () => Promise.resolve(),
-    },
-    { tool, args, channel: 'job', teacherId: ctx.teacherId, sessionId: null, jobId: scope.job_id },
-  )
+  const session = await openAgentSession(agentSessionDeps(admin), { userId: scope.user_id, jobId: scope.job_id, connectionId: null })
+  let outcome
+  try {
+    const ctx = { teacherId: scope.user_id as string, client: session.client }
+    outcome = await runToolCall(
+      {
+        ctx,
+        plan: (name, a) => planWrite(supabasePlanDb(session.client), name, a),
+        propose: (input) => proposeAction(admin, input),
+        // hermes_job_tool_context already recorded this call in hermes_job_events
+        log: () => Promise.resolve(),
+      },
+      { tool, args, channel: 'job', teacherId: ctx.teacherId, connectionId: null, jobId: scope.job_id },
+    )
+  } finally {
+    await session.close()
+  }
   if (JSON.stringify(outcome.body).length > GATEWAY_LIMITS.toolResultBytes) return refuse('too_large', 'ผลลัพธ์ของเครื่องมือใหญ่เกินไป กรุณาระบุขอบเขตให้แคบลง')
   return jsonResponse(outcome.body, outcome.status)
 }
@@ -165,11 +167,40 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // ── the teacher, in the web app ──────────────────────────────────
-    const ctx = await requireWebTeacher(req)
+    // ── an agent trading a one-time link code for its own connection ──
+    if (action === 'agent_link') {
+      const credential = presentedCredential((name) => req.headers.get(name))
+      const code = text(body.code, 40).trim().toUpperCase()
+      if (credential.kind !== 'agent' || !/^CN-[A-Z0-9]{5}-[A-Z0-9]{5}$/.test(code)) return refuse('unauthorized')
+      const linked = await redeemLinkCode(admin, {
+        codeHash: await sha256Hex(code),
+        telegramUserId: credential.telegramUserId,
+        tokenHash: await sha256Hex(credential.token),
+        tokenHint: credential.token.slice(-4),
+      })
+      // one answer for every failure: a wrong code and a used code look the same from outside
+      return linked.outcome === 'linked' ? jsonResponse({ ok: true, connectionId: linked.connectionId }) : refuse('unauthorized')
+    }
+
+    // ── the teacher, with their own session ──────────────────────────
+    const ctx = await requireTeacher(req)
     switch (action) {
       case 'status':
         return jsonResponse({ ok: true, status: await gatewayStatus(ctx.client) })
+      case 'agent_selftest': {
+        // Proves on THIS project, with the teacher's own account, that an agent session
+        // can be opened, is seen as an agent's by the database, and cannot write a score.
+        // Nothing is changed: the write it attempts matches no row and is refused first.
+        const deps = agentSessionDeps(admin)
+        const session = await openAgentSession(deps, { userId: ctx.teacherId, jobId: ctx.teacherId, connectionId: null })
+        try {
+          const attempt = await session.client.from('assignment_submissions').update({ note: null }).eq('id', '00000000-0000-0000-0000-000000000000')
+          const blocked = Boolean(attempt.error) && String(attempt.error.message ?? '').includes('agent session cannot write')
+          return jsonResponse({ ok: blocked, mode: deps.mode, agentSession: true, scoreWriteBlocked: blocked, ...(blocked ? {} : { error: { code: 'selftest_failed', message: 'agent session was able to attempt a write' } }) }, blocked ? 200 : 500)
+        } finally {
+          await session.close()
+        }
+      }
       case 'submit_job': {
         const tools = toolsForJobKind(text(body.kind, 40))
         const prompt = text(body.prompt, GATEWAY_LIMITS.promptChars + 1)
@@ -221,6 +252,7 @@ Deno.serve(async (req: Request) => {
     if (err instanceof ForbiddenError) return refuse('forbidden', err.message, 403)
     if (err instanceof NotFoundError) return refuse('not_found', err.message, 404)
     if (err instanceof ValidationError) return refuse('invalid_arguments', err.message, 400)
+    if (err instanceof AgentSessionError) return refuse('agent_session_unavailable')
     console.error(`[hermes-gateway] action="${action}"`, err instanceof Error ? err.message : err)
     return refuse('internal_error', 'เกิดข้อผิดพลาดในการประมวลผลคำขอ', 500)
   }

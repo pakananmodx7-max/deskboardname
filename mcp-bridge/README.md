@@ -15,24 +15,27 @@ submissions, creating an assignment, copying one, recording attendance)
 comes from the Edge Function and the Row Level Security policies behind
 it, exactly as it does for the real web app.
 
-## Phase 6B: a write is a proposal (when the Phase 6B Edge Function is deployed)
+## Phase 6B.1: this bridge signs in as the teacher — keep it read-only
 
-Nothing in this bridge changed. What changes is the answer of the Edge
-Function it calls: once the Phase 6B version of `teacher-agent-tools` is
-deployed, a WRITE tool called through this bridge no longer writes. The
-server stores a pending request and answers
+This bridge authenticates with a TEACHER'S email and password. To the
+server, every call it makes is therefore the teacher's own: with the Phase
+6B.1 Edge Function deployed, a write tool called through THIS bridge would
+write directly, exactly like the web app's own grading — no approval can
+be enforced against a caller that holds the teacher's password (ADR-0030).
 
-    { "status": "pending_approval", "written": false, "requestId": "...", "summary": "...", ... }
+So, until the bridge is moved to an agent connection token:
 
-and the change happens only when the teacher approves it in the Class N web
-app (Hermes page). Read tools answer exactly as before. The statements
-below that a write tool "mutates real production data" describe the Edge
-Function deployed before Phase 6B. See
-`docs/smart-documents/adr/0029-secure-hermes-gateway-and-server-side-approval.md`.
+- do not rebuild it on a machine that still shows only the five read tools
+  — a rebuild exposes the six write tools;
+- do not give the agent that runs it any way to read this bridge's
+  configuration (the password is in it).
 
-Do not rebuild this bridge on a machine that still shows only the five read
-tools until that Edge Function is deployed and checked — a rebuild exposes
-the six write tools.
+The safe path for writes is an AGENT credential (`x-agent-token`, linked
+with a one-time code the teacher makes in the web app): with it a read runs
+under an agent session of the teacher and a write becomes a pending request
+the teacher approves in Class N. That mode is not in this bridge yet. The
+statements below that a write tool "mutates real production data" are true
+for this bridge as it is.
 
 ## What this is not
 

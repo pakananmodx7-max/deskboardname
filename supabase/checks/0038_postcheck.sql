@@ -13,20 +13,20 @@ with counts as (
                ('public.agent_activity_log')) v(name)
 ),
 cnt(name, shown) as (select name, case when n < 0 then 'missing' else n::text end from counts),
-new_tables(tbl) as (values ('hermes_settings'), ('hermes_tools'), ('hermes_workers'), ('hermes_jobs'), ('hermes_job_events'), ('hermes_score_change_log')),
+new_tables(tbl) as (values ('hermes_settings'), ('hermes_tools'), ('hermes_workers'), ('hermes_jobs'), ('hermes_job_events'), ('hermes_score_change_log'), ('hermes_agent_sessions')),
 blocked(tbl) as (values ('assignment_submissions'), ('sgs_scores'), ('sgs_score_columns'), ('assignments'), ('attendance_sessions'), ('attendance_records'), ('students')),
 api_fns(fn) as (values ('hermes_actor'), ('hermes_enabled'), ('hermes_status'), ('hermes_approve_begin'), ('hermes_reject_action'), ('hermes_cancel_job')),
 checks(step, kind, ok, check_name, detail) as (
   select 'P1', 'required', not exists (select 1 from new_tables where to_regclass('public.' || tbl) is null),
-    'the six hermes_* tables exist', (select string_agg(tbl, ', ') from new_tables where to_regclass('public.' || tbl) is null)
+    'the seven hermes_* tables exist', (select string_agg(tbl, ', ') from new_tables where to_regclass('public.' || tbl) is null)
   union all
   select 'P2', 'required', not exists (select 1 from new_tables n join pg_class c on c.oid = to_regclass('public.' || n.tbl) where not c.relrowsecurity),
     'row level security is on for every hermes_* table', null
   union all
   select 'P3', 'required',
     (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'agent_action_requests'
-       and column_name in ('channel', 'job_id', 'guard', 'proposer_session')) = 4,
-    'agent_action_requests has channel, job_id, guard, proposer_session', null
+       and column_name in ('channel', 'job_id', 'guard')) = 3,
+    'agent_action_requests has channel, job_id, guard', null
   union all
   select 'P4', 'required', not exists (select 1 from blocked b where not exists (
        select 1 from pg_trigger t where t.tgrelid = to_regclass('public.' || b.tbl) and t.tgname = 'hermes_block_agent_writes')),
@@ -59,10 +59,11 @@ checks(step, kind, ok, check_name, detail) as (
   union all
   select 'P10', 'required', not has_table_privilege('authenticated', 'public.hermes_workers', 'select')
       and not has_table_privilege('authenticated', 'public.hermes_settings', 'select')
+      and not has_table_privilege('authenticated', 'public.hermes_agent_sessions', 'select')
       and not has_column_privilege('authenticated', 'public.hermes_jobs', 'tool_token_hash', 'select')
       and not has_table_privilege('authenticated', 'public.hermes_jobs', 'insert')
       and not has_table_privilege('authenticated', 'public.agent_action_requests', 'update'),
-    'a signed-in user cannot read workers, settings or a tool token hash, and cannot write jobs or requests', null
+    'a signed-in user cannot read workers, settings, agent sessions or a tool token hash, and cannot write jobs or requests', null
   union all
   select 'P11', 'info', null,
     'pg_cron / pg_net installed (0038 uses neither and creates no scheduled job)', (select coalesce(string_agg(extname, ', '), 'none') from pg_extension where extname in ('pg_cron', 'pg_net'))

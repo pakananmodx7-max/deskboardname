@@ -1,22 +1,28 @@
 /**
- * Hermes gateway policy (Phase 6B, ADR-0029) — who is calling, and what a
+ * Hermes gateway policy (Phase 6B.1, ADR-0030) — who is calling, and what a
  * call may do. Pure: no Deno API, no network, no database. The Edge
  * Functions and the tests import the same file.
  *
- * Three channels reach the tool layer:
+ * WHO IS CALLING is decided by the CREDENTIAL a request presents, verified
+ * on the server against a stored hash or by the Auth server. It is never
+ * decided by a header any HTTP client can set: Origin, Referer, User-Agent
+ * and the like are not read anywhere in the gateway.
  *
- *   web     the teacher, in the Class N web app, using their own session.
- *           Clicking "save" IS the decision, so a write runs directly —
- *           exactly as before Phase 6B (the bulk grading bar and the
- *           submission matrix call these tools).
- *   bridge  an agent holding a teacher login (the MCP bridge behind
- *           Telegram). A read runs; a write becomes a pending request.
- *   job     an agent working on a queued web job, holding only that job's
- *           tool token. A read runs under a short-lived agent-scoped
- *           session; a write becomes a pending request.
+ *   user   a teacher's own session (verified by the Auth server). The
+ *          teacher is acting: a write runs directly, exactly as before
+ *          Phase 6B (the bulk grading bar and the submission matrix).
+ *   agent  an agent connection token (x-agent-token, stored as SHA-256 in
+ *          agent_connections, bound to one teacher). A read runs under an
+ *          agent session of that teacher; a write becomes a pending request.
+ *   job    the tool token of one running job (x-hermes-job-token). Same
+ *          rights as agent, limited to that job's tools and lifetime.
  *
- * When the caller cannot be shown to be the web app, it is treated as an
- * agent: the uncertain case costs an approval, never an unapproved write.
+ * A request that carries an agent or job token is an AGENT request even if
+ * it also carries a user session: an agent credential can only ever narrow.
+ *
+ * What this cannot do: tell a teacher from someone who holds that teacher's
+ * password. An agent must therefore never be given the password — it gets
+ * its own token (ADR-0030 §4, the bridge transition).
  */
 
 export const READ_TOOLS = [
@@ -38,50 +44,46 @@ export const WRITE_TOOLS = [
 ] as const
 
 export type ToolAccess = 'read' | 'write'
-export type Channel = 'web' | 'bridge' | 'job'
+export type Channel = 'user' | 'agent' | 'job'
 
 /** A tool that is in neither list is treated as a write: unknown never means "safe". */
 export function toolAccess(name: string): ToolAccess {
   return (READ_TOOLS as readonly string[]).includes(name) ? 'read' : 'write'
 }
 
-/** ALLOWED_ORIGIN may hold one origin or several, comma-separated. '*' and blanks are not origins. */
-export function parseAllowedOrigins(value: string | undefined | null): string[] {
-  return (value ?? '')
-    .split(',')
-    .map((v) => v.trim().replace(/\/+$/, ''))
-    .filter((v) => /^https?:\/\/[^\s/*]+$/.test(v))
-}
+export type PresentedCredential =
+  | { kind: 'job'; token: string }
+  | { kind: 'agent'; token: string; telegramUserId: string }
+  | { kind: 'user'; token: string }
+  | { kind: 'none' }
+  | { kind: 'invalid'; reason: string }
 
-export interface ChannelInput {
-  /** the request's Origin header (browsers send it on every cross-origin call; the bridge's fetch does not) */
-  origin: string | null
-  /** parseAllowedOrigins(ALLOWED_ORIGIN) */
-  allowedOrigins: string[]
-  /** the verified JWT carries hermes_actor = 'agent' */
-  agentClaim: boolean
-  /** the request authenticated with a job tool token, not a user session */
-  jobToken: boolean
-}
+const TOKEN = /^[0-9a-f]{64}$/
 
 /**
- * web only when a real browser origin is present AND, where the project
- * configured its origin, it is that origin. Everything else is an agent.
- *
- * What this is and is not: it separates the AGENT from the WEB APP — the
- * model can choose a tool and its arguments, never a request header. It is
- * not a defence against someone who holds the teacher's password; to the
- * system that person is the teacher. Taking the password off the agent's
- * machine is the transition plan in ADR-0029 §6.
+ * Which credential does this request present? Only the three headers that
+ * carry a secret are looked at. Agent credentials win over a user session,
+ * and a malformed agent credential is an error — it never falls back to
+ * "treat as the teacher".
  */
-export function classifyChannel(input: ChannelInput): Channel {
-  if (input.jobToken || input.agentClaim) return 'job'
-  const origin = (input.origin ?? '').trim().replace(/\/+$/, '')
-  if (!/^https?:\/\/[^\s/]+$/.test(origin)) return 'bridge'
-  if (input.allowedOrigins.length > 0) return input.allowedOrigins.includes(origin) ? 'web' : 'bridge'
-  // no origin configured for the project: any browser origin counts (the bridge sends none)
-  return 'web'
+export function presentedCredential(header: (name: string) => string | null): PresentedCredential {
+  const job = header('x-hermes-job-token')
+  const agent = header('x-agent-token')
+  if (job !== null && agent !== null) return { kind: 'invalid', reason: 'two agent credentials' }
+  if (job !== null) return TOKEN.test(job) ? { kind: 'job', token: job } : { kind: 'invalid', reason: 'malformed job token' }
+  if (agent !== null) {
+    const telegram = header('x-agent-telegram-id') ?? ''
+    if (!TOKEN.test(agent)) return { kind: 'invalid', reason: 'malformed agent token' }
+    if (!/^[1-9][0-9]{0,12}$/.test(telegram)) return { kind: 'invalid', reason: 'missing telegram id' }
+    return { kind: 'agent', token: agent, telegramUserId: telegram }
+  }
+  const bearer = (header('authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
+  // three dot-separated parts = a session token; the project's public key alone is not an identity
+  return bearer.split('.').length === 3 ? { kind: 'user', token: bearer } : { kind: 'none' }
 }
+
+/** agent calls per connection per minute (agent_authenticate counts them) */
+export const AGENT_CALLS_PER_MINUTE = 60
 
 /**
  * What a queued job of each kind may call. The gateway computes this — a
@@ -102,7 +104,7 @@ export function toolsForJobKind(kind: string): readonly string[] | null {
 export const GATEWAY_LIMITS = {
   promptChars: 8000,
   contextBytes: 8192,
-  /** lifetime of the agent-scoped session minted for one tool call */
+  /** lifetime of an agent session signed by the gateway itself (shared-secret mode only) */
   agentJwtSeconds: 60,
   /** what a tool result may weigh before it is refused (keeps the model's context small) */
   toolResultBytes: 200_000,
@@ -129,8 +131,9 @@ export function statusForCode(code: string): number {
       return 401
     case 'forbidden':
     case 'agent_forbidden':
-    case 'same_session':
     case 'job_scope':
+    case 'connection_scope':
+    case 'connection_revoked':
     case 'tool_not_allowed':
       return 403
     case 'not_found':
@@ -170,7 +173,8 @@ const MESSAGES: Record<string, string> = {
   not_found: 'ไม่พบรายการนี้ หรือคุณไม่มีสิทธิ์เข้าถึง',
   not_pending: 'คำขอนี้ถูกตัดสินไปแล้ว',
   expired: 'คำขอนี้หมดอายุแล้ว กรุณาให้ผู้ช่วยเสนอใหม่',
-  same_session: 'คำขอนี้ต้องอนุมัติจากหน้าเว็บ Class N ไม่ใช่จากช่องทางที่เสนอ',
+  connection_scope: 'การเชื่อมต่อของผู้ช่วยไม่ถูกต้องหรือถูกยกเลิกแล้ว',
+  connection_revoked: 'การเชื่อมต่อที่เสนอคำขอนี้ถูกยกเลิกแล้ว จึงอนุมัติไม่ได้',
   agent_forbidden: 'ผู้ช่วยไม่มีสิทธิ์อนุมัติ ต้องเป็นครูเจ้าของข้อมูลเท่านั้น',
   stale_revision: 'ข้อมูลเปลี่ยนไปหลังจากที่ผู้ช่วยเสนอ จึงยังไม่บันทึก กรุณาให้ผู้ช่วยเสนอใหม่',
   not_supported: 'คำขอนี้มาจากระบบเดิมและอนุมัติจากที่นี่ไม่ได้',

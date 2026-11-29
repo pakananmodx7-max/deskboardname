@@ -59,6 +59,47 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  gateway-integration:
+    name: Hermes gateway — real integration (${{ matrix.signing }})
+    # The real Edge Functions (Deno) against real Supabase Auth, real PostgREST
+    # and RLS on a disposable Postgres. Synthetic data only; no Supabase project
+    # is contacted and no secret is used. Both ways a project can sign sessions.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        signing: [hs256, es256]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: scripts/hermes-local-stack/up.sh ${{ matrix.signing }}
+      - run: node scripts/hermes-local-stack/it.mjs
+      - name: Function logs on failure
+        if: failure()
+        run: tail -n 60 /tmp/classn-hermes-stack/*.log || true
+
   migrations:
     name: Replay migrations on disposable Postgres
     runs-on: ubuntu-latest

@@ -68,12 +68,16 @@ describe('index.ts — malformed tool name / malformed arguments', () => {
 
   it('args are schema-validated BEFORE the handler (and before auth) is ever invoked', () => {
     const validateIndex = index.indexOf('validateArgs(tool.inputSchema, rawArgs)')
+    // Phase 6B.1: identity comes from the credential presented; index.ts never calls a handler itself —
+    // the orchestrator decides whether one may run (agent credential: never for a write)
+    const credentialIndex = index.indexOf('presentedCredential(')
     const authIndex = index.indexOf('requireTeacherContext(req)')
-    // Phase 6B: index.ts no longer calls a handler itself — the orchestrator decides whether one may run
-    const handlerIndex = index.indexOf('await runToolCall(')
+    const firstRun = index.indexOf('await runToolCall(')
+    const lastRun = index.lastIndexOf('await runToolCall(')
     expect(validateIndex).toBeGreaterThan(-1)
-    expect(validateIndex).toBeLessThan(authIndex)
-    expect(authIndex).toBeLessThan(handlerIndex)
+    expect(validateIndex).toBeLessThan(credentialIndex)
+    expect(credentialIndex).toBeLessThan(firstRun)
+    expect(authIndex).toBeLessThan(lastRun)
     expect(index).not.toContain('tool.handler(')
   })
 

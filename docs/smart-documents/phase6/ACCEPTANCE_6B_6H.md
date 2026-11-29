@@ -19,7 +19,7 @@
 - [x] ต่อยอดตาราง `agent_*` ของ Production (คำขอรออนุมัติ + audit log) ไม่สร้างซ้ำ; baseline 0037 ตรงกับ Production 137/137 แถว
 - [x] สร้างงานได้ด้วย session ของครูจากหน้าเว็บเท่านั้น; งานของครู ก ไม่ปรากฏและใช้ไม่ได้กับครู ข (SQL test)
 - [x] worker: credential เฉพาะ เก็บเป็น hash เพิกถอนได้; ทำได้แค่ heartbeat / claim / renew / report / เครื่องมือของงานที่ตน claim; ปฏิเสธการเริ่มถ้ามี service role หรือ connection string
-- [~] เครื่องมือทำงานในนามผู้สั่งใต้ RLS — JWT อายุสั้นที่มี `hermes_actor` + `smart_doc_actor`; ฝั่งฐานข้อมูล (อ่านได้ เขียน/อนุมัติไม่ได้) มี test แล้ว; **การออก JWT ยังไม่ได้รันบน Supabase จริง** และต้องรู้วิธีลงนาม JWT ของโปรเจกต์
+- [x] เครื่องมือทำงานในนามผู้สั่งใต้ RLS — (6B.1) agent session ที่ Auth server ออกเองและลงทะเบียนในฐานข้อมูล; ทดสอบกับ Auth/PostgREST จริงในเครื่องทั้ง HS256 และ ES256; ยังไม่ได้รันบนโปรเจกต์จริง
 - [~] ตัวตนและรหัสงานไม่ผ่านมือโมเดล; worker ทำทีละงาน — worker และ gateway ทำแล้ว; **ฝั่ง bridge ที่รับ tool token ของงาน ("job mode") ยังไม่สร้าง** รอผลตรวจ runtime จริง
 - [x] lease หมดแล้วงานกลับคิว (ไม่เกิน `max_attempts` = 2); idempotency key กันงานซ้ำ; ผู้ใช้ยกเลิกงานได้และ tool token ของงานใช้ไม่ได้ทันที
 - [x] kill switch: ปิดแล้วเสนอ/อนุมัติ/สร้างงาน/claim/เรียกเครื่องมือของงานไม่ได้ และงานหลักของ Class N ไม่ผ่านสวิตช์นี้
@@ -29,9 +29,22 @@
 - [x] **(เพิ่มตาม D5)** การอนุมัติฝั่งเซิร์ฟเวอร์ครอบคลุมเครื่องมือเขียนเดิมทั้ง 6 ตัว: pending · preview ก่อน/หลัง · ผูกผู้ใช้ · หมดอายุ · ครั้งเดียว · ตรวจ revision · audit · ปฏิเสธ · ยกเลิก · กันการเรียก API ตรง
 - [x] **(เพิ่มตาม D6)** ประวัติการแก้คะแนนผ่าน Hermes (`hermes_score_change_log`) ก่อน/หลัง ผู้อนุมัติ เวลา
 - [x] การป้องกันคะแนน: การเสนอไม่เขียน `assignment_submissions`/`sgs_scores` และไม่แจ้งนักเรียน; session แบบ agent เขียน 7 ตารางไม่ได้
-- [ ] รัน Edge Function ทั้งสองบน staging จริง (ที่นี่ไม่มี Deno/Supabase)
+- [x] รัน Edge Function ทั้งสองของจริง — (6B.1) บน Deno กับ stack ในเครื่อง (ไม่สร้าง staging project ตามการตัดสินใจของเจ้าของ); ยังไม่ได้รันบนแพลตฟอร์ม Supabase
 - [ ] adapter `api`/`cli` กับ Hermes จริง; worker บน Windows และ Linux ARM64 จริง
 - [~] แผงอนุมัติในหน้า Hermes — ทดสอบในเบราว์เซอร์ (จอคอมพิวเตอร์ + iPhone 13) ด้วยข้อมูลจำลองแล้ว; **ยังไม่ได้ทดสอบกับ gateway จริง**
+
+### Phase 6B.1 — Hardening & Deployment Readiness (29 พ.ย. 2569 · [รายงาน](PHASE_6B1_REPORT.md) · [ADR-0030](../adr/0030-agent-identity-by-credential.md))
+
+- [x] ไม่ใช้ `Origin` หรือ header ที่ปลอมได้เป็นหลักฐานตัวตน (ไม่มีโค้ดใดอ่าน; test ซอร์ส + คำขอจริงที่ปลอม header)
+- [x] scoped agent credentials: connection token ผูกกับครู/บัญชี Telegram, เก็บเป็น hash, หมดอายุ, เพิกถอนได้ — ใช้ตารางและฟังก์ชัน `agent_*` เดิมของ Production
+- [x] job-bound identity; คำขอรออนุมัติผูกกับ connection/งาน และตรวจซ้ำในฐานข้อมูล
+- [x] agent session ไม่สมมติวิธีลงนาม JWT: ค่าเริ่มต้นให้ Auth server ออกเอง; ผ่านทั้ง HS256 และ ES256; ไม่ถอยไปใช้ service role เมื่อเปิดไม่ได้
+- [x] ทดสอบ Edge Function จริง (Deno) + Supabase Auth จริง + PostgREST จริง ในเครื่อง: 71 ข้อ ครอบคลุม Origin spoofing · agent impersonation · approval bypass · cross-user · worker auth · expired credentials · replay · direct score mutation · regression ของหน้าให้คะแนน; รันใน CI
+- [x] ครูให้คะแนนผ่านเว็บได้ตามเดิมทุกกรณี (รวมขณะสวิตช์ปิด)
+- [x] วิเคราะห์ผล `phase6b_followup.sql`, Edge Functions ที่ deploy อยู่ และ `config.yaml` ของ runtime
+- [~] แผนเปลี่ยนผ่าน bridge (T0–T3) เขียนแล้ว; **bridge โหมด token ยังไม่เขียน** (เจ้าของ: ยังไม่อัปเดต MCP Bridge) และต้องเห็นซอร์ส `hermes-agent` / `bridge-0.2.0` ก่อน
+- [ ] รหัสผ่านครูออกจากเครื่อง Hermes — เงื่อนไขที่ทำให้การอนุมัติบังคับได้จริง
+- [ ] ทดสอบบนโปรเจกต์จริง (function gateway ของแพลตฟอร์ม, rate limit ของ Auth, single-session) และกับ Hermes Runtime จริง
 
 ## Phase 6C — Global Floating Hermes Assistant
 
