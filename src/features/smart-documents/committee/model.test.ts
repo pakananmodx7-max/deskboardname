@@ -121,6 +121,47 @@ describe('roles and order of names', () => {
   })
 })
 
+describe('sort modes: the appointed role always comes first', () => {
+  // the chair is a junior teacher, a deputy director is only กรรมการ
+  const people = (data: JsonObject) => run(data, addPeopleCommand(unit(data, 'groups.0'), ITEM, [DEPUTY, JUNIOR, TEACHER, SENIOR, NEW_T], ASOF).command)
+  const roles = (data: JsonObject) => run(data, { type: 'batch', commands: [
+    { type: 'update_block_item', path: ['groups', 0, 'members'], index: 1, patch: { role: 'ประธานกรรมการ' } },
+    { type: 'update_block_item', path: ['groups', 0, 'members'], index: 2, patch: { role: 'กรรมการและเลขานุการ' } },
+  ] })
+  const base = roles(people(empty))
+
+  it('never lets position or คศ. outrank the role (any mode)', () => {
+    for (const mode of ['role', 'position', 'name'] as const) {
+      const sorted = names(run(base, sortMembersCommand(unit(base, 'groups.0'), mode)), 'groups.0')
+      expect(sorted[0], mode).toBe(JUNIOR.label) // ประธาน, although ครูผู้ช่วย
+      expect(sorted.at(-1), mode).toBe(TEACHER.label) // เลขานุการ last
+    }
+  })
+
+  it('role: keeps the user\'s own order within a role', () => {
+    expect(names(run(base, sortMembersCommand(unit(base, 'groups.0'), 'role')), 'groups.0')).toEqual([JUNIOR.label, DEPUTY.label, SENIOR.label, NEW_T.label, TEACHER.label])
+  })
+
+  it('position: official position then วิทยฐานะ within a role — คศ. alone does not rank', () => {
+    expect(names(run(base, sortMembersCommand(unit(base, 'groups.0'), 'position')), 'groups.0')).toEqual([JUNIOR.label, DEPUTY.label, SENIOR.label, NEW_T.label, TEACHER.label])
+    // two teachers who differ only in คศ. keep their order
+    const a = { name: 'นายก ก', position: 'ครู', grade: 'คศ.3', role: 'กรรมการ' }
+    const b = { name: 'นายข ข', position: 'ครู', grade: 'คศ.1', role: 'กรรมการ' }
+    expect(positionRank(a)).toBe(positionRank(b))
+  })
+
+  it('name: Thai alphabetical by first name within a role', () => {
+    const sorted = names(run(base, sortMembersCommand(unit(base, 'groups.0'), 'name')), 'groups.0')
+    expect(sorted.slice(1, 4)).toEqual([DEPUTY.label, SENIOR.label, NEW_T.label]) // ตัวอย่าง, ทดลอง, ทดสอบ (ต before ท; ล before ส)
+  })
+
+  it('a sort is one command: undone by restoring the previous revision, never by a special path', () => {
+    const command = sortMembersCommand(unit(base, 'groups.0'), 'name')
+    expect(command?.type).toBe('set_field')
+    expect(sortMembersCommand(unit(run(base, command), 'groups.0'), 'name')).toBeNull()
+  })
+})
+
 describe('duties and checks', () => {
   it('adds, replaces and validates duties', () => {
     let data = run(empty, addDutyCommand(unit(empty, 'groups.0'), 'ให้คำปรึกษา'))

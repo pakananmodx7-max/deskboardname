@@ -217,15 +217,44 @@ export function positionRank(member: JsonObject): number {
 }
 
 /** members ordered by role, then by seniority of position; equal people keep their order */
-export function sortedMembers(members: JsonObject[]): JsonObject[] {
+/**
+ * How a division's names are ordered. The appointed ROLE always comes
+ * first (ที่ปรึกษา → ประธาน → รองประธาน → กรรมการ → เลขานุการ → ผู้ช่วย
+ * เลขานุการ): a high คศ. or วิทยฐานะ never moves a กรรมการ above the
+ * ประธาน. The mode only orders people who hold the SAME role:
+ *   role      keep their current order (the user's own order)
+ *   position  by official position, then วิทยฐานะ — คศ. is not used
+ *   name      by first name, then last name, Thai alphabetical order
+ * Manual order is always possible on top (drag, เลื่อนขึ้น/ลง).
+ */
+export type SortMode = 'role' | 'position' | 'name'
+
+export const SORT_MODES: { key: SortMode; label: string }[] = [
+  { key: 'role', label: 'ตามบทบาท' },
+  { key: 'position', label: 'ตามบทบาท แล้วตำแหน่งทางราชการ' },
+  { key: 'name', label: 'ตามบทบาท แล้วชื่อ (ก–ฮ)' },
+]
+
+const collator = new Intl.Collator('th')
+const sortName = (m: JsonObject): string => {
+  const first = text(m.firstName)
+  const last = text(m.lastName)
+  if (first || last) return `${first} ${last}`
+  const split = splitPersonName(text(m.name))
+  return `${split.first} ${split.last}`
+}
+
+/** members ordered by role first, then by the chosen mode; equal people keep their order */
+export function sortedMembers(members: JsonObject[], mode: SortMode = 'position'): JsonObject[] {
+  const within = (a: JsonObject, b: JsonObject) => (mode === 'position' ? positionRank(a) - positionRank(b) : mode === 'name' ? collator.compare(sortName(a), sortName(b)) : 0)
   return members
     .map((m, i) => ({ m, i }))
-    .sort((a, b) => roleRank(text(a.m.role)) - roleRank(text(b.m.role)) || positionRank(a.m) - positionRank(b.m) || a.i - b.i)
+    .sort((a, b) => roleRank(text(a.m.role)) - roleRank(text(b.m.role)) || within(a.m, b.m) || a.i - b.i)
     .map(({ m }) => m)
 }
 
-export function sortMembersCommand(unit: CommitteeUnit): DocumentCommand | null {
-  const sorted = sortedMembers(unit.members)
+export function sortMembersCommand(unit: CommitteeUnit, mode: SortMode = 'position'): DocumentCommand | null {
+  const sorted = sortedMembers(unit.members, mode)
   return sorted.every((m, i) => m === unit.members[i]) ? null : { type: 'set_field', path: [...unit.path, 'members'], value: sorted }
 }
 

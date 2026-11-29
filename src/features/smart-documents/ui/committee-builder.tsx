@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import {
   addDutyCommand, addPeopleCommand, addUnitCommand, autoRolesCommand, builderFindings, committeeUnits, copyMemberCommand, directoryIndex, loadOf, moveMemberCommand,
   memberItemSchema, moveUnitCommand, personKey, recordSummary, refreshPositions, removeDutyCommand, removeUnitCommand, renameUnitCommand, replaceDutiesCommand,
-  setDutyCommand, setRoleCommand, sortMembersCommand, staffLoad, unitTitle, type CommitteeUnit, type PositionChange,
+  setDutyCommand, setRoleCommand, SORT_MODES, sortMembersCommand, staffLoad, unitTitle, type CommitteeUnit, type PositionChange, type SortMode,
 } from '../committee/model.ts'
 import { dutySuggestions, orderSummary, previousOrders, reusePlan, unitNameSuggestions, type OrderDocument, type ReusePlan } from '../committee/reuse.ts'
 import type { DataSourceRecord, DataSourceRegistry, DocumentCommand, FieldSchema, JsonObject } from '../core/index.ts'
@@ -359,7 +359,15 @@ function UnitCard({ unit, units, load, disabled, highlighted, findings, dutyOffe
         <h4 className="text-xs font-semibold text-muted-foreground">รายชื่อ ({unit.members.length})</h4>
         <span className="ml-auto flex gap-1">
           <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={disabled || unit.members.length === 0} onClick={() => onAction(autoRolesCommand, 'จัดบทบาทตามลำดับแล้ว')} title="ประธานคนแรก เลขานุการคนท้าย ตามจำนวนคน"><Wand2 />จัดบทบาท</Button>
-          <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={disabled || unit.members.length < 2} onClick={() => onAction(sortMembersCommand, 'เรียงรายชื่อแล้ว')} title="เรียงตามบทบาท แล้วตามตำแหน่ง/วิทยฐานะ"><ArrowUpDown />เรียงตามตำแหน่ง</Button>
+          {/* role always first; the mode orders people of the same role — manual order stays possible with ย้ายไป… / drag */}
+          <label className="flex items-center gap-1 text-xs text-muted-foreground" title="บทบาทมาก่อนเสมอ (ประธาน → กรรมการ → เลขานุการ) — ระดับ คศ. ไม่อยู่เหนือบทบาท">
+            <ArrowUpDown className="size-3.5" />
+            <NativeSelect aria-label={`เรียงรายชื่อของ ${unitTitle(unit)}`} className="h-7 w-[8.5rem] px-2 text-xs" disabled={disabled || unit.members.length < 2} value=""
+              onChange={(e) => e.target.value && onAction((u) => sortMembersCommand(u, e.target.value as SortMode), 'เรียงรายชื่อแล้ว — ย้อนกลับได้ด้วยเลิกทำ')}>
+              <option value="">เรียงรายชื่อ…</option>
+              {SORT_MODES.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+            </NativeSelect>
+          </label>
         </span>
       </div>
       <ol className="mt-1 space-y-1" data-testid="unit-members">
