@@ -59,7 +59,8 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
       underline: r.underline ? {} : undefined,
     })
 
-  const ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.THAI_DISTRIBUTE } as const
+  // Justify is w:jc="both" unless the template opts into Thai Distributed (which spreads LETTERS apart in Word)
+  const ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: doc.style.justify === 'thai-distribute' ? AlignmentType.THAI_DISTRIBUTE : AlignmentType.BOTH } as const
 
   const style = doc.style
   const line = Math.round(240 * style.lineSpacing)
@@ -171,7 +172,9 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
     title: doc.title,
     creator: 'Class N',
     styles: {
-      default: { document: { run: { font, size: half(doc.font.sizePt), sizeComplexScript: half(doc.font.sizePt) }, paragraph: { spacing: { before: 0, after: 0, line, lineRule: LineRuleType.AUTO } } } },
+      // w:lang bidi="th-TH": Word then breaks lines with its Thai dictionary and proofs the text as Thai
+      // character scale 100 % is written out; character spacing is Normal because no run carries w:spacing at all
+      default: { document: { run: { font, size: half(doc.font.sizePt), sizeComplexScript: half(doc.font.sizePt), scale: 100, language: { value: 'en-US', bidirectional: 'th-TH' } }, paragraph: { spacing: { before: 0, after: 0, line, lineRule: LineRuleType.AUTO } } } },
       paragraphStyles: (['plain', 'body', 'center', 'heading'] as const).map(styleOf),
     },
     sections: [{

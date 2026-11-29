@@ -65,7 +65,7 @@ export interface DocumentRenderer {
 }
 
 export class RenderError extends Error {
-  readonly code: 'timeout' | 'too_large' | 'unsupported' | 'queue_full' | 'font_missing' | 'failed' | 'unavailable'
+  readonly code: 'timeout' | 'too_large' | 'unsupported' | 'queue_full' | 'font_missing' | 'failed' | 'unavailable' | 'unauthorized'
   constructor(code: RenderError['code'], message: string) {
     super(message)
     this.name = 'RenderError'

@@ -18,6 +18,7 @@ import {
   type DocumentCommand,
   type DocumentRevision,
   emptyDataFor,
+  getAt,
   type DocumentTemplate,
   type NumeralStyle,
   type SmartDocument,
@@ -38,7 +39,8 @@ import type { SchoolInfo } from '../layouts/helpers.ts'
 import { buildValidation, validationSummary } from '../validation/build-report.ts'
 import { DocumentCenter, VerificationBadge, type TemplateEntry } from './document-center'
 import { DocumentPreview } from './document-preview'
-import { DynamicForm, type PickSource } from './dynamic-form'
+import { DynamicForm, type PickPrevious, type PickSource } from './dynamic-form'
+import { PreviousTextDialog, type PreviousText } from './previous-text-dialog'
 import { LayoutPreview } from './layout-preview'
 import { ImportSourceDialog } from './import-source-dialog'
 import { PreviewFrame, type PreviewMode } from './preview-frame'
@@ -70,7 +72,14 @@ function verificationOf(version: TemplateVersion | null): TemplateEntry['verific
   return version.status === 'verified' ? 'partially_verified' : 'unverified'
 }
 
-export function DocumentStudio({ api, demo, registry, importHref = '/teacher/documents/import' }: { api: DocumentApi; demo: boolean; registry?: DataSourceRegistry; importHref?: string }) {
+export function DocumentStudio({ api, demo, registry, importHref = '/teacher/documents/import', renderToken }: {
+  api: DocumentApi
+  demo: boolean
+  registry?: DataSourceRegistry
+  importHref?: string
+  /** access token of the signed-in user for the Rendering Service (none in Demo Mode) */
+  renderToken?: () => Promise<string | null>
+}) {
   const { toast } = useToast()
   const [categories, setCategories] = useState<DocumentCategory[]>([])
   const [templates, setTemplates] = useState<DocumentTemplate[]>([])
@@ -102,13 +111,14 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   /** pages of the real .docx, made by the Rendering Service on request */
   const renderer = useMemo(() => {
     const url = renderServiceUrl()
-    return url ? createHttpRenderer(url) : null
-  }, [])
+    return url ? createHttpRenderer(url, { getToken: renderToken }) : null
+  }, [renderToken])
   const [rendered, setRendered] = useState<{ documentId: string; seq: number; pages: string[]; pdf: Uint8Array; rendererLabel: string; fontFallback: string[] } | null>(null)
   const [rendering, setRendering] = useState(false)
   useEffect(() => () => rendered?.pages.forEach((url) => URL.revokeObjectURL(url)), [rendered])
   const [picker, setPicker] = useState<{ apply: (people: DataSourceRecord[]) => void; initial: string[] } | null>(null)
   const [sourcePick, setSourcePick] = useState<Parameters<PickSource>[0] | null>(null)
+  const [previousPick, setPreviousPick] = useState<Parameters<PickPrevious>[0] | null>(null)
   /**
    * Which fonts this browser really has. Layout widths are only exact when
    * the school standard is present; otherwise the report says the numbers
@@ -318,7 +328,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
       <DynamicForm
         schema={version.fieldSchema} data={doc.data} disabled={!isDraft || busy} issues={issues}
         sections={section ? [section] : undefined}
-        onCommand={sendCommand} onPickPeople={pickPeople} onPickSource={pickSource} onError={(m) => toast(m, 'error')}
+        onCommand={sendCommand} onPickPeople={pickPeople} onPickSource={pickSource} onPickPrevious={setPreviousPick} onError={(m) => toast(m, 'error')}
       />
     </div>
   )
@@ -450,6 +460,10 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
             clearStaffSelection()
           }} />
       )}
+      {previousPick && (
+        <PreviousTextDialog open onOpenChange={(open) => !open && setPreviousPick(null)} label={previousPick.label}
+          items={previousTexts(documents, doc, previousPick.path)} onPick={(text) => previousPick.apply(text)} />
+      )}
       {sourcePick && registry && (
         <SourcePickerDialog open onOpenChange={(open) => !open && setSourcePick(null)} registry={registry}
           sourceKey={sourcePick.sourceKey} filters={sourcePick.filters} multiple={sourcePick.multiple}
@@ -457,6 +471,21 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
       )}
     </div>
   )
+}
+
+/** the same field in the user's other documents of the same type — distinct, newest first; a lookup, never generated */
+function previousTexts(documents: SmartDocument[], current: SmartDocument, path: (string | number)[]): PreviousText[] {
+  const seen = new Set<string>()
+  const out: PreviousText[] = []
+  for (const other of [...documents].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+    if (other.id === current.id || other.categoryKey !== current.categoryKey) continue
+    const value = getAt(other.data, path)
+    const text = typeof value === 'string' ? value.trim() : ''
+    if (!text || seen.has(text)) continue
+    seen.add(text)
+    out.push({ documentId: other.id, documentTitle: other.title, text })
+  }
+  return out
 }
 
 function SectionChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {

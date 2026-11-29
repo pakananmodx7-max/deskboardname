@@ -5,7 +5,7 @@ import { exportLayoutDocx, STYLE_IDS } from '../export/layout-docx.ts'
 import { buildDocumentDocx, layoutOf } from '../export/build-document.ts'
 import { openPackage, readPart } from '../fidelity/package.ts'
 import { BUILT_IN_TEMPLATES, builtInTemplate } from '../templates/built-in.ts'
-import type { Block, LayoutDocument, ParagraphBlock } from './model.ts'
+import { resolveParagraph, type Block, type LayoutDocument, type ParagraphBlock } from './model.ts'
 import { layoutKeyOf, NATIVE_LAYOUTS, nativeLayoutFor } from './registry.ts'
 import { OFFICIAL_STYLE, resolveStyle } from './style.ts'
 import { EXAM_SAMPLES, LESSON_SAMPLES, LETTER_SAMPLES, MEMO_SAMPLES, ORDER_SAMPLES, SAMPLE_SCHOOL } from './testing/samples.ts'
@@ -28,6 +28,9 @@ const paragraphs = (blocks: Block[]): ParagraphBlock[] =>
   blocks.flatMap((b) => (b.kind === 'paragraph' ? [b] : b.kind === 'table' ? b.rows.flatMap((r) => r.cells.flatMap((c) => c.blocks.filter((x): x is ParagraphBlock => x.kind === 'paragraph'))) : []))
 const lines = (doc: LayoutDocument): string[] => paragraphs(doc.blocks).map((p) => visibleText(p.runs.map((r) => r.text).join('')))
 const text = (doc: LayoutDocument) => lines(doc).join('\n')
+/** no-break space, zero-width space / non-joiner / joiner, word joiner, BOM, soft hyphen */
+const INVISIBLE = ['\u00A0', '\u200B', '\u200C', '\u200D', '\u2060', '\uFEFF', '\u00AD']
+const invisibleIn = (value: string) => INVISIBLE.filter((ch) => value.includes(ch)).map((ch) => `U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`)
 
 /** every title that appears anywhere in a schema */
 function titles(schema: FieldSchema, out: string[] = []): string[] {
@@ -61,6 +64,9 @@ describe('official order — the page is right from the first keystroke', () => 
     expect(all[2]).toMatch(/^เรื่อง แต่งตั้งคณะกรรมการ\.+$/)
     expect(text(doc)).toContain('ด้วยโรงเรียนตัวอย่างวิทยา กำหนดจัดกิจกรรม')
     expect(text(doc)).toContain('จึงแต่งตั้งคณะกรรมการดำเนินงาน ดังต่อไปนี้')
+    // a paragraph that still has a gap is not justified (a gap is unbreakable and would stretch the line)
+    const withGap = paragraphs(doc.blocks).find((p) => p.role === 'body' && p.runs.some((r) => r.blank))!
+    expect(resolveParagraph(withGap, doc.style).align).toBe('left')
     expect(text(doc)).toMatch(/สั่ง ณ วันที่ \.+ เดือน \.+ พ\.ศ\. ๒๕๖๙/)
     expect(all.at(-2)).toBe('(นายสมมติ ใจดี)')
     expect(all.at(-1)).toBe('ผู้อำนวยการโรงเรียนตัวอย่างวิทยา')
@@ -99,17 +105,74 @@ describe('official order — the page is right from the first keystroke', () => 
     expect(doc.blanks).toEqual([])
   })
 
-  it('positions can be left out of the name list by the template\'s own switch', () => {
-    const doc = build('order', { ...ORDER_SAMPLES.p100, showPositions: false })
-    const member = doc.blocks.find((b) => b.kind === 'table')!
+  it('the position column and the คศ. / วิทยฐานะ are two separate switches of the document', () => {
+    const both = text(build('order', ORDER_SAMPLES.p100))
+    expect(both).toContain('ครูชำนาญการพิเศษ')
+    expect(both).toContain('ครู คศ.1')
+    // position only: the standing and the grade disappear, the column stays
+    const positionOnly = build('order', { ...ORDER_SAMPLES.p100, showStanding: false })
+    expect(text(positionOnly)).not.toMatch(/ชำนาญการ|คศ\./)
+    expect(lines(positionOnly)).toContain('ครู')
+    expect(positionOnly.blocks.find((b) => b.kind === 'table')).toMatchObject({ widthsCm: { length: 4 } })
+    // standing only
+    const standingOnly = text(build('order', { ...ORDER_SAMPLES.p100, showPositions: false }))
+    expect(standingOnly).toContain('ชำนาญการพิเศษ')
+    expect(standingOnly).not.toContain('ผู้อำนวยการโรงเรียน\n')
+    // neither: three columns, like the school's own orders
+    const none = build('order', { ...ORDER_SAMPLES.p100, showPositions: false, showStanding: false })
+    const member = none.blocks.find((b) => b.kind === 'table')!
     expect(member.kind === 'table' && member.widthsCm).toHaveLength(3)
-    expect(text(doc)).not.toContain('ครูชำนาญการพิเศษ')
+    expect(text(none)).not.toMatch(/ชำนาญการ|คศ\./)
   })
 
-  it('a teacher\'s own opening paragraph replaces the composed one', () => {
-    const doc = build('order', { ...ORDER_SAMPLES.p100, preamble: 'ตามที่โรงเรียนได้รับมอบหมายให้จัดกิจกรรมตัวอย่าง จึงแต่งตั้งคณะกรรมการ ดังนี้' })
-    expect(text(doc)).toContain('ตามที่โรงเรียนได้รับมอบหมาย')
-    expect(text(doc)).not.toContain('ด้วยโรงเรียนตัวอย่างวิทยา กำหนดจัด')
+  it('the widths of the name-list columns are a template setting', () => {
+    const template = builtInTemplate('order')!
+    const widths = (schema?: FieldSchema) => {
+      const table = build('order', ORDER_SAMPLES.p100, schema).blocks.find((b) => b.kind === 'table')!
+      return table.kind === 'table' ? table.widthsCm : []
+    }
+    const standard = widths()
+    const custom = widths({ ...template.schema, 'x-style': { memberColumns: [3, 2, 2, 3] } })
+    expect(custom[0] / custom[2]).toBeCloseTo(1.5)
+    expect(custom.reduce((a, w) => a + w, 0)).toBeCloseTo(standard.reduce((a, w) => a + w, 0))
+    // a setting that would crush a column is ignored
+    expect(widths({ ...template.schema, 'x-style': { memberColumns: [10, 0.1, 1, 1] } })).toEqual(standard)
+    expect(widths({ ...template.schema, 'x-style': { memberColumns: 'wide' } })).toEqual(standard)
+  })
+
+  it('the opening is built from separate parts: rationale, activity + date + place, objectives, optional legal basis', () => {
+    const all = text(build('order', ORDER_SAMPLES.p100))
+    // 1. the rationale, exactly as written
+    expect(all).toContain('ด้วยวิทยาศาสตร์และเทคโนโลยีเป็นพื้นฐานสำคัญ')
+    // 2. then the activity sentence, introduced by "ในการนี้" because a rationale precedes it
+    expect(all).toContain('ในการนี้ โรงเรียนตัวอย่างวิทยา กำหนดจัดกิจกรรมสัปดาห์วิทยาศาสตร์แห่งชาติ')
+    expect(all).toContain('ณ หอประชุมโรงเรียนตัวอย่างวิทยา')
+    expect(all).toContain('โดยมีวัตถุประสงค์ ดังนี้')
+    // 3. no legal basis was entered, so none is printed
+    expect(all).toContain('เพื่อให้การดำเนินงานเป็นไปด้วยความเรียบร้อย จึงแต่งตั้งคณะกรรมการดำเนินงาน ดังต่อไปนี้')
+  })
+
+  it('a legal basis is printed only when the user wrote one — the system never supplies a law', () => {
+    const basis = 'อาศัยอำนาจตามระเบียบของโรงเรียนตัวอย่างวิทยา ว่าด้วยการจัดกิจกรรม ข้อ 5'
+    expect(text(build('order', { ...ORDER_SAMPLES.p100, legalBasis: basis }))).toContain(`เพื่อให้การดำเนินงานเป็นไปด้วยความเรียบร้อย ${basis} จึงแต่งตั้งคณะกรรมการดำเนินงาน ดังต่อไปนี้`)
+    // no template, sample or default of any order carries an Act, a section number or curriculum policy wording
+    const template = builtInTemplate('order')!
+    const defaults = JSON.stringify([template.sample, Object.values(template.schema.properties ?? {}).map((p) => p.default ?? null)])
+    for (const level of ['p10', 'p50', 'p100'] as Level[]) {
+      expect(`${text(build('order', ORDER_SAMPLES[level]))}${defaults}`).not.toMatch(/พระราชบัญญัติ|มาตรา|อาศัยอำนาจ|หลักสูตรแกนกลาง/)
+    }
+    expect(template.schema.properties!.legalBasis.default).toBeUndefined()
+    expect(template.schema.properties!.rationale.default).toBeUndefined()
+  })
+
+  it('without a rationale the order opens with the activity itself; with only a rationale no activity sentence is forced', () => {
+    const noRationale = text(build('order', { ...ORDER_SAMPLES.p100, rationale: '' }))
+    expect(noRationale).toContain('ด้วยโรงเรียนตัวอย่างวิทยา กำหนดจัดกิจกรรมสัปดาห์วิทยาศาสตร์แห่งชาติ')
+    expect(noRationale).not.toContain('ในการนี้')
+    const onlyRationale = build('order', { ...ORDER_SAMPLES.p10, rationale: 'ตามที่โรงเรียนได้รับมอบหมายให้ดำเนินงานตัวอย่าง' })
+    expect(text(onlyRationale)).toContain('ตามที่โรงเรียนได้รับมอบหมายให้ดำเนินงานตัวอย่าง')
+    expect(text(onlyRationale)).not.toContain('กำหนดจัด')
+    expect(onlyRationale.blanks).not.toContain('ชื่อกิจกรรม')
   })
 
   it('never invents a school: without a profile the name is a gap', () => {
@@ -203,7 +266,7 @@ describe('memo, official letter, exam and lesson plan each look like themselves'
 
 describe('Default Style of official documents, and the template\'s own settings', () => {
   it('TH SarabunPSK 16 pt, line spacing 1.0, 0 pt around paragraphs, 2.5 cm first line, A4 margins 3/2/1.5/2', () => {
-    expect(OFFICIAL_STYLE).toMatchObject({ fontFamily: 'TH SarabunPSK', fontSizePt: 16, lineSpacing: 1, paragraphBeforePt: 0, paragraphAfterPt: 0, firstLineCm: 2.5, marginsCm: { top: 1.5, right: 2, bottom: 2, left: 3 } })
+    expect(OFFICIAL_STYLE).toMatchObject({ fontFamily: 'TH SarabunPSK', fontSizePt: 16, lineSpacing: 1, paragraphBeforePt: 0, paragraphAfterPt: 0, firstLineCm: 2.5, justify: 'both', orphanControl: false, marginsCm: { top: 1.5, right: 2, bottom: 2, left: 3 } })
     const doc = build('order', ORDER_SAMPLES.p100)
     expect(doc.style).toEqual(OFFICIAL_STYLE)
     expect(doc.page.marginsCm).toEqual(OFFICIAL_STYLE.marginsCm)
@@ -240,14 +303,20 @@ describe('orphan control: a short last word is never alone on a line', () => {
 
   it('never separates a consonant from its vowel or tone mark', () => {
     const glued = keepTailTogether('การจัดกิจกรรมให้เป็นไปด้วยความเรียบร้อยและบรรลุตามวัตถุประสงค์ที่กำหนดไว้ทุกประการนั้นน้ำใจ')
-    expect(glued).not.toMatch(/[\u200D\u2060][\u0E31\u0E33-\u0E3A\u0E47-\u0E4E]/)
+    expect(glued).not.toMatch(/(?:\u200D|\u2060)[\u0E31\u0E33-\u0E3A\u0E47-\u0E4E]/)
   })
 
-  it('is applied to long paragraphs of a layout and can be switched off by the template', () => {
+  it('is OFF by default — a new document carries no invisible character — and a template may opt in', async () => {
     const template = builtInTemplate('order')!
     const raw = (schema: FieldSchema) => paragraphs(NATIVE_LAYOUTS['official-order'].build({ data: ORDER_SAMPLES.p100, schema, formatters: template.formatters, numeralStyle: 'thai', school: SAMPLE_SCHOOL, status: 'final' }).blocks).map((p) => p.runs.map((r) => r.text).join('')).join('\n')
-    expect(raw(template.schema)).toContain('\u2060')
-    expect(raw({ ...template.schema, 'x-style': { orphanControl: false } })).not.toContain('\u2060')
+    expect(OFFICIAL_STYLE.orphanControl).toBe(false)
+    expect(invisibleIn(raw(template.schema))).toEqual([])
+    expect(raw({ ...template.schema, 'x-style': { orphanControl: true } })).toContain('\u2060')
+    // and the Word file of every type is free of them, so search, copy and editing in Word behave normally
+    for (const key of Object.keys(SAMPLES) as (keyof typeof SAMPLES)[]) {
+      const pkg = await openPackage(await exportLayoutDocx(build(key, SAMPLES[key].p100)))
+      expect(invisibleIn(readPart(pkg, 'word/document.xml')), key).toEqual([])
+    }
   })
 })
 
@@ -271,7 +340,8 @@ describe('the Word file', () => {
     for (const id of Object.values(STYLE_IDS)) expect(styles).toContain(`w:styleId="${id}"`)
     const bodyStyle = styles.slice(styles.indexOf(`w:styleId="${STYLE_IDS.body}"`))
     expect(bodyStyle).toMatch(/w:firstLine="1418"/) // 2.5 cm
-    expect(bodyStyle).toMatch(/<w:jc w:val="thaiDistribute"\/>/)
+    // body text is Justify; Thai Distributed (which spreads the LETTERS of a line apart in Word) is not used
+    expect(bodyStyle).toMatch(/<w:jc w:val="both"\/>/)
     expect(styles).toMatch(/<w:pPrDefault><w:pPr><w:spacing w:after="0" w:before="0" w:line="240" w:lineRule="auto"\/>/)
     expect(document).toContain(`<w:pStyle w:val="${STYLE_IDS.body}"/>`)
     // a body paragraph with no exception repeats nothing: just its style
@@ -293,6 +363,50 @@ describe('the Word file', () => {
     const { document } = await xmlOf(build('letter', LETTER_SAMPLES.p100))
     expect(document).toMatch(/<w:tabs><w:tab w:val="left" w:pos="851"\/><\/w:tabs>/)
     expect(document).toContain('<w:tab/>')
+  })
+
+  it('text is tagged as Thai, so Word breaks lines with its Thai dictionary (standard OOXML, nothing inserted)', async () => {
+    const { styles } = await xmlOf(build('order', ORDER_SAMPLES.p100))
+    expect(styles).toMatch(/<w:lang [^>]*w:bidi="th-TH"/)
+  })
+
+  it('Word typography: no Thai Distributed, no character spacing or scaling, no manual line break, no invisible character (all five types)', async () => {
+    for (const key of Object.keys(SAMPLES) as (keyof typeof SAMPLES)[]) {
+      for (const level of ['p10', 'p50', 'p100'] as Level[]) {
+        const { document, styles } = await xmlOf(build(key, SAMPLES[key][level]))
+        const where = `${key} ${level}`
+        expect(`${document}${styles}`, where).not.toMatch(/w:val="(thaiDistribute|distribute|lowKashida|mediumKashida|highKashida)"/)
+        expect(document, where).not.toContain('<w:br')
+        expect(invisibleIn(document), where).toEqual([])
+        // inside run properties: no expanded/condensed spacing, no scaling, no fit-text, no kerning override
+        for (const rPr of document.match(/<w:rPr>.*?<\/w:rPr>/g) ?? []) expect(rPr, where).not.toMatch(/<w:spacing|<w:w |<w:fitText|<w:kern|<w:position/)
+        // every alignment in the file is one of: left, center, right, both
+        for (const [, value] of `${document}${styles}`.matchAll(/<w:jc w:val="(\w+)"/g)) expect(['left', 'center', 'right', 'both'], where).toContain(value)
+      }
+    }
+    // the defaults: scale 100 % written out, and no character spacing element anywhere (= Normal)
+    const { styles } = await xmlOf(build('order', ORDER_SAMPLES.p100))
+    const defaults = styles.slice(styles.indexOf('<w:rPrDefault>'), styles.indexOf('</w:rPrDefault>'))
+    expect(defaults).toContain('<w:w w:val="100"/>')
+    expect(defaults).not.toContain('<w:spacing')
+    for (const rPr of styles.match(/<w:rPr>.*?<\/w:rPr>/g) ?? []) expect(rPr).not.toMatch(/<w:spacing|<w:fitText|<w:kern/)
+  })
+
+  it('short and long Thai paragraphs are plain justified text: one run each, the text exactly as written', async () => {
+    const template = builtInTemplate('order')!
+    const short = 'เพื่อให้เป็นไปด้วยความเรียบร้อย'
+    const long = 'ด้วยวิทยาศาสตร์และเทคโนโลยีเป็นพื้นฐานสำคัญของการพัฒนาผู้เรียน '.repeat(12).trim()
+    for (const rationale of [short, long]) {
+      const { document } = await xmlOf(build('order', { ...ORDER_SAMPLES.p100, rationale }, template.schema))
+      expect(document).toContain(`<w:pPr><w:pStyle w:val="${STYLE_IDS.body}"/></w:pPr><w:r><w:rPr>`)
+      expect(document).toContain(`>${rationale}</w:t>`)
+    }
+  })
+
+  it('Thai Distributed remains available, but only when a template asks for it', async () => {
+    const template = builtInTemplate('order')!
+    const { styles } = await xmlOf(build('order', ORDER_SAMPLES.p100, { ...template.schema, 'x-style': { justify: 'thai-distribute' } }))
+    expect(styles).toContain('<w:jc w:val="thaiDistribute"/>')
   })
 
   it('the template settings reach the file', async () => {

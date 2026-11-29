@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Link2, Plus, Trash2, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, History, Link2, Plus, Trash2, Users, X } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -42,6 +42,9 @@ export type PickPeople = (apply: (people: DataSourceRecord[]) => void) => void
 /** Opens a picker for any data source; `apply` receives the chosen records. */
 export type PickSource = (request: { sourceKey: string; filters?: Record<string, string>; multiple?: boolean; apply: (records: DataSourceRecord[]) => void }) => void
 
+/** Opens "เลือกจากเอกสารเดิม" for a text field; `apply` receives the chosen text. */
+export type PickPrevious = (request: { path: DataPath; label: string; apply: (text: string) => void }) => void
+
 export interface DynamicFormProps {
   schema: FieldSchema
   data: JsonObject
@@ -52,6 +55,8 @@ export interface DynamicFormProps {
   onPickPeople?: PickPeople
   /** When given, fields with "x-source" get a picker. */
   onPickSource?: PickSource
+  /** When given, fields with "x-reuse" get "เลือกจากเอกสารเดิม". */
+  onPickPrevious?: PickPrevious
   onError?: (message: string) => void
   /** Only these top-level sections (by title); omit for all. */
   sections?: string[]
@@ -63,11 +68,12 @@ interface Shared {
   onCommand: (command: DocumentCommand) => void
   onPickPeople?: PickPeople
   onPickSource?: PickSource
+  onPickPrevious?: PickPrevious
   onError?: (message: string) => void
 }
 
-export function DynamicForm({ schema, data, disabled, issues = [], onCommand, onPickPeople, onPickSource, onError, sections }: DynamicFormProps) {
-  const shared: Shared = { disabled, issues, onCommand, onPickPeople, onPickSource, onError }
+export function DynamicForm({ schema, data, disabled, issues = [], onCommand, onPickPeople, onPickSource, onPickPrevious, onError, sections }: DynamicFormProps) {
+  const shared: Shared = { disabled, issues, onCommand, onPickPeople, onPickSource, onPickPrevious, onError }
   const all = sectionsOf(schema)
   const shown = sections ? all.filter((s) => sections.includes(s.title)) : all
   return (
@@ -189,7 +195,16 @@ function FieldEditor({ name, schema, value, path, required, ...shared }: FieldEd
   if (kind === 'rich-text') {
     return (
       <div className="space-y-1.5">
-        {labelNode}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {labelNode}
+          {schema['x-reuse'] && shared.onPickPrevious && !disabled && (
+            <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" data-testid="pick-previous"
+              onClick={() => shared.onPickPrevious?.({ path, label, apply: (text) => onCommand({ type: 'set_field', path, value: text }) })}>
+              <History />
+              เลือกจากเอกสารเดิม
+            </Button>
+          )}
+        </div>
         <RichTextInput key={String(value ?? '')} id={id} value={value === undefined || value === null ? '' : String(value)} disabled={disabled} invalid={!!issue} placeholder={schema['x-placeholder']}
           onCommit={(next) => onCommand(next.trim() === '' ? { type: 'clear_field', path } : { type: 'set_field', path, value: next })} />
         {footer}

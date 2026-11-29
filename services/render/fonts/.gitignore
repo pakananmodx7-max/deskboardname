@@ -1,0 +1,4 @@
+# no font file is ever committed
+*
+!.gitignore
+!README.md

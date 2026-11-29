@@ -20,7 +20,8 @@ export function layoutOfficialOrder(ctx: LayoutContext): LayoutDocument {
   const blanks = new Blanks()
   const r = createReader(ctx, blanks)
   const school = ctx.school.name?.trim() || ''
-  const showPositions = r.raw('showPositions') !== false
+  // two independent switches of the document: the position, and the คศ. / วิทยฐานะ that follows it
+  const columns: PositionColumn = { position: r.raw('showPositions') !== false, standing: r.raw('showStanding') !== false }
   const blocks: Block[] = []
 
   // ── หัวคำสั่ง ──
@@ -51,9 +52,9 @@ export function layoutOfficialOrder(ctx: LayoutContext): LayoutDocument {
   const groups = list(r.raw('groups'))
   if (groups.length === 0) {
     blanks.note('คณะกรรมการ')
-    blocks.push(...groupBlocks(ctx, { name: '', members: [], duties: [], subs: [] }, [1], r.digits, showPositions, blanks))
+    blocks.push(...groupBlocks(ctx, { name: '', members: [], duties: [], subs: [] }, [1], r.digits, columns, blanks))
   }
-  groups.forEach((group, gi) => blocks.push(...groupBlocks(ctx, group, [gi + 1], r.digits, showPositions, blanks)))
+  groups.forEach((group, gi) => blocks.push(...groupBlocks(ctx, group, [gi + 1], r.digits, columns, blanks)))
 
   // ── ปิดท้าย ──
   const closing = r.text('closing')
@@ -86,57 +87,75 @@ export function layoutOfficialOrder(ctx: LayoutContext): LayoutDocument {
   }
 }
 
+/** which parts of a person's position line the name list shows */
+interface PositionColumn { position: boolean; standing: boolean }
+
 /** the date line and the signature are centred on the right part of the page */
 const SIGN_LEFT = 3
 
 type Reader = ReturnType<typeof createReader>
 
 /**
- * The opening paragraph. A teacher may write it freely ("preamble"); when
- * they have not, it is composed from the activity fields in the wording the
- * school's orders use, with gaps where a fact is still missing.
+ * The opening of an order, from its separate parts — each one optional, and
+ * none of them carries a default wording of a law or a policy:
+ *
+ *   หลักการและเหตุผล   printed as written
+ *   กิจกรรม วัน สถานที่   one sentence composed from the facts given
+ *   วัตถุประสงค์          inline when single, a numbered list when several
+ *   ฐานอำนาจ/ข้อกฎหมาย   printed as written, only when the user entered one
+ *
+ * The system never writes a legal basis: without one the sentence is simply
+ * "เพื่อให้การดำเนินงานเป็นไปด้วยความเรียบร้อย จึงแต่งตั้ง…".
  */
 function preamble(ctx: LayoutContext, r: Reader, blanks: Blanks, school: string): ParagraphBlock[] {
-  const own = r.text('preamble')
-  if (own) return richParagraphs(own, { role: 'body' })
+  const out: ParagraphBlock[] = []
+  const rationale = r.text('rationale')
+  if (rationale) out.push(...richParagraphs(rationale, { role: 'body' }))
 
   const name = r.text('activity.name')
   const start = r.text('activity.startDate')
   const end = r.text('activity.endDate')
   const place = r.text('activity.place')
   const purposeLines = richLines(r.text('activity.purpose'))
+  const hasActivity = !!(name || start || place || purposeLines.length)
 
-  const runs: Run[] = [t(`ด้วย${school || 'โรงเรียน'} กำหนดจัด`)]
-  if (name) runs.push(t(name))
-  else {
-    blanks.note('ชื่อกิจกรรม')
-    runs.push(t('กิจกรรม'), gap(34))
-  }
-  if (start) runs.push(t(end && end !== start ? ` ระหว่างวันที่ ${start} ถึงวันที่ ${end}` : ` ในวันที่ ${start}`))
-  if (place) runs.push(t(` ณ ${place}`))
+  // after a written rationale the activity sentence is only added when there is something to say
+  if (!rationale || hasActivity) {
+    const runs: Run[] = [t(rationale ? `ในการนี้ ${school || 'โรงเรียน'} กำหนดจัด` : `ด้วย${school || 'โรงเรียน'} กำหนดจัด`)]
+    if (name) runs.push(t(name))
+    else {
+      blanks.note('ชื่อกิจกรรม')
+      runs.push(t('กิจกรรม'), gap(34))
+    }
+    if (start) runs.push(t(end && end !== start ? ` ระหว่างวันที่ ${start} ถึงวันที่ ${end}` : ` ในวันที่ ${start}`))
+    if (place) runs.push(t(` ณ ${place}`))
 
-  const out: ParagraphBlock[] = []
-  if (purposeLines.length === 0) {
-    blanks.note('วัตถุประสงค์')
-    runs.push(t(' โดยมีวัตถุประสงค์เพื่อ'), gap(34))
-    out.push(body(runs))
-  } else if (purposeLines.length === 1) {
-    const text = purposeLines[0].text
-    runs.push(t(` โดยมีวัตถุประสงค์${text.startsWith('เพื่อ') ? '' : 'เพื่อ'}${text}`))
-    out.push(body(runs))
-  } else {
-    runs.push(t(' โดยมีวัตถุประสงค์ ดังนี้'))
-    out.push(body(runs))
-    // numbered items start where the body's first line starts, and wrap under their own text
-    const left = ctx.style.firstLineCm + ITEM
-    purposeLines.forEach((line, i) => out.push(p(`${r.digits(String(i + 1))}. ${line.text}`, { align: 'justify', leftCm: left, hangingCm: ITEM })))
+    if (purposeLines.length === 0) {
+      blanks.note('วัตถุประสงค์')
+      runs.push(t(' โดยมีวัตถุประสงค์เพื่อ'), gap(34))
+      out.push(body(runs))
+    } else if (purposeLines.length === 1) {
+      const text = purposeLines[0].text
+      runs.push(t(` โดยมีวัตถุประสงค์${text.startsWith('เพื่อ') ? '' : 'เพื่อ'}${text}`))
+      out.push(body(runs))
+    } else {
+      runs.push(t(' โดยมีวัตถุประสงค์ ดังนี้'))
+      out.push(body(runs))
+      // numbered items start where the body's first line starts, and wrap under their own text
+      const left = ctx.style.firstLineCm + ITEM
+      purposeLines.forEach((line, i) => out.push(p(`${r.digits(String(i + 1))}. ${line.text}`, { align: 'justify', leftCm: left, hangingCm: ITEM })))
+    }
   }
-  out.push(body('เพื่อให้การดำเนินงานเป็นไปด้วยความเรียบร้อย จึงแต่งตั้งคณะกรรมการดำเนินงาน ดังต่อไปนี้'))
+
+  // the legal basis is the user's own text or nothing at all
+  const legal = richLines(r.text('legalBasis')).map((l) => l.text).join(' ')
+  out.push(body(`เพื่อให้การดำเนินงานเป็นไปด้วยความเรียบร้อย ${legal ? `${legal} ` : ''}จึงแต่งตั้งคณะกรรมการดำเนินงาน ดังต่อไปนี้`))
   return out
 }
 
 /** one committee (or sub-committee): heading, the aligned name list, then its duties */
-function groupBlocks(ctx: LayoutContext, group: JsonObject, numbers: number[], digits: (s: string) => string, showPositions: boolean, blanks: Blanks): Block[] {
+function groupBlocks(ctx: LayoutContext, group: JsonObject, numbers: number[], digits: (s: string) => string, columns: PositionColumn, blanks: Blanks): Block[] {
+  const showPositions = columns.position || columns.standing
   const depth = numbers.length
   const left = (depth - 1) * STEP
   const inner = left + STEP
@@ -151,11 +170,14 @@ function groupBlocks(ctx: LayoutContext, group: JsonObject, numbers: number[], d
   // ── รายชื่อ: เลขลำดับ+ชื่อ | นามสกุล | ตำแหน่ง | บทบาท — คอลัมน์ของตารางไร้เส้น จึงตรงกันทุกแถวแม้ชื่อยาว ──
   const members = list(group.members)
   const width = textWidth - inner
-  const widths = showPositions ? [width * 0.265, width * 0.155, width * 0.265, width * 0.315] : [width * 0.36, width * 0.26, width * 0.38]
+  // column widths are a template setting; without the position column the others share its room in proportion
+  const [nameW, lastW, positionW, roleW] = ctx.style.memberColumns
+  const rest = nameW + lastW + roleW
+  const widths = showPositions ? [nameW, lastW, positionW, roleW].map((w) => width * w) : [nameW, lastW, roleW].map((w) => (width * w) / rest)
   const rows: TableRow[] = []
   const memberRow = (person: JsonObject, index: number): TableRow => {
     const [first, last] = personNameParts(person)
-    const position = personPositionLine(person)
+    const position = personPositionLine(columns.position && columns.standing ? person : columns.position ? { position: person.position } : { standing: person.standing, grade: person.grade })
     const role = str(person.role)
     const no = `${label}.${digits(String(index + 1))} `
     if (!first) blanks.note('ชื่อผู้ได้รับแต่งตั้ง')
@@ -187,7 +209,7 @@ function groupBlocks(ctx: LayoutContext, group: JsonObject, numbers: number[], d
   }
 
   // ── ฝ่ายย่อย ──
-  list(group.subs).forEach((sub, si) => out.push(...groupBlocks(ctx, sub, [...numbers, si + 1], digits, showPositions, blanks)))
+  list(group.subs).forEach((sub, si) => out.push(...groupBlocks(ctx, sub, [...numbers, si + 1], digits, columns, blanks)))
   return out
 }
 

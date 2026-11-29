@@ -86,6 +86,7 @@ const member = (name: string, position: string, grade: string, role: string): Js
 
 /** Last year's order — the "reuse" example (final, year 2568). */
 export const DEMO_ORDER_2568: JsonObject = {
+  rationale: 'ด้วยวิทยาศาสตร์เป็นพื้นฐานสำคัญของการเรียนรู้ โรงเรียนจึงเห็นควรจัดกิจกรรมส่งเสริมทักษะกระบวนการทางวิทยาศาสตร์ให้แก่นักเรียนเป็นประจำทุกปี',
   orderNumber: '45/2568',
   academicYear: 2568,
   subject: 'แต่งตั้งคณะกรรมการดำเนินงานกิจกรรมวันวิทยาศาสตร์',

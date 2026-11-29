@@ -133,6 +133,8 @@ export function personPositionLine(person: JsonObject): string {
   const standing = str(person.standing)
   const grade = str(person.grade)
   const title = standing.replace(/^วิทยฐานะ/, '').replace(/^ครู/, '')
+  // only the standing was asked for (the position column is switched off)
+  if (!position) return title || grade
   // "ครูชำนาญการพิเศษ" is how a teacher's standing is written in the school's orders
   if (title && position === 'ครู') return `ครู${title}`
   // other positions: "รองผู้อำนวยการโรงเรียน ชำนาญการพิเศษ" — short enough for a name-list column

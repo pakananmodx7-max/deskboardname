@@ -74,8 +74,8 @@ function Paragraph({ block, style }: { block: ParagraphBlock; style: LayoutStyle
     )
   }
   return (
-    // Thai Distributed spreads the slack between characters, not only at the few spaces a Thai line has
-    <p style={{ ...box, textAlign: ALIGN[r.align], textJustify: r.align === 'justify' ? 'inter-character' : undefined, paddingLeft: cm(r.leftCm), textIndent: r.hangingCm ? cm(-r.hangingCm) : r.firstLineCm ? cm(r.firstLineCm) : undefined }}>
+    // Justify stretches spaces; only a template that opts into Thai Distributed spreads the letters
+    <p style={{ ...box, textAlign: ALIGN[r.align], textJustify: r.align === 'justify' ? (style.justify === 'thai-distribute' ? 'inter-character' : 'inter-word') : undefined, paddingLeft: cm(r.leftCm), textIndent: r.hangingCm ? cm(-r.hangingCm) : r.firstLineCm ? cm(r.firstLineCm) : undefined }}>
       {block.runs.map((run, i) => <Span key={i} run={run} />)}
     </p>
   )

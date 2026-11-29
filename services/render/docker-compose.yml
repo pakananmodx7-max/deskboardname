@@ -1,0 +1,75 @@
+# Class N Rendering Service on its own — it shares nothing with Hermes Agent:
+# its own compose project, network, user, port and volumes.
+#
+#   render   the converter. No route to the internet: it sits only on an
+#            internal network, so even a hostile document cannot make it
+#            fetch anything.
+#   proxy    Caddy. Terminates TLS and is the only container that is
+#            reachable from outside and the only one that can reach `render`.
+#
+# First run:  cp .env.example .env  →  edit  →  docker compose up -d --build
+name: classn-render
+
+services:
+  render:
+    build: .
+    image: classn-render:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      RENDER_HOST: 0.0.0.0
+      RENDER_PORT: 8787
+      RENDER_TMP_DIR: /work
+    networks: [render-internal]
+    # ── isolation ──
+    read_only: true                 # the image is immutable at run time
+    tmpfs:
+      # every upload, profile, PDF and image lives here: in memory, size-capped, gone on restart
+      - /work:rw,noexec,nosuid,nodev,size=768m,uid=10001,gid=10001,mode=0700
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    volumes:
+      - ./fonts:/fonts:ro
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    # ── resource limits (an Ampere A1 with 4 OCPU / 24 GB leaves plenty for Hermes) ──
+    cpus: 2.0
+    mem_limit: 2g
+    memswap_limit: 2g
+    ulimits:
+      nofile: 4096
+      core: 0
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [render]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      RENDER_DOMAIN: ${RENDER_DOMAIN:?set RENDER_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [render-internal, render-public]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+
+networks:
+  # internal: true = no gateway to the outside world
+  render-internal:
+    internal: true
+  render-public: {}
+
+volumes:
+  caddy-data: {}
+  caddy-config: {}

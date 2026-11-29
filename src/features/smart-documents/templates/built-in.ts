@@ -32,14 +32,21 @@ const ORDER_SCHEMA: FieldSchema = group('คำสั่ง', {
   academicYear: year('ปีการศึกษา', { 'x-section': 'หัวเรื่อง', 'x-order': 2 }),
   subject: field('เรื่อง', { 'x-section': 'หัวเรื่อง', 'x-order': 3, maxLength: 300, 'x-help': 'เช่น แต่งตั้งคณะกรรมการดำเนินงานกิจกรรมวันสำคัญ' }),
   issueDate: date('สั่ง ณ วันที่', { 'x-section': 'หัวเรื่อง', 'x-order': 4 }),
-  preamble: rich('ย่อหน้าหลักการ (เขียนเอง — ไม่บังคับ)', { 'x-section': 'กิจกรรมและวัตถุประสงค์', 'x-order': 19, 'x-help': 'เว้นว่างไว้ได้: ระบบเรียบเรียงย่อหน้าแรกจากชื่อกิจกรรม วันที่ สถานที่ และวัตถุประสงค์ด้านบนให้ — กรอกเมื่ออยากใช้ถ้อยคำของตนเองทั้งย่อหน้า' }),
+  rationale: rich('หลักการและเหตุผล', {
+    'x-section': 'หลักการและเหตุผล', 'x-order': 8, 'x-reuse': true,
+    'x-help': 'ที่มาและความจำเป็นของเรื่องนี้ — กรอกเอง หรือเลือกจากเอกสารเดิมของท่าน · เว้นว่างได้: คำสั่งจะขึ้นต้นด้วยชื่อกิจกรรม วันที่ และสถานที่ด้านล่าง',
+  }),
+  legalBasis: rich('ฐานอำนาจหรือข้อกฎหมาย (ถ้ามี)', {
+    'x-section': 'หลักการและเหตุผล', 'x-order': 9, 'x-reuse': true,
+    'x-help': 'เช่น "อาศัยอำนาจตามความในมาตรา … แห่ง…" — ระบุเฉพาะข้อกฎหมายที่มีอยู่จริงพร้อมเลขมาตราหรือชื่อระเบียบ ระบบไม่เติมและไม่แต่งข้อกฎหมายให้ · เว้นว่างได้',
+  }),
   activity: group('กิจกรรม', {
     name: field('ชื่อกิจกรรม', { 'x-order': 1 }),
-    purpose: rich('วัตถุประสงค์', { 'x-order': 2, 'x-help': 'เหตุผลและความมุ่งหมายของกิจกรรม — ขึ้นต้นบรรทัดด้วย "- " เพื่อทำเป็นข้อ' }),
+    purpose: rich('วัตถุประสงค์', { 'x-order': 2, 'x-reuse': true, 'x-help': 'ขึ้นต้นบรรทัดด้วย "- " เพื่อทำเป็นข้อ' }),
     startDate: date('วันที่เริ่ม', { 'x-order': 3 }),
     endDate: date('วันที่สิ้นสุด', { 'x-order': 4 }),
     place: field('สถานที่', { 'x-order': 5 }),
-  }, { 'x-section': 'กิจกรรมและวัตถุประสงค์', 'x-order': 10 }),
+  }, { 'x-section': 'กิจกรรม วัตถุประสงค์ วันและสถานที่', 'x-order': 10 }),
   groups: list('คณะกรรมการ / ฝ่ายงาน', group('ฝ่าย', {
     name: field('ชื่อฝ่าย', { 'x-order': 1, 'x-placeholder': 'คณะกรรมการอำนวยการ' }),
     members: list('ผู้ได้รับแต่งตั้ง', personItem('บุคลากร'), { 'x-order': 2 }),
@@ -54,7 +61,8 @@ const ORDER_SCHEMA: FieldSchema = group('คำสั่ง', {
     // a new order opens with the committee every order has, ready for names — the user renames or removes it freely
     default: [{ name: 'คณะกรรมการอำนวยการ', members: [], duties: [], subs: [] }],
   }),
-  showPositions: { type: 'boolean', title: 'แสดงตำแหน่งในรายชื่อ (ตำแหน่ง · คศ. / วิทยฐานะ)', 'x-section': 'คณะกรรมการ', 'x-order': 21, default: true },
+  showPositions: { type: 'boolean', title: 'แสดงคอลัมน์ตำแหน่งในรายชื่อ', 'x-section': 'คณะกรรมการ', 'x-order': 21, default: true },
+  showStanding: { type: 'boolean', title: 'แสดง คศ. / วิทยฐานะ ในรายชื่อ', 'x-section': 'คณะกรรมการ', 'x-order': 22, default: true },
   closing: rich('ข้อความปิดท้าย', { 'x-section': 'ท้ายคำสั่ง', 'x-order': 30, default: 'ทั้งนี้ ให้ผู้ที่ได้รับการแต่งตั้งปฏิบัติหน้าที่ที่ได้รับมอบหมายอย่างเต็มความสามารถ เพื่อให้เกิดผลดีแก่ทางราชการสืบไป' }),
   signer: signerGroup('ผู้ลงนาม', 'signers', { 'x-section': 'ท้ายคำสั่ง', 'x-order': 31 }),
 }, { required: ['orderNumber', 'subject', 'issueDate', 'groups'], 'x-layout': 'official-order' })
@@ -77,7 +85,7 @@ const ORDER: BuiltInTemplate = {
     activity: { name: 'กิจกรรมตัวอย่าง', purpose: '- เพื่อให้การดำเนินงานเป็นไปด้วยความเรียบร้อย', place: 'หอประชุมโรงเรียน' },
     groups: [{ name: 'คณะกรรมการอำนวยการ', members: [], duties: [{ text: 'อำนวยการ กำกับ ดูแล และให้คำปรึกษาแก่คณะกรรมการฝ่ายต่าง ๆ' }], subs: [] }],
     closing: String(ORDER_SCHEMA.properties!.closing.default ?? ''),
-    showPositions: true,
+    showPositions: true, showStanding: true,
     signer: { name: '', position: '' },
   },
 }

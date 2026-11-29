@@ -116,12 +116,33 @@ export interface LayoutStyle {
   paragraphAfterPt: number
   /** ย่อหน้า: first-line indent of body paragraphs */
   firstLineCm: number
+  /**
+   * How body text is justified in the Word file.
+   *   both             Justify (w:jc="both") — the default. Word stretches the
+   *                    spaces of a line; letters keep their normal spacing.
+   *   thai-distribute  Thai Distributed (w:jc="thaiDistribute"): Word spreads
+   *                    the slack BETWEEN LETTERS, which pulls the letters of a
+   *                    short line far apart — opt-in only.
+   *   left             no justification
+   */
+  justify: 'both' | 'thai-distribute' | 'left'
   /** space above a heading / a new part of the document */
   sectionGapPt: number
   /** room for the handwritten signature above the typed name */
   signatureGapPt: number
-  /** keep the last few characters of a paragraph together so a short word is never alone on a line */
+  /**
+   * Tie the last few characters of a long paragraph together with invisible
+   * no-break marks, so a short word is never alone on a line. OFF by default:
+   * the marks stay in the Word file and get in the way of search, copy and
+   * editing there. A template may opt in.
+   */
   orphanControl: boolean
+  /**
+   * Relative widths of the name-list columns of a committee (number + first
+   * name, last name, position, role). The position column is dropped when a
+   * document switches it off; the rest keep their proportions.
+   */
+  memberColumns: [number, number, number, number]
   marginsCm: { top: number; right: number; bottom: number; left: number }
 }
 
@@ -150,9 +171,13 @@ export const textWidthCm = (doc: Pick<LayoutDocument, 'page'>) => A4_CM.width - 
 export function resolveParagraph(block: ParagraphBlock, style: LayoutStyle) {
   const role = block.role ?? 'plain'
   const hangingCm = block.hangingCm ?? 0
+  const wanted = block.align ?? (role === 'body' ? 'justify' : role === 'center' ? 'center' : 'left')
+  // A paragraph that still has a dotted gap is not justified: a gap is one
+  // unbreakable chunk, and justifying around it would stretch the line.
+  const align = wanted === 'justify' && (style.justify === 'left' || block.runs.some((run) => run.blank)) ? 'left' : wanted
   return {
     role,
-    align: block.align ?? (role === 'body' ? 'justify' : role === 'center' ? 'center' : 'left'),
+    align,
     leftCm: block.leftCm ?? 0,
     hangingCm,
     firstLineCm: hangingCm ? 0 : (block.firstLineCm ?? (role === 'body' ? style.firstLineCm : 0)),

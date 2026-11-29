@@ -3,14 +3,16 @@ import type { LayoutStyle } from './model.ts'
 
 /**
  * Default Style of official documents created in the system:
- * TH SarabunPSK 16 pt · line spacing 1.0 · 0 pt before/after ordinary
- * paragraphs · first line indented 2.5 cm · A4 with the margins of the
+ * TH SarabunPSK 16 pt · character spacing Normal · character scale 100 % ·
+ * line spacing 1.0 · 0 pt before/after ordinary paragraphs · body text
+ * Justify (w:jc="both") · first line indented 2.5 cm · A4 with the margins of the
  * ระเบียบงานสารบรรณ (left 3 cm, right 2 cm, top 1.5 cm to the emblem,
  * bottom 2 cm).
  *
  * A template changes any of it in its own data:
  *
- *   "x-style": { "lineSpacing": 1.15, "paragraphAfterPt": 6, "marginsCm": { "left": 2.5 } }
+ *   "x-style": { "lineSpacing": 1.15, "paragraphAfterPt": 6, "marginsCm": { "left": 2.5 },
+ *                "memberColumns": [0.3, 0.2, 0.2, 0.3], "orphanControl": true }
  *
  * Imported templates do not use this at all: they keep the formatting of
  * their own file unless the user chooses an Import Option.
@@ -22,15 +24,28 @@ export const OFFICIAL_STYLE: LayoutStyle = {
   paragraphBeforePt: 0,
   paragraphAfterPt: 0,
   firstLineCm: 2.5,
+  justify: 'both',
   sectionGapPt: 6,
   signatureGapPt: 54,
-  orphanControl: true,
+  orphanControl: false,
+  memberColumns: [0.265, 0.155, 0.265, 0.315],
   marginsCm: { top: 1.5, right: 2, bottom: 2, left: 3 },
 }
 
 const clamp = (value: JsonValue | undefined, min: number, max: number, fallback: number): number => {
   const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
+}
+
+/** four positive numbers, or the default: a name list can never lose a column to a bad setting */
+function columns(value: JsonValue | undefined, fallback: LayoutStyle['memberColumns']): LayoutStyle['memberColumns'] {
+  if (!Array.isArray(value) || value.length !== 4) return fallback
+  const widths = value.map((v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : Number.NaN))
+  if (widths.some(Number.isNaN)) return fallback
+  const total = widths.reduce((a, w) => a + w, 0)
+  // no column narrower than 8 % of the list: text must still fit
+  const shares = widths.map((w) => w / total)
+  return shares.some((w) => w < 0.08) ? fallback : (shares as LayoutStyle['memberColumns'])
 }
 
 /**
@@ -52,9 +67,11 @@ export function resolveStyle(schema: FieldSchema, defaults: Partial<LayoutStyle>
     paragraphBeforePt: clamp(o.paragraphBeforePt, 0, 48, base.paragraphBeforePt),
     paragraphAfterPt: clamp(o.paragraphAfterPt, 0, 48, base.paragraphAfterPt),
     firstLineCm: clamp(o.firstLineCm, 0, 5, base.firstLineCm),
+    justify: o.justify === 'both' || o.justify === 'thai-distribute' || o.justify === 'left' ? o.justify : base.justify,
     sectionGapPt: clamp(o.sectionGapPt, 0, 48, base.sectionGapPt),
     signatureGapPt: clamp(o.signatureGapPt, 12, 120, base.signatureGapPt),
     orphanControl: typeof o.orphanControl === 'boolean' ? o.orphanControl : base.orphanControl,
+    memberColumns: columns(o.memberColumns, base.memberColumns),
     marginsCm: {
       top: clamp(m.top, 0.5, 6, base.marginsCm.top),
       right: clamp(m.right, 0.5, 6, base.marginsCm.right),

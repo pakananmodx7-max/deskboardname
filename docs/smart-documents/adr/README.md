@@ -24,6 +24,7 @@
 | [0017](0017-lesson-plan-and-local-curriculum.md) | Smart Lesson Plan เป็น Document Component และ Local Curriculum Registry | Accepted (แนวทาง) · ฐานข้อมูล Proposed |
 | [0018](0018-phase3-hardening.md) | Phase 3 Hardening: Numbering, Overflow Detection, Font Policy, Capability Registry, Renderer, Phase 4 Contract | Accepted |
 | [0019](0019-phase4-workspace.md) | Phase 4: Universal Dynamic Document Workspace, Template Import, หลักฐานการตรวจสอบแม่แบบ (0036) | Accepted · 0036 เตรียมไว้ ยังไม่ติดตั้ง |
-| [0020](0020-native-layouts-and-real-preview.md) | Phase 4.2: Native Document Layouts ต่อประเภทเอกสาร, Default Style + `x-style`, Real Preview ผ่าน Rendering Service, Automatic Staff Binding | Accepted (แนวทาง) · รอเจ้าของตรวจผลใน Word |
+| [0020](0020-native-layouts-and-real-preview.md) | Phase 4.2: Native Document Layouts ต่อประเภทเอกสาร, Default Style + `x-style`, Real Preview ผ่าน Rendering Service, Automatic Staff Binding | Accepted (แนวทาง) · §2–§3 ถูกแก้โดย 0021 |
+| [0021](0021-word-typography-content-parts-render-service.md) | Word Typography Fix (Justify `both`, ไม่แทรกอักขระ), ส่วนเนื้อหาของคำสั่ง, Rendering Service สำหรับ Oracle VPS | Accepted · รอเจ้าของตรวจผลใน Word · บริการยังไม่ติดตั้ง |
 
 การเปลี่ยน ADR ที่ `Accepted` ให้เขียน ADR ใหม่ที่ระบุว่าแทนที่ฉบับใด ไม่แก้ฉบับเดิมย้อนหลัง

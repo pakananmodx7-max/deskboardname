@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import { createAppDataSources } from '@/features/smart-documents/api/app-data-sources'
 import { createDocumentApi } from '@/features/smart-documents/api/document-api'
@@ -37,5 +37,7 @@ export default function DocumentStudioPage() {
       }),
     }
   }, [demo])
-  return <DocumentStudio api={api} demo={demo} registry={registry} />
+  // the Rendering Service identifies the caller by this session token; Demo Mode has none
+  const renderToken = useCallback(async () => (supabase ? ((await supabase.auth.getSession()).data.session?.access_token ?? null) : null), [])
+  return <DocumentStudio api={api} demo={demo} registry={registry} renderToken={renderToken} />
 }

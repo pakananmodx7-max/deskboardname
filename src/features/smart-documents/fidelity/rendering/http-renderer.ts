@@ -6,13 +6,15 @@ import { RenderError, RENDERERS, type DocumentRenderer, type RendererInfo, type 
  * them plus one PNG per page — so what the workspace shows under
  * "ผลลัพธ์จริง" is a render of the real file, never of HTML.
  *
- * HTTP contract (implemented by scripts/local-renderer.mjs for local
- * testing; a hosted service implements the same two endpoints):
+ * HTTP contract, implemented by services/render (the container for the VPS)
+ * and by scripts/local-renderer.mjs, which runs that same service on
+ * 127.0.0.1 for local testing:
  *
  *   GET  {base}/health
- *        → 200 { ok: true, renderer: "libreoffice-service", engine: "LibreOffice 7.x", fonts: string[] }
+ *        → 200 { ok: true, renderer: "libreoffice-service", engine, fontsReady: boolean, missingFonts: string[] }
  *
  *   POST {base}/render?output=png-preview&dpi=110
+ *        Authorization: Bearer <the signed-in user's Supabase access token>   (hosted service)
  *        Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document
  *        X-Document-Fonts: <encodeURIComponent(JSON string[])>      fonts the document names
  *        body: the .docx bytes (≤ 20 MB)
@@ -28,7 +30,9 @@ export interface RenderServiceHealth {
   ok: boolean
   renderer: string
   engine: string
-  fonts: string[]
+  /** every font the service is configured to require is installed */
+  fontsReady: boolean
+  missingFonts: string[]
 }
 
 export const DOCX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -52,14 +56,26 @@ export function renderServiceUrl(env: Record<string, string | boolean | undefine
   }
 }
 
-export function createHttpRenderer(baseUrl: string, fetcher: typeof fetch = (...args) => globalThis.fetch(...args)): DocumentRenderer & { health(): Promise<RenderServiceHealth> } {
+export interface HttpRendererOptions {
+  fetcher?: typeof fetch
+  /**
+   * The signed-in user's access token (Supabase session), sent as a bearer
+   * token; the service asks Supabase Auth whose it is. No shared secret is
+   * ever put in the browser build. Null = send none (local test renderer).
+   */
+  getToken?: () => Promise<string | null>
+}
+
+export function createHttpRenderer(baseUrl: string, options: HttpRendererOptions | typeof fetch = {}): DocumentRenderer & { health(): Promise<RenderServiceHealth> } {
+  const { fetcher = (...args: Parameters<typeof fetch>) => globalThis.fetch(...args), getToken } = typeof options === 'function' ? { fetcher: options } : options
   const info: RendererInfo = {
     ...(RENDERERS.find((r) => r.id === 'libreoffice-service') as RendererInfo),
     notes: 'แปลงไฟล์ Word เป็น PDF ด้วย LibreOffice — ใกล้เคียงหน้าจริง แต่ผลที่ถือเป็นจริงคือไฟล์ที่เปิดใน Microsoft Word',
   }
   const fail = async (response: Response): Promise<never> => {
     const body = (await response.json().catch(() => null)) as { error?: RenderError['code']; message?: string } | null
-    throw new RenderError(body?.error ?? (response.status === 413 ? 'too_large' : response.status === 503 ? 'queue_full' : 'failed'), body?.message ?? `บริการแปลงไฟล์ตอบกลับ ${response.status}`)
+    const fallback = response.status === 401 || response.status === 403 ? 'unauthorized' : response.status === 413 ? 'too_large' : response.status === 503 ? 'queue_full' : response.status === 504 ? 'timeout' : 'failed'
+    throw new RenderError(body?.error ?? fallback, body?.message ?? `บริการแปลงไฟล์ตอบกลับ ${response.status}`)
   }
   return {
     info,
@@ -77,11 +93,12 @@ export function createHttpRenderer(baseUrl: string, fetcher: typeof fetch = (...
       if (request.format !== 'docx') throw new RenderError('unsupported', 'บริการแปลงไฟล์รับเฉพาะไฟล์ Word ในขณะนี้')
       const body = new Uint8Array(request.file.length)
       body.set(request.file)
+      const token = getToken ? await getToken().catch(() => null) : null
       let response: Response
       try {
         response = await fetcher(`${baseUrl}/render?output=${request.output}&dpi=${request.dpi ?? 110}`, {
           method: 'POST',
-          headers: { 'Content-Type': DOCX_CONTENT_TYPE, 'X-Document-Fonts': encodeURIComponent(JSON.stringify(request.documentFonts)) },
+          headers: { 'Content-Type': DOCX_CONTENT_TYPE, 'X-Document-Fonts': encodeURIComponent(JSON.stringify(request.documentFonts)), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
           body,
           signal: request.signal,
         })

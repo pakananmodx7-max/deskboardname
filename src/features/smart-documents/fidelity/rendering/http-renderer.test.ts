@@ -43,6 +43,20 @@ describe('createHttpRenderer', () => {
     expect(renderer.info.authoritative).toBe(false)
   })
 
+  it('sends the signed-in user\'s token as a bearer token, and none when there is no session', async () => {
+    const seen: (string | undefined)[] = []
+    const fetcher = async (_url: RequestInfo | URL, init?: RequestInit) => {
+      seen.push((init?.headers as Record<string, string> | undefined)?.Authorization)
+      return ok({ renderer: 'libreoffice-service', pdf: b64([1]), pages: [], pageCount: 1, pageSizes: [], fonts: [], fontFallback: [], seconds: 0 })
+    }
+    const request = { file: new Uint8Array([80, 75]), format: 'docx' as const, output: 'pdf' as const, documentFonts: [] }
+    await createHttpRenderer('https://r.example.com', { fetcher: fetcher as unknown as typeof fetch, getToken: async () => 'user-jwt' }).render(request)
+    await createHttpRenderer('https://r.example.com', { fetcher: fetcher as unknown as typeof fetch, getToken: async () => null }).render(request)
+    expect(seen).toEqual(['Bearer user-jwt', undefined])
+    const refused = createHttpRenderer('https://r.example.com', (async () => new Response('{}', { status: 401 })) as unknown as typeof fetch)
+    await expect(refused.render(request)).rejects.toMatchObject({ code: 'unauthorized' })
+  })
+
   it('reports a font substitution instead of hiding it', async () => {
     const fetcher = async () => ok({ renderer: 'libreoffice-service', pdf: b64([1]), pages: [], pageCount: 1, pageSizes: [], fonts: ['Loma'], fontFallback: ['Loma'], seconds: 1 })
     const result = await createHttpRenderer('https://r.example.com', fetcher as unknown as typeof fetch).render({ file: new Uint8Array([80, 75]), format: 'docx', output: 'pdf', documentFonts: ['TH SarabunPSK'] })

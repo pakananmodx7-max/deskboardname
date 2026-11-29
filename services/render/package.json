@@ -1,0 +1,14 @@
+{
+  "name": "classn-render-service",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Class N Rendering Service — DOCX to PDF and page images with LibreOffice. No LLM, no database.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.mjs"
+  },
+  "dependencies": {
+    "jszip": "^3.10.1"
+  }
+}

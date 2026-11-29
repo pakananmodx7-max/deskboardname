@@ -86,6 +86,8 @@ export interface FieldSchema {
   'x-style'?: JsonObject
   /** a field the Staff Directory fills in when a person is picked; shown only under "แก้เฉพาะเอกสารนี้" */
   'x-bound'?: boolean
+  /** the form offers "เลือกจากเอกสารเดิม": text of the same field in the user's earlier documents (no model involved) */
+  'x-reuse'?: boolean
   /** a field that is stored but never shown in the form (ids, provenance) */
   'x-hidden'?: boolean
 }
