@@ -85,7 +85,7 @@ curl -fsS "http://127.0.0.1:$PORT_AUTH/health" >/dev/null || {
   exit 1
 }
 
-echo "== schema: shim (storage, helpers) + migrations 0001–0038"
+echo "== schema: shim (storage, helpers) + every migration in supabase/migrations"
 export PGOPTIONS="-c client_min_messages=warning"
 psql_su -d "$DB" -f supabase/tests/00_shim.sql >/dev/null 2>&1
 for f in supabase/migrations/*.sql; do

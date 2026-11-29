@@ -4,7 +4,6 @@
  * Reads run with the linked teacher's RLS-scoped client; writes run only
  * after approval, with the APPROVING teacher's own session client.
  */
-import { NotFoundError } from '../_shared/agent-context.ts'
 import {
   bangkokToday,
   calendarResult,
@@ -46,7 +45,7 @@ export async function runSecretaryRead(client: any, tool: string, args: Record<s
   throw new Error(`not a secretary read tool: ${tool}`)
 }
 
-async function topOrder(client: any, status: TaskStatus, edge: 'top' | 'bottom'): Promise<number> {
+export async function topOrder(client: any, status: TaskStatus, edge: 'top' | 'bottom'): Promise<number> {
   const { data, error } = await client
     .from('workspace_tasks')
     .select('sort_order')
@@ -94,15 +93,7 @@ export async function runSecretaryWrite(client: any, tool: string, args: Record<
       if (error) throw error
       return { noteId: data.id, title: data.title }
     }
-    case 'update_task_status':
-    case 'move_kanban_card': {
-      const to = (tool === 'update_task_status' ? args.status : args.toStatus) as TaskStatus
-      const sortOrder = await topOrder(client, to, args.position === 'bottom' ? 'bottom' : 'top')
-      const { data, error } = await client.from('workspace_tasks').update({ status: to, sort_order: sortOrder }).eq('id', args.taskId).select('id, title, status').maybeSingle()
-      if (error) throw error
-      if (!data) throw new NotFoundError('ไม่พบงานนี้แล้ว (อาจถูกลบไปก่อนอนุมัติ)')
-      return { taskId: data.id, title: data.title, status: data.status }
-    }
+    // update_task_status / move_kanban_card overwrite a row: they run only as a conditional write (atomic-writes.ts)
   }
   throw new Error(`not a secretary write tool: ${tool}`)
 }

@@ -135,38 +135,51 @@ async function attendanceState(client: any, args: Record<string, unknown>): Prom
 }
 
 /**
- * Fingerprint of the current state of everything this write would change,
- * read with `client` (RLS applies). null for a tool that only creates rows.
+ * Current state of everything this write would change, read with `client`
+ * (RLS applies): `state` is fingerprinted; `rev` is the revision of each row
+ * (its updated_at, or null when the row does not exist yet) that the write
+ * itself is conditioned on — see atomic-writes.ts.
  */
-export async function revisionFingerprint(client: any, tool: string, args: Record<string, unknown>): Promise<string | null> {
-  if (!GUARDED_TOOLS.has(tool)) return null
-  let state: unknown
+async function guardState(client: any, tool: string, args: Record<string, unknown>): Promise<{ state: unknown; rev: Record<string, string | null> }> {
+  const rev: Record<string, string | null> = {}
   if (tool === 'mark_attendance_bulk') {
     const records = await attendanceState(client, args)
-    state = [args.classroomId, args.date, args.subjectId ?? null, args.periodNumber ?? null, [...records.entries()].sort(([a], [b]) => (a < b ? -1 : 1))]
-  } else if (tool === 'update_task_status' || tool === 'move_kanban_card') {
-    const task = await requireTask(client, args.taskId as string)
-    state = [task.id, task.status, (task as { updated_at?: string }).updated_at ?? null]
-  } else {
-    const pairs = tool === 'mark_submission_status' ? [{ assignmentId: args.assignmentId as string, studentId: args.studentId as string }] : (args.updates as { assignmentId: string; studentId: string }[])
-    const rows = await submissionStates(client, pairs)
-    // the max score is part of the state: changing it changes what a score means
-    const maxScores: unknown[] = []
-    for (const id of [...new Set(pairs.map((p) => p.assignmentId))].sort()) maxScores.push([id, Number((await requireOwnedAssignment(client, id)).max_score)])
-    state = [pairs.map((p) => {
-      const r = rows.get(`${p.assignmentId}:${p.studentId}`)
-      return [p.assignmentId, p.studentId, r?.status ?? null, r?.score ?? null, r?.updated_at ?? null]
-    }), maxScores]
+    for (const u of args.updates as { studentId: string }[]) rev[u.studentId] = records.get(u.studentId)?.updated_at ?? null
+    return { state: [args.classroomId, args.date, args.subjectId ?? null, args.periodNumber ?? null, [...records.entries()].sort(([a], [b]) => (a < b ? -1 : 1))], rev }
   }
-  return sha256Hex(canonicalJson([tool, state]))
+  if (tool === 'update_task_status' || tool === 'move_kanban_card') {
+    const task = await requireTask(client, args.taskId as string)
+    const updatedAt = (task as { updated_at?: string }).updated_at ?? null
+    rev[task.id] = updatedAt
+    return { state: [task.id, task.status, updatedAt], rev }
+  }
+  const pairs = tool === 'mark_submission_status' ? [{ assignmentId: args.assignmentId as string, studentId: args.studentId as string }] : (args.updates as { assignmentId: string; studentId: string }[])
+  const rows = await submissionStates(client, pairs)
+  // the max score is part of the state: changing it changes what a score means
+  const maxScores: unknown[] = []
+  for (const id of [...new Set(pairs.map((p) => p.assignmentId))].sort()) maxScores.push([id, Number((await requireOwnedAssignment(client, id)).max_score)])
+  for (const p of pairs) rev[`${p.assignmentId}:${p.studentId}`] = rows.get(`${p.assignmentId}:${p.studentId}`)?.updated_at ?? null
+  const state = [pairs.map((p) => {
+    const r = rows.get(`${p.assignmentId}:${p.studentId}`)
+    return [p.assignmentId, p.studentId, r?.status ?? null, r?.score ?? null, r?.updated_at ?? null]
+  }), maxScores]
+  return { state, rev }
+}
+
+/** Fingerprint of the current state of everything this write would change. null for a tool that only creates rows. */
+export async function revisionFingerprint(client: any, tool: string, args: Record<string, unknown>): Promise<string | null> {
+  if (!GUARDED_TOOLS.has(tool)) return null
+  return sha256Hex(canonicalJson([tool, (await guardState(client, tool, args)).state]))
 }
 
 /** buildProposal plus the revision guard and the values the write would replace (for the teacher, never for the AI). */
 export async function buildGuardedProposal(client: any, tool: string, args: Record<string, unknown>): Promise<Proposal> {
   const proposal = await buildProposal(client, tool, args)
-  const guard = await revisionFingerprint(client, tool, proposal.args)
-  if (!guard) return proposal
-  const preview: Record<string, unknown> = { ...proposal.preview, _guard: guard }
+  if (!GUARDED_TOOLS.has(tool)) return proposal
+  const { state, rev } = await guardState(client, tool, proposal.args)
+  const guard = await sha256Hex(canonicalJson([tool, state]))
+  // _guard: checked at approval; _rev: what the write itself is conditioned on (never shown to the AI)
+  const preview: Record<string, unknown> = { ...proposal.preview, _guard: guard, _rev: rev }
   if (tool === 'mark_submission_status' || tool === 'mark_submission_status_bulk' || tool === 'set_assignment_scores_bulk') {
     const pairs = tool === 'mark_submission_status' ? [{ assignmentId: proposal.args.assignmentId as string, studentId: proposal.args.studentId as string }] : (proposal.args.updates as { assignmentId: string; studentId: string }[])
     const rows = await submissionStates(client, pairs)

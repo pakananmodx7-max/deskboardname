@@ -11,7 +11,7 @@
  *   scripts/hermes-local-stack/up.sh hs256
  *   node scripts/hermes-local-stack/agent-it.mjs
  */
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -53,17 +53,17 @@ async function teacher(name) {
 const A = await teacher('a')
 const B = await teacher('b')
 const id = () => crypto.randomUUID()
-const f = { classroom: id(), subject: id(), assignment: id(), s1: id(), s2: id(), task: id() }
+const f = { classroom: id(), subject: id(), assignment: id(), s1: id(), s2: id(), s3: id(), task: id() }
 sql(
   `insert into public.classrooms (id, teacher_id, name) values (:'c', :'a', 'AGENT: ห้องทดสอบ');
-   insert into public.students (id, first_name, last_name) values (:'s1', 'AGENT', 'หนึ่ง'), (:'s2', 'AGENT', 'สอง');
-   insert into public.classroom_students (classroom_id, student_id) values (:'c', :'s1'), (:'c', :'s2');
+   insert into public.students (id, first_name, last_name) values (:'s1', 'AGENT', 'หนึ่ง'), (:'s2', 'AGENT', 'สอง'), (:'s3', 'AGENT', 'สาม');
+   insert into public.classroom_students (classroom_id, student_id) values (:'c', :'s1'), (:'c', :'s2'), (:'c', :'s3');
    insert into public.subjects (id, teacher_id, name) values (:'sub', :'a', 'AGENT: วิชา');
    insert into public.subject_classrooms (subject_id, classroom_id) values (:'sub', :'c');
    insert into public.assignments (id, subject_id, classroom_id, title, max_score, created_by) values (:'as', :'sub', :'c', 'AGENT: งาน', 10, :'a');
    insert into public.assignment_submissions (assignment_id, student_id, status, score) values (:'as', :'s1', 'submitted', 4);
    insert into public.workspace_tasks (id, owner_id, title, status) values (:'t', :'a', 'AGENT: เตรียมสอบ', 'todo')`,
-  { c: f.classroom, a: A.id, s1: f.s1, s2: f.s2, sub: f.subject, as: f.assignment, t: f.task },
+  { c: f.classroom, a: A.id, s1: f.s1, s2: f.s2, s3: f.s3, sub: f.subject, as: f.assignment, t: f.task },
 )
 const score = (s = f.s1) => sql(`select coalesce(score::text, 'none') from public.assignment_submissions where assignment_id = :'a' and student_id = :'s'`, { a: f.assignment, s }) || 'no row'
 const taskStatus = () => sql(`select status from public.workspace_tasks where id = :'t'`, { t: f.task })
@@ -183,6 +183,73 @@ const legacy = sql(
 )
 a = await approveAsWeb(A, legacy)
 check(!a.ok && a.code === 'stale_revision' && score() === '8', 'a score request without a guard (made before the fix) is refused — fail closed')
+
+// ── atomic writes: a concurrent edit INSIDE the approval cannot be overwritten ──
+// Another database session holds an uncommitted edit (a row lock). The approval's guard reads the
+// committed state (unchanged, so it passes) and its write then waits for that lock — when the edit
+// commits, the conditional write finds a different revision and writes nothing.
+function holdEdit(statement, vars = {}) {
+  const args = ['-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-d', 'classn_hermes_it']
+  for (const [k, v] of Object.entries(vars)) args.push('-v', `${k}=${v}`)
+  const p = spawn('psql', args, { stdio: ['pipe', 'ignore', 'inherit'] })
+  p.stdin.write(`begin;\n${statement};\n`)
+  return { commit: () => new Promise((resolve) => { p.on('close', resolve); p.stdin.end('commit;\n') }) }
+}
+async function whileWaiting(edit, approval) {
+  for (let i = 0; i < 100; i++) {
+    if (sql(`select count(*) from pg_stat_activity where datname = 'classn_hermes_it' and wait_event_type = 'Lock'`) !== '0') break
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  const waited = sql(`select count(*) from pg_stat_activity where datname = 'classn_hermes_it' and wait_event_type = 'Lock'`) !== '0'
+  await edit.commit()
+  return { waited, result: await approval }
+}
+const subRow = (s) => sql(`select status || '|' || coalesce(note, '') || '|' || coalesce(score::text, '-') from public.assignment_submissions where assignment_id = :'a' and student_id = :'s'`, { a: f.assignment, s }) || 'no row'
+
+head('atomic single-row writes')
+r = await call('mark_submission_status', { assignmentId: f.assignment, studentId: f.s1, status: 'missing' })
+let edit = holdEdit(`update public.assignment_submissions set note = 'แก้เอง' where assignment_id = :'a' and student_id = :'s'`, { a: f.assignment, s: f.s1 })
+let raced = await whileWaiting(edit, approveAsWeb(A, r.json?.requestId))
+check(raced.waited && !raced.result.ok && raced.result.code === 'stale_revision' && subRow(f.s1) === 'submitted|แก้เอง|8', `submission status: an edit committed during the approval → stale_revision, the edit stays (${raced.result.code}, ${subRow(f.s1)})`)
+r = await call('mark_submission_status', { assignmentId: f.assignment, studentId: f.s3, status: 'late' })
+edit = holdEdit(`insert into public.assignment_submissions (assignment_id, student_id, status) values (:'a', :'s', 'submitted')`, { a: f.assignment, s: f.s3 })
+raced = await whileWaiting(edit, approveAsWeb(A, r.json?.requestId))
+check(raced.waited && !raced.result.ok && raced.result.code === 'stale_revision' && subRow(f.s3) === 'submitted||-', `submission status, no row yet: a row created during the approval → stale_revision, not overwritten (${raced.result.code})`)
+r = await call('move_kanban_card', { taskId: f.task, toStatus: 'todo' })
+edit = holdEdit(`update public.workspace_tasks set title = 'AGENT: แก้ชื่อเอง' where id = :'t'`, { t: f.task })
+raced = await whileWaiting(edit, approveAsWeb(A, r.json?.requestId))
+check(raced.waited && !raced.result.ok && raced.result.code === 'stale_revision' && taskStatus() === 'done', `kanban: an edit committed during the approval → stale_revision, the card stays done (${raced.result.code})`)
+r = await call('mark_submission_status', { assignmentId: f.assignment, studentId: f.s1, status: 'late' })
+a = await approveAsWeb(A, r.json?.requestId)
+check(a.ok && subRow(f.s1) === 'late|แก้เอง|8', 'a fresh single-row proposal is written (only the status; the note stays)')
+
+head('atomic bulk writes (one transaction, migration 0039)')
+r = await call('set_assignment_scores_bulk', { updates: [{ assignmentId: f.assignment, studentId: f.s1, score: 1 }, { assignmentId: f.assignment, studentId: f.s3, score: 2 }] })
+edit = holdEdit(`update public.assignment_submissions set note = 'แก้เอง 2' where assignment_id = :'a' and student_id = :'s'`, { a: f.assignment, s: f.s3 })
+raced = await whileWaiting(edit, approveAsWeb(A, r.json?.requestId))
+check(raced.waited && !raced.result.ok && raced.result.code === 'stale_revision' && score(f.s1) === '8' && score(f.s3) === 'none', `one row edited during the approval → stale_revision and NEITHER score is written (${raced.result.code}, ${score(f.s1)}, ${score(f.s3)})`)
+r = await call('set_assignment_scores_bulk', { updates: [{ assignmentId: f.assignment, studentId: f.s1, score: 1 }, { assignmentId: f.assignment, studentId: f.s3, score: 2 }] })
+const both = await Promise.all([approveAsWeb(A, r.json?.requestId), approveAsWeb(A, r.json?.requestId)])
+check(both.filter((x) => x.ok).length === 1 && score(f.s1) === '1' && score(f.s3) === '2', `two approvals at the same moment: exactly one applies (${both.map((x) => (x.ok ? 'ok' : x.code)).join(', ')})`)
+const { error: directError } = await B.client.rpc('agent_apply_scores_bulk', { p_request_id: r.json?.requestId })
+check(directError && score(f.s1) === '1', `another teacher calling the database function directly is refused (${directError?.code})`)
+const { error: ownError } = await A.client.rpc('agent_apply_scores_bulk', { p_request_id: r.json?.requestId })
+check(ownError && score(f.s1) === '1', `the teacher calling it again after it was applied is refused (${ownError?.code})`)
+r = await call('mark_submission_status_bulk', { updates: [{ assignmentId: f.assignment, studentId: f.s1, status: 'submitted' }] })
+const pendingId = r.json?.requestId
+const { error: bypassError } = await A.client.rpc('agent_apply_submission_status_bulk', { p_request_id: pendingId })
+check(bypassError && subRow(f.s1).startsWith('late|'), `a request that was not approved cannot be applied through the database function (${bypassError?.code})`)
+
+head('fail closed without migration 0039')
+execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', 'classn_hermes_it', '-f', 'supabase/checks/0039_rollback.sql'], { encoding: 'utf8' })
+// as on a project that never had 0039: PostgREST reloads its schema
+sql(`notify pgrst, 'reload schema'`)
+await new Promise((r) => setTimeout(r, 1500))
+a = await approveAsWeb(A, pendingId)
+check(!a.ok && a.code === 'atomic_write_unavailable' && subRow(f.s1).startsWith('late|'), `without 0039 a bulk approval writes nothing and never falls back to row by row (${a.code})`)
+r = await call('update_task_status', { taskId: f.task, status: 'in_progress' })
+a = await approveAsWeb(A, r.json?.requestId)
+check(a.ok && taskStatus() === 'in_progress', 'single-row writes do not need 0039 (the conditional write is one statement)', `${r.status} ${r.code ?? ''} ${a.code ?? ''}`)
 
 const failed = results.filter((x) => !x).length
 console.log(`\n${failed === 0 ? 'HERMES-AGENT INTEGRATION PASSED' : 'HERMES-AGENT INTEGRATION FAILED'} — ${results.length - failed} of ${results.length} checks, signing mode ${env.STACK_MODE}`)

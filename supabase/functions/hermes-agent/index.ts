@@ -30,10 +30,11 @@ import { createAdminClient } from '../_shared/supabase-admin.ts'
 import { toJsonSchema, validateArgs } from '../_shared/tool-schema.ts'
 import { readTools } from '../teacher-agent-tools/tools/read-tools.ts'
 import { writeTools } from '../teacher-agent-tools/tools/write-tools.ts'
+import { applyBulk, applySingleRow, AtomicWriteError, BULK_RPC, SINGLE_ROW_TOOLS } from './atomic-writes.ts'
 import { buildGuardedProposal, GUARDED_TOOLS, revisionFingerprint } from './proposals.ts'
 import { runSecretaryRead, runSecretaryWrite } from './secretary-tools.ts'
 
-const VERSION = '1.1.0' // 1.1.0: revision guard on approval; repeats merge only with a pending request
+const VERSION = '1.2.0' // 1.1.0: revision guard on approval; repeats merge only with a pending request
 const teacherTools = new Map([...readTools, ...writeTools].map((t) => [t.name, t]))
 
 class HttpError extends Error {
@@ -109,6 +110,7 @@ async function log(admin: any, s: { teacherId?: string | null; connectionId?: st
 
 function mapToolError(err: unknown): HttpError {
   if (err instanceof HttpError) return err
+  if (err instanceof AtomicWriteError) return new HttpError(err.status, err.code, err.message)
   if (err instanceof UnauthorizedError) return new HttpError(401, 'unauthorized', err.message)
   if (err instanceof ForbiddenError) return new HttpError(403, 'forbidden', err.message)
   if (err instanceof NotFoundError) return new HttpError(404, 'not_found', err.message)
@@ -295,16 +297,28 @@ async function webApprove(req: Request, admin: any, body: any): Promise<Response
     if (disabledTools().has(tool)) throw new HttpError(403, 'tool_disabled', `tool "${tool}" ถูกปิดใช้งาน`)
     // Revision guard: the data this write changes must be exactly as it was when Hermes proposed it.
     // Read with the APPROVING teacher's own session; a guarded request without a guard is refused (fail closed).
+    // The write itself is then conditioned on the same revisions (atomic-writes.ts), so nothing changed in
+    // between can be overwritten either.
+    let rev: Record<string, string | null> = {}
     if (GUARDED_TOOLS.has(tool)) {
       const { data: stored, error: storedError } = await admin.from('agent_action_requests').select('preview').eq('id', requestId).eq('teacher_id', ctx.teacherId).maybeSingle()
       if (storedError) throw storedError
       const expected = typeof stored?.preview?._guard === 'string' ? stored.preview._guard : ''
       const current = await revisionFingerprint(ctx.client, tool, args)
-      if (!expected || current !== expected) {
+      const storedRev = stored?.preview?._rev
+      if (!expected || current !== expected || !storedRev || typeof storedRev !== 'object' || Array.isArray(storedRev)) {
         throw new HttpError(409, 'stale_revision', 'ข้อมูลเปลี่ยนไปหลังจากที่ Hermes เสนอ จึงยังไม่บันทึก — ให้ Hermes เสนอใหม่จากข้อมูลล่าสุด')
       }
+      rev = storedRev
     }
-    if (isSecretaryTool(tool)) {
+    if (SINGLE_ROW_TOOLS.has(tool) || BULK_RPC[tool]) {
+      const handler = teacherTools.get(tool)
+      const schema = handler?.inputSchema ?? (isSecretaryTool(tool) ? SECRETARY_SCHEMAS[tool as keyof typeof SECRETARY_SCHEMAS] : undefined)
+      if (!schema) throw new HttpError(400, 'unknown_tool', 'ไม่รองรับ tool นี้')
+      const check = validateArgs(schema, args)
+      if (!check.ok) throw new HttpError(400, 'invalid_arguments', check.errors.join('; '))
+      result = BULK_RPC[tool] ? await applyBulk(ctx.client, tool, requestId) : await applySingleRow(ctx.client, tool, args, rev)
+    } else if (isSecretaryTool(tool)) {
       result = await runSecretaryWrite(ctx.client, tool, args, requestId)
     } else {
       const handler = teacherTools.get(tool)

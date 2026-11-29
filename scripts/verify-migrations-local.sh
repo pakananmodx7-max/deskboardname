@@ -219,6 +219,15 @@ SQL
   printf '%s\n' "$out" | grep -q 'ALL 0038 HERMES GATEWAY TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
   oks="$(printf '%s\n' "$out" | grep -c 'ok - ' || true)"
   echo "  ok 0038: $oks SQL assertions"
+
+  # 0039 (prepared for 6C): apply, rollback, re-apply, second run refused, then real concurrent sessions
+  psql_db -f supabase/migrations/0039_agent_atomic_bulk_writes.sql >/dev/null
+  psql_db -f supabase/checks/0039_rollback.sql >/dev/null
+  psql_db -f supabase/migrations/0039_agent_atomic_bulk_writes.sql >/dev/null
+  if psql_db -f supabase/migrations/0039_agent_atomic_bulk_writes.sql >/dev/null 2>&1; then echo "  FAIL 0039 ran twice"; exit 1; fi
+  out="$(PSQL="psql -d $db" supabase/tests/0039_atomic_bulk_concurrency.sh 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
+  printf '%s\n' "$out" | grep -q '0039 ATOMIC BULK CHECKS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
+  echo "  ok 0039: apply, rollback, re-apply, second run refused; $(printf '%s\n' "$out" | grep -c '^ok ') concurrency/rollback checks"
 }
 
 run_scenario full ""

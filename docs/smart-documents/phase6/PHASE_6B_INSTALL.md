@@ -26,19 +26,22 @@
 | 1 | Service role และ data scope | **ผ่าน** — service role ถูกใช้เฉพาะใน `index.ts`: ตรวจ token, ฟังก์ชัน `agent_*`, log และอ่านสถานะคำขอที่กรอง `teacher_id` ของครูที่ยืนยันแล้ว · ไม่มีไฟล์อื่นสร้าง admin client · การอ่านข้อมูลทั้งหมดผ่าน JWT ของครู → RLS |
 | 2 | `signAgentJwt` | JWT `role: authenticated` ของครูเจ้าของ connection, อายุ **60 วินาที**, HS256, claim `classn_agent_connection`, ไม่ถูกส่งออกจากฟังก์ชัน · ฐานข้อมูลแยกไม่ออกว่าเป็น agent จึงขึ้นกับโค้ด — ตรวจแล้ว: **ไม่มีการเขียนด้วย client นี้เลย** (`proposals.ts` และ secretary reads อ่านอย่างเดียว; `secretary.ts` ไม่มี client/เครือข่าย) |
 | 3 | Approval bypass | **ผ่าน** — การเขียนทุกจุดอยู่ในเส้นทางอนุมัติเท่านั้น และใช้ session ของครูผู้อนุมัติ · agent อนุมัติไม่ได้ (token `cna_…` ไม่ใช่ session) · ผูกกับ `args_hash` · ทำครั้งเดียว · kill switch |
-| 4 | Revision conflict | **พบช่องโหว่ — แก้แล้วใน repo (ยังไม่ deploy)** ข้อ 3 |
+| 4 | Revision conflict | **พบช่องโหว่ — แก้แล้วใน repo (ยังไม่ deploy)** ข้อ 3 · รอบตรวจก่อน deploy พบช่องว่าง TOCTOU ระหว่างการตรวจกับการเขียน — ปิดแล้วในรุ่น 1.2.0 (ข้อ 3 ข้อ 5) |
 | 5 | Idempotency | ผ่าน และ**แก้ข้อบกพร่องหนึ่งจุด** (ข้อ 3) — คีย์เริ่มต้นมีหน้าต่าง 10 นาที (แก้ข้อความรอบก่อนที่บอกว่าถาวร) |
 | 6 | 0038 กับระบบเดิม | เข้ากันได้ (SQL test) — และ 0038 ย้ายไป 6C |
 | 7 | token เดิมกับ `classn-proposals` | ไม่เข้ากัน (`cna_…` vs hex) — ไม่ใช้ `classn-proposals` |
 
-## 3. สิ่งที่แก้ใน `hermes-agent` (รุ่น 1.1.0 — ยังไม่ deploy)
+## 3. สิ่งที่แก้ใน `hermes-agent` (รุ่น 1.2.0 — ยังไม่ deploy)
 
 1. **Revision guard:** ตอนเสนอ อ่านสถานะปัจจุบันของทุกแถวที่จะถูกเปลี่ยน (คะแนน/สถานะ/`updated_at`/คะแนนเต็ม, บันทึกการเข้าเรียนของคาบนั้น, สถานะงานใน Kanban) แล้วเก็บลายนิ้วมือไว้ใน `preview._guard` · ตอนอนุมัติ อ่านใหม่ด้วย session ของครูผู้อนุมัติ — **ไม่ตรง = ไม่เขียน** ปิดคำขอเป็น `stale_revision` · คำขอแบบเก่าที่ไม่มี guard ถูกปฏิเสธ (ปัจจุบันมี 0 รายการ) · การสร้างใหม่ (งาน โน้ต ปฏิทิน) ไม่มีอะไรให้ทับจึงไม่มี guard
 2. **ครูเห็นค่าเดิม:** preview ของคะแนน/สถานะ/การเข้าเรียนมี `scoreBefore` / `statusBefore` — AI ไม่ได้รับค่าเหล่านี้
 3. **เสนอซ้ำหลังถูกตัดสิน:** คีย์ซ้ำจะรวมกับคำขอที่ยัง **pending** เท่านั้น — เดิมหลังคำขอ stale/ปฏิเสธ การเสนอเดิมภายใน 10 นาทีจะได้คำขอที่ปิดแล้วคืนมา
-4. `VERSION` = `1.1.0` (ดูได้จาก `ping`)
+4. `VERSION` = `1.2.0` (ดูได้จาก `ping`)
+5. **การเขียนแบบ Atomic (ปิด TOCTOU):** ใน 1.1.0 การตรวจกับการเขียนเป็นคนละคำสั่ง — ข้อมูลที่ถูกแก้ระหว่างนั้น (ไม่กี่สิบมิลลิวินาที) ยังถูกทับได้ · 1.2.0 เก็บรุ่นของแต่ละแถว (`updated_at`) ไว้ใน `preview._rev` ตอนเสนอ แล้วเขียนแบบมีเงื่อนไข
+   - **แถวเดียว** (`mark_submission_status`, `update_task_status`, `move_kanban_card`): `UPDATE … WHERE updated_at = <รุ่นตอนเสนอ>` ในคำสั่งเดียว · แถวที่ตอนเสนอยังไม่มี → `INSERT` เท่านั้น (ถ้ามีคนสร้างพร้อมกัน → ชน unique key) · ไม่ตรง = `stale_revision` ไม่เขียน · ไม่ต้องใช้ migration
+   - **ทั้งชุด** (`mark_submission_status_bulk`, `set_assignment_scores_bulk`, `mark_attendance_bulk`): ฟังก์ชันฐานข้อมูลใน **migration 0039 (งาน 6C — ยังไม่รันบน Production)** ทำใน transaction เดียว ล็อกทุกแถว ตรวจรุ่นทุกแถว แถวใดไม่ผ่าน = ไม่เปลี่ยนเลยสักแถว · อ่าน args และรุ่นจากคำขอที่ครูอนุมัติแล้ว (`executing`) เท่านั้น บันทึกได้ครั้งเดียว (`applied_at`) · **ก่อนรัน 0039 เครื่องมือทั้งชุดถูกปฏิเสธ (`atomic_write_unavailable`) — ไม่มีการเขียนทีละแถวแทน**
 
-**ทดสอบ:** รัน `hermes-agent` จริงบน Deno กับ Supabase Auth/PostgREST จริงในเครื่อง (`scripts/hermes-local-stack/agent-it.mjs`) ด้วยคำขอแบบเดียวกับ bridge บน VPS — **25/25 ทั้ง HS256 และ ES256** ครอบคลุม: token `cna_` + Telegram binding · agent อนุมัติไม่ได้ · ครูคนอื่นอนุมัติไม่ได้ · `args_mismatch` · revision conflict ของคะแนน สถานะ การเข้าเรียน และ Kanban · อนุมัติซ้ำไม่มีผล · คำขอแบบเก่าถูกปฏิเสธ · query ของการ์ดในเว็บใต้ RLS · ชุดเดิม (gateway 71/71, bridge 23/23) ยังผ่าน
+**ทดสอบ:** รัน `hermes-agent` จริงบน Deno กับ Supabase Auth/PostgREST จริงในเครื่อง (`scripts/hermes-local-stack/agent-it.mjs`) ด้วยคำขอแบบเดียวกับ bridge บน VPS — **36/36 ทั้ง HS256 และ ES256** (รวม: แก้ข้อมูลพร้อมกันระหว่างอนุมัติด้วย session อื่นที่ถือ lock อยู่จริง · ทั้งชุด rollback · อนุมัติซ้ำพร้อมกันได้ผลครั้งเดียว · ครูอื่น/เรียกฟังก์ชันตรงไม่ได้ · ไม่มี 0039 = ไม่เขียน) · `supabase/tests/0039_atomic_bulk_concurrency.sh` 9/9 (session พร้อมกันจริงใน Postgres) · 0039 apply/rollback/apply ซ้ำผ่านบนรูปแบบ Production ครอบคลุม: token `cna_` + Telegram binding · agent อนุมัติไม่ได้ · ครูคนอื่นอนุมัติไม่ได้ · `args_mismatch` · revision conflict ของคะแนน สถานะ การเข้าเรียน และ Kanban · อนุมัติซ้ำไม่มีผล · คำขอแบบเก่าถูกปฏิเสธ · query ของการ์ดในเว็บใต้ RLS · ชุดเดิม (gateway 71/71, bridge 23/23) ยังผ่าน
 
 ## 4. ขั้นตอนที่เหลือเพื่อปิด 6B — หยุดทันทีเมื่อเงื่อนไขหยุดเกิด
 
@@ -46,17 +49,47 @@
 |---|---|---|---|---|
 | 1 Backup | ✅ ซอร์ส `hermes-agent` (ไฟล์ zip ที่ส่งมา) · เพิ่ม: สำรอง `teacher-agent-tools` จาก Dashboard และ bridge บน VPS: `docker exec <hermes> tar --exclude=node_modules --exclude='.env*' -czf - -C /opt/data classn-bridge > ~/classn-bridge-backup.tgz` | ไฟล์ครบ | — | — |
 | 2 Precheck 0038 | ✅ ผ่าน (ข้อ 1) | — | — | — |
-| 3 Deploy `hermes-agent` 1.1.0 **(ต้องอนุมัติ)** | บนเครื่องที่มี repo (branch นี้): `supabase functions deploy hermes-agent --no-verify-jwt` | `ping` ตอบ `"version":"1.1.0"` · Telegram ถาม "ฉันมีห้องเรียนกี่ห้อง" ตอบได้ | Telegram อ่านไม่ได้ / error ใด ๆ | `git checkout 7c79208 -- supabase/functions/hermes-agent supabase/functions/_shared/hermes` แล้ว deploy คำสั่งเดิม (= โค้ดที่ deploy อยู่วันนี้ทุกบรรทัด) |
+| 3 Deploy `hermes-agent` 1.2.0 **(ต้องอนุมัติ)** | บนเครื่องที่มี repo (branch นี้): `supabase functions deploy hermes-agent --no-verify-jwt` | `ping` ตอบ `"version":"1.2.0"` · Telegram ถาม "ฉันมีห้องเรียนกี่ห้อง" ตอบได้ | Telegram อ่านไม่ได้ / error ใด ๆ | `git checkout 7c79208 -- supabase/functions/hermes-agent supabase/functions/_shared/hermes` แล้ว deploy คำสั่งเดิม (= โค้ดที่ deploy อยู่วันนี้ทุกบรรทัด) |
 | 4 หน้าอนุมัติในเว็บ | เปิด Vercel Preview ของ branch นี้ที่ใช้ Supabase จริง → หน้า Hermes → การ์ด "คำขอจาก Hermes ทาง Telegram" | การ์ดแสดง (0 คำขอ) | ไม่มี Preview → หยุด (ต้อง merge ซึ่งยังไม่อนุมัติ) | — |
 | 5 ทดสอบการอนุมัติด้วยข้อมูลทดสอบ | ในเว็บ: ห้อง "ทดสอบ Hermes" + นักเรียนสมมติ 1 คน (ไม่ผูกบัญชีนักเรียน → ไม่มีการแจ้งเตือน) + งาน 1 ชิ้น · Dashboard → Edge Functions → Secrets: เอา `mark_submission_status` ออกจาก `HERMES_AGENT_DISABLED_TOOLS` · Telegram: "ทำเครื่องหมายว่านักเรียนสมมติส่งงานทดสอบแล้ว" | ตอบ**รออนุมัติ** · เว็บยังไม่เปลี่ยน · การ์ดแสดง "ก่อน → หลัง" · อนุมัติ → เปลี่ยน · เสนอใหม่ แก้เองในเว็บ แล้วอนุมัติ → **ไม่เปลี่ยน (ข้อมูลเปลี่ยนไปแล้ว)** · เสนอใหม่ → ปฏิเสธ → ไม่เปลี่ยน | Hermes บอก "บันทึกแล้ว" ก่อนอนุมัติ หรือข้อมูลเปลี่ยนก่อนอนุมัติ → ตั้ง `HERMES_AGENT_ENABLED=false` ทันที | ใส่ `mark_submission_status` กลับใน `HERMES_AGENT_DISABLED_TOOLS` |
 | 6 Regression ของ Telegram | ถามห้องเรียน · งานค้างส่ง · โน้ต · ปฏิทิน · งาน · Kanban | ครบ 11 เครื่องมือเหมือนเดิม | เครื่องมือใดหาย/ผิด | ย้อนขั้น 3 |
 
 **ปิด Phase 6B เมื่อขั้น 3–6 ผ่าน**
 
-เครื่องมือเขียนคะแนน (`set_assignment_scores_bulk`): revision conflict แก้แล้วในรุ่น 1.1.0 — เปิดได้**หลังขั้น 3 deploy แล้ว** และทดสอบด้วยข้อมูลทดสอบแบบขั้น 5 (รวมกรณีแก้คะแนนเองก่อนอนุมัติ) ก่อนใช้กับห้องจริง เปิดทีละเครื่องมือ
+เครื่องมือเขียนคะแนนและเครื่องมือทั้งชุด (`set_assignment_scores_bulk`, `mark_submission_status_bulk`, `mark_attendance_bulk`): ต้องรอ migration 0039 (6C) — ก่อนนั้นถูกปฏิเสธเสมอแม้เอาออกจากรายการปิด · เครื่องมือแถวเดียวเปิดได้หลังขั้น 3 และทดสอบแบบขั้น 5 ก่อน เปิดทีละเครื่องมือ
 
 แผนนี้ไม่แตะ: `classn`, connection token, Gemini Flash, Hermes เวอร์ชัน, `teacher-agent-tools` · ไม่รัน migration · ไม่ใช้ `--replace-existing-connection` · ไม่สร้าง cron · ไม่เพิ่ม VPS
 
+### ตรวจ `status` จาก Browser Console (ไม่แสดง token)
+
+เข้าสู่ระบบในหน้า Class N (Preview หรือเว็บจริง) → F12 → Console → วางทั้งก้อน · โค้ดนี้อ่าน session ของตัวเองเพื่อเรียก `status` อย่างเดียว ไม่พิมพ์ token ไม่เขียนข้อมูล และรันซ้ำได้
+
+```js
+(async () => {
+  const key = Object.keys(localStorage).find((k) => /^sb-[a-z0-9]+-auth-token$/.test(k))
+  if (!key) return console.log('ไม่พบ session ของ Supabase — เข้าสู่ระบบในหน้านี้ก่อน')
+  const ref = key.slice(3, -'-auth-token'.length)
+  let raw = localStorage.getItem(key) ?? ''
+  if (raw.startsWith('base64-')) raw = atob(raw.slice(7))
+  const accessToken = JSON.parse(raw)?.access_token
+  if (!accessToken) return console.log('session หมดอายุ — เข้าสู่ระบบใหม่')
+  const res = await fetch(`https://${ref}.supabase.co/functions/v1/hermes-agent`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'status' }),
+  }).catch((e) => ({ ok: false, status: 0, json: async () => ({ error: { code: String(e) } }) }))
+  const body = await res.json().catch(() => ({}))
+  const writes = ['mark_submission_status', 'mark_submission_status_bulk', 'set_assignment_scores_bulk', 'mark_attendance_bulk', 'update_task_status', 'move_kanban_card']
+  const disabled = Array.isArray(body.disabledTools) ? body.disabledTools : []
+  console.table({ project: ref, http: res.status, version: body.version ?? '-', enabled: body.enabled ?? '-', readIdentity: body.readIdentity ?? '-', catalogTools: Array.isArray(body.tools) ? body.tools.length : '-' })
+  console.log('disabledTools:', disabled.join(', ') || '(ไม่มี)')
+  console.log('เครื่องมือเขียนข้อมูลเดิมที่ยังไม่ถูกปิด:', writes.filter((t) => !disabled.includes(t)).join(', ') || '(ไม่มี — ปิดครบ)')
+  if (!res.ok) console.log('error:', body.error?.code ?? 'เรียกไม่ได้ (http 0 = CORS/เครือข่าย)')
+})()
+```
+
+ผ่านเมื่อ: `project` = Production · `http` 200 · `enabled` true · `readIdentity` ok · `catalogTools` 22 (รายการฝั่ง function; 11 เครื่องมือที่ Hermes เห็นอยู่ใน bridge บน VPS) · "ยังไม่ถูกปิด" = (ไม่มี) · `http` 0 หรือการ์ดโหลดไม่ได้ = Preview เรียก function ไม่ได้ (เช่น secret `ALLOWED_ORIGIN` จำกัดโดเมน) → หยุด
+
 ## 5. Phase 6C
 
-เริ่มหลังปิด 6B · ขออนุมัติแยก: migration 0038 (precheck ใหม่ในวันนั้น) + `hermes-gateway` (คิวงานของผู้ช่วยลอย) + worker ข้าง container Hermes · ต้องมีผลจริงของ `supabase/diagnostics/hermes_vps_readiness.py` (API server: พอร์ต, endpoint, การยืนยันตัวตน)
+เริ่มหลังปิด 6B · ขออนุมัติแยก: migration 0038 (precheck ใหม่ในวันนั้น) + migration 0039 (การเขียนทั้งชุดแบบ atomic; ย้อนกลับ `supabase/checks/0039_rollback.sql`) + `hermes-gateway` (คิวงานของผู้ช่วยลอย) + worker ข้าง container Hermes · ต้องมีผลจริงของ `supabase/diagnostics/hermes_vps_readiness.py` (API server: พอร์ต, endpoint, การยืนยันตัวตน)
