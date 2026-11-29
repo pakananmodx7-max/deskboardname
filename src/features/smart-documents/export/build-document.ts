@@ -34,12 +34,16 @@ export type ExportKind = 'original-file' | 'native-layout' | 'generic'
 export interface OutputOptions {
   set?: string
   output?: 'paper' | 'key'
+  /** a lesson plan (Phase 5C): the whole package, or only the plan, its forms, its sheets — or one sheet */
+  part?: 'package' | 'plan' | 'forms' | 'sheets'
+  sheet?: number
 }
 
 export function layoutOf(document: Pick<SmartDocument, 'data' | 'numeralStyle' | 'status'>, version: Pick<TemplateVersion, 'fieldSchema' | 'formatters' | 'renderStrategy'>, school: SchoolInfo, options: OutputOptions = {}): LayoutDocument | null {
   const layout = nativeLayoutFor(version)
   if (!layout) return null
   const ctx = { data: document.data, schema: version.fieldSchema, formatters: version.formatters, numeralStyle: document.numeralStyle, school, status: document.status }
+  if (layout.key === 'lesson-plan' && (options.part || options.sheet !== undefined)) return layout.build({ ...ctx, lessonPart: { part: options.part ?? 'sheets', sheet: options.sheet } })
   if (layout.key !== 'exam' || (!options.set && options.output !== 'key')) return layout.build(ctx)
   // an exam set is derived from ชุด A at the moment of printing; its key is a document of its own
   const spec = options.set && options.set !== 'A' ? readVariants(document.data).find((v) => v.label === options.set) : undefined

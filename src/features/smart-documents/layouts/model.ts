@@ -96,6 +96,33 @@ export interface TableCell {
   /** bottom rule of this cell only (dotted fill-in line) */
   bottom?: 'dotted' | 'single'
   shade?: boolean
+  /**
+   * this cell continues the cell above it in the same column (a vertical
+   * merge: "รายชื่อนักเรียน" over two header rows); its own blocks are not shown
+   */
+  mergeUp?: boolean
+}
+
+/** where each cell of a row starts, in grid columns */
+export const cellStarts = (row: { cells: { span?: number }[] }): number[] => {
+  let column = 0
+  return row.cells.map((c) => {
+    const start = column
+    column += c.span ?? 1
+    return start
+  })
+}
+
+/** how many rows a cell covers: itself and the merged cells right below it */
+export function rowSpanOf(rows: { cells: { span?: number; mergeUp?: boolean }[] }[], rowIndex: number, start: number): number {
+  let n = 1
+  for (let r = rowIndex + 1; r < rows.length; r++) {
+    const starts = cellStarts(rows[r])
+    const k = starts.indexOf(start)
+    if (k < 0 || !rows[r].cells[k].mergeUp) break
+    n++
+  }
+  return n
 }
 
 export interface TableRow {

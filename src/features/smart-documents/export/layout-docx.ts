@@ -1,5 +1,5 @@
 import { xmlSafeText } from './xml-safe.ts'
-import { CELL_PADDING_PT, imageBox, PAGE_TWIPS, resolveParagraph, type ImageBlock, type LayoutDocument, type ParagraphBlock, type ParagraphRole, type Run, type TableBlock } from '../layouts/model.ts'
+import { CELL_PADDING_PT, cellStarts, imageBox, rowSpanOf, PAGE_TWIPS, resolveParagraph, type ImageBlock, type LayoutDocument, type ParagraphBlock, type ParagraphRole, type Run, type TableBlock } from '../layouts/model.ts'
 
 /**
  * Writes a Native Document Layout as a real .docx (A4, the layout's font
@@ -40,7 +40,7 @@ const fromBase64 = (b64: string): Uint8Array => {
 
 export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets = {}): Promise<Uint8Array> {
   const {
-    AlignmentType, BorderStyle, Document, Footer, Header, ImageRun, LineRuleType, Packer, PageBreak, PageNumber, Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow,
+    AlignmentType, VerticalMergeType, BorderStyle, Document, Footer, Header, ImageRun, LineRuleType, Packer, PageNumber, Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow,
     SectionType, Tab, TabStopType, TextRun, VerticalAlign, WidthType,
   } = await import('docx')
   const emblem = await import('../assets/garuda-emblem.ts')
@@ -143,11 +143,14 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
       margins: Object.fromEntries(Object.entries(b.paddingPt ?? CELL_PADDING_PT[ruled ? 'ruled' : 'plain']).map(([side, points]) => [side, Math.round(points * 20)])) as { top: number; right: number; bottom: number; left: number },
       rows: b.rows.map((r, rowIndex) => {
         let column = 0
+        const starts = cellStarts(r)
         return new TableRow({
           tableHeader: r.header,
           cantSplit: b.border === 'box' || b.keepTogether,
-          children: r.cells.map((c) => {
+          children: r.cells.map((c, cellIndex) => {
             const span = c.span ?? 1
+            // a vertical merge: the top cell restarts it, the cells below continue it
+            const merge = c.mergeUp ? VerticalMergeType.CONTINUE : rowSpanOf(b.rows, rowIndex, starts[cellIndex]) > 1 ? VerticalMergeType.RESTART : undefined
             const width = b.widthsCm.slice(column, column + span).reduce((a, w) => a + w, 0)
             column += span
             // a table kept together: every row but the last stays with the next one
@@ -160,6 +163,7 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
             return new TableCell({
               children: children.length ? children : [paragraph({ kind: 'paragraph', runs: [] })],
               columnSpan: span > 1 ? span : undefined,
+              verticalMerge: merge,
               width: { size: Math.round(width * CM), type: WidthType.DXA },
               verticalAlign: c.vAlign === 'bottom' ? VerticalAlign.BOTTOM : c.vAlign === 'center' ? VerticalAlign.CENTER : VerticalAlign.TOP,
               shading: c.shade ? { type: ShadingType.CLEAR, fill: 'F2F2F2', color: 'auto' } : undefined,
@@ -190,7 +194,10 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
       // run on to the next page and leave that page blank
       const breaks = doc.blocks[index + 1]?.kind === 'page-break'
       children.push(new Paragraph({ children: [], pageBreakBefore: breaks || undefined, spacing: { before: 0, after: Math.round((block.afterPt ?? 0) * 20), line: 20, lineRule: 'exact' } }))
-    } else if (doc.blocks[index - 1]?.kind !== 'table') children.push(new Paragraph({ children: [new PageBreak()] }))
+    } else if (doc.blocks[index - 1]?.kind !== 'table') {
+      // a 1 pt paragraph that starts the next page — never a full-height paragraph holding a break, which a full page pushes on to a page of its own
+      children.push(new Paragraph({ children: [], pageBreakBefore: true, spacing: { before: 0, after: 0, line: 20, lineRule: 'exact' } }))
+    }
   }
 
   const small = (text: string) => new TextRun({ text, font, size: 24, sizeComplexScript: 24, color: '808080' })

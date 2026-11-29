@@ -47,6 +47,7 @@ import { layoutKeyOf, nativeLayoutFor } from '../layouts/registry.ts'
 import { memberItemSchema } from '../committee/model.ts'
 import { CommitteeBuilder } from './committee-builder'
 import { ExamBuilder } from './exam-builder'
+import { LessonBuilder, type LessonExport } from './lesson-builder'
 import { resolveStyle } from '../layouts/style.ts'
 import { LayoutPreview, type PageEditing } from './layout-preview'
 import { PageToolbar } from './page-toolbar'
@@ -520,6 +521,37 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     </div>
   ) : null
 
+  // ── Smart Lesson Plan Builder (Phase 5C): lesson plans laid out by the lesson-plan layout ──
+  const exportLesson = async (what: LessonExport) => {
+    setBusy(true)
+    try {
+      const [{ bytes }, { downloadFile, DOCX_MIME }] = await Promise.all([buildDocumentDocx(doc, version, school, api.readSourceFile, { part: what.part, sheet: what.sheet }), import('../export/native-docx.ts')])
+      downloadFile(bytes, `${fileName}${what.part === 'package' ? '' : `-${what.label}`}.docx`, DOCX_MIME)
+      toast(`ส่งออก${what.label}แล้ว`)
+    } catch (err) {
+      toast((err as Error).message || 'ส่งออกไม่สำเร็จ', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const lessonBuilder = layoutKeyOf(version.fieldSchema) === 'lesson-plan' ? (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {!isDraft && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200" data-testid="builder-block">
+          <span className="min-w-0 flex-1">{EDIT_BLOCK_MESSAGE[doc.status === 'cancelled' ? 'cancelled' : 'final']}</span>
+          {doc.status === 'final' && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={newDraft}>สร้างฉบับร่างใหม่</Button>}
+        </div>
+      )}
+      <LessonBuilder
+        data={doc.data} schema={version.fieldSchema} disabled={!isDraft} registry={registry ?? null}
+        documents={documents} documentId={doc.id}
+        onCommand={(build, success) => savePageEdit(build, success)}
+        onNotice={(message) => toast(message)}
+        onExport={(what) => void exportLesson(what)}
+      />
+    </div>
+  ) : null
+
   // ── Smart Committee Builder (Phase 5A): orders laid out as official orders ──
   const committeeBuilder = layoutKeyOf(version.fieldSchema) === 'official-order' && memberItemSchema(version.fieldSchema) ? (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -643,7 +675,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         // a document without a page of its own keeps the ordinary preview in every mode
         preview={mode !== 'form' && pageLayout ? pageEditor : mode !== 'form' && editBlock ? <div className="space-y-2">{pageEditor}{preview}</div> : preview}
         toolbar={pageToolbar}
-        builder={committeeBuilder ? { label: 'จัดคณะกรรมการ', short: 'จัดกรรมการ', content: committeeBuilder } : examBuilder ? { label: 'จัดข้อสอบ', short: 'จัดข้อสอบ', content: examBuilder } : undefined}
+        builder={committeeBuilder ? { label: 'จัดคณะกรรมการ', short: 'จัดกรรมการ', content: committeeBuilder } : examBuilder ? { label: 'จัดข้อสอบ', short: 'จัดข้อสอบ', content: examBuilder } : lessonBuilder ? { label: 'จัดแผนการสอน', short: 'จัดแผน', content: lessonBuilder } : undefined}
         mode={mode}
         onModeChange={(next) => {
           setMode(next)

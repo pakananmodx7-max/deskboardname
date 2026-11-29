@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { GARUDA_PNG_BASE64, GARUDA_PNG_HEIGHT, GARUDA_PNG_WIDTH } from '../assets/garuda-emblem.ts'
 import { committedText } from '../editor/page-format.ts'
 import { imageSrc } from '../layouts/image-data.ts'
-import { CELL_PADDING_PT, imageBox, PAGE_CM, SINGLE_LINE_EM, resolveParagraph, type Block, type ImageBlock, type LayoutDocument, type LayoutStyle, type ParagraphBlock, type Run, type TableBlock } from '../layouts/model.ts'
+import { CELL_PADDING_PT, cellStarts, imageBox, rowSpanOf, PAGE_CM, SINGLE_LINE_EM, resolveParagraph, type Block, type ImageBlock, type LayoutDocument, type LayoutStyle, type ParagraphBlock, type Run, type TableBlock } from '../layouts/model.ts'
 
 /**
  * On-screen view of a Native Document Layout: the same blocks the .docx is
@@ -154,10 +154,11 @@ function Table({ block, style, logo }: { block: TableBlock; style: LayoutStyle; 
       <tbody>
         {block.rows.map((r, ri) => (
           <tr key={ri}>
-            {r.cells.map((c, ci) => (
+            {r.cells.map((c, ci) => c.mergeUp ? null : (
               <td
                 key={ci}
                 colSpan={c.span}
+                rowSpan={rowSpanOf(block.rows, ri, cellStarts(r)[ci]) > 1 ? rowSpanOf(block.rows, ri, cellStarts(r)[ci]) : undefined}
                 style={{
                   verticalAlign: c.vAlign === 'bottom' ? 'bottom' : c.vAlign === 'center' ? 'middle' : 'top',
                   border: lined ? line : undefined,

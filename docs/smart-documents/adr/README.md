@@ -26,5 +26,6 @@
 | [0019](0019-phase4-workspace.md) | Phase 4: Universal Dynamic Document Workspace, Template Import, หลักฐานการตรวจสอบแม่แบบ (0036) | Accepted · 0036 เตรียมไว้ ยังไม่ติดตั้ง |
 | [0020](0020-native-layouts-and-real-preview.md) | Phase 4.2: Native Document Layouts ต่อประเภทเอกสาร, Default Style + `x-style`, Real Preview ผ่าน Rendering Service, Automatic Staff Binding | Accepted (แนวทาง) · §2–§3 ถูกแก้โดย 0021 |
 | [0021](0021-word-typography-content-parts-render-service.md) | Word Typography Fix (Justify `both`, ไม่แทรกอักขระ), ส่วนเนื้อหาของคำสั่ง, Rendering Service สำหรับ Oracle VPS | Accepted · รอเจ้าของตรวจผลใน Word · บริการยังไม่ติดตั้ง |
+| [0026](0026-smart-lesson-plan-builder.md) | Smart Lesson Plan Builder: แบบฟอร์มสำเร็จรูป ขั้นการสอน แบบประเมิน ใบงาน วางแผนทั้งฉบับ รายการหลักสูตรใน snapshot | Accepted · รอเจ้าของตรวจใน Word · registry ยังรอ migration
 
 การเปลี่ยน ADR ที่ `Accepted` ให้เขียน ADR ใหม่ที่ระบุว่าแทนที่ฉบับใด ไม่แก้ฉบับเดิมย้อนหลัง

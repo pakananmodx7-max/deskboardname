@@ -1,8 +1,9 @@
 import type { DocumentCategory, FieldSchema, JsonObject, RepeatableBlock } from '../core/index.ts'
 import { EXAM_TEMPLATE } from './exam-template.ts'
+import { LESSON_TEMPLATE } from './lesson-template.ts'
 import { PAGE_FORMAT_SCHEMA } from '../editor/page-format.ts'
 import {
-  CIVIL_GRADES, DESIRED_CHARACTERISTICS, KEY_COMPETENCIES, LEARNING_MODELS, choice, date, dutyItem, field, group, list, multi, personItem, rich, signerGroup, year,
+  CIVIL_GRADES, DESIRED_CHARACTERISTICS, KEY_COMPETENCIES, LEARNING_MODELS, date, dutyItem, field, group, list, personItem, rich, signerGroup, year,
 } from './shared.ts'
 
 /**
@@ -98,96 +99,7 @@ const ORDER: BuiltInTemplate = {
 // the exam template lives in exam-template.ts (Phase 5B)
 
 
-// ── 3. แผนการจัดการเรียนรู้ (ADR-0017) ────────────────────────────────
-
-const STEP_ITEM = group('กิจกรรม', { text: rich('กิจกรรม', { 'x-order': 1 }), note: field('หมายเหตุ / ตัวอย่างคำตอบ', { 'x-kind': 'long-text', 'x-order': 2 }) }, { required: ['text'] })
-const PHASE_ITEM = group('ขั้นการสอน', { name: field('ชื่อขั้น', { 'x-order': 1 }), steps: list('กิจกรรม', STEP_ITEM, { 'x-order': 2 }) }, { required: ['name'] })
-
-const LESSON_SCHEMA: FieldSchema = group('แผนการจัดการเรียนรู้', {
-  planNo: field('แผนการจัดการเรียนรู้ที่', { 'x-section': 'ข้อมูลทั่วไป', 'x-order': 1 }),
-  unitName: field('หน่วยการเรียนรู้', { 'x-section': 'ข้อมูลทั่วไป', 'x-order': 2 }),
-  topic: field('เรื่อง', { 'x-section': 'ข้อมูลทั่วไป', 'x-order': 3 }),
-  subject: field('รายวิชา', { 'x-section': 'ข้อมูลทั่วไป', 'x-order': 4, 'x-source': { key: 'subjects', select: 'name' } }),
-  subjectCode: field('รหัสวิชา', { 'x-section': 'ข้อมูลทั่วไป', 'x-order': 5 }),
-  learningArea: field('กลุ่มสาระการเรียนรู้', { 'x-section': 'ข้อมูลทั่วไป', 'x-order': 6, 'x-source': { key: 'learning_areas', select: 'name' } }),
-  classroom: field('ระดับชั้น', { 'x-section': 'ข้อมูลทั่วไป', 'x-order': 7, 'x-source': { key: 'classrooms', select: 'name' } }),
-  academicYear: year('ปีการศึกษา', { 'x-section': 'ข้อมูลทั่วไป', 'x-order': 8 }),
-  semester: field('ภาคเรียนที่', { 'x-section': 'ข้อมูลทั่วไป', 'x-order': 9, 'x-source': { key: 'semester', select: 'semester' } }),
-  teacher: field('ชื่อผู้สอน', { 'x-section': 'ข้อมูลทั่วไป', 'x-order': 10, 'x-kind': 'person', 'x-source': { key: 'staff', select: 'name' } }),
-  teachDate: date('วันที่สอน', { 'x-section': 'ข้อมูลทั่วไป', 'x-order': 11 }),
-  minutes: { type: 'integer', title: 'เวลา (นาที)', minimum: 0, 'x-section': 'ข้อมูลทั่วไป', 'x-order': 12 },
-
-  standards: list('มาตรฐานการเรียนรู้', group('มาตรฐาน', { code: field('รหัส', { 'x-order': 1, 'x-placeholder': 'ส 4.2' }), text: rich('ข้อความมาตรฐาน', { 'x-order': 2 }) }),
-    { 'x-section': 'มาตรฐานและตัวชี้วัด', 'x-order': 20, 'x-help': 'กรอกจากหลักสูตรของโรงเรียน — ระบบไม่สร้างรหัสมาตรฐานเอง' }),
-  indicators: list('ตัวชี้วัด / ผลการเรียนรู้', group('ตัวชี้วัด', { code: field('รหัส', { 'x-order': 1 }), text: rich('ข้อความตัวชี้วัด', { 'x-order': 2 }) }), { 'x-section': 'มาตรฐานและตัวชี้วัด', 'x-order': 21 }),
-
-  essence: rich('สาระสำคัญ', { 'x-section': 'สาระสำคัญและสาระการเรียนรู้', 'x-order': 30 }),
-  content: rich('สาระการเรียนรู้', { 'x-section': 'สาระสำคัญและสาระการเรียนรู้', 'x-order': 31 }),
-
-  objectiveK: rich('ด้านความรู้ (K)', { 'x-section': 'จุดประสงค์การเรียนรู้ (KPA)', 'x-order': 40 }),
-  objectiveP: rich('ด้านทักษะและกระบวนการ (P)', { 'x-section': 'จุดประสงค์การเรียนรู้ (KPA)', 'x-order': 41 }),
-  objectiveA: rich('ด้านคุณลักษณะและเจตคติ (A)', { 'x-section': 'จุดประสงค์การเรียนรู้ (KPA)', 'x-order': 42 }),
-
-  characteristics: multi('คุณลักษณะอันพึงประสงค์', DESIRED_CHARACTERISTICS, { 'x-section': 'คุณลักษณะและสมรรถนะ', 'x-order': 50 }),
-  competencies: multi('สมรรถนะสำคัญของผู้เรียน', KEY_COMPETENCIES, { 'x-section': 'คุณลักษณะและสมรรถนะ', 'x-order': 51 }),
-
-  local: group('การบูรณาการหลักสูตรท้องถิ่น', {
-    topic: field('หัวข้อท้องถิ่น', { 'x-order': 1 }),
-    competencies: list('สมรรถนะท้องถิ่น', group('สมรรถนะ', { name: field('สมรรถนะ', { 'x-order': 1 }), behaviors: multi('พฤติกรรมบ่งชี้', null, { 'x-order': 2, 'x-placeholder': 'พิมพ์แล้วกด Enter' }) }), { 'x-order': 2 }),
-    resources: multi('แหล่งเรียนรู้ในชุมชน', null, { 'x-order': 3 }),
-    draft: { type: 'boolean', title: 'ระบุว่าเป็นข้อมูลฉบับร่าง (ยังไม่ได้รับรองจากหลักสูตรสถานศึกษา)', 'x-order': 4, default: true },
-  }, { 'x-section': 'หลักสูตรท้องถิ่น', 'x-order': 60, 'x-optional': true }),
-  career: group('การบูรณาการอาชีพ', {
-    name: field('อาชีพที่เชื่อมโยง', { 'x-order': 1 }),
-    activity: rich('กิจกรรมบูรณาการอาชีพ', { 'x-order': 2 }),
-    draft: { type: 'boolean', title: 'ระบุว่าเป็นข้อมูลฉบับร่าง', 'x-order': 3, default: true },
-  }, { 'x-section': 'การบูรณาการอาชีพ', 'x-order': 61, 'x-optional': true }),
-
-  model: choice('รูปแบบการสอน', LEARNING_MODELS, { 'x-section': 'กระบวนการจัดการเรียนรู้', 'x-order': 70 }),
-  phases: list('ขั้นการสอน', PHASE_ITEM, { 'x-section': 'กระบวนการจัดการเรียนรู้', 'x-order': 71 }),
-
-  media: multi('สื่อและแหล่งเรียนรู้', null, { 'x-section': 'สื่อและการวัดผล', 'x-order': 80, 'x-placeholder': 'พิมพ์แล้วกด Enter' }),
-  assessment: list('การวัดและประเมินผล', group('รายการประเมิน', {
-    objective: field('จุดประสงค์', { 'x-order': 1 }),
-    method: field('วิธีวัด', { 'x-order': 2 }),
-    tool: field('เครื่องมือ', { 'x-order': 3 }),
-    criteria: field('เกณฑ์การผ่าน', { 'x-order': 4 }),
-  }), { 'x-section': 'สื่อและการวัดผล', 'x-order': 81, 'x-kind': 'table', 'x-columns': ['objective', 'method', 'tool', 'criteria'] }),
-  rubric: list('เกณฑ์การให้คะแนน (Rubric)', group('เกณฑ์', {
-    criterion: field('ประเด็น', { 'x-order': 1 }),
-    level4: field('ดีมาก (4)', { 'x-order': 2 }),
-    level3: field('ดี (3)', { 'x-order': 3 }),
-    level2: field('พอใช้ (2)', { 'x-order': 4 }),
-    level1: field('ปรับปรุง (1)', { 'x-order': 5 }),
-  }), { 'x-section': 'สื่อและการวัดผล', 'x-order': 82, 'x-kind': 'table', 'x-columns': ['criterion', 'level4', 'level3', 'level2', 'level1'], 'x-optional': true }),
-
-  reflection: rich('บันทึกหลังการสอน', { 'x-section': 'บันทึกหลังสอนและเอกสารแนบ', 'x-order': 90, 'x-optional': true }),
-  attachments: list('เอกสารแนบ', group('เอกสาร', { name: field('ชื่อเอกสาร', { 'x-order': 1 }), image: { type: 'object', title: 'ไฟล์ภาพ', 'x-kind': 'image', 'x-order': 2 } }), { 'x-section': 'บันทึกหลังสอนและเอกสารแนบ', 'x-order': 91 }),
-  pageFormat: PAGE_FORMAT_SCHEMA,
-}, { required: ['topic', 'teacher'], 'x-layout': 'lesson-plan' })
-
-const LESSON: BuiltInTemplate = {
-  key: 'lesson_plan', name: 'แผนการจัดการเรียนรู้', categoryKey: 'lesson_plan',
-  description: 'ตาม ADR-0017: มาตรฐาน ตัวชี้วัด KPA คุณลักษณะ สมรรถนะ หลักสูตรท้องถิ่น อาชีพ ขั้นการสอนตามรูปแบบ การวัดผล Rubric และบันทึกหลังสอน',
-  schema: LESSON_SCHEMA,
-  repeatableBlocks: [
-    { key: 'standards', path: 'standards', label: 'มาตรฐาน' },
-    { key: 'indicators', path: 'indicators', label: 'ตัวชี้วัด' },
-    { key: 'localCompetencies', path: 'local.competencies', label: 'สมรรถนะท้องถิ่น' },
-    { key: 'phases', path: 'phases', label: 'ขั้นการสอน' },
-    { key: 'steps', path: 'phases[].steps', label: 'กิจกรรม' },
-    { key: 'assessment', path: 'assessment', label: 'รายการประเมิน' },
-    { key: 'rubric', path: 'rubric', label: 'เกณฑ์' },
-    { key: 'attachments', path: 'attachments', label: 'เอกสารแนบ' },
-  ],
-  formatters: { academicYear: 'buddhist-year', teachDate: 'date-long' },
-  sample: {
-    planNo: '1', academicYear: 2569, model: LEARNING_MODELS[0],
-    characteristics: [], competencies: [], standards: [], indicators: [], media: [], assessment: [], rubric: [], attachments: [],
-    local: null, career: null, reflection: null,
-    phases: (['ขั้นนำเข้าสู่บทเรียน', 'ขั้นกำหนดประเด็นปัญหา', 'ขั้นสรุป'] as string[]).map((name) => ({ name, steps: [] })),
-  },
-}
+// ── 3. แผนการจัดการเรียนรู้: templates/lesson-template.ts (ADR-0017, Phase 5C) ──
 
 // ── 4. บันทึกข้อความ ─────────────────────────────────────────────────
 
@@ -263,7 +175,7 @@ const LETTER: BuiltInTemplate = {
   },
 }
 
-export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [ORDER, MEMO, LETTER, EXAM_TEMPLATE, LESSON]
+export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [ORDER, MEMO, LETTER, EXAM_TEMPLATE, LESSON_TEMPLATE]
 
 export function builtInTemplate(key: string): BuiltInTemplate | undefined {
   return BUILT_IN_TEMPLATES.find((t) => t.key === key)

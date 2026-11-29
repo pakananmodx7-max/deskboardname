@@ -230,10 +230,10 @@ describe('memo, official letter, exam and lesson plan each look like themselves'
   it('lesson plan: sections renumber when optional ones are switched off, and no code is invented', () => {
     const on = text(build('lesson_plan', LESSON_SAMPLES.p100))
     expect(on).toContain('๗. การบูรณาการหลักสูตรท้องถิ่น (ข้อมูลฉบับร่าง)')
-    expect(on).toContain('๘. กิจกรรมการเรียนรู้')
+    expect(on).toContain('๘. กระบวนการจัดการเรียนรู้')
     const off = text(build('lesson_plan', { ...LESSON_SAMPLES.p100, local: null }))
     expect(off).not.toContain('หลักสูตรท้องถิ่น')
-    expect(off).toContain('๗. กิจกรรมการเรียนรู้')
+    expect(off).toContain('๗. กระบวนการจัดการเรียนรู้')
     // with nothing entered there is no standard or indicator code anywhere on the page
     const empty = text(build('lesson_plan', LESSON_SAMPLES.p10))
     expect(empty).not.toMatch(/[ก-ฮ] \d\.\d|ม\.\d\/\d/)
@@ -261,7 +261,7 @@ describe('memo, official letter, exam and lesson plan each look like themselves'
 
   it('the titles of form fields that are not part of the document never become headings (all five types)', () => {
     // headings a real document of that type does carry
-    const real = new Set(['เรื่อง', 'เรียน', 'ที่', 'วันที่', 'ส่วนราชการ', 'อ้างถึง', 'สิ่งที่ส่งมาด้วย', 'คำชี้แจง', 'รายวิชา', 'รหัสวิชา', 'ระดับชั้น', 'ปีการศึกษา', 'ผู้สอน', 'หน่วยการเรียนรู้', 'กลุ่มสาระการเรียนรู้', 'ภาคเรียนที่', 'มาตรฐานการเรียนรู้', 'ตัวชี้วัด / ผลการเรียนรู้', 'สาระสำคัญ', 'สาระการเรียนรู้', 'ด้านความรู้ (K)', 'ด้านทักษะและกระบวนการ (P)', 'ด้านคุณลักษณะและเจตคติ (A)', 'จุดประสงค์', 'วิธีวัด', 'เครื่องมือ', 'เกณฑ์การผ่าน', 'ประเด็น', 'คุณลักษณะอันพึงประสงค์', 'สมรรถนะสำคัญของผู้เรียน', 'สื่อและแหล่งเรียนรู้', 'การวัดและประเมินผล', 'เกณฑ์การให้คะแนน (Rubric)', 'บันทึกหลังการสอน', 'รูปแบบการสอน', 'อาชีพที่เชื่อมโยง', 'หัวข้อท้องถิ่น', 'แหล่งเรียนรู้ในชุมชน', 'ดีมาก (4)', 'ดี (3)', 'พอใช้ (2)', 'ปรับปรุง (1)'])
+    const real = new Set(['เรื่อง', 'เรียน', 'ที่', 'วันที่', 'ส่วนราชการ', 'อ้างถึง', 'สิ่งที่ส่งมาด้วย', 'คำชี้แจง', 'รายวิชา', 'รหัสวิชา', 'ระดับชั้น', 'ปีการศึกษา', 'ผู้สอน', 'หน่วยการเรียนรู้', 'กลุ่มสาระการเรียนรู้', 'ภาคเรียนที่', 'มาตรฐานการเรียนรู้', 'ตัวชี้วัด / ผลการเรียนรู้', 'สาระสำคัญ', 'สาระการเรียนรู้', 'ด้านความรู้ (K)', 'ด้านทักษะและกระบวนการ (P)', 'ด้านคุณลักษณะและเจตคติ (A)', 'จุดประสงค์', 'วิธีวัด', 'เครื่องมือ', 'เกณฑ์การผ่าน', 'ประเด็น', 'คุณลักษณะอันพึงประสงค์', 'สมรรถนะสำคัญของผู้เรียน', 'สื่อและแหล่งเรียนรู้', 'การวัดและประเมินผล', 'เกณฑ์การให้คะแนน (Rubric)', 'บันทึกหลังการสอน', 'รูปแบบการสอน', 'อาชีพที่เชื่อมโยง', 'หัวข้อท้องถิ่น', 'แหล่งเรียนรู้ในชุมชน', 'ดีมาก (4)', 'รายการประเมิน', 'รายชื่อนักเรียน', 'คะแนนรวม', 'ระดับคุณภาพ', 'เกณฑ์การวัด', 'สมรรถนะท้องถิ่น', 'พฤติกรรมบ่งชี้', 'ตัวชี้วัดการประเมิน', 'ใบงาน', 'ใบความรู้', 'เอกสารแนบ', 'ดี (3)', 'พอใช้ (2)', 'ปรับปรุง (1)'])
     for (const key of Object.keys(SAMPLES) as (keyof typeof SAMPLES)[]) {
       const template = builtInTemplate(key)!
       const page = lines(build(key, SAMPLES[key].p100)).map((l) => l.trim())

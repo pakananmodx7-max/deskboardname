@@ -17,6 +17,7 @@ import { addVariantCommand, choicesMayMove, readVariants, removeVariantCommand, 
 import { DIFFICULTIES, EXAM_TYPES, ITEM_KIND_LABELS, ITEM_KINDS, NUMBERING_MODES, type ItemKind } from '../templates/exam-template.ts'
 import { ExamImportDialog } from './exam-import-dialog'
 import { ExamLayoutOptions } from './exam-layout-options'
+import { Field, Icon } from './builder-controls'
 import { ImageInput } from './field-inputs'
 
 /**
@@ -47,25 +48,6 @@ const THAI_LETTERS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ']
 const text = (v: JsonValue | undefined) => (v === undefined || v === null ? '' : String(v))
 const list = (v: JsonValue | undefined): JsonObject[] => (Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) as JsonObject[]) : [])
 const trimNumber = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''))
-
-/** a text field that saves when it loses focus (one revision per edit, not per key) */
-function Field({ label, value, onCommit, disabled, multiline, placeholder, className, type = 'text' }: {
-  label: string; value: JsonValue | undefined; onCommit: (value: string) => void; disabled: boolean; multiline?: boolean; placeholder?: string; className?: string; type?: string
-}) {
-  const current = text(value)
-  const common = {
-    'aria-label': label, placeholder, disabled, defaultValue: current,
-    onBlur: (e: { target: { value: string } }) => e.target.value !== current && onCommit(e.target.value),
-  }
-  // keyed by the stored value: a change made elsewhere (undo, another tab) replaces what is shown
-  return multiline
-    ? <textarea key={current} {...common} rows={2} className={cn('min-h-[2.25rem] w-full resize-y rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:border-primary disabled:opacity-60', className)} />
-    : <Input key={current} {...common} type={type} className={cn('h-8 text-sm', className)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-}
-
-function Icon({ label, onClick, disabled, danger, children }: { label: string; onClick: () => void; disabled?: boolean; danger?: boolean; children: ReactNode }) {
-  return <Button type="button" variant="ghost" size="icon" className={cn('size-7 [&_svg]:size-3.5', danger && 'text-destructive')} aria-label={label} title={label} disabled={disabled} onClick={onClick}>{children}</Button>
-}
 
 export function ExamBuilder({ data, disabled, registry, onCommand, onNotice, onExport }: ExamBuilderProps) {
   const [tab, setTab] = useState<Tab>('questions')

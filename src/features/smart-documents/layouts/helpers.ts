@@ -30,6 +30,8 @@ export interface LayoutContext {
   style: LayoutStyle
   /** an exam printed as another set (ชุด B, C …): its label, and for each question its number in ชุด A */
   variant?: { label: string; original: number[] } | null
+  /** a lesson plan printed in part: the plan, its assessment forms, its sheets (all, or one) — default the whole package */
+  lessonPart?: { part: 'package' | 'plan' | 'forms' | 'sheets'; sheet?: number } | null
 }
 
 /** collects the labels of the blanks a layout had to draw */
