@@ -56,8 +56,8 @@ export function createDemoStore(): SmartDocStore {
         commands: [
           {
             type: 'add_block_item',
-            path: ['questions'],
-            item: { text: 'ข้อใดเป็นสารประกอบ', choices: [{ text: 'ออกซิเจน' }, { text: 'น้ำ' }, { text: 'ทองคำ' }, { text: 'ไนโตรเจน' }], answer: 2, score: 1 },
+            path: ['parts', 0, 'items'],
+            item: { kind: 'choice', text: 'ข้อใดเป็นสารประกอบ', choices: [{ text: 'ออกซิเจน' }, { text: 'น้ำ' }, { text: 'ทองคำ' }, { text: 'ไนโตรเจน' }], answer: 2, score: 1 },
           },
         ],
         summary: '(ตัวอย่าง) Hermes เสนอเพิ่มข้อสอบ 1 ข้อในตอนที่ 1',

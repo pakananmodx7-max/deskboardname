@@ -211,11 +211,17 @@ describe('memo, official letter, exam and lesson plan each look like themselves'
     const doc = build('exam', EXAM_SAMPLES.p100)
     const all = text(doc)
     expect(all).toContain('แบบทดสอบวัดผลกลางภาคเรียน')
-    expect(all).toContain('ตอนที่ ๑ ข้อสอบปรนัย')
-    expect(all).toContain('๓. หน่วยพื้นฐานของสิ่งมีชีวิตคือข้อใด')
-    expect(all).toContain('๔. จงอธิบายความแตกต่างระหว่างธาตุและสารประกอบ')
+    expect(all).toContain('ตอนที่ ๑ ปรนัย')
+    // the passage is printed above its first question, with the range of questions it serves
+    expect(all).toContain('อ่านข้อความต่อไปนี้ แล้วตอบคำถาม (ใช้ตอบคำถามข้อ ๓–๔)')
+    expect(all).toContain('๓. ธาตุประกอบด้วยอะตอมกี่ชนิด')
+    expect(all).toContain('๘. จงอธิบายความแตกต่างระหว่างธาตุและสารประกอบ')
     expect(all).toContain('ก. ออกซิเจน')
-    expect(all).not.toMatch(/เฉลย/)
+    // count and full score are computed from the questions, and the instruction tokens are filled
+    expect(all).toContain('๘ ข้อ · คะแนนเต็ม ๑๔')
+    expect(all).toContain('ข้อสอบมีทั้งหมด ๘ ข้อ คะแนนเต็ม ๑๔ คะแนน')
+    // nothing of the key reaches the paper
+    expect(all).not.toMatch(/เฉลย|เซลล์|ตัวอย่างละ 1 คะแนน/)
     expect(doc.pageNumbers).toBe(true)
   })
 

@@ -63,12 +63,27 @@ export interface ParagraphBlock {
   ruleBelow?: boolean
 }
 
-export type AssetKey = 'garuda' | 'school-logo'
+/** pictures from the asset library, or one carried in the document data ('data': a question's picture, map or graph) */
+export type AssetKey = 'garuda' | 'school-logo' | 'data'
+
+export interface ImageData {
+  mime: 'image/png' | 'image/jpeg'
+  /** base64 of the file */
+  base64: string
+  /** pixel size read from the file header, for the aspect ratio */
+  width: number
+  height: number
+}
 
 export interface ImageBlock {
   kind: 'image'
   asset: AssetKey
+  /** only for asset 'data' */
+  data?: ImageData
   heightCm: number
+  /** keeps a wide picture inside its column: the height shrinks so the width never exceeds this */
+  maxWidthCm?: number
+  leftCm?: number
   align?: Align
   afterPt?: number
 }
@@ -97,6 +112,11 @@ export interface TableBlock {
   border: 'none' | 'grid' | 'box'
   leftCm?: number
   afterPt?: number
+  /**
+   * Never broken across a page or a column (the choices of a question). In
+   * Word: rows that cannot split, and every row kept with the next.
+   */
+  keepTogether?: boolean
 }
 
 export interface PageBreakBlock {
@@ -156,7 +176,13 @@ export interface LayoutDocument {
   /** layout key, e.g. "official-order" */
   layout: string
   title: string
-  page: { size: 'A4'; marginsCm: { top: number; right: number; bottom: number; left: number } }
+  page: { size: PageSize; marginsCm: { top: number; right: number; bottom: number; left: number } }
+  /**
+   * The blocks from `fromBlock` on are set in `count` newspaper columns (an
+   * exam in two columns under a full-width header). In Word this is a
+   * continuous section break; on screen, CSS columns.
+   */
+  columns?: { count: 2; fromBlock: number; gapCm: number }
   font: { family: string; sizePt: number }
   style: LayoutStyle
   blocks: Block[]
@@ -170,8 +196,23 @@ export interface LayoutDocument {
 
 export const A4_CM = { width: 21, height: 29.7 }
 
+export type PageSize = 'A4' | 'Letter'
+export const PAGE_CM: Record<PageSize, { width: number; height: number }> = { A4: A4_CM, Letter: { width: 21.59, height: 27.94 } }
+/** page size in twips, as Word writes it */
+export const PAGE_TWIPS: Record<PageSize, { width: number; height: number }> = { A4: { width: 11906, height: 16838 }, Letter: { width: 12240, height: 15840 } }
+
 /** text width of a layout, in cm */
-export const textWidthCm = (doc: Pick<LayoutDocument, 'page'>) => A4_CM.width - doc.page.marginsCm.left - doc.page.marginsCm.right
+export const textWidthCm = (doc: Pick<LayoutDocument, 'page'>) => PAGE_CM[doc.page.size].width - doc.page.marginsCm.left - doc.page.marginsCm.right
+
+/** width of one column of text (the whole text width when the page has one column) */
+export const columnWidthCm = (doc: Pick<LayoutDocument, 'page' | 'columns'>) => (doc.columns ? (textWidthCm(doc) - doc.columns.gapCm) / doc.columns.count : textWidthCm(doc))
+
+/** the picture's size on the page: its height, unless that would make it wider than allowed */
+export function imageBox(block: Pick<ImageBlock, 'heightCm' | 'maxWidthCm'>, ratio: number): { widthCm: number; heightCm: number } {
+  const width = block.heightCm * ratio
+  if (block.maxWidthCm && width > block.maxWidthCm) return { widthCm: block.maxWidthCm, heightCm: block.maxWidthCm / ratio }
+  return { widthCm: width, heightCm: block.heightCm }
+}
 
 /** Thai marks that sit above or below a consonant and take no width of their own */
 const ZERO_WIDTH = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E\u200B-\u200D\u2060\uFEFF]/g

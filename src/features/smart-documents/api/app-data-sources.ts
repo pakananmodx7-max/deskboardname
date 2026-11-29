@@ -214,15 +214,17 @@ function directorySources(dir: DirectoryStore): DataSource[] {
       description: 'ชื่อ ที่อยู่ สังกัด หัวกระดาษ ปีการศึกษาปัจจุบัน',
       recordSchema: { type: 'object', properties: { name: str('ชื่อโรงเรียน'), address: str('ที่อยู่'), affiliation: str('สังกัด') } },
       async search() {
-        return (await dir.listMySchools()).map(({ school }) => ({
+        return Promise.all((await dir.listMySchools()).map(async ({ school }) => ({
           id: school.id,
           label: school.name,
           value: {
+            // a short-lived URL to the logo, read with the signed-in user's own rights (null when there is none)
+            logoUrl: school.logoPath ? await dir.logoUrl(school.logoPath).catch(() => null) : null,
             name: school.name, shortName: school.shortName, address: school.address, affiliation: school.affiliation, areaOffice: school.areaOffice,
             phone: school.phone, email: school.email, website: school.website, letterheadLines: school.letterhead.lines ?? [],
             academicYear: school.currentAcademicYear, semester: school.currentSemester, logoPath: school.logoPath,
           },
-        }))
+        })))
       },
       async resolve(ids) {
         return (await this.search({})).filter((r) => ids.includes(r.id))

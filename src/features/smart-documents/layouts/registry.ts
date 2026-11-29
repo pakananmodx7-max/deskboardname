@@ -1,5 +1,5 @@
 import type { FieldSchema, TemplateVersion } from '../core/index.ts'
-import { layoutExam } from './exam.ts'
+import { layoutExam, layoutExamKey } from './exam.ts'
 import type { LayoutContext } from './helpers.ts'
 import { layoutLessonPlan } from './lesson-plan.ts'
 import { layoutMemo } from './memo.ts'
@@ -30,6 +30,8 @@ export interface NativeLayout {
   /** how this document type differs from the Default Style of official documents (layouts/style.ts) */
   style: Partial<LayoutStyle>
   build: (ctx: Omit<LayoutContext, 'style'>) => LayoutDocument
+  /** a second document of the same data, laid out with the same style (the answer key of an exam) */
+  buildKey?: (ctx: Omit<LayoutContext, 'style'>) => LayoutDocument
 }
 
 /** resolves the template's style, lays the page out, then applies the typography pass every layout shares */
@@ -39,12 +41,18 @@ const withStyle = (defaults: Partial<LayoutStyle>, layout: (ctx: LayoutContext) 
 
 const define = (key: LayoutKey, label: string, style: Partial<LayoutStyle>, layout: (ctx: LayoutContext) => LayoutDocument): NativeLayout => ({ key, label, style, build: withStyle(style, layout) })
 
+/** teaching documents: narrower margins and a smaller indent leave more room for questions and tables */
+const EXAM_STYLE: Partial<LayoutStyle> = { marginsCm: { top: 2, right: 2, bottom: 2, left: 2 }, firstLineCm: 1.25 }
+
 export const NATIVE_LAYOUTS: Record<LayoutKey, NativeLayout> = {
   'official-order': define('official-order', 'คำสั่งราชการ', {}, layoutOfficialOrder),
   memo: define('memo', 'บันทึกข้อความ', { marginsCm: { top: 1.5, right: 2, bottom: 2, left: 2.5 } }, layoutMemo),
   'official-letter': define('official-letter', 'หนังสือราชการ', {}, layoutOfficialLetter),
   // teaching documents: narrower margins and a smaller indent leave more room for questions and tables
-  exam: define('exam', 'แบบทดสอบ', { marginsCm: { top: 2, right: 2, bottom: 2, left: 2 }, firstLineCm: 1.25 }, layoutExam),
+  exam: {
+    ...define('exam', 'แบบทดสอบ', EXAM_STYLE, layoutExam),
+    buildKey: withStyle(EXAM_STYLE, layoutExamKey),
+  },
   'lesson-plan': define('lesson-plan', 'แผนการจัดการเรียนรู้', { marginsCm: { top: 2, right: 2, bottom: 2, left: 2.5 }, firstLineCm: 1.25 }, layoutLessonPlan),
 }
 

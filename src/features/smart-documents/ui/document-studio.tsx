@@ -533,7 +533,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
           </span>
         </div>
       )}
-      {pageLayout && pageView === 'edit' && <LayoutPreview layout={pageLayout} fontReady={fontReady} editing={editing} wide />}
+      {pageLayout && pageView === 'edit' && <LayoutPreview layout={pageLayout} fontReady={fontReady} schoolLogo={school.logo} editing={editing} wide />}
       {pageLayout && pageView === 'check' && (
         <div className="mx-auto max-w-[960px] space-y-2" data-testid="actual-render">
           {!renderer ? (
@@ -579,7 +579,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     >
       {pageLayout ? (
         <>
-          <LayoutPreview layout={pageLayout} fontReady={fontReady} />
+          <LayoutPreview layout={pageLayout} fontReady={fontReady} schoolLogo={school.logo} />
           {pageLayout.blanks.length > 0 && (
             <p className="mx-auto mt-2 max-w-[640px] text-center text-[11px] text-muted-foreground" data-testid="layout-blanks">
               ช่องที่ยังเว้นไว้ในหน้ากระดาษ ({pageLayout.blanks.length}): {pageLayout.blanks.slice(0, 6).join(' · ')}{pageLayout.blanks.length > 6 ? ' …' : ''}

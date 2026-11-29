@@ -2,6 +2,9 @@ import type { SmartDocument, TemplateVersion } from '../core/index.ts'
 import type { SchoolInfo } from '../layouts/helpers.ts'
 import type { LayoutDocument } from '../layouts/model.ts'
 import { nativeLayoutFor } from '../layouts/registry.ts'
+import { readVariants, variantData } from '../exam/variants.ts'
+import { pixelSize } from '../layouts/image-data.ts'
+import type { LayoutAssets } from './layout-docx.ts'
 import { xmlSafeData, xmlSafeText } from './xml-safe.ts'
 
 /**
@@ -23,10 +26,39 @@ import { xmlSafeData, xmlSafeText } from './xml-safe.ts'
 
 export type ExportKind = 'original-file' | 'native-layout' | 'generic'
 
-export function layoutOf(document: Pick<SmartDocument, 'data' | 'numeralStyle' | 'status'>, version: Pick<TemplateVersion, 'fieldSchema' | 'formatters' | 'renderStrategy'>, school: SchoolInfo): LayoutDocument | null {
+/**
+ * What to produce from an exam (Phase 5B): which set — 'A' is the exam as
+ * written, other labels are the stored variants — and the paper or its
+ * answer key. Other document types ignore it.
+ */
+export interface OutputOptions {
+  set?: string
+  output?: 'paper' | 'key'
+}
+
+export function layoutOf(document: Pick<SmartDocument, 'data' | 'numeralStyle' | 'status'>, version: Pick<TemplateVersion, 'fieldSchema' | 'formatters' | 'renderStrategy'>, school: SchoolInfo, options: OutputOptions = {}): LayoutDocument | null {
   const layout = nativeLayoutFor(version)
   if (!layout) return null
-  return layout.build({ data: document.data, schema: version.fieldSchema, formatters: version.formatters, numeralStyle: document.numeralStyle, school, status: document.status })
+  const ctx = { data: document.data, schema: version.fieldSchema, formatters: version.formatters, numeralStyle: document.numeralStyle, school, status: document.status }
+  if (layout.key !== 'exam' || (!options.set && options.output !== 'key')) return layout.build(ctx)
+  // an exam set is derived from ชุด A at the moment of printing; its key is a document of its own
+  const spec = options.set && options.set !== 'A' ? readVariants(document.data).find((v) => v.label === options.set) : undefined
+  if (options.set && options.set !== 'A' && !spec) throw new Error(`ไม่พบข้อสอบชุด ${options.set}`)
+  const derived = spec ? variantData(document.data, spec) : null
+  const exam = { ...ctx, data: derived ? derived.data : document.data, variant: spec && derived ? { label: spec.label, original: derived.questions.map((q) => q.original) } : null }
+  return options.output === 'key' ? layout.buildKey!(exam) : layout.build(exam)
+}
+
+/** the school's logo as bytes for the Word file, when the School Profile has one and it is PNG or JPEG */
+async function logoAsset(school: SchoolInfo): Promise<LayoutAssets['schoolLogo']> {
+  if (!school.logo) return null
+  try {
+    const bytes = new Uint8Array(await (await fetch(school.logo)).arrayBuffer())
+    const size = pixelSize(bytes)
+    return size ? { bytes, type: size.mime === 'image/png' ? 'png' : 'jpg', ratio: size.width / size.height } : null
+  } catch {
+    return null
+  }
 }
 
 export async function buildDocumentDocx(
@@ -35,6 +67,7 @@ export async function buildDocumentDocx(
   school: SchoolInfo,
   /** reads a registered source file; needed for templates imported from Word */
   readSource?: (sourceFileId: string) => Promise<Uint8Array>,
+  options: OutputOptions = {},
 ): Promise<{ bytes: Uint8Array; kind: ExportKind; fonts: string[] }> {
   // every way out of the system passes here: no writer ever sees a character Word cannot open
   document = { ...document, title: xmlSafeText(document.title), data: xmlSafeData(document.data) }
@@ -51,10 +84,11 @@ export async function buildDocumentDocx(
     const { bytes } = await fillDocx(original, manifestFor(version), renderDataFor(version, document.data, document.numeralStyle))
     return { bytes, kind: 'original-file', fonts: (await inspectDocx(bytes)).fonts }
   }
-  const layout = layoutOf(document, version, school)
+  const layout = layoutOf(document, version, school, options)
   if (layout) {
     const { exportLayoutDocx } = await import('./layout-docx.ts')
-    return { bytes: await exportLayoutDocx(layout), kind: 'native-layout', fonts: [layout.font.family] }
+    const schoolLogo = layout.blocks.some((x) => x.kind === 'image' && x.asset === 'school-logo') ? await logoAsset(school) : null
+    return { bytes: await exportLayoutDocx(layout, { schoolLogo }), kind: 'native-layout', fonts: [layout.font.family] }
   }
   const { exportNativeDocx } = await import('./native-docx.ts')
   const bytes = await exportNativeDocx({

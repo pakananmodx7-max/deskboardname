@@ -126,20 +126,48 @@ export const DEMO_ORDER_2568: JsonObject = {
 
 export const DEMO_EXAM_DRAFT: JsonObject = {
   examTitle: 'แบบทดสอบกลางภาค',
+  examType: 'สอบกลางภาคเรียน',
   subject: 'วิทยาศาสตร์ 5',
   subjectCode: 'ว30105',
+  learningArea: 'วิทยาศาสตร์และเทคโนโลยี',
   classroom: 'ม.5/1',
+  teacher: 'ครูตัวอย่าง',
   semester: '2',
   academicYear: 2569,
   examDate: '2027-02-15',
   minutes: 60,
-  fullScore: 2,
-  instructions: 'ให้นักเรียนเลือกคำตอบที่ถูกต้องที่สุดเพียงข้อเดียว',
-  questions: [
-    { text: 'ข้อใดเป็นหน่วยของแรง', choices: [{ text: 'นิวตัน' }, { text: 'จูล' }, { text: 'วัตต์' }, { text: 'ปาสคาล' }], answer: 1, score: 1 },
-    { text: 'น้ำเดือดที่อุณหภูมิกี่องศาเซลเซียส (ที่ความดัน 1 บรรยากาศ)', choices: [{ text: '0' }, { text: '50' }, { text: '100' }, { text: '273' }], answer: 3, score: 1 },
+  instructions: '- ข้อสอบมีทั้งหมด {จำนวนข้อ} ข้อ คะแนนเต็ม {คะแนนเต็ม} คะแนน\n- ให้นักเรียนทำเครื่องหมายลงในกระดาษคำตอบ',
+  choiceCount: 4,
+  paperSize: 'A4',
+  columns: 1,
+  numbering: 'ต่อเนื่องทั้งฉบับ',
+  parts: [
+    {
+      title: 'ตอนที่ 1 ปรนัย', instructions: 'ให้นักเรียนเลือกคำตอบที่ถูกต้องที่สุดเพียงคำตอบเดียว',
+      passages: [{ id: 'pdemo1', title: 'อ่านสถานการณ์ต่อไปนี้ แล้วตอบคำถามข้อ 3–4', text: 'นักเรียนกลุ่มหนึ่งวัดอุณหภูมิของน้ำที่ถูกให้ความร้อนอย่างสม่ำเสมอทุก 1 นาที แล้วบันทึกผลไว้ในตาราง', table: 'เวลา (นาที) | อุณหภูมิ (°C)\n0 | 25\n2 | 45\n4 | 65\n6 | 85' }],
+      items: [
+        { kind: 'choice', text: 'ข้อใดเป็นหน่วยของแรง', choices: [{ text: 'นิวตัน' }, { text: 'จูล' }, { text: 'วัตต์' }, { text: 'ปาสคาล' }], answer: 1, score: 1, difficulty: 'ง่าย' },
+        { kind: 'choice', text: 'ข้อใดกล่าวถูกต้องเกี่ยวกับการเปลี่ยนสถานะของสาร', choices: [{ text: 'การหลอมเหลวเป็นการคายพลังงาน' }, { text: 'การระเหยเป็นการดูดพลังงาน' }, { text: 'การควบแน่นเป็นการดูดพลังงาน' }, { text: 'ถูกทุกข้อ' }], answer: 2, score: 1, difficulty: 'ปานกลาง' },
+        { kind: 'choice', text: 'อุณหภูมิของน้ำเพิ่มขึ้นนาทีละกี่องศาเซลเซียส', passage: 'pdemo1', choices: [{ text: '5' }, { text: '10' }, { text: '15' }, { text: '20' }], answer: 2, score: 1 },
+        { kind: 'choice', text: 'ถ้าให้ความร้อนต่อไปอีก 2 นาทีในอัตราเดิม อุณหภูมิของน้ำจะเป็นเท่าใด', passage: 'pdemo1', choices: [{ text: '95 °C' }, { text: '100 °C' }, { text: '105 °C' }, { text: '110 °C' }], answer: 3, score: 1, difficulty: 'ยาก' },
+      ],
+    },
+    {
+      title: 'ตอนที่ 2 ถูกหรือผิด จับคู่ และเติมคำ', instructions: '',
+      passages: [],
+      items: [
+        { kind: 'true-false', text: 'น้ำบริสุทธิ์เดือดที่ 100 องศาเซลเซียสเมื่อความดัน 1 บรรยากาศ', answer: 1, score: 1 },
+        { kind: 'matching', text: 'จงจับคู่ปริมาณทางฟิสิกส์ทางซ้ายกับหน่วยทางขวา', pairs: [{ left: 'แรง', right: 'นิวตัน' }, { left: 'งาน', right: 'จูล' }, { left: 'กำลัง', right: 'วัตต์' }, { left: 'ความดัน', right: 'ปาสคาล' }], score: 4 },
+        { kind: 'fill', text: 'หน่วยพื้นฐานของสิ่งมีชีวิตคือ ____', accepted: [{ text: 'เซลล์' }], score: 1 },
+      ],
+    },
+    {
+      title: 'ตอนที่ 3 อัตนัย', instructions: '',
+      passages: [],
+      items: [{ kind: 'essay', text: 'จงอธิบายความแตกต่างระหว่างการเปลี่ยนแปลงทางกายภาพและการเปลี่ยนแปลงทางเคมี พร้อมยกตัวอย่างอย่างละ 1 ตัวอย่าง', guide: 'อธิบายความแตกต่างถูกต้อง 2 คะแนน · ตัวอย่างถูกต้องอย่างละ 1 คะแนน', lines: 5, score: 4 }],
+    },
   ],
-  essay: [],
+  variants: [],
 }
 
 /** A lesson plan in progress — shows optional sections switched on. */

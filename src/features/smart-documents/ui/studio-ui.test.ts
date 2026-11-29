@@ -51,8 +51,8 @@ describe('DynamicForm is generated from the schema', () => {
     expect(html).toContain('type="number"')
     expect(html).toContain('<select')
     expect(html).toContain('<textarea')
-    expect(text(html)).toContain('เพิ่มข้อ')
-    expect(text(html)).toContain('ข้อ 2')
+    expect(text(html)).toContain('เพิ่มข้อสอบ')
+    expect(text(html)).toContain('ข้อสอบ 2')
   })
 
   it('is read-only when disabled (final documents)', () => {

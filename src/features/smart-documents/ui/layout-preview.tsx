@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils'
 
 import { GARUDA_PNG_BASE64, GARUDA_PNG_HEIGHT, GARUDA_PNG_WIDTH } from '../assets/garuda-emblem.ts'
 import { committedText } from '../editor/page-format.ts'
-import { A4_CM, CELL_PADDING_PT, SINGLE_LINE_EM, resolveParagraph, type Block, type ImageBlock, type LayoutDocument, type LayoutStyle, type ParagraphBlock, type Run, type TableBlock } from '../layouts/model.ts'
+import { imageSrc } from '../layouts/image-data.ts'
+import { CELL_PADDING_PT, imageBox, PAGE_CM, SINGLE_LINE_EM, resolveParagraph, type Block, type ImageBlock, type LayoutDocument, type LayoutStyle, type ParagraphBlock, type Run, type TableBlock } from '../layouts/model.ts'
 
 /**
  * On-screen view of a Native Document Layout: the same blocks the .docx is
@@ -19,7 +20,8 @@ import { A4_CM, CELL_PADDING_PT, SINGLE_LINE_EM, resolveParagraph, type Block, t
  * panel and 16 pt stays 16 pt relative to the paper width.
  */
 
-const cm = (n: number) => `${((n / A4_CM.width) * 100).toFixed(3)}cqw`
+// one centimetre of the paper, set on the sheet from its real width (A4 21 cm, Letter 21.59 cm)
+const cm = (n: number) => `calc(var(--cm) * ${n.toFixed(3)})`
 const pt = (n: number) => cm(n * 0.03528)
 
 const GARUDA_SRC = `data:image/png;base64,${GARUDA_PNG_BASE64}`
@@ -128,12 +130,13 @@ function Paragraph({ block, style }: { block: ParagraphBlock; style: LayoutStyle
 }
 
 function Picture({ block, logo }: { block: ImageBlock; logo?: string | null }) {
-  const src = block.asset === 'garuda' ? GARUDA_SRC : logo
+  const box = block.asset === 'data' && block.data ? imageBox(block, block.data.width / block.data.height) : null
+  const src = block.asset === 'garuda' ? GARUDA_SRC : block.asset === 'data' ? (block.data ? imageSrc(block.data) : null) : logo
   if (!src) return null
-  const width = block.asset === 'garuda' ? (block.heightCm * GARUDA_PNG_WIDTH) / GARUDA_PNG_HEIGHT : undefined
+  const width = box ? box.widthCm : block.asset === 'garuda' ? (block.heightCm * GARUDA_PNG_WIDTH) / GARUDA_PNG_HEIGHT : undefined
   return (
-    <div style={{ textAlign: ALIGN[block.align ?? 'center'], marginBottom: block.afterPt ? pt(block.afterPt) : undefined, lineHeight: 0 }}>
-      <img src={src} alt={block.asset === 'garuda' ? 'ตราครุฑ' : 'ตราโรงเรียน'} style={{ height: cm(block.heightCm), width: width ? cm(width) : 'auto', display: 'inline-block' }} />
+    <div style={{ textAlign: ALIGN[block.align ?? 'center'], marginBottom: block.afterPt ? pt(block.afterPt) : undefined, paddingLeft: block.leftCm ? cm(block.leftCm) : undefined, lineHeight: 0, breakInside: 'avoid' }}>
+      <img src={src} alt={block.asset === 'garuda' ? 'ตราครุฑ' : block.asset === 'data' ? 'ภาพประกอบ' : 'ตราโรงเรียน'} style={{ height: cm(box ? box.heightCm : block.heightCm), width: width ? cm(width) : 'auto', display: 'inline-block' }} />
     </div>
   )
 }
@@ -143,7 +146,7 @@ function Table({ block, style, logo }: { block: TableBlock; style: LayoutStyle; 
   const total = block.widthsCm.reduce((a, w) => a + w, 0)
   const line = `${pt(0.75)} solid #000`
   return (
-    <table style={{ borderCollapse: 'collapse', tableLayout: 'fixed', width: cm(total), marginLeft: cm(block.leftCm ?? 0), marginBottom: block.afterPt ? pt(block.afterPt) : undefined }}>
+    <table style={{ borderCollapse: 'collapse', tableLayout: 'fixed', width: cm(total), marginLeft: cm(block.leftCm ?? 0), marginBottom: block.afterPt ? pt(block.afterPt) : undefined, breakInside: block.keepTogether ? 'avoid' : undefined }}>
       <colgroup>{block.widthsCm.map((w, i) => <col key={i} style={{ width: cm(w) }} />)}</colgroup>
       <tbody>
         {block.rows.map((r, ri) => (
@@ -204,7 +207,8 @@ export function LayoutPreview({ layout, schoolLogo, fontReady, className, editin
           onKeyUp={(event) => reportSelection(event.currentTarget)}
           className="relative bg-white text-black shadow-sm ring-1 ring-border"
           style={{
-            minHeight: cm(A4_CM.height),
+            ['--cm' as string]: `calc(100cqw / ${PAGE_CM[layout.page.size].width})`,
+            minHeight: cm(PAGE_CM[layout.page.size].height),
             padding: `${cm(m.top)} ${cm(m.right)} ${cm(m.bottom)} ${cm(m.left)}`,
             fontFamily: `"${layout.font.family}", "TH Sarabun New", "Sarabun", sans-serif`,
             fontSize: pt(layout.font.sizePt),
@@ -217,7 +221,12 @@ export function LayoutPreview({ layout, schoolLogo, fontReady, className, editin
             </span>
           )}
           <Editing.Provider value={editing ?? null}>
-            {layout.blocks.map((block, i) => renderBlock(block, i, layout.style, schoolLogo))}
+            {(layout.columns ? layout.blocks.slice(0, layout.columns.fromBlock) : layout.blocks).map((block, i) => renderBlock(block, i, layout.style, schoolLogo))}
+            {layout.columns && (
+              <div style={{ columnCount: layout.columns.count, columnGap: cm(layout.columns.gapCm) }} data-testid="layout-columns">
+                {layout.blocks.slice(layout.columns.fromBlock).map((block, i) => renderBlock(block, i + layout.columns!.fromBlock, layout.style, schoolLogo))}
+              </div>
+            )}
           </Editing.Provider>
         </article>
       </div>

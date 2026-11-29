@@ -1,4 +1,5 @@
 import { validateForSave, type FieldSchema, type JsonObject, type ValidationIssue } from '../core/index.ts'
+import { validateExam } from '../exam/validate.ts'
 import type { DocumentProfile } from '../fidelity/analysis/profile.ts'
 import { checkCommitteeDocument } from '../fidelity/checks/committee.ts'
 import { checkExamDocument } from '../fidelity/checks/exam.ts'
@@ -39,7 +40,8 @@ export interface ValidationInput {
 /** content checks per profile; a profile without a check set gets none (no invented findings) */
 export function contentFindings(profile: DocumentProfile, data: JsonObject, schoolName?: string): Finding[] {
   if (profile === 'appointment_order') return checkCommitteeDocument(data, { schoolName })
-  if (profile === 'exam') return checkExamDocument(data)
+  // an exam built in the system (parts) has its own checks; an imported, flat exam keeps the Phase 3 checker
+  if (profile === 'exam') return Array.isArray(data.parts) ? validateExam(data) : checkExamDocument(data)
   return []
 }
 

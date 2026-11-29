@@ -156,8 +156,8 @@ describe('validation', () => {
 
   it('validates nested repeatable blocks', () => {
     const choices = Array.from({ length: 9 }, (_, i) => ({ text: `ตัวเลือก ${i + 1}` }))
-    const issues = validateData(EXAM, { ...DEMO_EXAM_DRAFT, questions: [{ text: 'q', choices }] })
-    expect(issues.some((i) => i.path.join('.') === 'questions.0.choices')).toBe(true)
+    const issues = validateData(EXAM, { ...DEMO_EXAM_DRAFT, parts: [{ title: 'ตอนที่ 1', passages: [], items: [{ kind: 'choice', text: 'q', choices }] }] })
+    expect(issues.some((i) => i.path.join('.') === 'parts.0.items.0.choices')).toBe(true)
   })
 })
 

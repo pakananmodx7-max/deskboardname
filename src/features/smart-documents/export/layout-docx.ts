@@ -1,5 +1,5 @@
 import { xmlSafeText } from './xml-safe.ts'
-import { CELL_PADDING_PT, resolveParagraph, type ImageBlock, type LayoutDocument, type ParagraphBlock, type ParagraphRole, type Run, type TableBlock } from '../layouts/model.ts'
+import { CELL_PADDING_PT, imageBox, PAGE_TWIPS, resolveParagraph, type ImageBlock, type LayoutDocument, type ParagraphBlock, type ParagraphRole, type Run, type TableBlock } from '../layouts/model.ts'
 
 /**
  * Writes a Native Document Layout as a real .docx (A4, the layout's font
@@ -41,7 +41,7 @@ const fromBase64 = (b64: string): Uint8Array => {
 export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets = {}): Promise<Uint8Array> {
   const {
     AlignmentType, BorderStyle, Document, Footer, Header, ImageRun, LineRuleType, Packer, PageBreak, PageNumber, Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow,
-    Tab, TabStopType, TextRun, VerticalAlign, WidthType,
+    SectionType, Tab, TabStopType, TextRun, VerticalAlign, WidthType,
   } = await import('docx')
   const emblem = await import('../assets/garuda-emblem.ts')
   const garuda = assets.garuda ?? fromBase64(emblem.GARUDA_PNG_BASE64)
@@ -103,6 +103,17 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
   }
 
   const picture = (b: ImageBlock) => {
+    // a picture of the document itself (a question's picture, map or graph): PNG or JPEG only
+    if (b.asset === 'data') {
+      if (!b.data) return null
+      const box = imageBox(b, b.data.width / b.data.height)
+      return new Paragraph({
+        alignment: ALIGN[b.align ?? 'center'],
+        indent: b.leftCm ? { left: Math.round(b.leftCm * CM) } : undefined,
+        spacing: { before: 0, after: Math.round((b.afterPt ?? 0) * 20) },
+        children: [new ImageRun({ data: fromBase64(b.data.base64), type: b.data.mime === 'image/png' ? 'png' : 'jpg', transformation: { width: Math.round(box.widthCm * PX_PER_CM), height: Math.round(box.heightCm * PX_PER_CM) } })],
+      })
+    }
     const logo = b.asset === 'school-logo' ? assets.schoolLogo : null
     if (b.asset === 'school-logo' && !logo) return null
     const ratio = logo ? logo.ratio : garudaRatio
@@ -130,16 +141,18 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
       borders: { top: edge, bottom: edge, left: edge, right: edge, insideHorizontal: edge, insideVertical: edge },
       // alignment tables keep the text on the page margin; ruled tables get normal cell padding
       margins: Object.fromEntries(Object.entries(CELL_PADDING_PT[ruled ? 'ruled' : 'plain']).map(([side, points]) => [side, points * 20])) as { top: number; right: number; bottom: number; left: number },
-      rows: b.rows.map((r) => {
+      rows: b.rows.map((r, rowIndex) => {
         let column = 0
         return new TableRow({
           tableHeader: r.header,
-          cantSplit: b.border === 'box',
+          cantSplit: b.border === 'box' || b.keepTogether,
           children: r.cells.map((c) => {
             const span = c.span ?? 1
             const width = b.widthsCm.slice(column, column + span).reduce((a, w) => a + w, 0)
             column += span
-            const children = c.blocks.map((x) => (x.kind === 'image' ? picture(x) : paragraph(x))).filter((x): x is InstanceType<typeof Paragraph> => !!x)
+            // a table kept together: every row but the last stays with the next one
+            const keep = b.keepTogether && rowIndex < b.rows.length - 1
+            const children = c.blocks.map((x) => (x.kind === 'image' ? picture(x) : paragraph(keep ? { ...x, keepNext: true } : x))).filter((x): x is InstanceType<typeof Paragraph> => !!x)
             return new TableCell({
               children: children.length ? children : [paragraph({ kind: 'paragraph', runs: [] })],
               columnSpan: span > 1 ? span : undefined,
@@ -154,8 +167,13 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
     })
   }
 
-  const children: (InstanceType<typeof Paragraph> | InstanceType<typeof Table>)[] = []
-  for (const block of doc.blocks) {
+  type Child = InstanceType<typeof Paragraph> | InstanceType<typeof Table>
+  // blocks before `columns.fromBlock` go in a full-width section; the rest in a continuous section of newspaper columns
+  const head: Child[] = []
+  const body: Child[] = []
+  const split = doc.columns ? doc.columns.fromBlock : doc.blocks.length
+  for (const [index, block] of doc.blocks.entries()) {
+    const children = index < split ? head : body
     if (block.kind === 'paragraph') children.push(paragraph(block))
     else if (block.kind === 'image') {
       const pic = picture(block)
@@ -169,6 +187,19 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
 
   const small = (text: string) => new TextRun({ text, font, size: 24, sizeComplexScript: 24, color: '808080' })
   const m = doc.page.marginsCm
+  const page = {
+    size: PAGE_TWIPS[doc.page.size],
+    margin: { top: Math.round(m.top * CM), right: Math.round(m.right * CM), bottom: Math.round(m.bottom * CM), left: Math.round(m.left * CM), header: 340, footer: 400 },
+  }
+  const headers = doc.watermark ? { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [small(`${doc.watermark} — ยังไม่ใช่เอกสารที่ลงนาม`)] })] }) } : undefined
+  const footers = doc.pageNumbers ? { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [small('หน้า '), new TextRun({ children: [PageNumber.CURRENT], font, size: 24, sizeComplexScript: 24, color: '808080' })] })] }) } : undefined
+  const sections = [{ properties: { page }, headers, footers, children: head }]
+  if (doc.columns && body.length) {
+    sections.push({
+      properties: { page, type: SectionType.CONTINUOUS, column: { count: doc.columns.count, space: Math.round(doc.columns.gapCm * CM), equalWidth: true } } as typeof sections[number]['properties'],
+      headers, footers, children: body,
+    })
+  }
   const file = new Document({
     title: xmlSafeText(doc.title),
     creator: 'Class N',
@@ -178,17 +209,7 @@ export async function exportLayoutDocx(doc: LayoutDocument, assets: LayoutAssets
       default: { document: { run: { font, size: half(doc.font.sizePt), sizeComplexScript: half(doc.font.sizePt), scale: 100, language: { value: 'en-US', bidirectional: 'th-TH' } }, paragraph: { spacing: { before: 0, after: 0, line, lineRule: LineRuleType.AUTO } } } },
       paragraphStyles: (['plain', 'body', 'center', 'heading'] as const).map(styleOf),
     },
-    sections: [{
-      properties: {
-        page: {
-          size: { width: 11906, height: 16838 },
-          margin: { top: Math.round(m.top * CM), right: Math.round(m.right * CM), bottom: Math.round(m.bottom * CM), left: Math.round(m.left * CM), header: 340, footer: 400 },
-        },
-      },
-      headers: doc.watermark ? { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [small(`${doc.watermark} — ยังไม่ใช่เอกสารที่ลงนาม`)] })] }) } : undefined,
-      footers: doc.pageNumbers ? { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [small('หน้า '), new TextRun({ children: [PageNumber.CURRENT], font, size: 24, sizeComplexScript: 24, color: '808080' })] })] }) } : undefined,
-      children,
-    }],
+    sections,
   })
   return new Uint8Array(await (await Packer.toBlob(file)).arrayBuffer())
 }

@@ -23,6 +23,7 @@ export async function schoolInfo(registry: DataSourceRegistry | undefined): Prom
   return {
     name: text(v.name) ?? record.label, address: text(v.address), affiliation: text(v.affiliation), areaOffice: text(v.areaOffice),
     phone: text(v.phone), email: text(v.email), website: text(v.website), academicYear: text(v.academicYear), semester: text(v.semester),
+    logo: text(v.logoUrl),
   }
 }
 

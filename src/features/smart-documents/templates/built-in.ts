@@ -1,4 +1,5 @@
 import type { DocumentCategory, FieldSchema, JsonObject, RepeatableBlock } from '../core/index.ts'
+import { EXAM_TEMPLATE } from './exam-template.ts'
 import { PAGE_FORMAT_SCHEMA } from '../editor/page-format.ts'
 import {
   CIVIL_GRADES, DESIRED_CHARACTERISTICS, KEY_COMPETENCIES, LEARNING_MODELS, choice, date, dutyItem, field, group, list, multi, personItem, rich, signerGroup, year,
@@ -94,47 +95,8 @@ const ORDER: BuiltInTemplate = {
 
 // ── 2. แบบทดสอบและข้อสอบ ─────────────────────────────────────────────
 
-const CHOICE_ITEM = group('ตัวเลือก', { text: field('ข้อความตัวเลือก', { 'x-order': 1 }) }, { required: ['text'] })
-const QUESTION_ITEM = group('ข้อ', {
-  text: rich('โจทย์', { 'x-order': 1 }),
-  choices: list('ตัวเลือก', CHOICE_ITEM, { 'x-order': 2, maxItems: 8 }),
-  answer: { type: 'integer', title: 'เฉลย (ลำดับตัวเลือก)', minimum: 1, maximum: 8, 'x-order': 3 },
-  score: { type: 'number', title: 'คะแนน', minimum: 0, 'x-order': 4, default: 1 },
-}, { required: ['text'] })
+// the exam template lives in exam-template.ts (Phase 5B)
 
-const EXAM_SCHEMA: FieldSchema = group('แบบทดสอบ', {
-  examTitle: field('ชื่อแบบทดสอบ', { 'x-section': 'หัวกระดาษ', 'x-order': 1, 'x-placeholder': 'แบบทดสอบวัดผลปลายภาคเรียนที่ 2' }),
-  subject: field('รายวิชา', { 'x-section': 'หัวกระดาษ', 'x-order': 2, 'x-source': { key: 'subjects', select: 'name' } }),
-  subjectCode: field('รหัสวิชา', { 'x-section': 'หัวกระดาษ', 'x-order': 3 }),
-  learningArea: field('กลุ่มสาระการเรียนรู้', { 'x-section': 'หัวกระดาษ', 'x-order': 4, 'x-source': { key: 'learning_areas', select: 'name' } }),
-  classroom: field('ระดับชั้น', { 'x-section': 'หัวกระดาษ', 'x-order': 5, 'x-source': { key: 'classrooms', select: 'name' } }),
-  academicYear: year('ปีการศึกษา', { 'x-section': 'หัวกระดาษ', 'x-order': 6 }),
-  semester: choice('ภาคเรียนที่', ['1', '2', '3'], { 'x-section': 'หัวกระดาษ', 'x-order': 7 }),
-  examDate: date('วันที่สอบ', { 'x-section': 'หัวกระดาษ', 'x-order': 8 }),
-  minutes: { type: 'integer', title: 'เวลา (นาที)', minimum: 0, 'x-section': 'หัวกระดาษ', 'x-order': 8 },
-  fullScore: { type: 'number', title: 'คะแนนเต็ม', minimum: 0, 'x-section': 'หัวกระดาษ', 'x-order': 9 },
-  instructions: rich('คำชี้แจง', { 'x-section': 'คำชี้แจง', 'x-order': 10, default: 'ให้นักเรียนเลือกคำตอบที่ถูกต้องที่สุดเพียงข้อเดียว' }),
-  questions: list('ข้อสอบปรนัย', QUESTION_ITEM, { 'x-section': 'ข้อสอบ', 'x-order': 20 }),
-  essay: list('ข้อสอบอัตนัย', group('ข้อ', { text: rich('โจทย์', { 'x-order': 1 }), score: { type: 'number', title: 'คะแนน', minimum: 0, 'x-order': 2 } }), { 'x-section': 'ข้อสอบอัตนัย', 'x-order': 30, 'x-optional': true }),
-  pageFormat: PAGE_FORMAT_SCHEMA,
-}, { required: ['examTitle', 'questions'], 'x-layout': 'exam' })
-
-const EXAM: BuiltInTemplate = {
-  key: 'exam', name: 'แบบทดสอบ / ข้อสอบ', categoryKey: 'exam',
-  description: 'หัวกระดาษ คำชี้แจง ข้อสอบปรนัยพร้อมตัวเลือกและเฉลย และข้อสอบอัตนัย (เปิด/ปิดได้)',
-  schema: EXAM_SCHEMA,
-  repeatableBlocks: [
-    { key: 'questions', path: 'questions', label: 'ข้อสอบปรนัย', numbering: { counter: 'question', restart: 'document', order: 1 } },
-    { key: 'choices', path: 'questions[].choices', label: 'ตัวเลือก', numbering: { style: 'thai-letter' } },
-    { key: 'essay', path: 'essay', label: 'ข้อสอบอัตนัย', numbering: { counter: 'question', restart: 'document', order: 2 } },
-  ],
-  formatters: { academicYear: 'buddhist-year', examDate: 'date-long' },
-  sample: {
-    examTitle: 'แบบทดสอบวัดผลปลายภาค', academicYear: 2569, instructions: String(EXAM_SCHEMA.properties!.instructions.default ?? ''),
-    questions: [{ text: 'โจทย์ตัวอย่าง', choices: [{ text: 'ตัวเลือก ก' }, { text: 'ตัวเลือก ข' }, { text: 'ตัวเลือก ค' }, { text: 'ตัวเลือก ง' }], answer: 1, score: 1 }],
-    essay: [],
-  },
-}
 
 // ── 3. แผนการจัดการเรียนรู้ (ADR-0017) ────────────────────────────────
 
@@ -301,7 +263,7 @@ const LETTER: BuiltInTemplate = {
   },
 }
 
-export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [ORDER, MEMO, LETTER, EXAM, LESSON]
+export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [ORDER, MEMO, LETTER, EXAM_TEMPLATE, LESSON]
 
 export function builtInTemplate(key: string): BuiltInTemplate | undefined {
   return BUILT_IN_TEMPLATES.find((t) => t.key === key)

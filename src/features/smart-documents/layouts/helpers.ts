@@ -28,6 +28,8 @@ export interface LayoutContext {
   status: 'draft' | 'final' | 'cancelled'
   /** typography and page settings: the document type's defaults with the template's "x-style" on top */
   style: LayoutStyle
+  /** an exam printed as another set (ชุด B, C …): its label, and for each question its number in ชุด A */
+  variant?: { label: string; original: number[] } | null
 }
 
 /** collects the labels of the blanks a layout had to draw */
