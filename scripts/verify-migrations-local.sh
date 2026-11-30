@@ -71,7 +71,7 @@ run_scenario() {
   local count=0
   for f in supabase/migrations/*.sql; do
     local base; base="$(basename "$f")"
-    case "$base" in 0034_*|0035_*|0036_*|0037_*|0038_*|0039_*) continue ;; esac
+    case "$base" in 0034_*|0035_*|0036_*|0037_*|0038_*|0039_*|0040_*) continue ;; esac
     if [ -n "$skip" ] && [[ " $skip " == *" ${base:0:4} "* ]]; then continue; fi
     psql_db -f "$f" >/dev/null
     count=$((count + 1))
@@ -228,6 +228,19 @@ SQL
   out="$(PSQL="psql -d $db" supabase/tests/0039_atomic_bulk_concurrency.sh 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
   printf '%s\n' "$out" | grep -q '0039 ATOMIC BULK CHECKS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
   echo "  ok 0039: apply, rollback, re-apply, second run refused; $(printf '%s\n' "$out" | grep -c '^ok ') concurrency/rollback checks"
+
+  # 0040 (Phase 6C): apply, rollback (functions back to their 0038 text), re-apply, second run refused, assertions
+  local fn_before fn_after
+  fn_before="$(psql_db -At -c "select md5(string_agg(pg_get_functiondef(p.oid), '' order by p.proname)) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('hermes_worker_heartbeat', 'hermes_claim_job', 'hermes_status')")"
+  psql_db -f supabase/migrations/0040_hermes_web_assistant.sql >/dev/null
+  psql_db -f supabase/checks/0040_rollback.sql >/dev/null
+  fn_after="$(psql_db -At -c "select md5(string_agg(pg_get_functiondef(p.oid), '' order by p.proname)) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('hermes_worker_heartbeat', 'hermes_claim_job', 'hermes_status')")"
+  if [ "$fn_before" != "$fn_after" ]; then echo "  FAIL 0040 rollback does not restore the 0038 functions"; exit 1; fi
+  psql_db -f supabase/migrations/0040_hermes_web_assistant.sql >/dev/null
+  if psql_db -f supabase/migrations/0040_hermes_web_assistant.sql >/dev/null 2>&1; then echo "  FAIL 0040 ran twice"; exit 1; fi
+  out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0040_hermes_web_assistant.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
+  printf '%s\n' "$out" | grep -q 'ALL 0040 WEB ASSISTANT TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
+  echo "  ok 0040: apply, rollback restores the 0038 functions, re-apply, second run refused; $(printf '%s\n' "$out" | grep -c 'ok - ') SQL assertions"
 }
 
 run_scenario full ""

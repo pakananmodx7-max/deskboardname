@@ -1,0 +1,176 @@
+/**
+ * What the floating assistant needs from a backend — and the two backends.
+ *
+ *   live  the teacher's own session only: jobs go through the hermes-gateway
+ *         Edge Function into the queue (migration 0038/0040); job state and
+ *         requests are read back under the teacher's Row Level Security;
+ *         approving runs on the server as the signed-in teacher.
+ *   demo  no Supabase at all (local demo and every Vercel Preview, ADR-0011):
+ *         canned answers held in memory so the interface can be looked at.
+ *         Nothing leaves the browser.
+ *
+ * Nothing here holds a key, calls a model, or decides who may do what.
+ */
+import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase'
+import { approveAction, approveAgentRequest, cancelHermesJob, getHermesGatewayStatus, rejectAction, rejectAgentRequest, submitHermesJob } from '@/services/hermes-gateway-client'
+import { STALE_MESSAGE, viewRequest, type RequestView } from '@/services/hermes-request-view'
+
+import type { AssistantPageContext } from './page-context'
+
+export interface AssistantStatus {
+  /** show the assistant at all */
+  offered: boolean
+  /** jobs can be queued right now */
+  ready: boolean
+  workerOnline: boolean
+  demo: boolean
+}
+
+export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'expired'
+export interface JobState {
+  id: string
+  status: JobStatus
+  text: string | null
+  errorCode: string | null
+}
+
+export type Outcome = { ok: true } | { ok: false; code: string; message: string }
+
+export interface AssistantBackend {
+  status(): Promise<AssistantStatus>
+  submit(input: { prompt: string; context: AssistantPageContext; idempotencyKey: string; conversationId: string | null }): Promise<({ ok: true; jobId: string; conversationId: string }) | { ok: false; code: string; message: string }>
+  job(jobId: string): Promise<JobState | null>
+  cancel(jobId: string): Promise<void>
+  /** requests proposed since the conversation began, newest last */
+  requests(sinceIso: string): Promise<RequestView[]>
+  approve(request: RequestView): Promise<Outcome>
+  reject(request: RequestView): Promise<Outcome>
+}
+
+const JOB_STATUSES: JobStatus[] = ['queued', 'running', 'succeeded', 'failed', 'cancelled', 'expired']
+
+export const JOB_ERRORS: Record<string, string> = {
+  timeout: 'Hermes ใช้เวลานานเกินไป จึงหยุดงานนี้ ลองถามให้สั้นลงหรือลองใหม่อีกครั้ง',
+  cancelled: 'ยกเลิกแล้ว',
+  expired: 'Hermes ไม่ได้รับงานนี้ (ผู้ช่วยอาจออฟไลน์อยู่) ลองใหม่อีกครั้ง',
+  runtime_unreachable: 'ติดต่อ Hermes ไม่ได้ในขณะนี้ ลองใหม่อีกครั้ง',
+  runtime_busy: 'Hermes กำลังยุ่งอยู่ ลองใหม่อีกครั้งในอีกสักครู่',
+  hermes_disabled: 'ผู้ช่วย Hermes ยังปิดอยู่',
+  rate_limited: 'ใช้งานผู้ช่วยครบจำนวนต่อชั่วโมงแล้ว กรุณาลองใหม่ภายหลัง',
+  too_many_active: 'มีงานของผู้ช่วยค้างอยู่ กรุณารอให้เสร็จก่อน',
+  unauthorized: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
+  network_error: 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+}
+export const jobErrorMessage = (code: string | null): string => JOB_ERRORS[code ?? ''] ?? 'Hermes ทำงานนี้ไม่สำเร็จ ลองใหม่อีกครั้ง'
+
+export const liveBackend: AssistantBackend = {
+  async status() {
+    const s = await getHermesGatewayStatus()
+    return { offered: s.available && s.webJobsEnabled && s.workerRegistered, ready: s.available && s.webJobsEnabled, workerOnline: s.workerOnline, demo: false }
+  },
+  async submit({ prompt, context, idempotencyKey, conversationId }) {
+    const reply = await submitHermesJob({ kind: 'assistant', prompt, context, idempotencyKey, ...(conversationId ? { conversationId } : {}) })
+    if (!reply.ok) return { ok: false, code: reply.code, message: JOB_ERRORS[reply.code] ?? reply.message }
+    return { ok: true, jobId: reply.job.id, conversationId: reply.job.conversation_id }
+  },
+  async job(jobId) {
+    try {
+      const { data, error } = await getSupabaseClient().from('hermes_jobs').select('id, status, result, error_code').eq('id', jobId).maybeSingle()
+      if (error || !data) return null
+      const row = data as { id: string; status: string; result: { text?: unknown } | null; error_code: string | null }
+      const status = JOB_STATUSES.find((s) => s === row.status)
+      if (!status) return null
+      return { id: row.id, status, text: typeof row.result?.text === 'string' ? row.result.text : null, errorCode: row.error_code }
+    } catch {
+      return null
+    }
+  },
+  async cancel(jobId) {
+    await cancelHermesJob(jobId)
+  },
+  async requests(sinceIso) {
+    try {
+      const { data, error } = await getSupabaseClient()
+        .from('agent_action_requests')
+        .select('id, tool_name, summary, preview, args_hash, channel, status, created_at, expires_at, error_code, error_message')
+        .gte('created_at', sinceIso)
+        .order('created_at', { ascending: true })
+        .limit(30)
+      if (error) return []
+      return ((data ?? []) as unknown[]).map((row) => viewRequest(row)).filter((r): r is RequestView => r !== null)
+    } catch {
+      return []
+    }
+  },
+  async approve(request) {
+    // a request made through the runtime's own tools (hermes-agent) is approved there, bound to the
+    // exact arguments shown; one made through the gateway's job tools is approved by the gateway
+    const reply = request.channel === 'legacy' ? await approveAgentRequest({ id: request.id, argsHash: request.argsHash }) : await approveAction(request.id)
+    if (reply.ok) return { ok: true }
+    return { ok: false, code: reply.code, message: reply.code === 'stale_revision' ? STALE_MESSAGE : reply.message }
+  },
+  async reject(request) {
+    if (request.channel === 'legacy') return (await rejectAgentRequest(request.id)) ? { ok: true } : { ok: false, code: 'failed', message: 'ปฏิเสธไม่สำเร็จ ลองใหม่อีกครั้ง' }
+    const reply = await rejectAction(request.id)
+    return reply.ok ? { ok: true } : { ok: false, code: reply.code, message: reply.message }
+  },
+}
+
+/** In memory, for the demo build. It never talks to anything. */
+export function createDemoBackend(now: () => number = Date.now): AssistantBackend {
+  const jobs = new Map<string, { at: number; text: string; cancelled: boolean }>()
+  const rows: Record<string, unknown>[] = []
+  let n = 0
+  const propose = (tool: string, summary: string, preview: Record<string, unknown>) => {
+    rows.push({ id: `demo-${++n}`, tool_name: tool, summary, preview, args_hash: '0'.repeat(64), channel: 'demo', status: 'pending', created_at: new Date(now()).toISOString(), expires_at: new Date(now() + 30 * 60_000).toISOString() })
+  }
+  const answer = (prompt: string, context: AssistantPageContext): string => {
+    if (/นัดหมาย|ประชุม/.test(prompt)) {
+      propose('create_calendar_event', 'เพิ่มนัดหมาย “ประชุมฝ่ายวิชาการ”', { title: 'ประชุมฝ่ายวิชาการ', dueDate: new Date(now() + 86400_000 + 7 * 3600_000).toISOString().slice(0, 10), timeLabel: '09:00–10:00 น.' })
+      return 'เสนอนัดหมาย **ประชุมฝ่ายวิชาการ** พรุ่งนี้ 09:00–10:00 แล้ว รอคุณอนุมัติด้านล่าง (ยังไม่ได้บันทึก)'
+    }
+    if (/เพิ่มงาน|สร้างงาน/.test(prompt)) {
+      propose('create_personal_task', 'สร้างงาน “ตรวจข้อสอบ ม.6”', { title: 'ตรวจข้อสอบ ม.6', priority: 'high' })
+      return 'เสนอสร้างงาน **ตรวจข้อสอบ ม.6** แล้ว รอคุณอนุมัติด้านล่าง'
+    }
+    if (/โน้ต/.test(prompt)) {
+      propose('create_note', 'สร้างโน้ต', { title: 'โน้ตจาก Hermes', body: prompt.slice(0, 200) })
+      return 'เสนอสร้างโน้ตแล้ว รอคุณอนุมัติด้านล่าง'
+    }
+    return `นี่คือ**โหมดตัวอย่าง** — ยังไม่ได้เชื่อมกับ Hermes จริง\n\n- หน้าที่เปิดอยู่: ${context.pageType}\n- คำถามของคุณ: ${prompt.slice(0, 120)}`
+  }
+  return {
+    status: () => Promise.resolve({ offered: true, ready: true, workerOnline: true, demo: true }),
+    submit({ prompt, context }) {
+      const id = `demo-job-${++n}`
+      jobs.set(id, { at: now(), text: answer(prompt, context), cancelled: false })
+      return Promise.resolve({ ok: true as const, jobId: id, conversationId: 'demo' })
+    },
+    job(jobId) {
+      const j = jobs.get(jobId)
+      if (!j) return Promise.resolve(null)
+      if (j.cancelled) return Promise.resolve({ id: jobId, status: 'cancelled' as const, text: null, errorCode: 'cancelled' })
+      const done = now() - j.at > 700 && !/\/slow/.test(j.text)
+      return Promise.resolve({ id: jobId, status: done ? ('succeeded' as const) : ('running' as const), text: done ? j.text : null, errorCode: null })
+    },
+    cancel(jobId) {
+      const j = jobs.get(jobId)
+      if (j) j.cancelled = true
+      return Promise.resolve()
+    },
+    requests: () => Promise.resolve(rows.map((r) => viewRequest(r, now())).filter((r): r is RequestView => r !== null)),
+    approve(request) {
+      const row = rows.find((r) => r.id === request.id)
+      if (!row || row.status !== 'pending') return Promise.resolve({ ok: false as const, code: 'not_pending', message: 'คำขอนี้ถูกตัดสินไปแล้ว' })
+      row.status = 'succeeded'
+      return Promise.resolve({ ok: true as const })
+    },
+    reject(request) {
+      const row = rows.find((r) => r.id === request.id)
+      if (row && row.status === 'pending') row.status = 'rejected'
+      return Promise.resolve({ ok: true as const })
+    },
+  }
+}
+
+export const defaultBackend = (): AssistantBackend => (isSupabaseConfigured ? liveBackend : createDemoBackend())

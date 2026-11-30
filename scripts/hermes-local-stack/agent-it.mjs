@@ -206,6 +206,36 @@ async function whileWaiting(edit, approval) {
 }
 const subRow = (s) => sql(`select status || '|' || coalesce(note, '') || '|' || coalesce(score::text, '-') from public.assignment_submissions where assignment_id = :'a' and student_id = :'s'`, { a: f.assignment, s }) || 'no row'
 
+head('repeat proposals (idempotency)')
+const same = { assignmentId: f.assignment, studentId: f.s2, status: 'missing' }
+const seen = new Set()
+let repeatsOk = true
+for (let i = 0; i < 6; i++) {
+  r = await call('mark_submission_status', same)
+  if (r.json?.status !== 'pending_approval' || seen.has(r.json?.requestId)) repeatsOk = false
+  seen.add(r.json?.requestId)
+  const again = await call('mark_submission_status', same)
+  if (again.json?.requestId !== r.json?.requestId) repeatsOk = false
+  await A.client.rpc('agent_reject_request', { p_request_id: r.json?.requestId })
+}
+check(repeatsOk && seen.size === 6, `the same proposal 6 times in a row, each rejected: every time a NEW pending request, and a repeat while pending merges (${seen.size} distinct)`)
+r = await call('mark_submission_status', same)
+sql(`update public.agent_action_requests set expires_at = now() - interval '1 minute' where id = :'r'`, { r: r.json?.requestId })
+const afterExpiry = await call('mark_submission_status', same)
+check(afterExpiry.json?.status === 'pending_approval' && afterExpiry.json?.requestId !== r.json?.requestId, 'a pending request past its expiry is not merged with: the repeat is a new request')
+await A.client.rpc('agent_reject_request', { p_request_id: afterExpiry.json?.requestId })
+const burst = await Promise.all(Array.from({ length: 5 }, () => call('mark_submission_status', same)))
+const burstIds = new Set(burst.map((x) => x.json?.requestId))
+check(burst.every((x) => x.status === 200 && x.json?.status === 'pending_approval') && burstIds.size === 1, `5 identical proposals at the same moment end on one request (${burstIds.size}; ${burst.map((x) => x.status).join(',')})`)
+check(sql(`select count(*) from public.agent_action_requests where tool_name = 'mark_submission_status' and status = 'pending' and expires_at > now() and args->>'studentId' = :'s' and args->>'status' = 'missing'`, { s: f.s2 }) === '1', 'exactly one open request exists for it in the database')
+const k1 = await post({ action: 'call', tool: 'create_note', args: { body: 'idem', idempotencyKey: `explicit-${run}` } }, agent())
+await A.client.rpc('agent_reject_request', { p_request_id: k1.json?.requestId })
+const k2 = await post({ action: 'call', tool: 'create_note', args: { body: 'idem', idempotencyKey: `explicit-${run}` } }, agent())
+check(k2.json?.requestId === k1.json?.requestId && k2.json?.status === 'rejected', 'an explicit idempotency key keeps its contract: the same key returns the same (rejected) request')
+const k3 = await post({ action: 'call', tool: 'create_note', args: { body: 'other text', idempotencyKey: `explicit-${run}` } }, agent())
+check(k3.status === 409, `an explicit key reused with different arguments is refused (${k3.status})`)
+await A.client.rpc('agent_reject_request', { p_request_id: [...burstIds][0] })
+
 head('atomic single-row writes')
 r = await call('mark_submission_status', { assignmentId: f.assignment, studentId: f.s1, status: 'missing' })
 let edit = holdEdit(`update public.assignment_submissions set note = 'แก้เอง' where assignment_id = :'a' and student_id = :'s'`, { a: f.assignment, s: f.s1 })

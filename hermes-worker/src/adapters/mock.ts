@@ -9,6 +9,7 @@ export type MockScript = (job: RuntimeJob, options: RunOptions) => Promise<RunRe
 
 export class MockAdapter implements RuntimeAdapter {
   readonly name = 'mock'
+  readonly usesRuntimeTools = false
   constructor(private readonly script?: MockScript) {}
 
   probe(): Promise<ProbeResult> {

@@ -18,7 +18,7 @@ import { GatewayError } from './gateway-client.js'
 import type { Handoff } from './handoff.js'
 import { buildPrompt } from './prompt.js'
 
-export type TickResult = 'unauthorized' | 'disabled' | 'idle' | 'succeeded' | 'failed' | 'requeued' | 'cancelled' | 'lease_lost' | 'offline'
+export type TickResult = 'unauthorized' | 'disabled' | 'unbound' | 'idle' | 'succeeded' | 'failed' | 'requeued' | 'cancelled' | 'lease_lost' | 'offline'
 
 export interface WorkerDeps {
   gateway: GatewayPort
@@ -55,6 +55,11 @@ export class Worker {
         return beat.code === 'unauthorized' ? 'unauthorized' : 'offline'
       }
       if (beat.enabled === false) return 'disabled'
+      // a runtime that acts with its own linked identity may only serve the teacher it is linked to
+      if (adapter.usesRuntimeTools && beat.scope !== 'user') {
+        log('this worker is not bound to a teacher (register it with hermes_register_worker_for); it takes no job')
+        return 'unbound'
+      }
 
       const claimed = await gateway.claim()
       if (!claimed.ok) {
@@ -106,7 +111,7 @@ export class Worker {
     try {
       handoff.write(job, this.deps.gatewayInfo)
       const result = await adapter.run(
-        { id: job.id, kind: job.kind, prompt: buildPrompt(job), allowedTools: job.allowed_tools, sessionKey: job.session_key },
+        { id: job.id, kind: job.kind, prompt: buildPrompt(job, new Date(this.now())), allowedTools: job.allowed_tools, sessionKey: job.session_key },
         { signal: abort.signal, callTool: (tool, args) => gateway.tool(job.tool_token, tool, args) },
       )
       if (stopReason === 'lease_lost') return 'lease_lost'
@@ -143,7 +148,7 @@ export class Worker {
       const result = await this.tick()
       if (result === 'unauthorized') return result
       offlineStreak = result === 'offline' ? offlineStreak + 1 : 0
-      const wait = result === 'offline' ? Math.min(60_000, 2000 * 2 ** Math.min(offlineStreak, 5)) : result === 'disabled' ? 30_000 : result === 'idle' ? 3000 : 250
+      const wait = result === 'offline' ? Math.min(60_000, 2000 * 2 ** Math.min(offlineStreak, 5)) : result === 'disabled' || result === 'unbound' ? 30_000 : result === 'idle' ? 3000 : 250
       await sleep(wait)
     }
     return 'idle'

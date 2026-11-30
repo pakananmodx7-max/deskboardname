@@ -28,12 +28,14 @@ export interface ClaimedJob {
   max_tool_calls: number
   /** opaque: keeps one user's conversation apart from another's inside the runtime */
   session_key: string
+  /** the last finished turns of this conversation, oldest first (already cut short by the gateway) */
+  history?: { prompt: string; reply: string }[]
   /** this job's own tool token; dies with the job */
   tool_token: string
 }
 
 export interface GatewayPort {
-  heartbeat(info: { platform: string; version: string; adapter: string }): Promise<{ ok: boolean; code?: string; enabled?: boolean; lease_seconds?: number }>
+  heartbeat(info: { platform: string; version: string; adapter: string }): Promise<{ ok: boolean; code?: string; enabled?: boolean; lease_seconds?: number; scope?: string }>
   claim(): Promise<{ ok: boolean; code?: string; enabled?: boolean; job: ClaimedJob | null }>
   renew(jobId: string): Promise<{ ok: boolean; code?: string; cancel?: boolean }>
   complete(jobId: string, result: { text: string }, usage: Record<string, unknown>): Promise<{ ok: boolean; code?: string; status?: string }>

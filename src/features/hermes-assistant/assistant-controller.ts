@@ -1,0 +1,226 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import type { RequestView } from '@/services/hermes-request-view'
+
+import { jobErrorMessage, type AssistantBackend, type AssistantStatus } from './assistant-backend'
+import type { AssistantPageContext } from './page-context'
+
+/**
+ * The conversation with Hermes: sending, waiting, cancelling, retrying and
+ * deciding on what Hermes proposed. It only ever talks to an
+ * AssistantBackend — it has no idea how a job is answered.
+ *
+ * Waiting is polling with back-off (1 s for the first seconds, then 2.5 s):
+ * one teacher, a job every now and then; a realtime channel would be more
+ * moving parts for no gain. A network retry re-sends the SAME idempotency
+ * key, so a retried request can never start a second model call.
+ */
+
+export interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant' | 'error' | 'info'
+  text: string
+  at: string
+  /** an error that can be tried again: the original prompt */
+  retry?: { prompt: string; key: string | null }
+}
+
+export type Phase = 'sending' | 'queued' | 'working' | 'cancelling'
+
+export interface AssistantController {
+  status: AssistantStatus | null
+  messages: ChatMessage[]
+  requests: RequestView[]
+  phase: Phase | null
+  busyRequestId: string | null
+  notice: { tone: 'ok' | 'error'; text: string } | null
+  send(text: string, context: AssistantPageContext): void
+  retry(message: ChatMessage, context: AssistantPageContext): void
+  cancel(): void
+  approve(request: RequestView): Promise<void>
+  reject(request: RequestView): Promise<void>
+  newChat(): void
+  refresh(): void
+}
+
+interface Saved {
+  messages: ChatMessage[]
+  conversationId: string | null
+  startedAt: string
+}
+
+const MAX_SAVED = 60
+export const MAX_PROMPT = 2000
+const WAIT_LIMIT_MS = 6 * 60_000
+export const APPLIED_EVENT = 'classn:hermes-applied'
+
+const uid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`)
+
+function load(storageKey: string): Saved {
+  const fresh: Saved = { messages: [], conversationId: null, startedAt: new Date().toISOString() }
+  try {
+    const raw = sessionStorage.getItem(storageKey)
+    if (!raw) return fresh
+    const parsed = JSON.parse(raw) as Partial<Saved>
+    if (!Array.isArray(parsed.messages) || typeof parsed.startedAt !== 'string') return fresh
+    return { messages: parsed.messages.slice(-MAX_SAVED), conversationId: typeof parsed.conversationId === 'string' ? parsed.conversationId : null, startedAt: parsed.startedAt }
+  } catch {
+    return fresh
+  }
+}
+
+export function useAssistantController(backend: AssistantBackend, storageKey: string, options: { sleep?: (ms: number) => Promise<void> } = {}): AssistantController {
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  const [saved, setSaved] = useState<Saved>(() => load(storageKey))
+  const [status, setStatus] = useState<AssistantStatus | null>(null)
+  const [requests, setRequests] = useState<RequestView[]>([])
+  const [phase, setPhase] = useState<Phase | null>(null)
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null)
+  const [notice, setNotice] = useState<AssistantController['notice']>(null)
+  const savedRef = useRef(saved)
+  const running = useRef<{ jobId: string | null; cancelled: boolean } | null>(null)
+  const alive = useRef(true)
+
+  useEffect(() => {
+    savedRef.current = saved
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify({ ...saved, messages: saved.messages.slice(-MAX_SAVED) }))
+    } catch {
+      // private mode or a full store: the conversation simply is not kept across reloads
+    }
+  }, [saved, storageKey])
+
+  const refreshRequests = useCallback(async () => {
+    const list = await backend.requests(savedRef.current.startedAt)
+    if (alive.current) setRequests(list)
+  }, [backend])
+
+  const refresh = useCallback(() => {
+    void backend.status().then((s) => alive.current && setStatus(s))
+    void refreshRequests()
+  }, [backend, refreshRequests])
+
+  useEffect(() => {
+    alive.current = true
+    refresh()
+    return () => {
+      alive.current = false
+    }
+  }, [refresh])
+
+  const push = (message: Omit<ChatMessage, 'id' | 'at'>) => setSaved((s) => ({ ...s, messages: [...s.messages, { ...message, id: uid(), at: new Date().toISOString() }] }))
+
+  const run = useCallback(
+    async (prompt: string, context: AssistantPageContext, key: string) => {
+      if (running.current) return
+      const me = { jobId: null as string | null, cancelled: false }
+      running.current = me
+      setPhase('sending')
+      setNotice(null)
+      try {
+        const submitted = await backend.submit({ prompt, context, idempotencyKey: key, conversationId: savedRef.current.conversationId })
+        if (!alive.current) return
+        if (!submitted.ok) {
+          // the same key again after a network failure: the gateway returns the job it already has
+          push({ role: 'error', text: submitted.message, retry: { prompt, key: submitted.code === 'network_error' ? key : null } })
+          return
+        }
+        me.jobId = submitted.jobId
+        setSaved((s) => ({ ...s, conversationId: submitted.conversationId }))
+        if (me.cancelled) void backend.cancel(submitted.jobId)
+        const started = Date.now()
+        for (let round = 0; ; round++) {
+          await sleep(round < 8 ? 1000 : 2500)
+          if (!alive.current) return
+          const job = await backend.job(submitted.jobId)
+          if (job?.status === 'succeeded') {
+            push({ role: 'assistant', text: job.text?.trim() || 'เสร็จแล้ว' })
+            break
+          }
+          if (job && job.status !== 'queued' && job.status !== 'running') {
+            if (job.status === 'cancelled' || me.cancelled) push({ role: 'info', text: 'ยกเลิกแล้ว' })
+            else push({ role: 'error', text: jobErrorMessage(job.status === 'expired' ? 'expired' : job.errorCode), retry: { prompt, key: null } })
+            break
+          }
+          if (Date.now() - started > WAIT_LIMIT_MS) {
+            push({ role: 'error', text: jobErrorMessage('timeout'), retry: { prompt, key: null } })
+            void backend.cancel(submitted.jobId)
+            break
+          }
+          if (job) setPhase(me.cancelled ? 'cancelling' : job.status === 'queued' ? 'queued' : 'working')
+          if (round % 3 === 2) void refreshRequests()
+        }
+      } finally {
+        running.current = null
+        if (alive.current) {
+          setPhase(null)
+          void refreshRequests()
+        }
+      }
+    },
+    // push / sleep are stable enough for this loop; backend decides everything else
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [backend, refreshRequests],
+  )
+
+  const send = useCallback(
+    (text: string, context: AssistantPageContext) => {
+      const prompt = text.trim().slice(0, MAX_PROMPT)
+      if (!prompt || running.current) return
+      push({ role: 'user', text: prompt })
+      void run(prompt, context, uid())
+    },
+    [run],
+  )
+
+  const retry = useCallback(
+    (message: ChatMessage, context: AssistantPageContext) => {
+      if (!message.retry || running.current) return
+      void run(message.retry.prompt, context, message.retry.key ?? uid())
+    },
+    [run],
+  )
+
+  const cancel = useCallback(() => {
+    const current = running.current
+    if (!current) return
+    current.cancelled = true
+    setPhase('cancelling')
+    if (current.jobId) void backend.cancel(current.jobId)
+  }, [backend])
+
+  const decide = async (request: RequestView, approve: boolean) => {
+    setBusyRequestId(request.id)
+    setNotice(null)
+    const outcome = approve ? await backend.approve(request) : await backend.reject(request)
+    if (!alive.current) return
+    setNotice(outcome.ok ? { tone: 'ok', text: approve ? `บันทึกแล้ว: ${request.summary}` : 'ปฏิเสธคำขอแล้ว ไม่มีการเปลี่ยนแปลงข้อมูล' } : { tone: 'error', text: outcome.message })
+    setBusyRequestId(null)
+    await refreshRequests()
+    // pages that show this data reload themselves (see workspace-page.tsx)
+    if (outcome.ok && approve && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(APPLIED_EVENT, { detail: { tool: request.toolName } }))
+  }
+
+  const newChat = useCallback(() => {
+    if (running.current) return
+    setSaved({ messages: [], conversationId: null, startedAt: new Date().toISOString() })
+    setRequests([])
+    setNotice(null)
+  }, [])
+
+  return {
+    status,
+    messages: saved.messages,
+    requests,
+    phase,
+    busyRequestId,
+    notice,
+    send,
+    retry,
+    cancel,
+    approve: (r) => decide(r, true),
+    reject: (r) => decide(r, false),
+    newChat,
+    refresh,
+  }
+}

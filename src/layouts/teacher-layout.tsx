@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 
 import { Header } from '@/components/layout/header'
 import { Sidebar } from '@/components/layout/sidebar'
+import { HermesAssistantProvider } from '@/features/hermes-assistant/hermes-assistant'
 import { SemesterProvider } from '@/features/semester/semester-context'
 
 export function TeacherLayout() {
@@ -10,6 +11,8 @@ export function TeacherLayout() {
 
   return (
     <SemesterProvider>
+      {/* the floating Hermes assistant: rendered only where it can work (see hermes-assistant.tsx) */}
+      <HermesAssistantProvider>
       <div className="kc-safe-area flex h-screen overflow-hidden bg-background">
         <Sidebar mobileOpen={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
 
@@ -21,6 +24,7 @@ export function TeacherLayout() {
           </main>
         </div>
       </div>
+      </HermesAssistantProvider>
     </SemesterProvider>
   )
 }

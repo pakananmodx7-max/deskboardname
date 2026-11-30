@@ -27,7 +27,7 @@ export interface WorkerConfig {
   publicKey: string | null
   workerToken: string
   adapter: AdapterKind
-  api: { baseUrl: string; agentName: string | null; localKey: string | null }
+  api: { baseUrl: string; agentName: string | null; localKey: string | null; allowPrivate: boolean }
   cli: { command: string; args: string[]; versionArgs: string[] }
   stateDir: string
   label: string
@@ -43,6 +43,15 @@ const value = (env: NodeJS.ProcessEnv, key: string): string | undefined => {
 const isLoopback = (url: URL): boolean => ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(url.hostname)
 
 /** true when the text is a JWT whose payload says role = service_role */
+/** a single-label name (a container on a Docker network) or an RFC 1918 address — never a public host */
+export function isPrivateHost(hostname: string): boolean {
+  if (/^[a-z0-9]([a-z0-9_-]{0,61}[a-z0-9])?$/i.test(hostname) && !/^[0-9]+$/.test(hostname)) return true
+  const m = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+  if (!m) return false
+  const [a, b] = [Number(m[1]), Number(m[2])]
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+}
+
 export function looksLikeServiceRoleKey(text: string): boolean {
   const part = text.split('.')[1]
   if (!part) return false
@@ -117,7 +126,12 @@ export function loadConfig(env: NodeJS.ProcessEnv, readFile: (path: string) => s
   }
 
   const apiBase = parseUrl(value(env, 'HERMES_API_BASE_URL') ?? 'http://127.0.0.1:8642/v1', 'HERMES_API_BASE_URL')
-  if (!isLoopback(apiBase)) throw new ConfigError('HERMES_API_BASE_URL must be on this machine (127.0.0.1 / localhost). The worker does not reach a runtime over the network.')
+  // A worker in its own container reaches the runtime's container by its name on a private Docker
+  // network. That is allowed only when asked for, and only for a name/address that cannot be public.
+  const privateOk = value(env, 'HERMES_API_ALLOW_PRIVATE_NETWORK') === '1' && isPrivateHost(apiBase.hostname)
+  if (!isLoopback(apiBase) && !privateOk) {
+    throw new ConfigError('HERMES_API_BASE_URL must be on this machine (127.0.0.1 / localhost), or — with HERMES_API_ALLOW_PRIVATE_NETWORK=1 — a container name or private address on an internal Docker network. The worker never reaches a runtime over the internet.')
+  }
 
   const command = value(env, 'HERMES_CLI_COMMAND') ?? ''
   if (adapter === 'cli' && !command) throw new ConfigError('HERMES_ADAPTER=cli needs HERMES_CLI_COMMAND and HERMES_CLI_ARGS (see README; check them against the runtime\'s own --help).')
@@ -132,6 +146,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, readFile: (path: string) => s
       // the NAME the runtime's API gives its agent — not a model of any provider; asked from the runtime when unset
       agentName: value(env, 'HERMES_API_AGENT_NAME') ?? null,
       localKey: value(env, 'HERMES_API_LOCAL_KEY') ?? null,
+      allowPrivate: privateOk,
     },
     cli: { command, args: parseArgs(value(env, 'HERMES_CLI_ARGS'), 'HERMES_CLI_ARGS'), versionArgs: parseArgs(value(env, 'HERMES_CLI_VERSION_ARGS'), 'HERMES_CLI_VERSION_ARGS') },
     stateDir,

@@ -95,6 +95,12 @@ export const JOB_KINDS: Record<string, readonly string[]> = {
   chat: READ_TOOLS,
   /** classroom work: may also propose attendance, assignments, statuses and scores */
   classroom: [...READ_TOOLS, ...WRITE_TOOLS],
+  /**
+   * the floating web assistant (Phase 6C): the job is answered by the teacher's own Hermes runtime, which
+   * uses ITS OWN linked Class N tools (hermes-agent, the same as on Telegram) — so the gateway hands this
+   * job no tool of its own, and the database hands it only to a worker bound to that teacher (0040)
+   */
+  assistant: [],
 }
 
 export function toolsForJobKind(kind: string): readonly string[] | null {

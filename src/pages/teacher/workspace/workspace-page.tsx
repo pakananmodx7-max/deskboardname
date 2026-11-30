@@ -1,3 +1,5 @@
+import { APPLIED_EVENT } from '@/features/hermes-assistant/assistant-controller'
+import { useAssistantPageContext } from '@/features/hermes-assistant/page-selection'
 import { Briefcase, CalendarDays, Database, Home, KanbanSquare, Link2, ListTodo, StickyNote, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -65,6 +67,13 @@ function WorkspaceScreen() {
   const [taskDialog, setTaskDialog] = useState<TaskDialogTarget | null>(() => (params.get('task') ? { taskId: params.get('task')! } : null))
   const [linkDialog, setLinkDialog] = useState<'new' | null>(null)
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  // the floating assistant: which task is open here (an id only), and reload after an approved change
+  useAssistantPageContext({ selectedTaskId: taskDialog?.taskId ?? null })
+  useEffect(() => {
+    const reload = () => void store.load()
+    window.addEventListener(APPLIED_EVENT, reload)
+    return () => window.removeEventListener(APPLIED_EVENT, reload)
+  }, [store])
   const loading = state.status === 'loading'
 
   const go = useCallback(

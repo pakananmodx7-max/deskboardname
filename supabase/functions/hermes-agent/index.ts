@@ -34,7 +34,7 @@ import { applyBulk, applySingleRow, AtomicWriteError, BULK_RPC, SINGLE_ROW_TOOLS
 import { buildGuardedProposal, GUARDED_TOOLS, revisionFingerprint } from './proposals.ts'
 import { runSecretaryRead, runSecretaryWrite } from './secretary-tools.ts'
 
-const VERSION = '1.2.0' // 1.1.0: revision guard on approval; repeats merge only with a pending request
+const VERSION = '1.2.1' // 1.1.0: revision guard on approval; repeats merge only with a pending request
 const teacherTools = new Map([...readTools, ...writeTools].map((t) => [t.name, t]))
 
 class HttpError extends Error {
@@ -129,6 +129,10 @@ function mapToolError(err: unknown): HttpError {
 
 // ---------------------------------------------------------------- agent actions
 
+/** identical proposals in a row that are followed past closed requests before giving up (10-minute window) */
+const MAX_REPEAT_HOPS = 30
+const isOpenRequest = (r: { status: string; expires_at: string }) => r.status === 'pending' && Date.parse(r.expires_at) > Date.now()
+
 async function agentCall(admin: any, session: AgentSession, body: any): Promise<Response> {
   const tool = typeof body.tool === 'string' ? body.tool : ''
   const entry = catalogEntry(tool)
@@ -194,20 +198,38 @@ async function agentCall(admin: any, session: AgentSession, body: any): Promise<
       if (error) throw error
       return (data ?? [])[0]
     }
-    let req = await create(explicitKey ?? (await sha256Hex(basis)).slice(0, 40))
-    // The default key only merges repeats of a request that is still PENDING. Once a request was
-    // decided (approved, rejected, stale, expired), the same proposal is a new request — otherwise
-    // "propose it again" after a stale_revision would return the failed one for up to 10 minutes.
-    if (!explicitKey && req && req.status !== 'pending') req = await create((await sha256Hex(`${basis}|after:${req.id}`)).slice(0, 40))
+    // Two identical proposals arriving at the same moment: one inserts, the other hits the unique key —
+    // asking again then finds the row the first one made.
+    const createOnce = async (key: string) => {
+      try {
+        return await create(key)
+      } catch (err) {
+        if ((err as { code?: string })?.code === '23505' && !String((err as { message?: string })?.message ?? '').includes('reused with different')) return await create(key)
+        throw err
+      }
+    }
+    let req = await createOnce(explicitKey ?? (await sha256Hex(basis)).slice(0, 40))
+    // The default key merges a repeat only with a request that is still OPEN (pending and not past its
+    // expiry). Past a decided or expired one the same proposal is a new request: each closed request
+    // leads to the next key, so any number of repeats works and simultaneous repeats end on the same row.
+    // An explicit key keeps its exact meaning: the same key always returns the same request.
+    if (!explicitKey) {
+      for (let hop = 0; hop < MAX_REPEAT_HOPS && req && !isOpenRequest(req); hop++) {
+        req = await createOnce((await sha256Hex(`${basis}|after:${req.id}`)).slice(0, 40))
+      }
+    }
+    if (!req) throw new HttpError(500, 'internal_error', 'สร้างคำขอไม่สำเร็จ')
+    const open = isOpenRequest(req)
+    const status = req.status === 'pending' && !open ? 'expired' : req.status
     await log(admin, session, 'propose', tool, true, null, redactArgs(args), req.id)
     return ok({
       tool,
       kind: 'write',
-      status: req.status === 'pending' ? 'pending_approval' : req.status,
+      status: open ? 'pending_approval' : status,
       requestId: req.id,
       summary: req.summary,
       expiresAt: req.expires_at,
-      message: req.status === 'pending' ? 'สร้างคำขอแล้ว ยังไม่มีการเปลี่ยนแปลงข้อมูลจนกว่าครูจะกดอนุมัติใน Class N (เมนู Hermes Agent → รออนุมัติ)' : `คำขอนี้มีอยู่แล้ว สถานะ: ${req.status}`,
+      message: open ? 'สร้างคำขอแล้ว ยังไม่มีการเปลี่ยนแปลงข้อมูลจนกว่าครูจะกดอนุมัติใน Class N (เมนู Hermes Agent → รออนุมัติ)' : `คำขอนี้มีอยู่แล้ว สถานะ: ${status}`,
     })
   } catch (err) {
     const e = mapToolError(err)

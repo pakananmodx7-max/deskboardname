@@ -19,10 +19,13 @@ interface ApiConfig {
   baseUrl: string
   agentName: string | null
   localKey: string | null
+  /** set by the configuration only for a container name / private address on an internal network */
+  allowPrivate?: boolean
 }
 
 export class ApiServerAdapter implements RuntimeAdapter {
   readonly name = 'api'
+  readonly usesRuntimeTools = true
   private agent: string | null
 
   constructor(
@@ -30,7 +33,7 @@ export class ApiServerAdapter implements RuntimeAdapter {
     private readonly fetchImpl: typeof fetch = fetch,
   ) {
     const host = new URL(config.baseUrl).hostname
-    if (!['127.0.0.1', 'localhost', '[::1]', '::1'].includes(host)) throw new AdapterError('the runtime API must be on loopback', 'config', false)
+    if (!['127.0.0.1', 'localhost', '[::1]', '::1'].includes(host) && !config.allowPrivate) throw new AdapterError('the runtime API must be on loopback', 'config', false)
     this.agent = config.agentName
   }
 

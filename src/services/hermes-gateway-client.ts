@@ -1,4 +1,5 @@
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase'
+import { requestDetails } from '@/services/hermes-request-view'
 
 /**
  * Browser-side client of the Hermes Gateway (Phase 6B, ADR-0029).
@@ -27,6 +28,8 @@ export interface HermesGatewayStatus {
   enabled: boolean
   webJobsEnabled: boolean
   workerOnline: boolean
+  /** a worker exists for this teacher at all (migration 0040); false = the assistant is not offered to this account */
+  workerRegistered: boolean
   writeTools: string[]
 }
 
@@ -52,7 +55,7 @@ export interface PendingAction {
   expiresAt: string
 }
 
-const OFF: HermesGatewayStatus = { available: false, enabled: false, webJobsEnabled: false, workerOnline: false, writeTools: [] }
+const OFF: HermesGatewayStatus = { available: false, enabled: false, webJobsEnabled: false, workerOnline: false, workerRegistered: false, writeTools: [] }
 const GENERIC = 'ไม่สามารถดำเนินการได้ กรุณาลองใหม่อีกครั้ง'
 
 type Loose = Record<string, unknown>
@@ -67,6 +70,7 @@ export function parseStatus(value: unknown): HermesGatewayStatus {
     enabled: value.enabled === true,
     webJobsEnabled: value.web_jobs_enabled === true,
     workerOnline: value.worker_online === true,
+    workerRegistered: value.worker_registered === true,
     writeTools: Array.isArray(value.write_tools) ? value.write_tools.filter((t): t is string => typeof t === 'string') : [],
   }
 }
@@ -180,7 +184,7 @@ export const rejectAction = (requestId: string) => invoke<{ status: string }>({ 
 export const runAgentSelfTest = () => invoke<{ mode: string; agentSession: boolean; scoreWriteBlocked: boolean }>({ action: 'agent_selftest' })
 
 /** Phase 6C will call these from the floating assistant; the gateway already serves them. */
-export const submitHermesJob = (input: { kind: 'chat' | 'classroom'; prompt: string; context: unknown; idempotencyKey: string; conversationId?: string }) =>
+export const submitHermesJob = (input: { kind: 'chat' | 'classroom' | 'assistant'; prompt: string; context: unknown; idempotencyKey: string; conversationId?: string }) =>
   invoke<{ duplicate: boolean; job: { id: string; status: string; conversation_id: string } }>({ action: 'submit_job', ...input })
 export const cancelHermesJob = (jobId: string) => invoke<{ status: string }>({ action: 'cancel_job', jobId })
 
@@ -265,20 +269,6 @@ export interface AgentRequest {
   details: { label: string; value: string }[]
 }
 
-const flatten = (value: unknown, prefix = '', out: { label: string; value: string }[] = []): { label: string; value: string }[] => {
-  if (out.length >= 12) return out
-  if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) {
-    out.push({ label: prefix || 'ค่า', value: String(value).slice(0, 160) })
-  } else if (Array.isArray(value)) {
-    value.slice(0, 6).forEach((v, i) => flatten(v, `${prefix}[${i + 1}]`, out))
-    if (value.length > 6) out.push({ label: prefix, value: `… อีก ${value.length - 6} รายการ` })
-  } else if (isObject(value)) {
-    // keys starting with _ are hermes-agent's own bookkeeping (e.g. the revision guard), not for display
-    for (const [k, v] of Object.entries(value)) if (!k.startsWith('_')) flatten(v, prefix ? `${prefix}.${k}` : k, out)
-  }
-  return out
-}
-
 export function parseAgentRequest(row: unknown): AgentRequest | null {
   if (!isObject(row) || !text(row.id) || !/^[0-9a-f]{64}$/.test(text(row.args_hash))) return null
   return {
@@ -288,7 +278,7 @@ export function parseAgentRequest(row: unknown): AgentRequest | null {
     argsHash: text(row.args_hash),
     createdAt: text(row.created_at),
     expiresAt: text(row.expires_at),
-    details: flatten(isObject(row.preview) ? row.preview : {}),
+    details: requestDetails(text(row.tool_name), row.preview),
   }
 }
 

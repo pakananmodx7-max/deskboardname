@@ -1,0 +1,78 @@
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
+
+import { useAuth } from '@/lib/auth-context'
+
+import { defaultBackend, type AssistantBackend } from './assistant-backend'
+import { useAssistantController } from './assistant-controller'
+import { ChatPanel } from './chat-panel'
+import type { ButtonPosition } from './button-position'
+import { FloatingButton } from './floating-button'
+import { derivePageContext, mergePageContext } from './page-context'
+import { SelectionContext, type PageSelection } from './page-selection'
+
+/**
+ * The floating Hermes assistant of the teacher area: one button on every
+ * page, one conversation that survives moving between pages.
+ *
+ * It is shown only where it can work: in the demo build (canned answers,
+ * nothing leaves the browser) and, on a real project, once the gateway
+ * says the assistant is on AND a Hermes worker is registered for this
+ * teacher. Until then nothing is rendered — the page is exactly as before.
+ */
+
+export function HermesAssistantProvider({ children, backend }: { children: ReactNode; backend?: AssistantBackend }) {
+  const [selections, setSelections] = useState<ReadonlyMap<symbol, PageSelection>>(() => new Map())
+  const publish = useCallback((id: symbol, value: PageSelection | null) => {
+    setSelections((current) => {
+      const next = new Map(current)
+      if (value) next.set(id, value)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+  const registry = useMemo(() => ({ publish }), [publish])
+  const resolved = useMemo(() => backend ?? defaultBackend(), [backend])
+  return (
+    <SelectionContext.Provider value={registry}>
+      {children}
+      <AssistantShell backend={resolved} selections={selections} />
+    </SelectionContext.Provider>
+  )
+}
+
+function AssistantShell({ backend, selections }: { backend: AssistantBackend; selections: ReadonlyMap<symbol, PageSelection> }) {
+  const { user } = useAuth()
+  const location = useLocation()
+  const owner = user?.id ?? 'demo'
+  const controller = useAssistantController(backend, `classn.hermes.chat.${owner}`)
+  const [open, setOpen] = useState(false)
+  const [anchor, setAnchor] = useState<ButtonPosition>({ side: 'right', bottom: 24 })
+
+  const context = useMemo(() => {
+    let merged = derivePageContext(location.pathname, location.search)
+    for (const selection of selections.values()) merged = mergePageContext(merged, selection)
+    return merged
+  }, [location.pathname, location.search, selections])
+
+  const { refresh } = controller
+  const toggle = useCallback(() => {
+    setOpen((was) => {
+      if (!was) refresh()
+      return !was
+    })
+  }, [refresh])
+  const close = useCallback(() => {
+    setOpen(false)
+    document.querySelector<HTMLElement>('[data-testid="hermes-fab"]')?.focus()
+  }, [])
+
+  if (!controller.status?.offered) return null
+  const phone = typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches
+  return (
+    <>
+      <FloatingButton storageKey={`classn.hermes.fab.${owner}`} open={open} working={controller.phase !== null} hidden={open && phone} onToggle={toggle} onPosition={setAnchor} />
+      {open && <ChatPanel controller={controller} context={context} anchor={anchor} onClose={close} />}
+    </>
+  )
+}

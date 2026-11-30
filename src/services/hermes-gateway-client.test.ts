@@ -9,8 +9,11 @@ describe('hermes gateway client (browser side)', () => {
       enabled: true,
       webJobsEnabled: false,
       workerOnline: true,
+      // before migration 0040 the database does not report it: the assistant is then not offered
+      workerRegistered: false,
       writeTools: ['set_assignment_scores_bulk'],
     })
+    expect(parseStatus({ worker_registered: true }).workerRegistered).toBe(true)
     for (const bad of [null, undefined, 'on', [], 5]) expect(parseStatus(bad).available).toBe(false)
     expect(parseStatus({}).enabled).toBe(false)
   })
@@ -73,18 +76,18 @@ describe('hermes gateway client (browser side)', () => {
     expect(parseConnection(null)).toBeNull()
   })
 
-  it('reads a hermes-agent request: needs its args_hash, shows the stored preview as bounded data', () => {
+  it('reads a hermes-agent request: needs its args_hash, shows the stored preview with Thai labels (no raw field names)', () => {
     const r = parseAgentRequest({
       id: 'r1', tool_name: 'set_assignment_scores_bulk', summary: 'ให้คะแนน 2 คน', args_hash: 'a'.repeat(64), created_at: 'x', expires_at: 'y',
-      preview: { _guard: 'f'.repeat(64), assignment: 'งานที่ 1', changes: [{ student: 'นักเรียน ก', before: 6, after: 8 }, { student: 'นักเรียน ข', before: null, after: 9 }] },
+      preview: { _guard: 'f'.repeat(64), _rev: { a: 'b' }, items: [{ student: 'นักเรียน ก', assignment: 'งานที่ 1', score: 8, scoreBefore: 6 }, { student: 'นักเรียน ข', assignment: 'งานที่ 1', score: 9, scoreBefore: null }] },
     })
     expect(r).toMatchObject({ id: 'r1', argsHash: 'a'.repeat(64) })
-    expect(r?.details).toContainEqual({ label: 'changes[1].after', value: '8' })
-    expect(r?.details).toContainEqual({ label: 'assignment', value: 'งานที่ 1' })
-    expect(r?.details.some((d) => d.label.startsWith('_'))).toBe(false)
+    expect(r?.details).toContainEqual({ label: 'นักเรียน ก · งานที่ 1', value: '6 → 8' })
+    expect(r?.details).toContainEqual({ label: 'นักเรียน ข · งานที่ 1', value: '— → 9' })
+    expect(JSON.stringify(r?.details)).not.toMatch(/items\[|scoreBefore|_guard|_rev|ffff/)
     // no hash = cannot be approved safely = not listed
     expect(parseAgentRequest({ id: 'r2', args_hash: 'nope' })).toBeNull()
-    const many = parseAgentRequest({ id: 'r3', args_hash: 'b'.repeat(64), preview: { rows: Array.from({ length: 40 }, (_, i) => ({ i })) } })
-    expect(many!.details.length).toBeLessThanOrEqual(13)
+    const many = parseAgentRequest({ id: 'r3', tool_name: 'mark_submission_status_bulk', args_hash: 'b'.repeat(64), preview: { items: Array.from({ length: 40 }, (_, i) => ({ student: `s${i}`, status: 'ส่งแล้ว' })) } })
+    expect(many!.details.length).toBeLessThanOrEqual(8)
   })
 })

@@ -45,6 +45,12 @@ export interface RunOptions {
 
 export interface RuntimeAdapter {
   readonly name: string
+  /**
+   * true when the runtime calls Class N with ITS OWN linked identity (its MCP bridge and connection
+   * token) rather than with the job's token. Such a worker must be bound to that one teacher: the
+   * worker refuses to take jobs until the gateway confirms it is (migration 0040).
+   */
+  readonly usesRuntimeTools: boolean
   /** is the runtime there? Must not start a model call. */
   probe(): Promise<ProbeResult>
   run(job: RuntimeJob, options: RunOptions): Promise<RunResult>

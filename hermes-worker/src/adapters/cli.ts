@@ -60,6 +60,7 @@ function runProcess(command: string, args: string[], input: string | null, env: 
 
 export class CliAdapter implements RuntimeAdapter {
   readonly name = 'cli'
+  readonly usesRuntimeTools = true
   constructor(
     private readonly config: CliConfig,
     private readonly env: NodeJS.ProcessEnv = process.env,
