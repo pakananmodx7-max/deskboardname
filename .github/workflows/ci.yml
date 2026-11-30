@@ -132,3 +132,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: scripts/verify-migrations-local.sh
+      # the Document Studio owner-only release, step by step, on a Production-shaped database
+      - run: scripts/rehearse-document-studio-release.sh
