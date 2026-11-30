@@ -109,6 +109,8 @@ createServer(async (req, res) => {
     res.writeHead(status, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify(body))
   }
+  // like the real API server once API_SERVER_KEY is set: no key, no answer
+  if (process.env.FAKE_HERMES_KEY && req.headers.authorization !== `Bearer ${process.env.FAKE_HERMES_KEY}`) return send(401, { error: 'unauthorized' })
   if (req.method === 'GET' && req.url === '/v1/models') return send(200, { data: [{ id: 'hermes-agent' }] })
   if (req.method !== 'POST' || req.url !== '/v1/chat/completions') return send(404, { error: 'not found' })
   let raw = ''
@@ -120,7 +122,7 @@ createServer(async (req, res) => {
   try {
     const body = JSON.parse(raw)
     const prompt = String(body.messages?.at(-1)?.content ?? '')
-    appendFileSync(`${STATE}/fake-hermes-log.jsonl`, `${JSON.stringify({ user: body.user ?? null, model: body.model ?? null, prompt })}\n`)
+    appendFileSync(`${STATE}/fake-hermes-log.jsonl`, `${JSON.stringify({ session: req.headers['x-hermes-session-id'] ?? null, auth: req.headers.authorization ? 'bearer' : 'none', model: body.model ?? null, prompt })}\n`)
     const text = await answer(prompt, abort.signal)
     send(200, { model: 'fake-local-runtime', choices: [{ message: { role: 'assistant', content: text } }], usage: { prompt_tokens: Math.ceil(prompt.length / 4), completion_tokens: Math.ceil(text.length / 4) } })
   } catch (err) {

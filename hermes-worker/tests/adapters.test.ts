@@ -6,7 +6,7 @@ import { MockAdapter } from '../src/adapters/mock.js'
 import { AdapterError, type RuntimeJob } from '../src/adapters/types.js'
 import { buildPrompt, CONTEXT_CLOSE, CONTEXT_OPEN, wrapContext } from '../src/prompt.js'
 
-const job: RuntimeJob = { id: 'job-1', kind: 'chat', prompt: 'คำถามทดสอบ', allowedTools: ['list_classrooms'], sessionKey: 's'.repeat(32) }
+const job: RuntimeJob = { id: 'job-1', kind: 'chat', prompt: 'คำถามทดสอบ', allowedTools: ['list_classrooms'], sessionKey: 'a1'.repeat(16) }
 const signal = () => new AbortController().signal
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }))
 
@@ -42,6 +42,16 @@ describe('runtime adapter: local API server (not verified against a real runtime
     expect(result).toEqual({ text: 'คำตอบ', usage: { model: 'whatever-the-runtime-is-configured-with', provider: undefined, input_tokens: 321, output_tokens: 45 } })
     const body = JSON.parse(fetchImpl.mock.calls[1][1]?.body as string)
     expect(body).toEqual({ model: 'runtime-agent', stream: false, user: job.sessionKey, messages: [{ role: 'user', content: job.prompt }] })
+    // the runtime keeps the conversation by this header: namespaced to the web, never a Telegram session
+    const headers = fetchImpl.mock.calls[1][1]?.headers as Record<string, string>
+    expect(headers['X-Hermes-Session-Id']).toBe(`classn-web-${job.sessionKey}`)
+    expect((fetchImpl.mock.calls[0][1]?.headers as Record<string, string>)['X-Hermes-Session-Id']).toBeUndefined()
+  })
+
+  it('refuses a job without a well-formed session key instead of sending it to a shared session', async () => {
+    const fetchImpl = vi.fn(() => json({ data: [{ id: 'a' }] }))
+    await expect(new ApiServerAdapter({ ...api, agentName: 'a' }, fetchImpl as unknown as typeof fetch).run({ ...job, sessionKey: '' }, { signal: signal() })).rejects.toThrow(AdapterError)
+    expect(fetchImpl).not.toHaveBeenCalled()
   })
 
   it('changing the provider or model needs no change here: a configured name is used as given', async () => {

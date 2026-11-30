@@ -108,7 +108,9 @@ const runtimeLog = () => (existsSync(`${STATE}/fake-hermes-log.jsonl`) ? readFil
 // the worker: its token never reaches the database — only the hash, registered for teacher A
 const workerToken = randomBytes(32).toString('hex')
 sql(`select public.hermes_register_worker_for('ASSIST worker', :'h', :'a'::uuid)`, { h: createHash('sha256').update(workerToken).digest('hex'), a: A.id })
+const runtimeKey = randomBytes(32).toString('hex')
 const workerEnv = {
+  HERMES_API_LOCAL_KEY: runtimeKey,
   HERMES_GATEWAY_URL: `${API}/functions/v1/hermes-gateway`,
   HERMES_GATEWAY_PUBLIC_KEY: env.STACK_ANON_KEY,
   HERMES_WORKER_TOKEN: workerToken,
@@ -116,7 +118,7 @@ const workerEnv = {
   HERMES_API_BASE_URL: `http://127.0.0.1:${FAKE_PORT}/v1`,
   HERMES_WORKER_STATE_DIR: `${STATE}/worker`,
 }
-start('node', ['scripts/hermes-local-stack/fake-hermes.mjs'], { FAKE_HERMES_PORT: String(FAKE_PORT), HERMES_STACK_STATE: STATE }, 'fake-hermes')
+start('node', ['scripts/hermes-local-stack/fake-hermes.mjs'], { FAKE_HERMES_PORT: String(FAKE_PORT), HERMES_STACK_STATE: STATE, FAKE_HERMES_KEY: runtimeKey }, 'fake-hermes')
 let worker = start('node', ['hermes-worker/dist/index.js', 'run'], workerEnv, 'worker')
 start('npx', ['vite', '--port', '54996', '--strictPort', '--host', '127.0.0.1'], { VITE_SUPABASE_URL: API, VITE_SUPABASE_PUBLISHABLE_KEY: env.STACK_ANON_KEY }, 'vite')
 
@@ -207,7 +209,7 @@ try {
   const lastPrompt = seen.at(-1)?.prompt ?? ''
   check(lastPrompt.includes(f.c) && lastPrompt.includes('<<<PAGE_CONTEXT') && lastPrompt.includes('<<<EARLIER_TURNS'), 'the runtime received the page context and the earlier turns as quoted data')
   check(!seen.some((e) => /eyJ[A-Za-z0-9_-]{10,}\.|cna_|sb_secret|service_role/.test(e.prompt) || e.prompt.includes(A.email) || e.prompt.includes(A.id)), 'no session token, key, e-mail address or user id ever reached the runtime')
-  check(new Set(seen.map((e) => e.user)).size === 1 && /^[0-9a-f]{32}$/.test(seen[0]?.user ?? ''), 'all turns of the conversation share one opaque session key')
+  check(new Set(seen.map((e) => e.session)).size === 1 && /^classn-web-[0-9a-f]{32}$/.test(seen[0]?.session ?? '') && seen.every((e) => e.auth === 'bearer'), 'all turns of one conversation use one web-only Hermes session (X-Hermes-Session-Id classn-web-…) and a Bearer key')
 
   head('calendar: a Thai request becomes a proposal; nothing is saved before approval')
   await page.goto(`${WEB}/teacher/workspace?tab=calendar`)
@@ -228,6 +230,9 @@ try {
   const approved = sql(`select id || '|' || args_hash from public.agent_action_requests where teacher_id = :'a' and tool_name = 'create_calendar_event' order by created_at desc limit 1`, { a: A.id }).split('|')
   const again = await agent({ action: 'approve', requestId: approved[0], argsHash: approved[1] }, bearer(A))
   check(again.status === 409 && again.json?.error?.code === 'not_pending' && taskRow('ประชุมฝ่ายวิชาการ').split(',').length === 1, 'a second approval of the same request is refused and nothing is written twice')
+
+  const sessions = [...new Set(runtimeLog().map((e) => e.session))]
+  check(sessions.length === 2 && sessions.every((x) => /^classn-web-[0-9a-f]{32}$/.test(x ?? '')), `a new conversation ("เริ่มบทสนทนาใหม่") gets its own Hermes session (${sessions.length})`)
 
   head('tasks, notes: approve, reject, and the page refreshes itself')
   await page.goto(`${WEB}/teacher/workspace?tab=tasks`)
@@ -396,6 +401,12 @@ try {
   check(r.status !== 200 && r2.status === 401 && sql(`select status from public.agent_action_requests where id = :'r'`, { r: pendingId }) === 'pending', `teacher B cannot approve A's request (${r.status}) and the runtime cannot approve its own (${r2.status})`)
   r = await agent({ action: 'call', tool: 'get_classroom_summary', args: { classroomId: f.cb } }, cna)
   check(r.status !== 200, `a classroom id of another teacher, sent as context, reads nothing (${r.status})`)
+
+  head('the runtime API refuses a caller without its key')
+  for (const [path, init] of [['/v1/models', {}], ['/v1/chat/completions', { method: 'POST', body: '{}' }]]) {
+    const res = await fetch(`http://127.0.0.1:${FAKE_PORT}${path}`, init)
+    check(res.status === 401, `${path} without the Bearer key: ${res.status}`)
+  }
 
   head('Telegram side is untouched')
   r = await agent({ action: 'call', tool: 'list_classrooms', args: {} }, cna)

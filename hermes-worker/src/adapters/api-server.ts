@@ -8,12 +8,26 @@
  * common fields of that API shape; `probe` (GET <base>/models) is how to
  * find out whether it fits — it starts no model call.
  *
+ * SESSIONS (Hermes v0.23.0, checked by the owner on the real runtime): the
+ * API keeps a conversation by the X-Hermes-Session-Id header. Every web job
+ * sends "classn-web-" + the job's opaque session key (one per conversation
+ * of one teacher, from the gateway), so a web conversation can never land
+ * in a chat-app session or in another web conversation.
+ *
  * It sends no provider model. `agentName` is the name the API server gives
  * its agent; when it is not configured the adapter uses the first id that
  * GET /models returns. The model and token counts in the result are the
  * ones the runtime reported — nothing is assumed.
  */
 import { AdapterError, type ProbeResult, type RunOptions, type RunResult, type RuntimeAdapter, type RuntimeJob } from './types.js'
+
+export const SESSION_HEADER = 'X-Hermes-Session-Id'
+
+/** the runtime session of one web conversation — namespaced, so it cannot be a chat-app session */
+export function webSessionId(sessionKey: string): string {
+  if (!/^[0-9a-f]{16,64}$/.test(sessionKey)) throw new AdapterError('the job carries no valid session key', 'invalid_job', false)
+  return `classn-web-${sessionKey}`
+}
 
 interface ApiConfig {
   baseUrl: string
@@ -72,7 +86,7 @@ export class ApiServerAdapter implements RuntimeAdapter {
     try {
       response = await this.fetchImpl(`${this.config.baseUrl}/chat/completions`, {
         method: 'POST',
-        headers: this.headers(),
+        headers: { ...this.headers(), [SESSION_HEADER]: webSessionId(job.sessionKey) },
         signal: options.signal,
         body: JSON.stringify({ model: this.agent, stream: false, user: job.sessionKey, messages: [{ role: 'user', content: job.prompt }] }),
       })
