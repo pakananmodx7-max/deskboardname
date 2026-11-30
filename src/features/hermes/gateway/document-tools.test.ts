@@ -4,6 +4,10 @@ import { AGENT_CATALOG } from '../../../../supabase/functions/_shared/hermes/cat
 import {
   AGENT_DOCUMENT_COMMANDS,
   checkCommands,
+  checkIntent,
+  completenessOf,
+  DOCUMENT_INTENTS,
+  staffIdsOf,
   DOCUMENT_DESCRIPTIONS,
   DOCUMENT_LIMITS,
   DOCUMENT_SCHEMAS,
@@ -18,6 +22,9 @@ import { usageLabel } from '../../hermes-assistant/assistant-backend'
 import { suggestionsFor } from '../../hermes-assistant/page-context'
 import { AGENT_FORBIDDEN_API } from '../../smart-documents/agent/tool-map.ts'
 import { COMMAND_CATALOG } from '../../smart-documents/core/command-catalog.ts'
+import { expandCommands, EXPANDABLE_INTENTS, IntentError } from '../../smart-documents/agent/expand-intents.ts'
+import type { DataSource, DataSourceRecord } from '../../smart-documents/core/data-sources.ts'
+import type { FieldSchema, JsonObject } from '../../smart-documents/core/types.ts'
 import { viewRequest } from '@/services/hermes-request-view'
 
 describe('document tools of the assistant (Phase 6D)', () => {
@@ -94,5 +101,68 @@ describe('what the teacher sees', () => {
   })
   it('the documents page offers document help', () => {
     expect(suggestionsFor('documents').map((s) => s.label)).toContain('สรุปเอกสารนี้')
+  })
+})
+
+describe('prebuilt intents: the server accepts a name, the Studio\'s builders do the work', () => {
+  const STAFF = '44444444-4444-4444-8444-444444444444'
+  const record = (id: string, name: string): DataSourceRecord => ({ id, label: name, value: { staffId: id, fullName: name, positionLine: 'ครู' } })
+  const staff = (records: DataSourceRecord[]): DataSource => ({ key: 'staff', label: 'บุคลากร', description: '', recordSchema: { type: 'object', properties: {} } as FieldSchema, search: () => Promise.resolve(records), resolve: (ids) => Promise.resolve(records.filter((r) => ids.includes(r.id))) })
+  const orderSchema = { type: 'object', properties: { groups: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, members: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, role: { type: 'string' } } } } } } } } } as unknown as FieldSchema
+  const order: JsonObject = { groups: [{ name: 'ฝ่ายอำนวยการ', members: [], duties: [], subs: [] }] }
+
+  it('the two lists are the same: every intent the server accepts can be compiled, and nothing else', () => {
+    expect([...DOCUMENT_INTENTS].sort()).toEqual([...EXPANDABLE_INTENTS].sort())
+  })
+  it('the server checks the name, the size and the staff ids — never the meaning', () => {
+    expect(checkIntent('change_year', { delta: 1 })).toEqual({ name: 'change_year', params: { delta: 1 } })
+    expect(checkIntent('renumber', undefined).params).toEqual({})
+    for (const bad of ['accept', 'finalize', 'restore_revision', '', 5]) expect(() => checkIntent(bad, {})).toThrow(DocumentInputError)
+    expect(() => checkIntent('change_year', [])).toThrow(DocumentInputError)
+    expect(() => checkIntent('exam.import_text', { text: 'x'.repeat(70_000) })).toThrow(DocumentInputError)
+    expect(staffIdsOf({ staffIds: [STAFF, STAFF] })).toEqual([STAFF])
+    for (const bad of [['not-an-id'], [], 'x', Array.from({ length: 61 }, () => STAFF)]) expect(() => staffIdsOf({ staffIds: bad })).toThrow(DocumentInputError)
+  })
+  it('year change is one deterministic command', async () => {
+    expect(await expandCommands([{ type: 'intent', name: 'change_year', params: { delta: 1 } }], {}, orderSchema, { asOf: '2026-06-24' })).toEqual([{ type: 'shift_year', delta: 1 }])
+    await expect(expandCommands([{ type: 'intent', name: 'change_year', params: { delta: 0 } }], {}, orderSchema, { asOf: '2026-06-24' })).rejects.toThrow(IntentError)
+  })
+  it('committee members come from the directory by id: the name and position are the directory\'s, an unknown id adds nobody', async () => {
+    const deps = { staff: staff([record(STAFF, 'นางตัวอย่าง ครูภาษาไทย')]), asOf: '2026-06-24' }
+    const commands = await expandCommands([{ type: 'intent', name: 'committee.add_members', params: { unit: '1', staffIds: [STAFF] } }], order, orderSchema, deps)
+    expect(commands).toHaveLength(1)
+    expect(commands[0]).toMatchObject({ type: 'add_block_item', path: ['groups', 0, 'members'] })
+    expect(JSON.stringify(commands[0])).toContain('กรรมการ')
+    await expect(expandCommands([{ type: 'intent', name: 'committee.add_members', params: { unit: '1', staffIds: ['55555555-5555-4555-8555-555555555555'] } }], order, orderSchema, deps)).rejects.toThrow(/ทะเบียนบุคลากร/)
+    await expect(expandCommands([{ type: 'intent', name: 'committee.add_members', params: { unit: '9', staffIds: [STAFF] } }], order, orderSchema, deps)).rejects.toThrow(/ไม่พบฝ่าย/)
+    await expect(expandCommands([{ type: 'intent', name: 'committee.add_members', params: { unit: '1', staffIds: [STAFF] } }], order, orderSchema, { asOf: '2026-06-24' })).rejects.toThrow(IntentError)
+  })
+  it('a whole exam is built from text by the existing parser, not by model-written commands', async () => {
+    const text = '1. เมืองหลวงของไทยคือข้อใด\nก. เชียงใหม่\nข. กรุงเทพมหานคร\nค. ขอนแก่น\nง. ภูเก็ต\n2. 1 + 1 เท่ากับเท่าใด\nก. 1\nข. 2\nค. 3\nง. 4'
+    const commands = await expandCommands([{ type: 'intent', name: 'exam.import_text', params: { text, mode: 'new-parts' } }], { parts: [], choiceCount: 4 }, { type: 'object', properties: {} } as FieldSchema, { asOf: '2026-06-24' })
+    expect(JSON.stringify(commands)).toContain('กรุงเทพมหานคร')
+    expect(commands.length).toBeGreaterThanOrEqual(1)
+    await expect(expandCommands([{ type: 'intent', name: 'exam.import_text', params: { text: 'ไม่มีข้อสอบในนี้' } }], { parts: [] }, { type: 'object', properties: {} } as FieldSchema, { asOf: 'x' })).rejects.toThrow(IntentError)
+  })
+  it('ordinary commands pass through; an unknown intent is an error the teacher sees', async () => {
+    const plain = { type: 'set_field', path: ['a'], value: 1 }
+    expect(await expandCommands([plain], {}, orderSchema, { asOf: 'x' })).toEqual([plain])
+    await expect(expandCommands([{ type: 'intent', name: 'finalize', params: {} }], {}, orderSchema, { asOf: 'x' })).rejects.toThrow(IntentError)
+  })
+})
+
+describe('completeness check (program logic, no content returned)', () => {
+  const schema = { type: 'object', required: ['subject', 'order_date'], properties: { subject: { type: 'string', title: 'เรื่อง' }, order_date: { type: 'string', title: 'วันที่' }, note: { type: 'string', title: 'หมายเหตุ' }, members: { type: 'array', title: 'รายชื่อ', items: { type: 'object', required: ['name'], properties: { name: { type: 'string', title: 'ชื่อ' } } } } } }
+  it('reports required fields that are empty, blanks still to fill, and optional gaps — by field name only', () => {
+    const result = completenessOf(schema, { subject: '............', order_date: '', members: [{ name: 'ชื่อจริง' }, { name: '' }] })
+    expect(result.complete).toBe(false)
+    expect(result.missingRequired).toEqual([{ path: 'order_date', title: 'วันที่' }, { path: 'members[1].name', title: 'ชื่อ' }])
+    expect(result.placeholders).toEqual([{ path: 'subject', title: 'เรื่อง' }])
+    expect(result.emptyOptional).toEqual([{ path: 'note', title: 'หมายเหตุ' }])
+    expect(JSON.stringify(result)).not.toContain('ชื่อจริง')
+  })
+  it('a filled document is complete; a broken schema reports nothing rather than failing', () => {
+    expect(completenessOf(schema, { subject: 'ก', order_date: '2026-06-24', note: 'x', members: [{ name: 'ข' }] }).complete).toBe(true)
+    expect(completenessOf(null, {}).complete).toBe(true)
   })
 })

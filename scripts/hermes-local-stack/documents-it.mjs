@@ -63,6 +63,7 @@ sql(
      (:'s1', :'school', 'นาย', 'สมมติ', 'ผู้อำนวยการ', 'ผู้อำนวยการโรงเรียน', 'ชำนาญการพิเศษ', null),
      (:'s2', :'school', 'นาง', 'ตัวอย่าง', 'ครูภาษาไทย', 'ครู', 'ชำนาญการ', :'area'),
      (:'sB', :'schoolB', 'นาย', 'ของโรงเรียนอื่น', 'ห้ามเห็น', 'ครู', null, null);
+   insert into public.smart_doc_access (profile_id, note) values (:'a', 'test owner'), (:'b', 'second listed teacher');
    insert into public.smart_doc_school_signers (school_id, staff_id, role, signature_title, is_default) values (:'school', :'s1', 'director', 'ผู้อำนวยการโรงเรียนสมมติวิทยา', true);
    set session_replication_role = origin`,
   { ...f, a: A.id, b: B.id },
@@ -95,7 +96,7 @@ const approve = async (who, requestId) => {
 // ── reads ────────────────────────────────────────────────────────────
 head('the catalog: document tools are extra and opt-in')
 let r = await post({ action: 'status' }, bearer(A))
-check(r.json?.tools?.length === 22 && r.json?.documentTools?.length === 10, `status still reports the 22 earlier tools; the 10 document tools are listed separately (${r.json?.tools?.length} + ${r.json?.documentTools?.length})`)
+check(r.json?.tools?.length === 22 && r.json?.documentTools?.length === 12, `status still reports the 22 earlier tools; the 12 document tools are listed separately (${r.json?.tools?.length} + ${r.json?.documentTools?.length})`)
 r = await post({ action: 'tools' }, agentA)
 const names = (r.json?.tools ?? []).map((t) => t.name)
 check(names.includes('search_documents') && names.includes('propose_document_changes') && r.json.tools.find((t) => t.name === 'propose_document_changes')?.kind === 'propose', 'the runtime is told the document tools and that a proposal is its own kind')
@@ -149,6 +150,31 @@ check(r.status === 404 && sql(`select count(*) from public.smart_doc_change_sets
 const rejected = await A.client.rpc('smart_doc_reject_change_set', { p_change_set_id: proposalId })
 check(!rejected.error && sql(`select status from public.smart_doc_change_sets where id = :'c'`, { c: proposalId }) === 'rejected' && docData() === before, 'the teacher rejects it in the app: closed, nothing changed')
 
+head('Prebuilt intents: the model names a builder; it writes no commands, no names')
+r = await call('propose_document_intent', { documentId: doc.id, baseSeq: doc.head_seq, summary: 'เลื่อนปีการศึกษาเป็น 2569', intent: 'change_year', params: { delta: 1 } })
+const intentId = r.json?.proposalId
+const stored = sql(`select status || '|' || actor_type || '|' || (commands->0->>'type') || '|' || (commands->0->>'name') || '|' || (commands->0->'params'->>'delta') from public.smart_doc_change_sets where id = :'c'`, { c: intentId })
+check(r.status === 200 && r.json.written === false && stored === 'pending|agent|intent|change_year|1' && docData() === before, `the intent is stored as the agent's pending Change Set; the document is untouched (${stored})`, JSON.stringify(r.json))
+r = await call('propose_document_intent', { documentId: doc.id, baseSeq: doc.head_seq, summary: 'เพิ่มกรรมการ', intent: 'committee.add_members', params: { unit: '1', staffIds: [f.s1, f.s2] } })
+const membersId = r.json?.proposalId
+check(r.status === 200 && sql(`select commands::text from public.smart_doc_change_sets where id = :'c'`, { c: membersId }).includes(f.s1) && !sql(`select commands::text from public.smart_doc_change_sets where id = :'c'`, { c: membersId }).includes('นางตัวอย่าง'), 'committee members are proposed by directory id only — no name travels through the model')
+r = await call('propose_document_intent', { documentId: doc.id, baseSeq: doc.head_seq, summary: 'เพิ่มกรรมการ', intent: 'committee.add_members', params: { unit: '1', staffIds: [id()] } })
+const otherSchool = await call('propose_document_intent', { documentId: doc.id, baseSeq: doc.head_seq, summary: 'เพิ่มกรรมการ', intent: 'committee.add_members', params: { unit: '1', staffIds: [f.sB] } })
+check(r.status === 400 && otherSchool.status === 400 && String(r.json?.error?.message).includes('ทะเบียนบุคลากร'), `a staff id that is not in the teacher's own school directory — invented, or another school's — is refused (${r.status}, ${otherSchool.status})`)
+r = await call('propose_document_intent', { documentId: doc.id, baseSeq: doc.head_seq, summary: 'x', intent: 'finalize', params: {} })
+const stale = await call('propose_document_intent', { documentId: doc.id, baseSeq: doc.head_seq + 3, summary: 'x', intent: 'renumber', params: {} })
+const foreign = await call('propose_document_intent', { documentId: doc.id, baseSeq: doc.head_seq, summary: 'x', intent: 'renumber', params: {} }, agentB)
+check(r.status === 400 && stale.status === 400 && foreign.status === 404, `an intent that is not on the list, a stale revision and another teacher's runtime are all refused (${r.status}, ${stale.status}, ${foreign.status})`)
+for (const c of [intentId, membersId]) await A.client.rpc('smart_doc_reject_change_set', { p_change_set_id: c })
+check(docData() === before, 'after all of it the document is still exactly as it was')
+
+head('Completeness check')
+r = await call('check_document', { documentId: doc.id })
+const gaps = [...(r.json?.data?.missingRequired ?? []), ...(r.json?.data?.emptyOptional ?? []), ...(r.json?.data?.placeholders ?? [])]
+check(r.status === 200 && typeof r.json.data.complete === 'boolean' && gaps.every((g) => typeof g.path === 'string') && !JSON.stringify(r.json.data).includes('นางตัวอย่าง'), `the check reports field names only, never the content (${gaps.length} gaps, complete=${r.json?.data?.complete})`, JSON.stringify(r.json))
+r = await call('check_document', { documentId: doc.id }, agentB)
+check(r.status === 404, 'another teacher\'s runtime cannot check it')
+
 // ── new drafts: only after the teacher approves ──────────────────────
 head('a new draft from an old document: approval first, the original never changes')
 const count = () => Number(sql(`select count(*) from public.smart_doc_documents where owner_id = :'a'`, { a: A.id }))
@@ -180,6 +206,17 @@ head('a finished document is not edited')
 sql(`set session_replication_role = replica; update public.smart_doc_documents set status = 'final', finalized_at = now() where id = :'d'; set session_replication_role = origin`, { d: doc.id })
 r = await call('propose_document_changes', { documentId: doc.id, baseSeq: doc.head_seq, summary: 'x', commands })
 check(r.status === 400 && String(r.json?.error?.message).includes('ฉบับร่าง'), 'a proposal on a final document is refused, with the way forward (make a new draft from it)')
+
+head('owner-only (0041): an account that is not on the list')
+const C = await teacher('c')
+sql(`set session_replication_role = replica; insert into public.smart_doc_school_members (school_id, profile_id, role) values (:'school', :'c', 'editor'); set session_replication_role = origin`, { school: f.school, c: C.id })
+const agentC = await link(C, 3)
+r = await call('search_templates', {}, agentC)
+const staffC = await call('search_staff', {}, agentC)
+const profileC = await call('get_school_profile', {}, agentC)
+check(r.json?.data?.templates?.length === 0 && staffC.json?.data?.staff?.length === 0 && profileC.json?.data?.school === null, 'a teacher not on the access list — even a member of the same school — reads no template, no staff and no school through the tools')
+r = await call('create_document_from_template', { templateVersionId: f.ver, title: 'x' }, agentC)
+check(r.status === 404, `and cannot propose a document from a template (${r.status})`)
 
 head('everything else is as it was')
 r = await call('list_my_tasks', {})

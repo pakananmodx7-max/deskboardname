@@ -66,7 +66,7 @@ async function answer(prompt, signal) {
   if (request.includes('/fail')) throw Object.assign(new Error('runtime refused'), { status: 400 })
 
   // documents (Phase 6D): the document that is open comes from the page context — an id, never its text
-  if (/เอกสารนี้|วันที่เป็น/.test(request)) {
+  if (/เอกสารนี้|วันที่เป็น|เลื่อนปี/.test(request)) {
     if (!context.documentId) return 'ยังไม่ได้เปิดเอกสารครับ เปิดเอกสารที่ต้องการก่อน'
     const outline = await callTool('get_document_outline', { documentId: context.documentId })
     if (!outline.ok) return `อ่านเอกสารนี้ไม่ได้: ${outline.error?.message ?? outline.error?.code}`
@@ -74,6 +74,11 @@ async function answer(prompt, signal) {
     if (/ทำฉบับ/.test(request)) {
       const year = (request.match(/(25\d\d)/) ?? [])[1] ?? ''
       return proposed(await callTool('reuse_document', { sourceDocumentId: d.documentId, title: `${d.title} (ฉบับปี ${year})`.trim() }), `ฉบับร่างใหม่จาก "${d.title}"`)
+    }
+    // a prebuilt intent: the runtime names the builder, the Studio compiles it — no commands are written here
+    if (/เลื่อนปี/.test(request)) {
+      const r = await callTool('propose_document_intent', { documentId: d.documentId, baseSeq: d.headSeq, summary: 'เลื่อนปีในเอกสารไปปีถัดไป', intent: 'change_year', params: { delta: 1 } })
+      return r.ok ? `เสนอเลื่อนปีใน **${d.title}** แล้ว เปิดแผงข้อเสนอในเอกสารเพื่อดูก่อน/หลังและกดยอมรับ (เอกสารยังไม่เปลี่ยน)` : `เสนอแก้ไขไม่ได้: ${r.error?.message ?? r.error?.code}`
     }
     if (/วันที่เป็น/.test(request)) {
       const r = await callTool('propose_document_changes', { documentId: d.documentId, baseSeq: d.headSeq, summary: 'เปลี่ยนวันที่เป็น 24 มิถุนายน 2569', commands: [{ type: 'set_field', path: ['order_date'], value: '2026-06-24' }] })

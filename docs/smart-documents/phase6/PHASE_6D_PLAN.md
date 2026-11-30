@@ -1,4 +1,4 @@
-# Phase 6D — Document Studio + เมนเนม: สิ่งที่มี, ผลตรวจ, Release Gates
+# Phase 6D — Document Studio + เมนเนม: Release Candidate สำหรับเจ้าของ
 
 ปรับปรุง 30 พ.ย. 2569 · branch `feature/universal-smart-documents` · **ยังไม่มีอะไรติดตั้งบน Production** · Smart Documents ยังปิดบน Production
 
@@ -35,51 +35,118 @@
 
 **การใช้โทเคน:** เปลี่ยนปี/วันที่/ค่าช่อง = คำสั่งสั้น ๆ ที่โปรแกรมทำ (หรือปุ่ม "เลื่อนปี" ใน Studio ที่ไม่ใช้ AI เลย) · เมนเนมเห็นโครงก่อนแล้วอ่านเฉพาะช่องที่ต้องใช้ · ผลของเครื่องมือมีเพดาน · วงเงินหมด = ไม่ลองซ้ำ (จาก 6C)
 
+**เพิ่มใน Release Candidate (เปิดเฉพาะเจ้าของ):**
+
+| ส่วน | ทำอะไร |
+|---|---|
+| Migration `0041` (เตรียมไว้ **ยังไม่รัน**) | Smart Documents เปิดเป็นรายบัญชี: `smart_doc_enabled()` = เปิดระบบ **และ** บัญชีอยู่ใน `smart_doc_access` — ทุก policy และฟังก์ชันของ 0034–0036 ถามฟังก์ชันนี้อยู่แล้ว จึงไม่แตะ RLS/School Scope เดิม · รายชื่ออ่าน/เขียนผ่าน API ไม่ได้ |
+| เว็บ | เส้นทาง Studio ทั้งสามถามฐานข้อมูลก่อน (`smart_doc_is_staff`) — บัญชีนอกรายชื่อเห็นหน้า "ยังไม่เปิดให้บัญชีนี้" และไม่เห็นทางเข้าในศูนย์เอกสาร (ฐานข้อมูลปฏิเสธเองด้วย ไม่ใช่แค่ซ่อน) |
+| หน้าเริ่มต้น Studio | 4 ทางเลือก: สร้างเอกสารใหม่ · ใช้เอกสารต้นฉบับ (นำเข้าแบบฟอร์ม) · ใช้แม่แบบ · เอกสารของฉัน |
+| `propose_document_intent` (เสนอ) | เมนเนมบอก**ชื่องานสำเร็จรูป**กับพารามิเตอร์สั้น ๆ — Studio แปลงเป็นคำสั่งด้วย Builder เดิม (เลื่อนปี, จัดเลข, คณะกรรมการ, ข้อสอบ, แผนการสอน) ตอนครูเปิดดู/ยอมรับ · บุคลากรส่งเป็น `staffId` เท่านั้น ชื่อและตำแหน่งดึงจากทะเบียน · id ที่ไม่อยู่ในทะเบียนของโรงเรียนถูกปฏิเสธที่ server |
+| `check_document` (อ่าน) | ตรวจความครบถ้วนด้วยโปรแกรม: ช่องบังคับที่ว่าง, ช่องที่ยังเป็นจุดไข่ปลา, ช่องเสริมที่ว่าง — คืนชื่อช่อง ไม่คืนเนื้อหา |
+| สรุปการใช้งาน | หน้า Hermes Agent: งานวันนี้/เดือนนี้ · โทเคนเข้า/ออก · งานโทเคนสูง · เวลาเฉลี่ย · งานล้มเหลว — จากแถว `hermes_jobs` ของตัวเอง · runtime ไม่รายงาน = "ไม่ทราบ" · ไม่มีจำนวนเงิน |
+
 ## 3. ผลทดสอบ (ในเครื่อง ข้อมูลสมมติ ไม่เรียกโมเดล)
 
-| ชุด | ผล |
-|---|---|
-| `documents-it.mjs` — เครื่องมือเอกสารบน Auth/PostgREST จริง + 0034–0036 | 29/29 (HS256, ES256) |
-| `documents-ui-it.mjs` — Studio จริงใน Chromium + เมนเนม: เสนอ → ยอมรับใน Studio → revision ใหม่; ฉบับร่างใหม่ผ่านการ์ดอนุมัติ; มือถือ | 13/13 |
-| `assistant-it` / gateway / bridge / agent / การ์ดอนุมัติ | 80/80 · 71/71 · 23/23 · 42/42 · 9/9 |
-| unit tests เว็บ / worker | 3625 / 67 |
+ผลรอบ Release Candidate: ดูตารางในหัวข้อนี้หลัง regression เต็มชุดเสร็จ (commit ถัดไป) — ที่รันแล้วก่อน commit นี้: unit เว็บ 3,637 ผ่าน · worker 67 ผ่าน · `documents-it` 38/38 (HS256) · `documents-ui-it` 18/18 · ตัวตรวจ migration 0041 ผ่าน (20 assertions)
 
-ครอบคลุม: ครูอื่นอ่าน/เสนอ/ใช้แม่แบบไม่ได้ · บุคลากรโรงเรียนอื่นมองไม่เห็น · runtime อนุมัติเองไม่ได้ · อนุมัติซ้ำไม่สร้างซ้ำ · เอกสารฉบับจริงเสนอแก้ไม่ได้ · คำสั่งที่ไม่อนุญาตถูกปฏิเสธ · เนื้อหาเอกสารไม่ถูกส่งให้ runtime เมื่อไม่ได้ขอ
+ครอบคลุมเพิ่ม: บัญชีนอกรายชื่อ (แม้เป็นสมาชิกโรงเรียนเดียวกัน) อ่านแม่แบบ/บุคลากร/โรงเรียนไม่ได้ทั้งผ่านเครื่องมือ ผ่าน API ตรง และผ่านหน้าเว็บ · intent ที่ไม่อยู่ในรายการ, revision เก่า, runtime ของครูอื่น, `staffId` ของโรงเรียนอื่นหรือที่แต่งขึ้น ถูกปฏิเสธ · revision ที่ครูยอมรับบันทึก**คำสั่งที่แปลงแล้ว** ไม่ใช่ intent · ครูอื่นไม่เห็นสรุปการใช้งานของเจ้าของ
 
-**ยังไม่ได้พิสูจน์:** โมเดลจริง (Gemini) กับงานเอกสาร — การเลือกเครื่องมือ การเขียนคำสั่งให้ถูกรูปแบบ คุณภาพภาษาราชการ · Export PDF ด้วย Renderer จริง · ความตรงของ DOCX ใน Microsoft Word สำหรับเอกสารที่เมนเนมแก้ (ใช้ตัวส่งออกเดิมซึ่งทดสอบใน Phase 4–5 ไม่ได้ทดสอบซ้ำ)
+**ยังไม่ได้พิสูจน์ (ไม่อ้างว่าผ่าน):** Gemini จริงกับงานเอกสาร (เลือกเครื่องมือถูกไหม ใช้ intent แทนคำสั่งย่อยไหม คุณภาพภาษาราชการ) · DOCX ใน Microsoft Word ของเอกสารที่เมนเนมแก้ (ตัวส่งออกเดิมจาก Phase 4–5 ไม่ได้แก้และไม่ได้ทดสอบซ้ำ) · PDF Renderer (ไม่ติดตั้งบน Hostinger ตามที่สั่ง — DOCX เป็นไฟล์หลัก) · สถานะ `0036` บน Production
 
-## 4. สถานะ Migration (ต้องยืนยันจาก Production — ไม่สันนิษฐาน)
+## 4. ลำดับ Release (ทุกขั้นต้องได้รับอนุมัติ — ยังไม่ได้ทำขั้นใดบน Production)
 
-เจ้าของยืนยันแล้ว: `0034`, `0035`, `0038`, `0039`, `0040` · **`0036` ยังไม่ทราบ** — ตรวจด้วย (อ่านอย่างเดียว):
+ทุกคำสั่ง SQL รันใน Supabase SQL Editor · คำสั่ง CLI ใช้ PowerShell ที่โฟลเดอร์ repo ซึ่ง checkout commit ของ Release Candidate · แทน `<project-ref>` ด้วยค่าของโปรเจกต์จริง
+
+### ขั้น 1 — ตรวจ Migration และข้อมูลโรงเรียน (อ่านอย่างเดียว)
 
 ```sql
 select to_regclass('public.smart_doc_template_verifications') is not null as m0036_installed,
        to_regclass('public.smart_doc_documents') is not null as m0034, to_regclass('public.smart_doc_staff') is not null as m0035,
+       to_regclass('public.smart_doc_access') is not null as m0041_installed,
        (select value from public.smart_doc_settings where key = 'enabled') as smart_documents_enabled,
        (select count(*) from public.smart_doc_schools) as schools, (select count(*) from public.smart_doc_staff) as staff,
+       (select count(*) from public.smart_doc_signers) as signers,
        (select count(*) from public.smart_doc_templates) as templates, (select count(*) from public.smart_doc_documents) as documents;
 ```
 
-6D **ไม่ต้องมี migration ใหม่**
+ผ่านเมื่อ: `m0034`, `m0035` เป็น true · `m0041_installed` false · `smart_documents_enabled` เป็น false · **หยุดถ้า** `m0036_installed` เป็น false (ต้องติดตั้ง 0036 ก่อน — แจ้งกลับ) หรือ `smart_documents_enabled` เป็น true อยู่แล้ว (แปลว่าเปิดให้ทุกคนอยู่ — แจ้งกลับก่อนทำต่อ) · `schools`/`staff` = 0 ไม่ใช่เหตุให้หยุด แต่งานคณะกรรมการจะยังใช้ไม่ได้จนกว่าจะกรอกทะเบียนในหน้า Studio
 
-## 5. Release Gates ก่อนเปิดบน Production
+### ขั้น 2 — ติดตั้ง owner-only (`0041`)
 
-| # | Gate | สถานะ |
-|---|---|---|
-| D1 | ผล SQL ข้อ 4 (0036, ข้อมูลโรงเรียน/บุคลากร/แม่แบบมีจริงหรือยัง) | รอเจ้าของ |
-| D2 | **Smart Documents เปิดได้เฉพาะเจ้าของ:** สวิตช์ `smart_doc_settings.enabled` เป็นของทั้งระบบ (ครูทุกคน) และ flag ของเว็บเป็นของทั้ง build — ยังไม่มีการจำกัดเฉพาะเจ้าของ ต้องตัดสินใจ: (ก) เปิดให้ครูทุกคนใช้ Studio แบบไม่มี AI หรือ (ข) เพิ่มการจำกัดเฉพาะเจ้าของก่อน (ต้องมี migration เล็ก ๆ) | **ต้องตัดสินใจ** |
-| D3 | Deploy `hermes-agent` 1.3.0 (เครื่องมือเอกสารยังปิดหลัง deploy) | ต้องอนุมัติ |
-| D4 | เปิดเครื่องมืออ่านเอกสาร: Secret `HERMES_AGENT_DOCUMENT_TOOLS=read` + เพิ่มชื่อใน include list ของ `classn` บน VPS | ต้องอนุมัติ |
-| D5 | ทดสอบจริงกับ Gemini ด้วยเอกสารสมมติ (อ่าน → เสนอ → ยอมรับ) แล้วจึงเปิด `propose_document_changes` และเครื่องมือสร้างฉบับร่าง ทีละตัว | ต้องอนุมัติ |
-| D6 | PDF: เลือกที่รัน Renderer (ไม่ใช่ Hostinger จนกว่าจะวัด CPU/RAM; worker ใช้ 0.5 vCPU/256 MB อยู่แล้ว) — จนกว่าจะมี ใช้ DOCX เป็นไฟล์หลัก | ยังไม่เริ่ม |
-| — | Gate ของ 6B (Stale Revision, Expiration) ยังเป็นเงื่อนไขของเครื่องมือเขียน**ข้อมูลห้องเรียน** 11 ตัว — ไม่เกี่ยวกับเอกสาร: ข้อเสนอเอกสารผูก revision และยอมรับใน Studio ซึ่งฐานข้อมูลตรวจ `base_seq` เอง | คงไว้ |
+1. รัน `supabase/checks/0041_precheck.sql` → ทุกแถว `required` ต้อง `ok = true` · จดแถว `B1`
+2. รัน `supabase/migrations/0041_smart_doc_access.sql` ทั้งไฟล์ (เป็น transaction เดียว)
+3. รัน `supabase/checks/0041_postcheck.sql` → ทุกแถว `required` ต้อง `ok = true` และ `P6` ตรงกับ `B1` (ตาราง +1, policy เท่าเดิม)
+4. เพิ่มบัญชีเจ้าของ (แทนอีเมลด้วยอีเมลที่ใช้เข้าระบบ — ไม่ต้องส่งค่านี้ให้ใคร):
 
-Rollback: เอาชื่อออกจาก `HERMES_AGENT_DOCUMENT_TOOLS` (ปิดเครื่องมือทันที) · deploy `hermes-agent` จาก `7b46cd6` (1.2.2) · ปิด flag เว็บ/`smart_doc_settings.enabled`
+```sql
+insert into public.smart_doc_access (profile_id, note)
+select id, 'owner' from auth.users where email = '<อีเมลเจ้าของ>';
+select count(*) as listed from public.smart_doc_access;   -- ต้องได้ 1
+```
 
-## 6. ที่ยังไม่ได้ทำในรอบนี้ (ตรงไปตรงมา)
+หลังขั้นนี้ระบบยัง**ปิดอยู่** (`enabled` ยังเป็น false) · Rollback: `supabase/checks/0041_rollback.sql` (กลับเป็นสวิตช์เดียวทั้งระบบ — ห้ามรันขณะ `enabled = true` เพราะจะเปิดให้ทุกคน)
 
-- เครื่องมือ intent สำเร็จรูปของ Committee/Exam/Lesson (`propose_intent`) ยังไม่มีฝั่ง server — เมนเนมเสนอด้วยคำสั่งพื้นฐาน (`set_field`, `add_block_item`, …) ได้ แต่การ "จัดคณะกรรมการจากหน้าที่" หรือ "ออกข้อสอบ" เป็นชุดยังต้องพึ่งโมเดลเรียบเรียงคำสั่งเอง และยังไม่ได้ทดสอบกับโมเดลจริง
-- ตรวจคำผิด / สรุปทั้งฉบับ: ทำได้ด้วยการอ่านช่อง (มีเพดาน 6,000 ตัวอักษรต่อครั้ง) — เอกสารยาวต้องอ่านหลายรอบ
-- หน้าเริ่มต้น 4 ตัวเลือกของ Studio: ใช้หน้า Document Center เดิม ยังไม่ได้ปรับ layout
-- XLSX template, เอกสาร 10–60 รายชื่อข้ามหน้า, ตารางวิเคราะห์ข้อสอบ: เป็นความสามารถของ builder เดิม ไม่ได้แก้หรือทดสอบซ้ำในรอบนี้
-- Usage รายเดือน/ค่าใช้จ่าย: มีข้อมูลรายงานใน `hermes_jobs` (model, tokens, duration) แต่ยังไม่มีหน้าสรุป และไม่มีราคาที่ตรวจสอบได้จึงไม่แสดงค่าใช้จ่าย
+### ขั้น 3 — เปิด Document Studio แบบใช้เอง (ยังไม่มี AI)
+
+1. Vercel → Project → Environment Variables (Production): `VITE_ENABLE_SMART_DOCUMENTS=true` และ `ALLOW_SMART_DOCUMENTS_IN_PRODUCTION=true` (ตัวหลังคือการอนุมัติที่ Build Guard ต้องการ)
+2. Merge Release Candidate เข้า production branch แบบ fast-forward (ไม่ force push) → รอ Vercel Production deploy สำเร็จ
+3. เปิดระบบในฐานข้อมูล: `update public.smart_doc_settings set value = 'true'::jsonb where key = 'enabled';`
+4. ตรวจ: เจ้าของเข้า `/teacher/documents/studio` เห็น 4 ทางเลือก · สร้างเอกสารทดสอบ 1 ฉบับจากแม่แบบ · **บัญชีครูอื่น** (ถ้ามีบัญชีทดสอบ) เข้า URL เดียวกันต้องเห็น "ยังไม่เปิดให้บัญชีนี้"
+
+Rollback ทันที: `update public.smart_doc_settings set value = 'false'::jsonb where key = 'enabled';` (ปิดทุกบัญชีรวมเจ้าของ ข้อมูลไม่หาย) · ถอยเว็บ: Vercel → Promote deployment ก่อนหน้า
+
+### ขั้น 4 — Deploy `hermes-agent` 1.3.0 (เครื่องมือเอกสารยังปิด)
+
+```powershell
+npx.cmd supabase functions deploy hermes-agent --project-ref <project-ref> --no-verify-jwt
+```
+
+ตรวจที่หน้า Hermes Agent / status: `version` = 1.3.0 · `tools` 22 ตัวเดิม · `documentTools` ทุกตัว `enabled: false` · เครื่องมือเขียนห้องเรียน 11 ตัวยัง disabled · ทดสอบ Telegram 1 คำถามอ่านข้อมูลเดิมยังตอบได้ · Rollback: deploy `hermes-agent` จาก `7b46cd6` (1.2.2) ด้วยคำสั่งเดียวกัน · **ไม่ deploy** `hermes-gateway` (ไม่มีการแก้) และ**ไม่ deploy** `teacher-agent-tools`
+
+### ขั้น 5 — เปิดเครื่องมืออ่านเอกสาร
+
+```powershell
+npx.cmd supabase secrets set HERMES_AGENT_DOCUMENT_TOOLS=read --project-ref <project-ref>
+```
+
+แล้วเพิ่ม 8 ชื่อใน `mcp_servers.classn.tools.include` ของ Hermes บน VPS (สำรอง `config.yaml` ก่อน, `/reload-mcp`, ไม่ restart container): `search_documents`, `search_templates`, `get_document_outline`, `get_document_fields`, `check_document`, `list_document_proposals`, `search_staff`, `get_school_profile` · ไม่แตะ `HERMES_AGENT_DISABLED_TOOLS` (11 ตัวเดิมคงอยู่) · Rollback: `secrets unset HERMES_AGENT_DOCUMENT_TOOLS` (ปิดที่ server ทันที แม้ include list ยังมีชื่อ)
+
+### ขั้น 6 — ทดสอบ Gemini จริงด้วยเอกสารสมมติ
+
+เอกสารทดสอบ 1 ฉบับ (ชื่อ/เนื้อหาสมมติ) เปิดใน Studio แล้วถามเมนเนม: "สรุปเอกสารนี้" · "ตรวจความครบถ้วนของเอกสารนี้" · "มีครูกลุ่มสาระ…กี่คน" · ผ่านเมื่อ: ตอบจากเครื่องมือ (ไม่แต่งชื่อ), มีบรรทัดโทเคนใต้คำตอบ, ไม่มีข้อเสนอ/การเขียนเกิดขึ้น · จดโทเคนต่อคำถามจากหน้าสรุปการใช้งาน
+
+### ขั้น 7 — เปิดเครื่องมือเสนอ
+
+Secret เป็น `read,propose_document_changes,propose_document_intent` + เพิ่ม 2 ชื่อใน include list
+
+### ขั้น 8 — ทดสอบ Revision และการยอมรับ
+
+"เลื่อนปีในเอกสารนี้ไปปีถัดไป" → ต้องเป็นข้อเสนอ (เอกสารยังไม่เปลี่ยน) → เปิดแท็บเมนเนมใน Studio ดูก่อน/หลัง → ยอมรับ → ประวัติมี revision ใหม่โดยครู · ทดสอบ stale: เสนอ → แก้เอกสารเอง 1 ช่อง → กดยอมรับข้อเสนอเดิม ต้องถูกปฏิเสธว่าเอกสารเปลี่ยนไปแล้ว · ทดสอบ "เพิ่มครู… เป็นกรรมการฝ่าย 1" ต้องได้ชื่อ/ตำแหน่งตรงทะเบียน
+
+### ขั้น 9 — เปิดเครื่องมือสร้างฉบับร่าง
+
+Secret เป็น `all` (หรือเพิ่ม `create_document_from_template,reuse_document`) + 2 ชื่อใน include list · ทดสอบ "ใช้เอกสารนี้ทำฉบับปี 2570" → การ์ดอนุมัติในแชต → อนุมัติ → มีฉบับร่างใหม่ ต้นฉบับไม่เปลี่ยน
+
+### ขั้น 10 — ตรวจ DOCX ใน Microsoft Word
+
+ส่งออกเอกสารจากขั้น 8–9 เป็น DOCX เปิดใน Word จริง ตรวจ: TH SarabunPSK 16 · A4 และขอบกระดาษ · การขึ้นหน้า/ตารางรายชื่อ · ช่องลงนาม · เทียบกับต้นฉบับ — บันทึกผลเป็นหลักฐาน (ยังไม่มีผลนี้ จึงยังไม่อ้างความตรง 100%)
+
+## 5. แยกส่งชื่อ "เมนเนม" และแผงมือถือขึ้น Production ได้ก่อน
+
+Commit `e47f605` (เปลี่ยนชื่อผู้ช่วย + แผงลอยมือถือ) ต่อจาก Production `2b8f340` โดยตรง — fast-forward ได้ ไม่มี migration ไม่มี Edge Function ไม่แตะ flag เอกสาร จึงส่งแยกได้อย่างปลอดภัยก่อนขั้น 1–10:
+
+```powershell
+git fetch origin
+git push origin e47f605:claude/classroom-management-ui-prototype-m8jk44
+```
+
+ผ่านเมื่อ Vercel Production deploy สำเร็จ ปุ่มผู้ช่วยชื่อ "เมนเนม" และแผงบนมือถือเปิดจากล่างจอ · Rollback: Vercel → Promote deployment ของ `2b8f340` · **รออนุมัติ**
+
+## 6. ที่คงไว้ และที่ยังไม่ได้ทำ
+
+- เครื่องมือเขียนข้อมูลห้องเรียน 11 ตัว: ปิดอยู่ทั้งใน Secret และ include list — ไม่มีขั้นใดข้างบนแตะ · Gate ของ 6B (Stale Revision, Expiration บน Production) ยังเป็นเงื่อนไขก่อนเปิดเครื่องมือชุดนั้น
+- Telegram, Worker (image `10c67b2`), Gemini Flash, Connection Token, Hermes Memory: ไม่เปลี่ยน · Worker ไม่ต้องอัปเดตเพื่อใช้เครื่องมือเอกสาร (prompt ใหม่ที่แนะนำ intent จะมีผลเมื่ออัปเดต image ซึ่งต้องขออนุมัติแยก — ไม่บังคับ)
+- PDF Renderer: ไม่ติดตั้ง · XLSX template, เอกสาร 10–60 รายชื่อข้ามหน้า, ตารางวิเคราะห์ข้อสอบ: ความสามารถของ Builder เดิม ไม่ได้แก้หรือทดสอบซ้ำ
+- intent ของข้อสอบ/แผนการสอนทั้งฉบับทดสอบระดับ unit กับ parser เดิมแล้ว แต่ยังไม่ได้ทดสอบผ่านหน้าจอ และยังไม่ได้ทดสอบกับโมเดลจริง
+- ตรวจคำผิด/ภาษาราชการ: ต้องอ่านเนื้อหา (เพดาน 6,000 ตัวอักษรต่อครั้ง) — ใช้โทเคนตามความยาวเอกสาร

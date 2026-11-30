@@ -34,7 +34,7 @@ import { readTools } from '../teacher-agent-tools/tools/read-tools.ts'
 import { writeTools } from '../teacher-agent-tools/tools/write-tools.ts'
 import { applyBulk, applySingleRow, AtomicWriteError, BULK_RPC, SINGLE_ROW_TOOLS } from './atomic-writes.ts'
 import { buildGuardedProposal, GUARDED_TOOLS, revisionFingerprint } from './proposals.ts'
-import { buildDocumentProposal, proposeDocumentChanges, runDocumentRead, runDocumentWrite } from './document-tools.ts'
+import { buildDocumentProposal, proposeDocumentChanges, proposeDocumentIntent, runDocumentRead, runDocumentWrite } from './document-tools.ts'
 import { runSecretaryRead, runSecretaryWrite } from './secretary-tools.ts'
 
 const VERSION = '1.3.0' // 1.1.0: revision guard on approval; repeats merge only with a pending request
@@ -191,7 +191,7 @@ async function agentCall(admin: any, session: AgentSession, body: any): Promise<
   // agent session that tries to accept or commit).
   if (entry.kind === 'propose') {
     try {
-      const data = await proposeDocumentChanges(client, args)
+      const data = tool === 'propose_document_intent' ? await proposeDocumentIntent(client, args) : await proposeDocumentChanges(client, args)
       await log(admin, session, 'propose', tool, true, null, redactArgs(args))
       return ok({ tool, kind: 'propose', ...data })
     } catch (err) {

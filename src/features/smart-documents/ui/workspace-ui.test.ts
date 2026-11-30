@@ -143,7 +143,10 @@ describe('Document Center', () => {
     expect(text(html)).toContain('สร้างเอกสารใหม่')
     expect(text(html)).toContain('นำเข้าแบบฟอร์ม')
     expect(text(html)).toContain('คลังแม่แบบ')
-    expect(html).toContain('ค้นหาเอกสารหรือแม่แบบ')
+    // the start page offers exactly four ways in, and nothing else until one is chosen
+    expect(html.match(/data-testid="studio-start-/g)).toHaveLength(4)
+    for (const choice of ['สร้างเอกสารใหม่', 'ใช้เอกสารต้นฉบับ', 'ใช้แม่แบบ', 'เอกสารของฉัน']) expect(text(html)).toContain(choice)
+    expect(html).not.toContain('ค้นหาเอกสารหรือแม่แบบ')
     expect(html).toContain('href="/teacher/documents/import"')
     // every template card carries its verification status, spelled out
     expect(text(html)).toContain('ยังไม่ได้ตรวจสอบกับไฟล์จริง')

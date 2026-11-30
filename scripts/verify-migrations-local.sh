@@ -71,7 +71,7 @@ run_scenario() {
   local count=0
   for f in supabase/migrations/*.sql; do
     local base; base="$(basename "$f")"
-    case "$base" in 0034_*|0035_*|0036_*|0037_*|0038_*|0039_*|0040_*) continue ;; esac
+    case "$base" in 0034_*|0035_*|0036_*|0037_*|0038_*|0039_*|0040_*|0041_*) continue ;; esac
     if [ -n "$skip" ] && [[ " $skip " == *" ${base:0:4} "* ]]; then continue; fi
     psql_db -f "$f" >/dev/null
     count=$((count + 1))
@@ -241,6 +241,22 @@ SQL
   out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0040_hermes_web_assistant.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
   printf '%s\n' "$out" | grep -q 'ALL 0040 WEB ASSISTANT TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
   echo "  ok 0040: apply, rollback restores the 0038 functions, re-apply, second run refused; $(printf '%s\n' "$out" | grep -c 'ok - ') SQL assertions"
+
+  # 0041 (Phase 6D): Smart Documents per person — precheck, apply, postcheck, rollback restores 0034's switch, re-apply, assertions
+  local en_before en_after pre41 post41
+  en_before="$(psql_db -At -c "select md5(pg_get_functiondef('public.smart_doc_enabled()'::regprocedure))")"
+  pre41="$(assert_checks supabase/checks/0041_precheck.sql)"
+  psql_db -f supabase/migrations/0041_smart_doc_access.sql >/dev/null
+  post41="$(assert_checks supabase/checks/0041_postcheck.sql)"
+  psql_db -f supabase/checks/0041_rollback.sql >/dev/null
+  en_after="$(psql_db -At -c "select md5(pg_get_functiondef('public.smart_doc_enabled()'::regprocedure))")"
+  if [ "$en_before" != "$en_after" ]; then echo "  FAIL 0041 rollback does not restore smart_doc_enabled()"; exit 1; fi
+  if [ "$(printf '%s\n' "$(assert_checks supabase/checks/0041_precheck.sql)" | awk -F'|' '$1=="B1"{print $5}')" != "$(printf '%s\n' "$pre41" | awk -F'|' '$1=="B1"{print $5}')" ]; then echo "  FAIL 0041 rollback baseline"; exit 1; fi
+  psql_db -f supabase/migrations/0041_smart_doc_access.sql >/dev/null
+  if psql_db -f supabase/migrations/0041_smart_doc_access.sql >/dev/null 2>&1; then echo "  FAIL 0041 ran twice"; exit 1; fi
+  out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0041_smart_doc_access.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
+  printf '%s\n' "$out" | grep -q 'ALL 0041 SMART DOCUMENT ACCESS TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
+  echo "  ok 0041: precheck, apply, postcheck, rollback restores the single switch and the counts, re-apply, second run refused; $(printf '%s\n' "$out" | grep -c 'ok - ') SQL assertions"
 }
 
 run_scenario full ""

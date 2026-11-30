@@ -9,6 +9,7 @@ import { TeacherLayout } from '@/layouts/teacher-layout'
 import { SemesterProvider } from '@/features/semester/semester-context'
 import { StartupGate } from '@/features/startup/startup-gate'
 import { AuthProvider } from '@/lib/auth-context'
+import { SmartDocumentsGate } from '@/features/smart-documents/access'
 import { ENABLE_SMART_DOCUMENTS, ENABLE_TEACHER_REGISTRATION } from '@/lib/feature-flags'
 import { ForgotPasswordPage } from '@/pages/auth/forgot-password-page'
 import { LoginPage } from '@/pages/auth/login-page'
@@ -62,7 +63,9 @@ const smartDocumentRoutes = ENABLE_SMART_DOCUMENTS
         path: 'documents/studio',
         element: (
           <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">กำลังโหลด Document Studio…</p>}>
-            <DocumentStudioPage />
+            <SmartDocumentsGate>
+              <DocumentStudioPage />
+            </SmartDocumentsGate>
           </Suspense>
         ),
       },
@@ -70,7 +73,9 @@ const smartDocumentRoutes = ENABLE_SMART_DOCUMENTS
         path: 'documents/import',
         element: (
           <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">กำลังโหลดหน้านำเข้าแบบฟอร์ม…</p>}>
-            <DocumentImportPage />
+            <SmartDocumentsGate>
+              <DocumentImportPage />
+            </SmartDocumentsGate>
           </Suspense>
         ),
       },
@@ -78,7 +83,9 @@ const smartDocumentRoutes = ENABLE_SMART_DOCUMENTS
         path: 'documents/directory',
         element: (
           <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">กำลังโหลดทะเบียนบุคลากร…</p>}>
-            <DocumentDirectoryPage />
+            <SmartDocumentsGate>
+              <DocumentDirectoryPage />
+            </SmartDocumentsGate>
           </Suspense>
         ),
       },

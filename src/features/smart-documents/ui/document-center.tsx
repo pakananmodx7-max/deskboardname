@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock3, FileInput, FilePlus2, FileText, HelpCircle, Search, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react'
+import { FileInput, FilePlus2, FileText, HelpCircle, Search, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -46,14 +46,35 @@ export function VerificationBadge({ status, className }: { status: VerificationS
   )
 }
 
-type Tab = 'recent' | 'drafts' | 'mine' | 'templates'
+/** The four ways in. Nothing else is offered on the start page. */
+type View = 'new' | 'templates' | 'mine'
+type Filter = 'recent' | 'drafts' | 'all'
 
-const TABS: [Tab, string][] = [
+const FILTERS: [Filter, string][] = [
   ['recent', 'ล่าสุด'],
   ['drafts', 'ฉบับร่าง'],
-  ['mine', 'เอกสารของฉัน'],
-  ['templates', 'คลังแม่แบบ'],
+  ['all', 'ทั้งหมด'],
 ]
+
+const CHOICE = 'flex h-full w-full flex-col gap-1 rounded-2xl border p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5'
+
+function Choice({ icon: Icon, title, hint, active, testId, onClick, href }: { icon: typeof FileText; title: string; hint: string; active?: boolean; testId: string; onClick?: () => void; href?: string }) {
+  const body = (
+    <>
+      <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <Icon className="size-5 text-primary" aria-hidden="true" />
+        {title}
+      </span>
+      <span className="text-xs text-muted-foreground">{hint}</span>
+    </>
+  )
+  const tone = active ? 'border-primary bg-primary/5' : 'border-border bg-card'
+  return href ? (
+    <Link to={href} className={cn(CHOICE, tone)} data-testid={testId}>{body}</Link>
+  ) : (
+    <button type="button" onClick={onClick} aria-pressed={active} className={cn(CHOICE, tone)} data-testid={testId}>{body}</button>
+  )
+}
 
 const relative = (iso: string) => {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
@@ -84,7 +105,8 @@ export function DocumentCenter({
   onInspect?: (entry: TemplateEntry) => void
   importHref: string
 }) {
-  const [tab, setTab] = useState<Tab>('recent')
+  const [view, setView] = useState<View>('new')
+  const [filter, setFilter] = useState<Filter>('recent')
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.key, c.name])), [categories])
@@ -93,60 +115,59 @@ export function DocumentCenter({
   const matches = (categoryKey: string, text: string) => (category === 'all' || categoryKey === category) && (!q || text.toLowerCase().includes(q))
   const shownDocuments = documents
     .filter((d) => matches(d.categoryKey, d.title))
-    .filter((d) => (tab === 'drafts' ? d.status === 'draft' : true))
+    .filter((d) => (filter === 'drafts' ? d.status === 'draft' : true))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   const shownTemplates = templates.filter((t) => matches(t.template.categoryKey, `${t.template.name} ${t.template.description}`))
-  const list = tab === 'recent' ? shownDocuments.slice(0, 8) : shownDocuments
+  const list = filter === 'recent' ? shownDocuments.slice(0, 8) : shownDocuments
+
+  const search = (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="relative min-w-[12rem] flex-1">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาเอกสารหรือแม่แบบ" aria-label="ค้นหา" className="pl-9" />
+      </div>
+      <NativeSelect aria-label="ประเภทเอกสาร" value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto">
+        <option value="all">ทุกประเภท</option>
+        {categories.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
+      </NativeSelect>
+    </div>
+  )
 
   return (
     <div className="space-y-5" data-testid="document-center">
-      <section aria-label="สร้างเอกสารใหม่" className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">สร้างเอกสารใหม่</h2>
-          <Button asChild variant="outline" size="sm">
-            <Link to={importHref}><FileInput />นำเข้าแบบฟอร์ม</Link>
-          </Button>
-        </div>
-        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {starters.map((entry) => (
-            <li key={entry.template.id}>
-              <button
-                type="button" onClick={() => onCreate(entry)} disabled={!entry.version}
-                className="flex h-full w-full flex-col gap-1.5 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-60"
-              >
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <FilePlus2 className="size-4 text-primary" aria-hidden="true" />
-                  {entry.template.name}
-                </span>
-                <span className="line-clamp-2 text-xs text-muted-foreground">{entry.template.description}</span>
-                <VerificationBadge status={entry.verification} className="mt-auto self-start" />
-              </button>
-            </li>
-          ))}
+      <section aria-label="เริ่มต้น" className="space-y-2">
+        <h2 className="text-sm font-semibold">วันนี้จะทำเอกสารแบบไหน</h2>
+        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" data-testid="studio-start">
+          <li><Choice icon={FilePlus2} title="สร้างเอกสารใหม่" hint="เลือกชนิดเอกสารแล้วเริ่มกรอก" active={view === 'new'} testId="studio-start-new" onClick={() => setView('new')} /></li>
+          <li><Choice icon={FileInput} title="ใช้เอกสารต้นฉบับ" hint="นำเข้าแบบฟอร์ม Word ของโรงเรียน คงรูปแบบเดิมไว้" testId="studio-start-source" href={importHref} /></li>
+          <li><Choice icon={ShieldCheck} title="ใช้แม่แบบ" hint="คลังแม่แบบ พร้อมสถานะการตรวจสอบกับไฟล์จริง" active={view === 'templates'} testId="studio-start-template" onClick={() => setView('templates')} /></li>
+          <li><Choice icon={FileText} title="เอกสารของฉัน" hint="ฉบับร่างและเอกสารที่ทำไว้ นำฉบับเก่ามาใช้ซ้ำได้" active={view === 'mine'} testId="studio-start-mine" onClick={() => setView('mine')} /></li>
         </ul>
       </section>
 
-      <section aria-label="เอกสารและแม่แบบ" className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="tablist" aria-label="มุมมอง" className="flex rounded-full bg-muted p-1">
-            {TABS.map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-                className={cn('rounded-full px-3 py-1.5 text-xs font-medium transition-colors', tab === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
-                {label}
-              </button>
+      {view === 'new' && (
+        <section aria-label="เลือกชนิดเอกสาร" className="space-y-2" data-testid="starter-list">
+          <h2 className="text-sm font-semibold">เลือกชนิดเอกสาร</h2>
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {starters.map((entry) => (
+              <li key={entry.template.id}>
+                <button
+                  type="button" onClick={() => onCreate(entry)} disabled={!entry.version}
+                  className="flex h-full w-full flex-col gap-1.5 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-60"
+                >
+                  <span className="text-sm font-semibold text-foreground">{entry.template.name}</span>
+                  <span className="line-clamp-2 text-xs text-muted-foreground">{entry.template.description}</span>
+                  <VerificationBadge status={entry.verification} className="mt-auto self-start" />
+                </button>
+              </li>
             ))}
-          </div>
-          <div className="relative min-w-[12rem] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาเอกสารหรือแม่แบบ" aria-label="ค้นหา" className="pl-9" />
-          </div>
-          <NativeSelect aria-label="ประเภทเอกสาร" value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto">
-            <option value="all">ทุกประเภท</option>
-            {categories.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
-          </NativeSelect>
-        </div>
+          </ul>
+        </section>
+      )}
 
-        {tab === 'templates' ? (
+      {view === 'templates' && (
+        <section aria-label="คลังแม่แบบ" className="space-y-3">
+          {search}
           <ul className="grid gap-2 md:grid-cols-2" data-testid="template-list">
             {shownTemplates.length === 0 && <li className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">ไม่พบแม่แบบ</li>}
             {shownTemplates.map((entry) => (
@@ -168,9 +189,24 @@ export function DocumentCenter({
               </li>
             ))}
           </ul>
-        ) : (
+        </section>
+      )}
+
+      {view === 'mine' && (
+        <section aria-label="เอกสารของฉัน" className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="tablist" aria-label="มุมมอง" className="flex rounded-full bg-muted p-1">
+              {FILTERS.map(([key, label]) => (
+                <button key={key} type="button" role="tab" aria-selected={filter === key} onClick={() => setFilter(key)}
+                  className={cn('rounded-full px-3 py-1.5 text-xs font-medium transition-colors', filter === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="min-w-[12rem] flex-1">{search}</div>
+          </div>
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border" data-testid="document-list">
-            {list.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">{tab === 'drafts' ? 'ยังไม่มีฉบับร่าง' : 'ยังไม่มีเอกสาร — เริ่มจากการสร้างเอกสารใหม่ด้านบน'}</li>}
+            {list.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">{filter === 'drafts' ? 'ยังไม่มีฉบับร่าง' : 'ยังไม่มีเอกสาร — เริ่มจาก “สร้างเอกสารใหม่” ด้านบน'}</li>}
             {list.map((d) => (
               <li key={d.id}>
                 <button type="button" onClick={() => onOpen(d)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/60">
@@ -184,14 +220,12 @@ export function DocumentCenter({
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       <p className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
         <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         แม่แบบที่นำเข้าใหม่จะเริ่มที่สถานะ “{STATUS_LABELS.unverified}” และเลื่อนขึ้นเมื่อทดสอบกับไฟล์จริงและผู้ใช้ยืนยันผลลัพธ์แล้ว
-        <Clock3 className="sr-only" aria-hidden="true" />
-        <CheckCircle2 className="sr-only" aria-hidden="true" />
       </p>
     </div>
   )

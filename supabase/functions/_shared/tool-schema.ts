@@ -21,6 +21,8 @@ export interface ToolProperty {
   enum?: readonly string[]
   /** Required when type === 'array'. */
   items?: ToolProperty
+  /** type === 'object' only: any keys are accepted here because the tool validates the content itself */
+  freeForm?: boolean
   /** Required when type === 'object'. */
   properties?: Record<string, ToolProperty>
   required?: readonly string[]
@@ -94,6 +96,9 @@ function validateProperty(path: string, prop: ToolProperty, value: unknown, erro
         errors.push(`${path}: ต้องเป็นอ็อบเจ็กต์`)
         return
       }
+      // a free-form object is checked by the tool itself (size, allowed names); the generic rule
+      // below would reject every key of it as "unknown"
+      if (prop.freeForm) break
       validateArgs({ type: 'object', properties: prop.properties ?? {}, required: prop.required }, value, path, errors)
       break
     }

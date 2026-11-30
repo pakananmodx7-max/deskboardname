@@ -354,6 +354,18 @@ try {
   await thinking.waitFor({ state: 'detached', timeout: 90000 })
   check((await panel.getByTestId('hermes-message-assistant').last().innerText()).includes('1 ห้อง'), 'when the worker comes back the queued message is answered (restart loses nothing)')
 
+  head('usage summary on the Hermes Agent page: what was recorded, nothing estimated')
+  await page.goto(`${WEB}/teacher/hermes`)
+  await page.getByTestId('hermes-usage-summary').waitFor({ timeout: 20000 })
+  const dbUsage = sql(`select count(*) || '|' || coalesce(sum(input_tokens), 0) || '|' || count(*) filter (where status in ('failed', 'expired')) from public.hermes_jobs where user_id = :'a'`, { a: A.id }).split('|').map(Number)
+  const shownUsage = async (name) => Number((await page.getByTestId(name).innerText()).replace(/[^0-9]/g, ''))
+  const summaryText = await page.getByTestId('hermes-usage-summary').innerText()
+  await page.getByTestId('hermes-usage-summary').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${SHOTS}/usage-summary.png` })
+  check((await shownUsage('usage-jobs-month')) === dbUsage[0] && (await shownUsage('usage-jobs-today')) === dbUsage[0] && (await shownUsage('usage-input-tokens')) === dbUsage[1] && (await shownUsage('usage-failed-jobs')) === dbUsage[2] && dbUsage[0] > 0,
+    `the card shows the owner's own recorded jobs (${dbUsage[0]} jobs, ${dbUsage[1]} input tokens, ${dbUsage[2]} failed)`, summaryText)
+  check(!/฿|บาท|\$|USD|THB/.test(await page.locator('main').innerText()), 'no amount of money is shown anywhere on the page')
+
   head('dragging and keyboard')
   await page.goto(`${WEB}/teacher/dashboard`)
   await fab.waitFor()
@@ -479,6 +491,9 @@ try {
   await pageB.locator('main').waitFor()
   await sleep(2500)
   check((await pageB.getByTestId('hermes-fab').count()) === 0, 'teacher B (no worker registered for them) is not offered the assistant at all')
+  await pageB.goto(`${WEB}/teacher/hermes`)
+  await pageB.getByTestId('hermes-usage-summary').waitFor({ timeout: 20000 })
+  check((await pageB.getByTestId('usage-jobs-month').innerText()).trim() === '0' && (await pageB.getByTestId('usage-input-tokens').innerText()).trim() === 'ไม่ทราบ', 'teacher B sees none of the owner\'s usage: zero jobs, tokens "ไม่ทราบ" (not 0)')
   await ctxB.close()
   const logBefore = runtimeLog().length
   let r = await gateway({ action: 'submit_job', kind: 'assistant', prompt: 'ฉันมีห้องเรียนกี่ห้อง', context: { classroomId: f.c }, idempotencyKey: `b-${run}-direct` }, bearer(B))

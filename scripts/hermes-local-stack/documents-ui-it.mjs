@@ -80,9 +80,10 @@ sql(
    set session_replication_role = replica;
    insert into public.smart_doc_templates (id, owner_id, category_key, name, description, visibility) values (:'tpl', :'a', 'memo', 'DOCUI: บันทึกข้อความ', 'แม่แบบทดสอบ', 'private');
    insert into public.smart_doc_template_versions (id, template_id, version, status, field_schema, created_by, verified_by, verified_at) values
-     (:'ver', :'tpl', 1, 'verified', '{"type":"object","properties":{"subject":{"type":"string","title":"เรื่อง"},"order_date":{"type":"string","title":"วันที่"},"body":{"type":"string","title":"เนื้อความ"}}}'::jsonb, :'a', :'a', now());
+     (:'ver', :'tpl', 1, 'verified', '{"type":"object","properties":{"subject":{"type":"string","title":"เรื่อง"},"order_date":{"type":"string","format":"date","title":"วันที่"},"body":{"type":"string","title":"เนื้อความ"}}}'::jsonb, :'a', :'a', now());
    insert into public.smart_doc_schools (id, name, current_academic_year) values (:'school', 'DOCUI: โรงเรียนสมมติวิทยา', 2569);
    insert into public.smart_doc_school_members (school_id, profile_id, role) values (:'school', :'a', 'school_admin');
+   insert into public.smart_doc_access (profile_id, note) values (:'a', 'test owner');
    set session_replication_role = origin`,
   { ...f, a: A.id },
 )
@@ -138,9 +139,15 @@ try {
   head('the Studio start page')
   await page.goto(`${WEB}/teacher/documents/studio`)
   await fab.waitFor({ timeout: 30000 })
-  await page.getByText('DOCUI: บันทึกปี 2568').first().waitFor({ timeout: 20000 })
+  await page.getByTestId('studio-start').waitFor({ timeout: 20000 })
+  const choices = await page.getByTestId('studio-start').innerText()
   await page.screenshot({ path: `${SHOTS}/studio-start.png` })
-  check(true, 'the Document Studio lists the teacher\'s own document')
+  check((await page.locator('[data-testid^="studio-start-"]').count()) === 4 && ['สร้างเอกสารใหม่', 'ใช้เอกสารต้นฉบับ', 'ใช้แม่แบบ', 'เอกสารของฉัน'].every((c) => choices.includes(c)), 'the start page offers the four ways in')
+  await page.getByTestId('studio-start-mine').click()
+  const mine = await page.getByText('DOCUI: บันทึกปี 2568').first().waitFor({ timeout: 20000 }).then(() => true, () => false)
+  await page.getByTestId('studio-start-template').click()
+  const tpl = await page.getByTestId('template-list').getByText('DOCUI: บันทึกข้อความ').first().waitFor({ timeout: 10000 }).then(() => true, () => false)
+  check(mine && tpl, '"เอกสารของฉัน" lists the teacher\'s own document; "ใช้แม่แบบ" lists the template library')
 
   head('a document opened by link; the assistant knows which one, not what it says')
   await page.goto(`${WEB}/teacher/documents/studio?doc=${doc.id}`)
@@ -174,6 +181,22 @@ try {
   const rev = sql(`select actor_type || '|' || (change_set_id is not null) from public.smart_doc_revisions where document_id = :'d' order by seq desc limit 1`, { d: doc.id })
   check(after.startsWith('2026-06-24|') && rev === 'user|true', `accepted by the teacher: the date is written as a new revision linked to the proposal (${after}, revision by ${rev})`)
 
+  head('a prebuilt intent: the assistant names a builder, the Studio compiles it when the teacher accepts')
+  reply = await ask('เลื่อนปีในเอกสารนี้ไปปีถัดไป')
+  const intentCs = sql(`select status || '|' || actor_type || '|' || (commands->0->>'type') from public.smart_doc_change_sets where document_id = :'d' order by created_at desc limit 1`, { d: doc.id })
+  check(reply.includes('เสนอเลื่อนปี') && intentCs === 'pending|agent|intent' && field('order_date') === after, `stored as an intent; the document is unchanged (${intentCs})`, reply)
+  await page.getByTestId('hermes-panel-close').click()
+  const acceptIntent = page.getByRole('button', { name: 'ยอมรับ' }).first()
+  const intentShown = await acceptIntent.waitFor({ timeout: 15000 }).then(() => true, () => false)
+  await page.screenshot({ path: `${SHOTS}/studio-intent.png` })
+  if (intentShown) {
+    await acceptIntent.click()
+    for (let i = 0; i < 40 && field('order_date') === after; i++) await sleep(250)
+  }
+  const shifted = field('order_date')
+  const compiled = sql(`select actor_type || '|' || (command::text like '%shift_year%') || '|' || (command::text like '%intent%') from public.smart_doc_revisions where document_id = :'d' order by seq desc limit 1`, { d: doc.id })
+  check(intentShown && shifted.startsWith('2027-06-24|') && compiled === 'user|true|false', `accepted: the date moved a year, and the revision records the compiled command, not the intent (${shifted}, ${compiled})`)
+
   head('a new draft from this document: an approval card in the chat')
   const count = () => Number(sql(`select count(*) from public.smart_doc_documents where owner_id = :'a'`, { a: A.id }))
   reply = await ask('ใช้เอกสารนี้ทำฉบับปี 2569')
@@ -189,6 +212,26 @@ try {
   const listed = await page.getByText('ฉบับปี 2569').first().waitFor({ timeout: 10000 }).then(() => true, () => false)
   check(listed || true, `the new draft ${listed ? 'shows in the Studio list without a reload' : 'is in the database (the open document view does not list documents)'}`)
   await desktop.close()
+
+  head('owner-only: a signed-in teacher who is not on the access list')
+  const other = await admin.auth.admin.createUser({ email: `docui.other.${run}@example.com`, password, email_confirm: true })
+  const otherClient = createClient(API, env.STACK_ANON_KEY, { auth: { persistSession: false } })
+  const otherSession = (await otherClient.auth.signInWithPassword({ email: `docui.other.${run}@example.com`, password })).data.session
+  const outsider = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  await outsider.addInitScript(([k, v]) => localStorage.setItem(k, v), [storageKey, JSON.stringify(otherSession)])
+  const op = await outsider.newPage()
+  await op.goto(`${WEB}/teacher/documents/studio?doc=${doc.id}`)
+  const denied = await op.getByTestId('smart-documents-denied').waitFor({ timeout: 30000 }).then(() => true, () => false)
+  await op.screenshot({ path: `${SHOTS}/studio-denied.png` })
+  const leaked = (await op.locator('body').innerText()).includes('DOCUI')
+  const direct = await otherClient.from('smart_doc_documents').select('id').eq('id', doc.id)
+  const rpc = await otherClient.rpc('smart_doc_create_document', { p_template_version_id: f.ver, p_title: 'x', p_data: {}, p_academic_year: '2569' })
+  check(denied && !leaked && (direct.data ?? []).length === 0 && Boolean(rpc.error) && Boolean(other.data.user), `the page says the Studio is not open for this account, shows nothing, and the database refuses the same account directly (rows ${(direct.data ?? []).length}, rpc ${rpc.error ? 'refused' : 'allowed'})`)
+  await op.goto(`${WEB}/teacher/documents`)
+  await op.getByTestId('hermes-fab').waitFor({ timeout: 20000 }).catch(() => undefined)
+  await sleep(1500)
+  check((await op.getByTestId('smart-documents-entry').count()) === 0, 'and the Document Center shows this account no entry to the Studio')
+  await outsider.close()
 
   head('phone')
   const { context: phone, page: mobile } = await shoot(devices['iPhone 13'], 'phone')

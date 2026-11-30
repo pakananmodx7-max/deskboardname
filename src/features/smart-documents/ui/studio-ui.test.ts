@@ -136,6 +136,6 @@ describe('feature flag gating (source checks)', () => {
   })
 
   it('the Document Center entry is gated by the same flag', () => {
-    expect(page).toContain('studioEntry={ENABLE_SMART_DOCUMENTS ? <StudioEntryCard /> : null}')
+    expect(page).toContain('studioEntry={ENABLE_SMART_DOCUMENTS ? <SmartDocumentsOnly><StudioEntryCard /></SmartDocumentsOnly> : null}')
   })
 })

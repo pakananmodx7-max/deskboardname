@@ -11,6 +11,7 @@ import { StudioEntryCard } from '@/features/smart-documents/ui/studio-entry-card
 import { downloadBlob } from '@/lib/export/download-blob'
 import { useAuth } from '@/lib/auth-context'
 import { dataMode } from '@/lib/data-mode'
+import { SmartDocumentsOnly } from '@/features/smart-documents/access'
 import { ENABLE_SMART_DOCUMENTS } from '@/lib/feature-flags'
 import { toFriendlyErrorMessage } from '@/lib/errors'
 import { downloadDocumentFile, getDocumentFileUrl, listTeacherDocuments } from '@/services/document-center-service'
@@ -215,7 +216,7 @@ export function DocumentCenterPage() {
 
   return (
     <DocumentCenterView
-      studioEntry={ENABLE_SMART_DOCUMENTS ? <StudioEntryCard /> : null}
+      studioEntry={ENABLE_SMART_DOCUMENTS ? <SmartDocumentsOnly><StudioEntryCard /></SmartDocumentsOnly> : null}
       storage={storage.state}
       storageActions={storageActions}
       data={data}

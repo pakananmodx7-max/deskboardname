@@ -6,6 +6,7 @@ import { HERMES_READ_TOOLS, HERMES_WRITE_TOOLS, type HermesToolInfo } from '@/fe
 import { AgentConnections } from '@/features/hermes/agent-connections'
 import { AgentRequests } from '@/features/hermes/agent-requests'
 import { PendingApprovals } from '@/features/hermes/pending-approvals'
+import { UsageSummaryCard } from '@/features/hermes/usage-summary-card'
 
 function CapabilityRow({ tool }: { tool: HermesToolInfo }) {
   return (
@@ -131,6 +132,8 @@ export function HermesAgentPage() {
           </Disclosure>
         </CardContent>
       </Card>
+
+      <UsageSummaryCard />
 
       <Card>
         <CardHeader>

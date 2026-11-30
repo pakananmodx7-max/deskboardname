@@ -63,7 +63,18 @@ export async function sha256Hex(blob: Blob): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-export function createDocumentApi(store: SmartDocStore) {
+export interface DocumentApiOptions {
+  /**
+   * Turns a proposal's commands into plain Document Commands against the document as it is now —
+   * used for proposals that carry a prebuilt intent (agent/expand-intents.ts). Absent = commands as stored.
+   */
+  expand?: (commands: readonly unknown[], loaded: LoadedDocument) => Promise<DocumentCommand[]>
+}
+
+export function createDocumentApi(store: SmartDocStore, options: DocumentApiOptions = {}) {
+  const expand = async (commands: readonly unknown[], loaded: LoadedDocument): Promise<DocumentCommand[]> =>
+    options.expand ? options.expand(commands, loaded) : (commands as DocumentCommand[])
+
   async function load(documentId: string): Promise<LoadedDocument> {
     const document = await store.getDocument(documentId)
     if (!document) throw new DocumentCoreError('not_found', 'ไม่พบเอกสาร หรือคุณไม่มีสิทธิ์')
@@ -77,9 +88,10 @@ export function createDocumentApi(store: SmartDocStore) {
   }
 
   async function reviewChangeSet(changeSet: ChangeSet, loaded?: LoadedDocument): Promise<ChangeSetReview> {
-    const { document, version } = loaded ?? (await load(changeSet.documentId))
+    const current = loaded ?? (await load(changeSet.documentId))
+    const { document, version } = current
     try {
-      const after = applyCommands(document.data, changeSet.commands, version.fieldSchema)
+      const after = applyCommands(document.data, await expand(changeSet.commands, current), version.fieldSchema)
       return { changeSet, after, changes: diffData(document.data, after), stale: changeSet.baseSeq !== document.headSeq, error: null }
     } catch (err) {
       return { changeSet, after: document.data, changes: [], stale: changeSet.baseSeq !== document.headSeq, error: (err as Error).message }
@@ -154,11 +166,14 @@ export function createDocumentApi(store: SmartDocStore) {
       const loaded = await load(changeSet.documentId)
       assertDraft(loaded.document)
       if (changeSet.status !== 'pending') throw new DocumentCoreError('invalid_command', 'ข้อเสนอนี้ได้รับการตัดสินแล้ว')
-      const dataAfter = applyAndValidate(loaded.document.data, changeSet.commands, loaded.version.fieldSchema)
+      // a prebuilt intent is compiled now, against the document as it is at this moment; what is
+      // recorded in the revision is the resulting commands, so history shows exactly what was applied
+      const commands = await expand(changeSet.commands, loaded)
+      const dataAfter = applyAndValidate(loaded.document.data, commands, loaded.version.fieldSchema)
       return store.commitRevision(
         changeSet.documentId,
         loaded.document.headSeq,
-        { type: 'apply_change_set', changeSetId: changeSet.id, commands: changeSet.commands },
+        { type: 'apply_change_set', changeSetId: changeSet.id, commands },
         dataAfter,
         changeSet.id,
       )
