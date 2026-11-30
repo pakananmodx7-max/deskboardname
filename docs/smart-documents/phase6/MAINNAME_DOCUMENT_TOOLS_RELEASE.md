@@ -85,7 +85,25 @@ npx.cmd supabase functions deploy hermes-agent --project-ref <project-ref> --no-
 
 ## ขั้น W — อัปเดต worker (แนะนำ ต้องอนุมัติ)
 
-ก่อนเริ่ม ตรวจว่าไม่มีงานค้างอยู่ใน SQL Editor:
+เปลี่ยน**เฉพาะ image** ส่วนค่าอื่นทั้งหมดคัดลอกจาก `docker inspect` ของ worker เดิมด้วย `scripts/vps/replace-container-image.py` (Python 3 มาตรฐาน ไม่ต้องติดตั้งอะไรเพิ่ม) ค่าที่คงไว้มีดังนี้:
+
+- user (non-root)
+- read-only root
+- mount และ volume ทั้งหมด รวม state volume และไฟล์ token แบบอ่านอย่างเดียว
+- tmpfs
+- network รวม `container:<hermes>`
+- CPU / memory / memory-swap / pids
+- restart policy, cap-drop/cap-add, security-opt
+- label, log, workdir, entrypoint/command
+- environment ทุกตัว — ส่งผ่าน env-file ชั่วคราว (mode 600) ที่ลบทันทีหลังสร้าง ไม่ผ่าน command line และไม่พิมพ์ค่าออกจอ
+
+worker เดิมไม่ถูกลบ: script หยุดไว้และเปลี่ยนชื่อเป็น `<worker>-backup-<เวลา>` พร้อมตั้ง `restart=no` เพื่อไม่ให้มี worker สองตัวหลัง reboot
+
+หลังสร้างตัวใหม่ script เทียบค่าทุกข้อกับตัวเดิม ถ้าต่างกันจะหยุดและบอกคำสั่ง rollback ถ้าสร้างตัวใหม่ไม่สำเร็จ จะคืนตัวเดิมให้อัตโนมัติ
+
+ทดสอบในเครื่องแล้วกับ container จำลองที่ตั้งค่าครบทุกข้อข้างบน: plan / apply / rollback / image ที่ไม่มีอยู่จริง ผ่านทั้งหมด
+
+**W0 — ไม่มีงานค้าง (SQL Editor):**
 
 ```sql
 select count(*) filter (where status in ('queued', 'running')) as active_jobs from public.hermes_jobs;
@@ -93,29 +111,53 @@ select count(*) filter (where status in ('queued', 'running')) as active_jobs fr
 
 ต้องได้ `0`
 
-บน VPS ทำแบบเดียวกับตอนติดตั้ง image `10c67b2` โดย**เปลี่ยนเฉพาะ image** ส่วน env, `--cpus 0.5`, `--memory 256m` และ `--network container:<hermes>` ให้คงเดิมทุกตัว ถ้าติดตั้งด้วย docker run:
+**W1 — หาค่าจริงบน VPS (อ่านอย่างเดียว):**
 
 ```bash
-docker inspect <worker> --format '{{.Config.Image}} cpus={{.HostConfig.NanoCpus}} mem={{.HostConfig.Memory}} net={{.HostConfig.NetworkMode}}'
-cd <โฟลเดอร์ repo บน VPS> && git fetch origin && git checkout <commit>
-docker build -t classn-hermes-worker:<commit 7 ตัวแรก> hermes-worker
-docker stop <worker> && docker rename <worker> <worker>-10c67b2
-docker run -d --name <worker> --restart unless-stopped --cpus 0.5 --memory 256m --network container:<hermes> --env-file <env-file เดิม> classn-hermes-worker:<commit 7 ตัวแรก>
+docker ps -a --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+docker inspect <worker> --format 'image={{.Config.Image}} user={{.Config.User}} ro={{.HostConfig.ReadonlyRootfs}} net={{.HostConfig.NetworkMode}} cpus={{.HostConfig.NanoCpus}} mem={{.HostConfig.Memory}} restart={{.HostConfig.RestartPolicy.Name}}'
+find / -maxdepth 5 -type d -name hermes-worker -path '*deskboardname*' 2>/dev/null
+```
+
+**W2 — build image ใหม่จาก commit ของคู่มือนี้:**
+
+```bash
+cd <โฟลเดอร์ repo บน VPS>
+git fetch origin feature/universal-smart-documents
+git checkout <commit>
+docker build -t <ชื่อ image เดิมไม่รวม tag>:<commit 7 ตัวแรก> hermes-worker
+```
+
+**W3 — ดูแผนก่อน (ไม่เปลี่ยนอะไร):**
+
+```bash
+python3 scripts/vps/replace-container-image.py plan <worker> <ชื่อ image>:<commit 7 ตัวแรก>
+```
+
+ตรวจว่า settings ตรงกับผล W1 และ env มีชื่อครบ
+
+**W4 — สลับ:**
+
+```bash
+python3 scripts/vps/replace-container-image.py apply <worker> <ชื่อ image>:<commit 7 ตัวแรก>
 docker logs --tail 20 <worker>
 ```
 
-ถ้าเคยติดตั้งด้วย docker compose ให้เปลี่ยนแค่ `image:` แล้วสั่ง `docker compose up -d <service>`
-
 **ผ่านเมื่อ:**
+- script พิมพ์ "same settings as before … only the image changed"
 - log ขึ้น `started` ไม่มี error
 - ถามเมนเนมบนเว็บว่า "คุณชื่ออะไร" แล้วตอบว่า "เมนเนม"
-- session แยกจาก Telegram เหมือนเดิม
+- ถามเรื่องห้องเรียน 1 คำถาม แล้วตอบได้
+
+**หยุดและ rollback ถ้า:** script พิมพ์ `DIFFERENT` · log มี error · เมนเนมไม่ตอบ
 
 **Rollback:**
 
 ```bash
-docker rm -f <worker> && docker rename <worker>-10c67b2 <worker> && docker start <worker>
+python3 scripts/vps/replace-container-image.py rollback <worker> <ชื่อ backup ที่ script พิมพ์>
 ```
+
+ใช้เมื่อตัวใหม่มีปัญหา script จะลบตัวใหม่ คืนชื่อเดิม คืน restart policy เดิม แล้ว start ตัวเดิม ส่วนตัวสำรองที่ไม่ต้องใช้แล้วลบได้เมื่อมั่นใจ: `docker rm <ชื่อ backup>`
 
 ## ขั้น 3 — เปิดเครื่องมืออ่านเอกสารและทะเบียนบุคลากร
 
