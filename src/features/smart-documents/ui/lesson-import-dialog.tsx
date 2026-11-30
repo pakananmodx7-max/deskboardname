@@ -51,7 +51,7 @@ export function LessonImportDialog({ data, source, onClose, onImport }: {
         <DialogHeader>
           <DialogTitle>{source === 'paste' ? 'วางแผนการสอน' : 'นำเข้าไฟล์แผนการสอน'}</DialogTitle>
           <DialogDescription>
-            วางแผนทั้งฉบับจาก Word, PDF, ChatGPT, Gemini หรือ Hermes ระบบแยกหัวแผน มาตรฐาน ตัวชี้วัด สาระสำคัญ จุดประสงค์ K P A คุณลักษณะ สมรรถนะ หลักสูตรท้องถิ่น
+            วางแผนทั้งฉบับจาก Word, PDF, ChatGPT, Gemini หรือ เมนเนม ระบบแยกหัวแผน มาตรฐาน ตัวชี้วัด สาระสำคัญ จุดประสงค์ K P A คุณลักษณะ สมรรถนะ หลักสูตรท้องถิ่น
             ขั้นการสอนและกิจกรรม สื่อ การวัดผล แบบประเมิน และใบงาน ตามหัวข้อที่พบ — โดยไม่ใช้ AI ไม่ส่งข้อความออกนอกเครื่อง และไม่สร้างรหัสตัวชี้วัดให้
           </DialogDescription>
         </DialogHeader>

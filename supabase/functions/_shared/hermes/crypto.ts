@@ -82,6 +82,9 @@ export async function signAgentJwt(claims: AgentJwtClaims, secret: string): Prom
     iat,
     exp: iat + (claims.ttlSeconds ?? 60),
     classn_agent_connection: claims.connectionId,
+    // Smart Documents (0034): the database treats this session as an AGENT's — it may read and propose,
+    // and is refused when it tries to accept, commit, finalise, cancel, delete or restore
+    smart_doc_actor: 'agent',
   }
   const header = { alg: 'HS256', typ: 'JWT' }
   const part = (o: unknown) => base64Url(encoder.encode(JSON.stringify(o)))

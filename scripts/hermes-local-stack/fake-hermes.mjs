@@ -65,6 +65,22 @@ async function answer(prompt, signal) {
   if (request.includes('/ratelimit')) return '⚠️ Error: API call failed after 3 retries: HTTP 429 RESOURCE_EXHAUSTED rate limit'
   if (request.includes('/fail')) throw Object.assign(new Error('runtime refused'), { status: 400 })
 
+  // documents (Phase 6D): the document that is open comes from the page context — an id, never its text
+  if (/เอกสารนี้|วันที่เป็น/.test(request)) {
+    if (!context.documentId) return 'ยังไม่ได้เปิดเอกสารครับ เปิดเอกสารที่ต้องการก่อน'
+    const outline = await callTool('get_document_outline', { documentId: context.documentId })
+    if (!outline.ok) return `อ่านเอกสารนี้ไม่ได้: ${outline.error?.message ?? outline.error?.code}`
+    const d = outline.data
+    if (/ทำฉบับ/.test(request)) {
+      const year = (request.match(/(25\d\d)/) ?? [])[1] ?? ''
+      return proposed(await callTool('reuse_document', { sourceDocumentId: d.documentId, title: `${d.title} (ฉบับปี ${year})`.trim() }), `ฉบับร่างใหม่จาก "${d.title}"`)
+    }
+    if (/วันที่เป็น/.test(request)) {
+      const r = await callTool('propose_document_changes', { documentId: d.documentId, baseSeq: d.headSeq, summary: 'เปลี่ยนวันที่เป็น 24 มิถุนายน 2569', commands: [{ type: 'set_field', path: ['order_date'], value: '2026-06-24' }] })
+      return r.ok ? `เสนอแก้วันที่ใน **${d.title}** แล้ว เปิดแผงข้อเสนอในเอกสารเพื่อดูก่อน/หลังและกดยอมรับ (เอกสารยังไม่เปลี่ยน)` : `เสนอแก้ไขไม่ได้: ${r.error?.message ?? r.error?.code}`
+    }
+    return `**${d.title}** — ${d.statusLabel} · revision ${d.headSeq} · ${d.fields.length} ช่อง (${d.fields.map((x) => x.path).join(', ')})`
+  }
   if (/กี่ห้อง|ห้องเรียนทั้งหมด/.test(request)) {
     const r = await callTool('list_classrooms', {})
     const rooms = r.data?.classrooms ?? r.data ?? []

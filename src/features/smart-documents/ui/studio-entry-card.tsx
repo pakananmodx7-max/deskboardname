@@ -24,7 +24,7 @@ export function StudioEntryCard() {
         </span>
         <span className="mt-0.5 block text-xs text-muted-foreground">
           สร้างคำสั่ง บันทึกข้อความ ข้อสอบ ใบงาน จากแบบฟอร์ม ใช้เอกสารปีที่แล้วซ้ำ และดูประวัติทุกการแก้ไข
-          <Bot className="ml-1 inline size-3.5 align-[-2px] text-primary" aria-label="รองรับ Hermes" />
+          <Bot className="ml-1 inline size-3.5 align-[-2px] text-primary" aria-label="รองรับ เมนเนม" />
         </span>
       </span>
       <ArrowRight className="size-4 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" aria-hidden="true" />

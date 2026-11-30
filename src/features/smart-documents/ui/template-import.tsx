@@ -194,7 +194,7 @@ export function TemplateImport({ analyze, applyOptions, save, categories, backHr
               {MODES.map((m) => (
                 <li key={m.mode}>
                   <Option checked={mode === m.mode} onChange={() => setMode(m.mode)} label={`${m.code} — ${m.label}`}
-                    detail={m.needsHermes ? 'ต้องใช้ Hermes (จะเชื่อมใน Phase 6) — เลือกไว้ล่วงหน้าได้ แต่ยังไม่ทำงาน' : m.mode === 'custom' ? 'เลือกความสามารถเองในหน้าทำงาน' : ''} />
+                    detail={m.needsHermes ? 'ต้องใช้ เมนเนม (จะเชื่อมใน Phase 6) — เลือกไว้ล่วงหน้าได้ แต่ยังไม่ทำงาน' : m.mode === 'custom' ? 'เลือกความสามารถเองในหน้าทำงาน' : ''} />
                 </li>
               ))}
             </ul>

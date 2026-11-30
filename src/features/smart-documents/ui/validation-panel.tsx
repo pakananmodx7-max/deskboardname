@@ -39,7 +39,7 @@ function FindingRow({ finding }: { finding: Finding | LayoutFinding }) {
           <span>{CATEGORY_LABEL[finding.category] ?? finding.category}</span>
           {finding.fix && <Badge variant="secondary">แก้อัตโนมัติได้</Badge>}
           {finding.needs === 'user' && <span>ต้องกรอกเอง</span>}
-          {finding.needs === 'hermes' && <span>รอ Hermes (Phase 6)</span>}
+          {finding.needs === 'hermes' && <span>รอ เมนเนม (Phase 6)</span>}
           {options.length > 0 && <span>ทางเลือก: {options.map((o) => OPTION_LABELS[o]).join(' · ')}</span>}
         </p>
       </div>

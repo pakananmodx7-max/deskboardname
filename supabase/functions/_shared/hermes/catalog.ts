@@ -7,10 +7,12 @@
  * run: from the agent, a write tool never executes — it becomes an
  * approval request that only the teacher can approve in Class N.
  */
+import { DOCUMENT_PROPOSE_TOOLS, DOCUMENT_READ_TOOLS, DOCUMENT_WRITE_TOOLS } from './documents.ts'
 import { SECRETARY_DESCRIPTIONS, SECRETARY_READ_TOOLS, SECRETARY_WRITE_TOOLS, type SecretaryToolName } from './secretary.ts'
 
-export type ToolKind = 'read' | 'write'
-export type ToolGroup = 'teacher' | 'secretary' | 'system'
+/** propose = records a proposal row that changes nothing (a document Change Set); a person applies it elsewhere */
+export type ToolKind = 'read' | 'write' | 'propose'
+export type ToolGroup = 'teacher' | 'secretary' | 'system' | 'document'
 
 export interface CatalogEntry {
   name: string
@@ -30,6 +32,10 @@ export const AGENT_CATALOG: CatalogEntry[] = [
   ...SECRETARY_READ_TOOLS.map((name) => ({ name, kind: 'read' as const, group: 'secretary' as const })),
   ...SECRETARY_WRITE_TOOLS.map((name) => ({ name, kind: 'write' as const, group: 'secretary' as const })),
   ...SYSTEM_TOOLS.map((name) => ({ name, kind: 'read' as const, group: 'system' as const })),
+  // Phase 6D — all off until named in HERMES_AGENT_DOCUMENT_TOOLS
+  ...DOCUMENT_READ_TOOLS.map((name) => ({ name, kind: 'read' as const, group: 'document' as const })),
+  ...DOCUMENT_PROPOSE_TOOLS.map((name) => ({ name, kind: 'propose' as const, group: 'document' as const })),
+  ...DOCUMENT_WRITE_TOOLS.map((name) => ({ name, kind: 'write' as const, group: 'document' as const })),
 ]
 
 const byName = new Map(AGENT_CATALOG.map((e) => [e.name, e]))

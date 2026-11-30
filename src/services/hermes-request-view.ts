@@ -42,6 +42,8 @@ const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
 export const TOOL_KINDS: Record<string, string> = {
+  create_document_from_template: 'สร้างเอกสารฉบับร่างจากแม่แบบ',
+  reuse_document: 'สร้างฉบับร่างจากเอกสารเดิม',
   create_calendar_event: 'เพิ่มนัดหมายในปฏิทิน',
   create_personal_task: 'สร้างงานใหม่',
   create_note: 'สร้างโน้ต',
@@ -57,6 +59,11 @@ export const TOOL_KINDS: Record<string, string> = {
 
 const FIELD_LABELS: Record<string, string> = {
   title: 'ชื่อ',
+  template: 'แม่แบบ',
+  source: 'เอกสารต้นฉบับ',
+  sourceStatus: 'สถานะของต้นฉบับ',
+  sourceYear: 'ปีการศึกษาของต้นฉบับ',
+  academicYear: 'ปีการศึกษา',
   date: 'วันที่',
   dueDate: 'วันครบกำหนด',
   due_date: 'วันครบกำหนด',

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { RequestView } from '@/services/hermes-request-view'
 
-import { jobErrorMessage, NO_RETRY_CODES, type AssistantBackend, type AssistantStatus } from './assistant-backend'
+import { jobErrorMessage, NO_RETRY_CODES, type AssistantBackend, type AssistantStatus, type JobUsage } from './assistant-backend'
 import type { AssistantPageContext } from './page-context'
 
 /**
@@ -21,6 +21,8 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'error' | 'info'
   text: string
   at: string
+  /** what the runtime itself reported for this reply; absent = it reported nothing (never estimated) */
+  usage?: JobUsage
   /** an error that can be tried again: the original prompt */
   retry?: { prompt: string; key: string | null }
 }
@@ -53,6 +55,8 @@ const MAX_SAVED = 60
 export const MAX_PROMPT = 2000
 const WAIT_LIMIT_MS = 6 * 60_000
 export const APPLIED_EVENT = 'classn:hermes-applied'
+/** the assistant finished a job: pages that show what it may have proposed read their lists again */
+export const JOB_DONE_EVENT = 'classn:hermes-job-done'
 
 const uid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`)
 
@@ -134,7 +138,8 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
           if (!alive.current) return
           const job = await backend.job(submitted.jobId)
           if (job?.status === 'succeeded') {
-            push({ role: 'assistant', text: job.text?.trim() || 'เสร็จแล้ว' })
+            push({ role: 'assistant', text: job.text?.trim() || 'เสร็จแล้ว', ...(job.usage ? { usage: job.usage } : {}) })
+            if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(JOB_DONE_EVENT))
             break
           }
           if (job && job.status !== 'queued' && job.status !== 'running') {

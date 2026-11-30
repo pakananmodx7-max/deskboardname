@@ -101,6 +101,8 @@ grant usage on schema auth to anon, authenticated, service_role;
 grant select on all tables in schema auth to service_role;
 -- local stack only: synthetic teachers are created through the Auth admin API
 update public.app_settings set value = 'true' where key = 'enable_teacher_registration';
+-- local stack only: Smart Documents on, so the assistant's document tools can be exercised
+update public.smart_doc_settings set value = 'true'::jsonb where key = 'enabled';
 SQL
 
 echo "== PostgREST on :$PORT_REST"
@@ -138,7 +140,7 @@ echo $! >"$STATE/fn-tools.pid"
 env "${fn_env[@]}" DENO_SERVE_ADDRESS="tcp:127.0.0.1:$PORT_GATEWAY" nohup "${DENO[@]}" run --allow-net --allow-env supabase/functions/hermes-gateway/index.ts >"$STATE/fn-gateway.log" 2>&1 &
 echo $! >"$STATE/fn-gateway.pid"
 # hermes-agent (the function the VPS runtime calls), configured as in Production: on, its own HS256 agent JWT
-env "${fn_env[@]}" HERMES_AGENT_ENABLED=true "HERMES_AGENT_JWT_SECRET=$STACK_JWT_SECRET" DENO_SERVE_ADDRESS="tcp:127.0.0.1:$PORT_AGENT" nohup "${DENO[@]}" run --allow-net --allow-env supabase/functions/hermes-agent/index.ts >"$STATE/fn-agent.log" 2>&1 &
+env "${fn_env[@]}" HERMES_AGENT_ENABLED=true HERMES_AGENT_DOCUMENT_TOOLS="${STACK_DOCUMENT_TOOLS-all}" "HERMES_AGENT_JWT_SECRET=$STACK_JWT_SECRET" DENO_SERVE_ADDRESS="tcp:127.0.0.1:$PORT_AGENT" nohup "${DENO[@]}" run --allow-net --allow-env supabase/functions/hermes-agent/index.ts >"$STATE/fn-agent.log" 2>&1 &
 echo $! >"$STATE/fn-agent.pid"
 PORT_API=$PORT_API PORT_AUTH=$PORT_AUTH PORT_REST=$PORT_REST PORT_TOOLS=$PORT_TOOLS PORT_GATEWAY=$PORT_GATEWAY PORT_AGENT=$PORT_AGENT nohup node "$HERE/proxy.mjs" >"$STATE/proxy.log" 2>&1 &
 echo $! >"$STATE/proxy.pid"

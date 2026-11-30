@@ -526,7 +526,8 @@ try {
   r = await agent({ action: 'call', tool: 'list_classrooms', args: {} }, cna)
   check(r.status === 200 && JSON.stringify(r.json).includes('ASSIST: ห้อง ม.5/1'), 'the same connection token still answers a read exactly as before')
   r = await agent({ action: 'tools' }, cna)
-  check(r.status === 200 && r.json?.tools?.length === 22, `hermes-agent still lists its 22 tools (${r.json?.tools?.length})`)
+  const listed = (r.json?.tools ?? []).filter((t) => t.group !== 'document')
+  check(r.status === 200 && listed.length === 22, `hermes-agent still lists its 22 earlier tools (${listed.length}; the document tools are extra and opt-in)`)
 } catch (err) {
   check(false, 'the end-to-end run reached its end', String(err?.stack ?? err).slice(0, 600))
 } finally {

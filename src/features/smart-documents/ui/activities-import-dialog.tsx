@@ -101,7 +101,7 @@ export function ActivitiesImportDialog({ data, onClose, onImport, onHermes }: {
 
         <DialogFooter className="gap-2 sm:justify-between">
           <Button type="button" variant="ghost" size="sm" disabled={!text.trim()} onClick={() => onHermes(text)} data-testid="activities-hermes" title="ใช้ได้ใน Phase 6">
-            <Sparkles />ให้ Hermes ช่วยแยกและจัดโครงสร้าง <span className="text-[10px] text-muted-foreground">(Phase 6)</span>
+            <Sparkles />ให้ เมนเนม ช่วยแยกและจัดโครงสร้าง <span className="text-[10px] text-muted-foreground">(Phase 6)</span>
           </Button>
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>

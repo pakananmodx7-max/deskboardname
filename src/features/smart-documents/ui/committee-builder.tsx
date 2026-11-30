@@ -474,7 +474,7 @@ function IconButton({ label, disabled, danger, onClick, children }: { label: str
 }
 
 function DutyOffers({ offers, disabled, hasDuties, onUse }: { offers: ReturnType<typeof dutySuggestions>; disabled: boolean; hasDuties: boolean; onUse: (duties: string[], mode: 'replace' | 'append') => void }) {
-  if (!offers.length) return <p className="mt-1 rounded-lg bg-muted px-2.5 py-2 text-xs text-muted-foreground" data-testid="duty-offers-empty">ยังไม่มีคำสั่งเดิมที่มีฝ่ายชื่อนี้ — พิมพ์หน้าที่เอง หรือให้ Hermes ช่วยร่างใน Phase 6</p>
+  if (!offers.length) return <p className="mt-1 rounded-lg bg-muted px-2.5 py-2 text-xs text-muted-foreground" data-testid="duty-offers-empty">ยังไม่มีคำสั่งเดิมที่มีฝ่ายชื่อนี้ — พิมพ์หน้าที่เอง หรือให้ เมนเนม ช่วยร่างใน Phase 6</p>
   return (
     <ul className="mt-1 space-y-1.5" data-testid="duty-offers">
       {offers.map((offer) => (

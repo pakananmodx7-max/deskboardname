@@ -25,7 +25,7 @@ import { cn } from '@/lib/utils'
 export type WorkspaceMode = 'form' | 'builder' | 'page' | 'hermes'
 
 /** [mode, label, short label for a phone, icon] */
-const MODES: [WorkspaceMode, string, string, typeof FileText][] = [['form', 'กรอกแบบฟอร์ม', 'ฟอร์ม', FileText], ['builder', 'จัดคณะกรรมการ', 'จัดกรรมการ', Users], ['page', 'แก้ไขบนหน้ากระดาษ', 'หน้ากระดาษ', PencilLine], ['hermes', 'ให้ Hermes ช่วย', 'Hermes', Sparkles]]
+const MODES: [WorkspaceMode, string, string, typeof FileText][] = [['form', 'กรอกแบบฟอร์ม', 'ฟอร์ม', FileText], ['builder', 'จัดคณะกรรมการ', 'จัดกรรมการ', Users], ['page', 'แก้ไขบนหน้ากระดาษ', 'หน้ากระดาษ', PencilLine], ['hermes', 'ให้เมนเนมช่วย', 'เมนเนม', Sparkles]]
 
 
 export type WorkspacePane = 'form' | 'assistant' | 'preview'

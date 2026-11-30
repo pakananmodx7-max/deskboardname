@@ -65,7 +65,7 @@ export function ExamImportDialog({ data, source, onClose, onImport }: {
         <DialogHeader>
           <DialogTitle>{source === 'paste' ? 'วางข้อสอบหลายข้อ' : 'นำเข้าไฟล์ข้อสอบ'}</DialogTitle>
           <DialogDescription>
-            วางข้อสอบจาก Microsoft Word, ChatGPT, Gemini หรือ Hermes ได้ครั้งละหลายสิบข้อ ระบบแยกเลขข้อ คำถาม ตัวเลือก (ก–จ หรือ A–E) เฉลยและคะแนนที่ระบุไว้ บทอ่าน และตอน
+            วางข้อสอบจาก Microsoft Word, ChatGPT, Gemini หรือ เมนเนม ได้ครั้งละหลายสิบข้อ ระบบแยกเลขข้อ คำถาม ตัวเลือก (ก–จ หรือ A–E) เฉลยและคะแนนที่ระบุไว้ บทอ่าน และตอน
             โดยไม่ใช้ AI และไม่ส่งข้อความออกนอกเครื่อง — ไม่มีเฉลยในข้อความ ระบบจะไม่ใส่เฉลยให้
           </DialogDescription>
         </DialogHeader>

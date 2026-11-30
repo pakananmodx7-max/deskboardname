@@ -1,11 +1,13 @@
 import { ArrowLeft, CheckCircle2, FileDown, Trash2, Users, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
+import { APPLIED_EVENT, JOB_DONE_EVENT } from '@/features/hermes-assistant/assistant-controller'
+import { useAssistantPageContext } from '@/features/hermes-assistant/page-selection'
 import { cn } from '@/lib/utils'
 
 import {
@@ -198,6 +200,40 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     },
     [api],
   )
+
+  // The assistant (เมนเนม): it is told WHICH document is open (an id, never its text); a document can be
+  // opened by link (?doc=…, e.g. from the assistant's reply); and when the assistant finished a job or an
+  // approved request was applied, the lists and the open document's proposals are read again — the
+  // document being edited is never replaced by anything the assistant did.
+  useAssistantPageContext({ documentId: selectedId })
+  const [searchParams] = useSearchParams()
+  const linkedDocument = searchParams.get('doc')
+  const openedLink = useRef<string | null>(null)
+  useEffect(() => {
+    if (!linkedDocument || openedLink.current === linkedDocument || !/^[0-9a-f-]{36}$/i.test(linkedDocument)) return
+    openedLink.current = linkedDocument
+    void openDocument(linkedDocument).catch(() => undefined)
+  }, [linkedDocument, openDocument])
+  useEffect(() => {
+    const refresh = () => {
+      void loadLists().catch(() => undefined)
+      if (selectedId) {
+        void api
+          .listChangeSets(selectedId)
+          .then(async (sets) => {
+            const current = await api.load(selectedId)
+            setReviews(await Promise.all(sets.map((cs) => api.reviewChangeSet(cs, current))))
+          })
+          .catch(() => undefined)
+      }
+    }
+    window.addEventListener(JOB_DONE_EVENT, refresh)
+    window.addEventListener(APPLIED_EVENT, refresh)
+    return () => {
+      window.removeEventListener(JOB_DONE_EVENT, refresh)
+      window.removeEventListener(APPLIED_EVENT, refresh)
+    }
+  }, [api, loadLists, selectedId])
 
   useEffect(() => {
     let active = true
@@ -393,7 +429,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   const assistant = (
     <div className="space-y-3">
       <div role="tablist" aria-label="ผู้ช่วยและการตรวจ" className="grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
-        {([['check', `ตรวจเอกสาร`], ['hermes', 'Hermes'], ['history', 'ประวัติ']] as const).map(([key, label]) => (
+        {([['check', `ตรวจเอกสาร`], ['hermes', 'เมนเนม'], ['history', 'ประวัติ']] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={assistantTab === key} onClick={() => setAssistantTab(key)}
             className={cn('rounded-full px-2 py-1.5 text-xs font-medium transition-colors', assistantTab === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
             {label}

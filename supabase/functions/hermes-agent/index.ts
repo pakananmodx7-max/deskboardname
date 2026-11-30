@@ -26,6 +26,7 @@ import { handleCorsPreflight, jsonResponse } from '../_shared/cors.ts'
 import { catalogEntry, AGENT_CATALOG, defaultIdempotencyBasis, isRateLimited, isSecretaryTool, parseDisabledTools, redactArgs, SECRETARY_DESCRIPTIONS, splitIdempotencyKey } from '../_shared/hermes/catalog.ts'
 import { generateConnectionToken, isConnectionToken, normalizeLinkCode, parseTelegramUserId, sha256Hex, signAgentJwt, tokenHint } from '../_shared/hermes/crypto.ts'
 import { checkIdempotencyKey, SECRETARY_SCHEMAS, SecretaryInputError } from '../_shared/hermes/secretary.ts'
+import { DOCUMENT_DESCRIPTIONS, DOCUMENT_SCHEMAS, DocumentInputError, isDocumentTool, parseDocumentTools } from '../_shared/hermes/documents.ts'
 import { linkAllowed } from '../_shared/hermes/owner-scope.ts'
 import { createAdminClient } from '../_shared/supabase-admin.ts'
 import { toJsonSchema, validateArgs } from '../_shared/tool-schema.ts'
@@ -33,9 +34,10 @@ import { readTools } from '../teacher-agent-tools/tools/read-tools.ts'
 import { writeTools } from '../teacher-agent-tools/tools/write-tools.ts'
 import { applyBulk, applySingleRow, AtomicWriteError, BULK_RPC, SINGLE_ROW_TOOLS } from './atomic-writes.ts'
 import { buildGuardedProposal, GUARDED_TOOLS, revisionFingerprint } from './proposals.ts'
+import { buildDocumentProposal, proposeDocumentChanges, runDocumentRead, runDocumentWrite } from './document-tools.ts'
 import { runSecretaryRead, runSecretaryWrite } from './secretary-tools.ts'
 
-const VERSION = '1.2.2' // 1.1.0: revision guard on approval; repeats merge only with a pending request
+const VERSION = '1.3.0' // 1.1.0: revision guard on approval; repeats merge only with a pending request
 const teacherTools = new Map([...readTools, ...writeTools].map((t) => [t.name, t]))
 
 class HttpError extends Error {
@@ -47,6 +49,9 @@ class HttpError extends Error {
 const env = (k: string) => Deno.env.get(k) ?? ''
 const enabled = () => env('HERMES_AGENT_ENABLED') === 'true'
 const disabledTools = () => parseDisabledTools(env('HERMES_AGENT_DISABLED_TOOLS'))
+/** document tools are opt-in: none exists for the agent until the owner names it here */
+const documentTools = () => parseDocumentTools(env('HERMES_AGENT_DOCUMENT_TOOLS'))
+const toolOff = (name: string) => disabledTools().has(name) || (isDocumentTool(name) && !documentTools().has(name))
 const approvalTtl = () => {
   const n = Number(env('HERMES_AGENT_APPROVAL_TTL_MINUTES') || 30)
   return Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 5), 1440) : 30
@@ -60,6 +65,7 @@ function fail(status: number, code: string, message: string, extra: Record<strin
 }
 
 function schemaFor(name: string) {
+  if (isDocumentTool(name)) return DOCUMENT_SCHEMAS[name] as any
   return isSecretaryTool(name) ? SECRETARY_SCHEMAS[name] : name === 'get_action_request_status' ? { type: 'object' as const, properties: { requestId: { type: 'string' as const, format: 'uuid' as const } }, required: ['requestId'] } : teacherTools.get(name)?.inputSchema
 }
 
@@ -115,7 +121,7 @@ function mapToolError(err: unknown): HttpError {
   if (err instanceof UnauthorizedError) return new HttpError(401, 'unauthorized', err.message)
   if (err instanceof ForbiddenError) return new HttpError(403, 'forbidden', err.message)
   if (err instanceof NotFoundError) return new HttpError(404, 'not_found', err.message)
-  if (err instanceof ValidationError || err instanceof SecretaryInputError) return new HttpError(400, 'invalid_arguments', err.message)
+  if (err instanceof ValidationError || err instanceof SecretaryInputError || err instanceof DocumentInputError) return new HttpError(400, 'invalid_arguments', err.message)
   const code = (err as { code?: string })?.code
   if (code === '42501') return new HttpError(403, 'forbidden', 'ไม่มีสิทธิ์ดำเนินการนี้')
   // Table/function missing (e.g. migration 0033 not installed on this project): say so instead of a bare 500.
@@ -138,7 +144,7 @@ async function agentCall(admin: any, session: AgentSession, body: any): Promise<
   const tool = typeof body.tool === 'string' ? body.tool : ''
   const entry = catalogEntry(tool)
   if (!entry) throw new HttpError(400, 'unknown_tool', `ไม่รู้จัก tool ชื่อ "${tool}"`)
-  if (disabledTools().has(tool)) throw new HttpError(403, 'tool_disabled', `tool "${tool}" ถูกปิดใช้งานโดยผู้ดูแลระบบ`)
+  if (toolOff(tool)) throw new HttpError(403, 'tool_disabled', `tool "${tool}" ถูกปิดใช้งานโดยผู้ดูแลระบบ`)
   if (isRateLimited(session.recentEvents)) {
     await log(admin, session, 'rate_limited', tool, false, 'rate_limited')
     throw new HttpError(429, 'rate_limited', 'เรียกใช้งานถี่เกินไป กรุณารอสักครู่')
@@ -170,7 +176,7 @@ async function agentCall(admin: any, session: AgentSession, body: any): Promise<
 
   if (entry.kind === 'read') {
     try {
-      const data = isSecretaryTool(tool) ? await runSecretaryRead(client, tool, args) : await teacherTools.get(tool)!.handler(ctx, args)
+      const data = isDocumentTool(tool) ? await runDocumentRead(client, tool, args) : isSecretaryTool(tool) ? await runSecretaryRead(client, tool, args) : await teacherTools.get(tool)!.handler(ctx, args)
       await log(admin, session, 'read', tool, true, null, redactArgs(args))
       return ok({ tool, kind: 'read', data })
     } catch (err) {
@@ -180,11 +186,26 @@ async function agentCall(admin: any, session: AgentSession, body: any): Promise<
     }
   }
 
+  // A document Change Set: a proposal row bound to the document's current revision. It changes nothing;
+  // the teacher reviews before/after in the Document Studio and accepts there (the database refuses an
+  // agent session that tries to accept or commit).
+  if (entry.kind === 'propose') {
+    try {
+      const data = await proposeDocumentChanges(client, args)
+      await log(admin, session, 'propose', tool, true, null, redactArgs(args))
+      return ok({ tool, kind: 'propose', ...data })
+    } catch (err) {
+      const e = mapToolError(err)
+      await log(admin, session, 'propose', tool, false, e.code, redactArgs(args))
+      throw e
+    }
+  }
+
   // Write tool → approval request (never executed here).
   try {
     const explicitKey = checkIdempotencyKey(idempotencyKey)
     const basis = defaultIdempotencyBasis(session.connectionId, tool, args)
-    const proposal = await buildGuardedProposal(client, tool, args)
+    const proposal = isDocumentTool(tool) ? await buildDocumentProposal(client, tool, args) : await buildGuardedProposal(client, tool, args)
     const create = async (key: string) => {
       const { data, error } = await admin.rpc('agent_create_request', {
         p_teacher_id: session.teacherId,
@@ -290,7 +311,7 @@ async function webStatus(req: Request): Promise<Response> {
       readIdentity = 'failed'
     }
   }
-  return ok({ version: VERSION, enabled: enabled(), readIdentity, approvalTtlMinutes: approvalTtl(), disabledTools: [...disabledTools()], tools: AGENT_CATALOG.map((t) => t.name) })
+  return ok({ version: VERSION, enabled: enabled(), readIdentity, approvalTtlMinutes: approvalTtl(), disabledTools: [...disabledTools()], tools: AGENT_CATALOG.filter((t) => t.group !== 'document').map((t) => t.name), documentTools: [...documentTools()] })
 }
 
 async function webApprove(req: Request, admin: any, body: any): Promise<Response> {
@@ -319,7 +340,7 @@ async function webApprove(req: Request, admin: any, body: any): Promise<Response
   let errorCode: string | null = null
   let errorMessage: string | null = null
   try {
-    if (disabledTools().has(tool)) throw new HttpError(403, 'tool_disabled', `tool "${tool}" ถูกปิดใช้งาน`)
+    if (toolOff(tool)) throw new HttpError(403, 'tool_disabled', `tool "${tool}" ถูกปิดใช้งาน`)
     // Revision guard: the data this write changes must be exactly as it was when Hermes proposed it.
     // Read with the APPROVING teacher's own session; a guarded request without a guard is refused (fail closed).
     // The write itself is then conditioned on the same revisions (atomic-writes.ts), so nothing changed in
@@ -343,6 +364,12 @@ async function webApprove(req: Request, admin: any, body: any): Promise<Response
       const check = validateArgs(schema, args)
       if (!check.ok) throw new HttpError(400, 'invalid_arguments', check.errors.join('; '))
       result = BULK_RPC[tool] ? await applyBulk(ctx.client, tool, requestId) : await applySingleRow(ctx.client, tool, args, rev)
+    } else if (isDocumentTool(tool)) {
+      // only a NEW draft is ever made here, with the approving teacher's own session
+      if (catalogEntry(tool)?.kind !== 'write') throw new HttpError(400, 'unknown_tool', 'ไม่รองรับ tool นี้')
+      const check = validateArgs(DOCUMENT_SCHEMAS[tool] as any, args)
+      if (!check.ok) throw new HttpError(400, 'invalid_arguments', check.errors.join('; '))
+      result = await runDocumentWrite(ctx.client, tool, args)
     } else if (isSecretaryTool(tool)) {
       result = await runSecretaryWrite(ctx.client, tool, args, requestId)
     } else {
@@ -407,11 +434,11 @@ Deno.serve(async (req: Request) => {
         return ok({ connectionId: session.connectionId, label: session.label, telegramUserId: session.telegramUserId, version: VERSION })
       case 'tools':
         return ok({
-          tools: AGENT_CATALOG.filter((t) => !disabledTools().has(t.name)).map((t) => ({
+          tools: AGENT_CATALOG.filter((t) => !toolOff(t.name)).map((t) => ({
             name: t.name,
             kind: t.kind,
             group: t.group,
-            description: isSecretaryTool(t.name) ? SECRETARY_DESCRIPTIONS[t.name] : teacherTools.get(t.name)?.description ?? 'สถานะคำขออนุมัติที่ Hermes เสนอ',
+            description: isDocumentTool(t.name) ? DOCUMENT_DESCRIPTIONS[t.name] : isSecretaryTool(t.name) ? SECRETARY_DESCRIPTIONS[t.name] : teacherTools.get(t.name)?.description ?? 'สถานะคำขออนุมัติที่ Hermes เสนอ',
             inputSchema: toJsonSchema(schemaFor(t.name)!),
           })),
         })

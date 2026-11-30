@@ -43,8 +43,9 @@ describe('page context (what Hermes is told about the page)', () => {
     expect(suggestionsFor('kanban').map((s) => s.label)).toEqual(['สร้างงานใหม่', 'เพิ่มโน้ต', 'สรุป Kanban'])
     // a suggestion that needs details is put in the box, not sent
     expect(suggestionsFor('calendar').find((s) => s.label === 'เพิ่มนัดหมาย')?.send).toBe(false)
-    // nothing about documents until there is a document tool
-    expect(JSON.stringify(suggestionsFor('documents'))).not.toMatch(/เอกสาร|คำผิด/)
+    // documents: only what the document tools can do (Phase 6D) — no spell-check promise without a tool for it
+    expect(suggestionsFor('documents').map((s) => s.label)).toEqual(['สรุปเอกสารนี้', 'ตรวจความครบถ้วนของเอกสารนี้', 'ใช้เอกสารนี้ทำฉบับใหม่', 'ปรับภาษาราชการ'])
+    expect(JSON.stringify(suggestionsFor('documents'))).not.toMatch(/คำผิด/)
   })
 })
 

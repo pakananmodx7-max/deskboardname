@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+import { usageLabel } from './assistant-backend'
 import { MAX_PROMPT, type AssistantController, type ChatMessage, type Phase } from './assistant-controller'
 import { ASSISTANT_NAME, ASSISTANT_WELCOME, ASSISTANT_WELCOME_HINT } from './assistant-identity'
 import { BUTTON_SIZE, type ButtonPosition } from './button-position'
@@ -90,6 +91,11 @@ function Bubble({ message, onRetry, canRetry }: { message: ChatMessage; onRetry:
         )}
       >
         {mine ? <p className="whitespace-pre-wrap break-words">{message.text}</p> : <SafeMarkdown text={message.text} />}
+        {message.usage && (
+          <p className="mt-1.5 border-t border-border/60 pt-1 text-[11px] text-muted-foreground" data-testid="hermes-usage">
+            {usageLabel(message.usage)}
+          </p>
+        )}
         {message.role === 'error' && message.retry && (
           <Button size="sm" variant="outline" className="mt-2" disabled={!canRetry} onClick={onRetry} data-testid="hermes-retry">
             <RotateCcw className="size-3.5" aria-hidden /> ลองใหม่

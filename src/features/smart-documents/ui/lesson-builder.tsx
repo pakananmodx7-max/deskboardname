@@ -339,7 +339,7 @@ function ActivitiesTab({ data, disabled, onCommand, onNotice }: LessonBuilderPro
       {pasting && (
         <ActivitiesImportDialog data={data} onClose={() => setPasting(false)}
           onImport={(command, summary) => { onCommand(() => command, summary); setPasting(false) }}
-          onHermes={() => onNotice('การให้ Hermes แยกและจัดโครงสร้างจะเชื่อมใน Phase 6 — ตอนนี้ระบบแยกตามหัวข้อที่พบ ตรวจตัวอย่างก่อนนำเข้าได้')} />
+          onHermes={() => onNotice('การให้ เมนเนม แยกและจัดโครงสร้างจะเชื่อมใน Phase 6 — ตอนนี้ระบบแยกตามหัวข้อที่พบ ตรวจตัวอย่างก่อนนำเข้าได้')} />
       )}
       {phases.map((phase) => (
         <Card key={phase.index} testId="lesson-phase"

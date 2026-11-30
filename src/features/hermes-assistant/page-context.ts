@@ -160,6 +160,9 @@ export function suggestionsFor(pageType: AssistantPageType): Suggestion[] {
     case 'classroom':
     case 'assignment':
       return [ask('สรุปห้องเรียนนี้'), ask('ห้องนี้ใครยังไม่ส่งงาน'), ask('ตรวจสอบการเข้าเรียนของห้องนี้')]
+    case 'documents':
+      // work on the document that is open; a plain change of year or date is done by code, not by the model
+      return [ask('สรุปเอกสารนี้'), ask('ตรวจความครบถ้วนของเอกสารนี้'), start('ใช้เอกสารนี้ทำฉบับใหม่', 'ใช้เอกสารนี้ทำฉบับปี '), start('ปรับภาษาราชการ', 'ปรับภาษาของส่วน ')]
     case 'tasks':
     case 'notes':
     case 'kanban':

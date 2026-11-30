@@ -19,14 +19,14 @@ export function SelectionCard({ selection }: { selection: EditorSelectionContext
           </p>
         </>
       ) : (
-        <p className="text-xs text-muted-foreground">ลากเลือกข้อความ หรือคลิกข้อความที่แก้ไขได้บนหน้ากระดาษ เพื่อส่งให้ Hermes ช่วย</p>
+        <p className="text-xs text-muted-foreground">ลากเลือกข้อความ หรือคลิกข้อความที่แก้ไขได้บนหน้ากระดาษ เพื่อส่งให้ เมนเนม ช่วย</p>
       )}
       <div className="flex flex-wrap gap-1.5">
         {HERMES_EDIT_INTENTS.map((intent) => (
           <button key={intent.key} type="button" disabled className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground opacity-60">{intent.label}</button>
         ))}
       </div>
-      <p className="text-[11px] text-muted-foreground">Hermes ยังไม่เชื่อมต่อ (Phase 6) — เมื่อเชื่อมแล้ว ข้อเสนอจะมาเป็นรายการแก้ไขให้ท่านยอมรับหรือปฏิเสธ ระบบไม่แก้เอกสารเองโดยอัตโนมัติ</p>
+      <p className="text-[11px] text-muted-foreground">เมนเนม ยังไม่เชื่อมต่อ (Phase 6) — เมื่อเชื่อมแล้ว ข้อเสนอจะมาเป็นรายการแก้ไขให้ท่านยอมรับหรือปฏิเสธ ระบบไม่แก้เอกสารเองโดยอัตโนมัติ</p>
     </section>
   )
 }

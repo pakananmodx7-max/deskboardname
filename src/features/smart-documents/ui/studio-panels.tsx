@@ -33,14 +33,14 @@ export function HermesPanel({
   const pending = reviews.filter((r) => r.changeSet.status === 'pending')
   const isDraft = document?.status === 'draft'
   return (
-    <section aria-label="Hermes ผู้ช่วยอัจฉริยะ" className="flex h-full min-h-0 flex-col gap-3">
+    <section aria-label="เมนเนม ผู้ช่วยอัจฉริยะ" className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex items-center gap-2.5">
         <span className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary" aria-hidden="true">
           <Bot className="size-5" />
         </span>
         <div>
-          <h2 className="text-sm font-semibold">Hermes ผู้ช่วยอัจฉริยะ</h2>
-          <p className="text-xs text-muted-foreground">ยังไม่เชื่อมต่อในหน้านี้ — ข้อเสนอจาก Hermes จะมาแสดงที่นี่ให้คุณอนุมัติ</p>
+          <h2 className="text-sm font-semibold">เมนเนม ผู้ช่วยอัจฉริยะ</h2>
+          <p className="text-xs text-muted-foreground">ข้อเสนอของเมนเนมจะมาแสดงที่นี่ให้คุณดูก่อน/หลังและยอมรับเอง — เรียกเมนเนมได้จากปุ่มลอยที่มุมจอ</p>
         </div>
       </div>
 
@@ -79,7 +79,7 @@ export function HermesPanel({
         {pending.map((review) => (
           <article key={review.changeSet.id} className="rounded-xl border border-primary/30 bg-primary/5 p-3">
             <div className="flex items-center gap-2">
-              <Badge variant={review.changeSet.actorType === 'agent' ? 'default' : 'secondary'}>{review.changeSet.actorType === 'agent' ? 'Hermes' : 'ผู้ใช้'}</Badge>
+              <Badge variant={review.changeSet.actorType === 'agent' ? 'default' : 'secondary'}>{review.changeSet.actorType === 'agent' ? 'เมนเนม' : 'ผู้ใช้'}</Badge>
               {review.stale && <Badge variant="warning">เอกสารเปลี่ยนไปแล้ว</Badge>}
             </div>
             <p className="mt-1.5 text-sm">{review.changeSet.summary || 'ข้อเสนอการแก้ไข'}</p>
@@ -144,7 +144,7 @@ export function HistoryPanel({
                 <span className="font-semibold tabular-nums">#{r.seq}</span> {commandLabel(r.command)}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                {r.actorType === 'agent' ? 'Hermes' : r.actorType === 'system' ? 'ระบบ' : r.changeSetId ? 'ผู้ใช้ (ยอมรับข้อเสนอ)' : 'ผู้ใช้'} · {new Date(r.createdAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}
+                {r.actorType === 'agent' ? 'เมนเนม' : r.actorType === 'system' ? 'ระบบ' : r.changeSetId ? 'ผู้ใช้ (ยอมรับข้อเสนอ)' : 'ผู้ใช้'} · {new Date(r.createdAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}
               </p>
             </div>
             {canRestore && r.seq !== headSeq && (

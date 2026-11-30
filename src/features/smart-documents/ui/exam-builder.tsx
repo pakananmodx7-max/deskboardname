@@ -453,7 +453,7 @@ function SetsTab({ data, disabled, errors, onCommand, onExport }: { data: JsonOb
         <li>• สลับเฉพาะภายในตอนเดียวกัน ข้อที่ใช้บทอ่านเดียวกันย้ายไปด้วยกันและคงลำดับ</li>
         <li>• ไม่สลับตัวเลือกของข้อที่ล็อกไว้ หรือมีตัวเลือกอย่าง "ถูกทุกข้อ / ไม่มีข้อใดถูก / ทั้ง ก และ ข"</li>
         <li>• เฉลยของแต่ละชุดสร้างจากชุด A ทุกครั้งที่ส่งออก — แก้ข้อสอบที่เดียว ทุกชุดตามไปเอง</li>
-        <li className="flex items-center gap-1"><Sparkles className="size-3" />Hermes จะช่วยสร้างข้อสอบ ปรับความยาก และตรวจเฉลยได้ใน Phase 6 (ยังไม่เชื่อมต่อ)</li>
+        <li className="flex items-center gap-1"><Sparkles className="size-3" />เมนเนม จะช่วยสร้างข้อสอบ ปรับความยาก และตรวจเฉลยได้ใน Phase 6 (ยังไม่เชื่อมต่อ)</li>
       </ul>
     </div>
   )

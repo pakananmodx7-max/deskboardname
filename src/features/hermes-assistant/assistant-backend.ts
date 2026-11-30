@@ -28,11 +28,31 @@ export interface AssistantStatus {
 }
 
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'expired'
+/** only what the runtime reported about one job — nothing here is ever estimated */
+export interface JobUsage {
+  model: string | null
+  inputTokens: number | null
+  outputTokens: number | null
+  durationMs: number | null
+}
+
 export interface JobState {
   id: string
   status: JobStatus
   text: string | null
   errorCode: string | null
+  usage?: JobUsage
+}
+
+/** "1,240 + 96 โทเคน · 3.6 วินาที" — or says plainly that the runtime did not report tokens */
+export function usageLabel(usage: JobUsage | undefined): string {
+  if (!usage) return ''
+  const seconds = usage.durationMs !== null ? `${(usage.durationMs / 1000).toFixed(1)} วินาที` : null
+  const tokens =
+    usage.inputTokens !== null && usage.outputTokens !== null
+      ? `${usage.inputTokens.toLocaleString('th-TH')} + ${usage.outputTokens.toLocaleString('th-TH')} โทเคน (เข้า + ออก)`
+      : 'ไม่ทราบจำนวนโทเคน (ระบบ AI ไม่ได้รายงาน)'
+  return [tokens, seconds, usage.model].filter(Boolean).join(' · ')
 }
 
 export type Outcome = { ok: true } | { ok: false; code: string; message: string }
@@ -84,12 +104,13 @@ export const liveBackend: AssistantBackend = {
   },
   async job(jobId) {
     try {
-      const { data, error } = await getSupabaseClient().from('hermes_jobs').select('id, status, result, error_code').eq('id', jobId).maybeSingle()
+      const { data, error } = await getSupabaseClient().from('hermes_jobs').select('id, status, result, error_code, model, input_tokens, output_tokens, duration_ms').eq('id', jobId).maybeSingle()
       if (error || !data) return null
-      const row = data as { id: string; status: string; result: { text?: unknown } | null; error_code: string | null }
+      const row = data as { id: string; status: string; result: { text?: unknown } | null; error_code: string | null; model: string | null; input_tokens: number | null; output_tokens: number | null; duration_ms: number | null }
       const status = JOB_STATUSES.find((s) => s === row.status)
       if (!status) return null
-      return { id: row.id, status, text: typeof row.result?.text === 'string' ? row.result.text : null, errorCode: row.error_code }
+      const usage: JobUsage = { model: row.model, inputTokens: row.input_tokens, outputTokens: row.output_tokens, durationMs: row.duration_ms }
+      return { id: row.id, status, text: typeof row.result?.text === 'string' ? row.result.text : null, errorCode: row.error_code, ...(status === 'succeeded' ? { usage } : {}) }
     } catch {
       return null
     }
