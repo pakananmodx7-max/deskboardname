@@ -12,6 +12,7 @@
  * Nothing here holds a key, calls a model, or decides who may do what.
  */
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase'
+import { ASSISTANT_NAME } from '@/features/hermes-assistant/assistant-identity'
 import { approveAction, approveAgentRequest, cancelHermesJob, getHermesGatewayStatus, rejectAction, rejectAgentRequest, submitHermesJob } from '@/services/hermes-gateway-client'
 import { STALE_MESSAGE, viewRequest, type RequestView } from '@/services/hermes-request-view'
 
@@ -50,18 +51,18 @@ export interface AssistantBackend {
 const JOB_STATUSES: JobStatus[] = ['queued', 'running', 'succeeded', 'failed', 'cancelled', 'expired']
 
 export const JOB_ERRORS: Record<string, string> = {
-  timeout: 'Hermes ใช้เวลานานเกินไป จึงหยุดงานนี้ ลองถามให้สั้นลงหรือลองใหม่อีกครั้ง',
+  timeout: `${ASSISTANT_NAME} ใช้เวลานานเกินไป จึงหยุดงานนี้ ลองถามให้สั้นลงหรือลองใหม่อีกครั้ง`,
   cancelled: 'ยกเลิกแล้ว',
-  expired: 'Hermes ไม่ได้รับงานนี้ (ผู้ช่วยอาจออฟไลน์อยู่) ลองใหม่อีกครั้ง',
-  runtime_unreachable: 'ติดต่อ Hermes ไม่ได้ในขณะนี้ ลองใหม่อีกครั้ง',
-  runtime_busy: 'Hermes กำลังยุ่งอยู่ ลองใหม่อีกครั้งในอีกสักครู่',
+  expired: `${ASSISTANT_NAME} ไม่ได้รับงานนี้ (ผู้ช่วยอาจออฟไลน์อยู่) ลองใหม่อีกครั้ง`,
+  runtime_unreachable: `ติดต่อ${ASSISTANT_NAME}ไม่ได้ในขณะนี้ ลองใหม่อีกครั้ง`,
+  runtime_busy: `${ASSISTANT_NAME} กำลังยุ่งอยู่ ลองใหม่อีกครั้งในอีกสักครู่`,
   provider_quota: 'โควตาหรือวงเงินของบริการ AI ที่ Hermes ใช้เต็มแล้ว จึงยังตอบไม่ได้ — ต้องให้ผู้ดูแลระบบตรวจวงเงินก่อน (ลองใหม่ตอนนี้จะไม่ช่วย)',
   provider_rate_limited: 'บริการ AI ถูกเรียกใช้ถี่เกินไปชั่วคราว รอสักครู่แล้วลองใหม่',
   provider_unavailable: 'บริการ AI ไม่พร้อมใช้งานชั่วคราว ลองใหม่อีกครั้งในอีกสักครู่',
-  provider_auth: 'Hermes เชื่อมต่อบริการ AI ไม่ได้ (การยืนยันตัวตนถูกปฏิเสธ) — ต้องให้ผู้ดูแลระบบตรวจการตั้งค่า',
+  provider_auth: `${ASSISTANT_NAME} เชื่อมต่อบริการ AI ไม่ได้ (การยืนยันตัวตนถูกปฏิเสธ) — ต้องให้ผู้ดูแลระบบตรวจการตั้งค่า`,
   provider_error: 'บริการ AI ตอบกลับด้วยข้อผิดพลาด ลองใหม่อีกครั้ง หากยังไม่ได้ให้แจ้งผู้ดูแลระบบ',
-  hermes_disabled: 'ผู้ช่วย Hermes ยังปิดอยู่',
-  assistant_not_offered: 'ผู้ช่วย Hermes ยังไม่เปิดให้บัญชีนี้ใช้งาน',
+  hermes_disabled: `ผู้ช่วย${ASSISTANT_NAME}ยังปิดอยู่`,
+  assistant_not_offered: `ผู้ช่วย${ASSISTANT_NAME}ยังไม่เปิดให้บัญชีนี้ใช้งาน`,
   rate_limited: 'ใช้งานผู้ช่วยครบจำนวนต่อชั่วโมงแล้ว กรุณาลองใหม่ภายหลัง',
   too_many_active: 'มีงานของผู้ช่วยค้างอยู่ กรุณารอให้เสร็จก่อน',
   unauthorized: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
@@ -69,7 +70,7 @@ export const JOB_ERRORS: Record<string, string> = {
 }
 /** trying again right away cannot help (and could only cost money): no retry button */
 export const NO_RETRY_CODES = new Set(['provider_quota', 'provider_auth', 'hermes_disabled', 'assistant_not_offered', 'unauthorized'])
-export const jobErrorMessage = (code: string | null): string => JOB_ERRORS[code ?? ''] ?? 'Hermes ทำงานนี้ไม่สำเร็จ ลองใหม่อีกครั้ง'
+export const jobErrorMessage = (code: string | null): string => JOB_ERRORS[code ?? ''] ?? `${ASSISTANT_NAME} ทำงานนี้ไม่สำเร็จ ลองใหม่อีกครั้ง`
 
 export const liveBackend: AssistantBackend = {
   async status() {
@@ -142,10 +143,10 @@ export function createDemoBackend(now: () => number = Date.now): AssistantBacken
       return 'เสนอสร้างงาน **ตรวจข้อสอบ ม.6** แล้ว รอคุณอนุมัติด้านล่าง'
     }
     if (/โน้ต/.test(prompt)) {
-      propose('create_note', 'สร้างโน้ต', { title: 'โน้ตจาก Hermes', body: prompt.slice(0, 200) })
+      propose('create_note', 'สร้างโน้ต', { title: `โน้ตจาก${ASSISTANT_NAME}`, body: prompt.slice(0, 200) })
       return 'เสนอสร้างโน้ตแล้ว รอคุณอนุมัติด้านล่าง'
     }
-    return `นี่คือ**โหมดตัวอย่าง** — ยังไม่ได้เชื่อมกับ Hermes จริง\n\n- หน้าที่เปิดอยู่: ${context.pageType}\n- คำถามของคุณ: ${prompt.slice(0, 120)}`
+    return `นี่คือ**โหมดตัวอย่าง** — ยังไม่ได้เชื่อมกับผู้ช่วยจริง\n\n- หน้าที่เปิดอยู่: ${context.pageType}\n- คำถามของคุณ: ${prompt.slice(0, 120)}`
   }
   return {
     status: () => Promise.resolve({ offered: true, ready: true, workerOnline: true, demo: true }),

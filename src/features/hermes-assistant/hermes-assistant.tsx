@@ -12,7 +12,7 @@ import { derivePageContext, mergePageContext } from './page-context'
 import { SelectionContext, type PageSelection } from './page-selection'
 
 /**
- * The floating Hermes assistant of the teacher area: one button on every
+ * The floating assistant of the teacher area (called เมนเนม in the interface): one button on every
  * page, one conversation that survives moving between pages.
  *
  * It is shown only where it can work: in the demo build (canned answers,
@@ -72,7 +72,7 @@ function AssistantShell({ backend, selections }: { backend: AssistantBackend; se
   return (
     <>
       <FloatingButton storageKey={`classn.hermes.fab.${owner}`} open={open} working={controller.phase !== null} hidden={open && phone} onToggle={toggle} onPosition={setAnchor} />
-      {open && <ChatPanel controller={controller} context={context} anchor={anchor} onClose={close} />}
+      {open && <ChatPanel controller={controller} context={context} anchor={anchor} storageKey={`classn.hermes.panel.${owner}`} onClose={close} />}
     </>
   )
 }

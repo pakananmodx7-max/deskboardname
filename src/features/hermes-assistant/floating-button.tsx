@@ -1,6 +1,7 @@
 import { Bot } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 
+import { ASSISTANT_NAME } from './assistant-identity'
 import { cn } from '@/lib/utils'
 
 import { BUTTON_SIZE, clampPosition, DRAG_THRESHOLD, EDGE, positionFromDrop, readPosition, type ButtonPosition } from './button-position'
@@ -95,10 +96,10 @@ export function FloatingButton({ storageKey, open, working, hidden, onToggle, on
       type="button"
       data-testid="hermes-fab"
       data-side={position.side}
-      aria-label={open ? 'ย่อผู้ช่วย Hermes' : 'เปิดผู้ช่วย Hermes'}
+      aria-label={open ? `ย่อผู้ช่วย${ASSISTANT_NAME}` : `เปิดผู้ช่วย${ASSISTANT_NAME}`}
       aria-expanded={open}
       aria-haspopup="dialog"
-      title="ผู้ช่วย Hermes (ลากเพื่อย้ายตำแหน่ง)"
+      title={`เปิดผู้ช่วย${ASSISTANT_NAME} (ลากเพื่อย้ายตำแหน่ง)`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -122,7 +123,7 @@ export function FloatingButton({ storageKey, open, working, hidden, onToggle, on
       )}
       <Bot className="mx-auto size-7" aria-hidden />
       <span className="sr-only" role="status">
-        {working ? 'Hermes กำลังทำงาน' : ''}
+        {working ? `${ASSISTANT_NAME}กำลังทำงาน` : ''}
       </span>
     </button>
   )

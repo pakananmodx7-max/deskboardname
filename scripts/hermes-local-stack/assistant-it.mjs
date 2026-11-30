@@ -179,8 +179,15 @@ try {
   await fab.waitFor()
   await page.screenshot({ path: `${SHOTS}/desktop-button.png` })
 
-  head('conversation through gateway → queue → worker → runtime → Class N tools')
+  head('the assistant is called เมนเนม in the interface')
   await openPanel()
+  const header = await panel.innerText()
+  const placeholder = await page.getByTestId('hermes-input').getAttribute('placeholder')
+  const fabLabel = await fab.getAttribute('aria-label')
+  check(header.includes('เมนเนม') && header.includes('ผมเมนเนม') && placeholder === 'พิมพ์ข้อความถึงเมนเนม…' && fabLabel.includes('เมนเนม'), 'header, welcome, placeholder and the button all say เมนเนม', `${placeholder} / ${fabLabel}`)
+  check(!/Hermes/i.test(header) && !/Hermes/i.test(placeholder), 'nothing a teacher reads in the panel still says Hermes', header.slice(0, 120))
+
+  head('conversation through gateway → queue → worker → runtime → Class N tools')
   check((await page.getByTestId('hermes-suggestions').innerText()).includes('ฉันมีห้องเรียนกี่ห้อง'), 'an empty conversation offers suggestions')
   await page.getByTestId('hermes-suggestions').getByText('ฉันมีห้องเรียนกี่ห้อง').click()
   await thinking.waitFor({ timeout: 15000 })
@@ -188,6 +195,36 @@ try {
   await thinking.waitFor({ state: 'detached', timeout: 90000 })
   let reply = await panel.getByTestId('hermes-message-assistant').last().innerText()
   check(reply.includes('1 ห้อง') && reply.includes('ASSIST: ห้อง ม.5/1') && !reply.includes('ครู B'), 'the answer comes from the teacher\'s own data (1 classroom, not teacher B\'s)', reply)
+
+  const deskBox = await panel.boundingBox()
+  check(deskBox.width >= 380 && deskBox.width <= 420 && deskBox.height >= 520 && deskBox.height <= 600 && deskBox.x > 400, `desktop: a floating window of ${Math.round(deskBox.width)}×${Math.round(deskBox.height)} that leaves the page usable`)
+
+  // the same panel in dark mode (the app stores the theme and sets it on <html>)
+  await page.evaluate(() => {
+    localStorage.setItem('ai-classroom-theme', 'dark')
+    document.documentElement.dataset.theme = 'dark'
+  })
+  await sleep(250)
+  await page.screenshot({ path: `${SHOTS}/desktop-dark.png` })
+  const darkContrast = await panel.evaluate((el) => {
+    const panelBg = getComputedStyle(el).backgroundColor
+    const page = getComputedStyle(document.body).backgroundColor
+    const text = getComputedStyle(el.querySelector('p')).color
+    return { panelBg, page, text }
+  })
+  // the app's colours are oklch(L …); older builds would give rgb(r, g, b)
+  const lum = (v) => {
+    const ok = /oklch\(\s*([\d.]+)/.exec(v)
+    if (ok) return Number(ok[1])
+    const [r, g, b] = (v.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255
+  }
+  check(lum(darkContrast.panelBg) < 0.4 && lum(darkContrast.text) > 0.6, `dark mode: the panel is dark and its text light (bg ${darkContrast.panelBg}, text ${darkContrast.text})`)
+  await page.evaluate(() => {
+    localStorage.setItem('ai-classroom-theme', 'light')
+    document.documentElement.dataset.theme = 'light'
+  })
+  await sleep(250)
 
   head('context: the page decides what "this classroom" means, and the panel survives navigation')
   await page.locator('a[href="/teacher/workspace"]').first().click()
@@ -358,7 +395,42 @@ try {
     await mPanel.waitFor()
     const p = await mPanel.boundingBox()
     const input = await mobile.getByTestId('hermes-input').boundingBox()
-    const full = Math.abs(p.width - size.width) < 2 && p.height >= size.height - 2 && input.y + input.height <= size.height
+    const widthOk = Math.abs(p.width - size.width * 0.94) <= 4
+    const heightOk = p.height / size.height >= 0.5 && p.height / size.height <= 0.65
+    const sheet = widthOk && heightOk && p.x >= 4 && p.y > 40 && input.y + input.height <= size.height
+    check(sheet, `${name} (${size.width}×${size.height}): a floating sheet — ${Math.round((p.width / size.width) * 100)}% wide, ${Math.round((p.height / size.height) * 100)}% tall, page visible above it, input on screen`, JSON.stringify({ widthOk, heightOk, top: Math.round(p.y) }))
+    check(inView && noOverflow, `${name}: the button stays on screen and nothing scrolls sideways`)
+
+    // drag the handle up: taller, and remembered
+    const handle = mPanel.getByTestId('hermes-panel-handle')
+    const h = await handle.boundingBox()
+    await mobile.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+    await mobile.mouse.down()
+    await mobile.mouse.move(h.x + h.width / 2, h.y - size.height * 0.2, { steps: 8 })
+    await mobile.mouse.up()
+    const dragged = await mPanel.boundingBox()
+    check(dragged.height > p.height + 40 && dragged.height <= size.height, `${name}: dragging the handle up makes the sheet taller (${Math.round(p.height)} → ${Math.round(dragged.height)})`)
+
+    // full screen only when asked, and back (the height is animated: wait for it to settle)
+    const settled = async () => {
+      let last = -1
+      for (let i = 0; i < 40; i++) {
+        const box = await mPanel.boundingBox()
+        if (Math.abs(box.height - last) < 1) return box
+        last = box.height
+        await sleep(60)
+      }
+      return mPanel.boundingBox()
+    }
+    const expand = mPanel.getByTestId('hermes-panel-expand')
+    if ((await mPanel.getAttribute('data-full')) === 'true') await expand.tap()
+    await settled()
+    await expand.tap()
+    const expanded = await settled()
+    await expand.tap()
+    const shrunk = await settled()
+    check(expanded.height / size.height >= 0.9 && shrunk.height < expanded.height - 40, `${name}: the expand button fills the screen and gives it back (${Math.round((expanded.height / size.height) * 100)}% → ${Math.round((shrunk.height / size.height) * 100)}%)`)
+
     await mobile.getByTestId('hermes-input').fill('เพิ่มประชุมผู้ปกครองพรุ่งนี้ 13 โมง')
     await mobile.getByTestId('hermes-send').tap()
     await mobile.getByTestId('hermes-thinking').waitFor({ timeout: 15000 }).catch(() => undefined)
@@ -368,14 +440,33 @@ try {
     const fits = hasCard ? await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= window.innerWidth) : false
     if (name !== 'small') await mobile.screenshot({ path: `${SHOTS}/${name}-panel.png` })
     if (hasCard) await card.getByTestId('hermes-request-reject').tap()
+    check(hasCard && fits, `${name}: an approval card fits inside the sheet`)
+
+    // the keyboard: the browser shrinks the visible viewport; the input must stay above it
+    const keyboard = 300
+    await mobile.setViewportSize({ width: size.width, height: size.height - keyboard })
+    await sleep(400)
+    const withKeyboard = await mobile.getByTestId('hermes-input').boundingBox()
+    const panelWithKeyboard = await mPanel.boundingBox()
+    check(withKeyboard.y + withKeyboard.height <= size.height - keyboard + 1 && panelWithKeyboard.y >= 0, `${name}: with the keyboard open the input stays visible and the sheet fits above it`)
+    await mobile.setViewportSize(size)
+    await sleep(300)
+
     await mobile.getByTestId('hermes-panel-close').tap()
     await mPanel.waitFor({ state: 'detached' })
-    check(inView && noOverflow && full && hasCard && fits, `${name} (${size.width}×${size.height}): button on screen, no sideways scroll, full-height panel with the input visible, the approval card fits`, JSON.stringify({ inView, noOverflow, full, hasCard, fits }))
+    check(await mFab.isVisible(), `${name}: minimising brings back the floating icon`)
     if (name === 'iphone13') {
       await mobile.setViewportSize({ width: size.height, height: size.width })
       await sleep(300)
       const r = await mFab.boundingBox()
-      check(r.x >= 0 && r.y >= 0 && r.x + r.width <= size.height && r.y + r.height <= size.width, 'after rotating to landscape the button is still fully on screen')
+      const land = { width: size.height, height: size.width }
+      await mFab.tap()
+      await mPanel.waitFor()
+      await sleep(300)
+      const lp = await mPanel.boundingBox()
+      await mPanel.getByTestId('hermes-panel-close').tap()
+      check(r.x >= 0 && r.y >= 0 && r.x + r.width <= land.width && r.y + r.height <= land.height, 'after rotating to landscape the button is still fully on screen')
+      check(lp.y >= 0 && lp.y + lp.height <= land.height + 1 && lp.x + lp.width <= land.width + 1, `in landscape the sheet still fits on screen (${Math.round(lp.width)}×${Math.round(lp.height)} in ${land.width}×${land.height})`)
     }
     await context.close()
   }

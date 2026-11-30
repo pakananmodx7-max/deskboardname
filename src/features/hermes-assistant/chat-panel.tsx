@@ -1,35 +1,52 @@
-import { Bot, Loader2, Minus, RotateCcw, Send, Square, SquarePen } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { Bot, ChevronDown, Loader2, Maximize2, Minimize2, RotateCcw, Send, Square, SquarePen } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { MAX_PROMPT, type AssistantController, type ChatMessage, type Phase } from './assistant-controller'
+import { ASSISTANT_NAME, ASSISTANT_WELCOME, ASSISTANT_WELCOME_HINT } from './assistant-identity'
 import { BUTTON_SIZE, type ButtonPosition } from './button-position'
 import { PAGE_LABELS, suggestionsFor, type AssistantPageContext } from './page-context'
+import {
+  desktopWindow,
+  fractionAfterDrag,
+  phoneSheet,
+  PHONE_MAX_FRACTION,
+  PHONE_SIDE_PERCENT,
+  readFraction,
+  writeFraction,
+} from './panel-size'
 import { RequestCard } from './request-card'
 import { SafeMarkdown } from './safe-markdown'
 
 const PHASE_TEXT: Record<Phase, string> = {
-  sending: 'กำลังส่งถึง Hermes…',
-  queued: 'รอ Hermes รับงาน…',
-  working: 'Hermes กำลังคิดและทำงาน…',
+  sending: `กำลังส่งถึง${ASSISTANT_NAME}…`,
+  queued: `รอ${ASSISTANT_NAME}รับงาน…`,
+  working: `${ASSISTANT_NAME}กำลังคิด…`,
   cancelling: 'กำลังยกเลิก…',
 }
 
-/** The part of the window that is really visible (a phone keyboard shrinks it). */
-function useVisibleViewport(active: boolean): { top: number; height: number } | null {
-  const [box, setBox] = useState<{ top: number; height: number } | null>(null)
+/** The part of the window the browser really shows, and how much of it the keyboard takes. */
+function useVisibleViewport(active: boolean): { height: number; keyboardInset: number } | null {
+  const [box, setBox] = useState<{ height: number; keyboardInset: number } | null>(null)
   useEffect(() => {
+    if (!active) return
     const vv = window.visualViewport
-    if (!active || !vv) return
-    const update = () => setBox({ top: vv.offsetTop, height: vv.height })
+    const update = () => {
+      if (!vv) return setBox({ height: window.innerHeight, keyboardInset: 0 })
+      setBox({ height: vv.height, keyboardInset: Math.max(0, window.innerHeight - (vv.offsetTop + vv.height)) })
+    }
     update()
-    vv.addEventListener('resize', update)
-    vv.addEventListener('scroll', update)
+    vv?.addEventListener('resize', update)
+    vv?.addEventListener('scroll', update)
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', update)
     return () => {
-      vv.removeEventListener('resize', update)
-      vv.removeEventListener('scroll', update)
+      vv?.removeEventListener('resize', update)
+      vv?.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', update)
     }
   }, [active])
   return active ? box : null
@@ -45,6 +62,20 @@ function useIsPhone(): boolean {
     return () => media.removeEventListener('change', update)
   }, [])
   return phone
+}
+
+function useViewport(): { width: number; height: number } {
+  const [size, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
+  useEffect(() => {
+    const update = () => setSize({ width: window.innerWidth, height: window.innerHeight })
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', update)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', update)
+    }
+  }, [])
+  return size
 }
 
 function Bubble({ message, onRetry, canRetry }: { message: ChatMessage; onRetry: () => void; canRetry: boolean }) {
@@ -69,14 +100,68 @@ function Bubble({ message, onRetry, canRetry }: { message: ChatMessage; onRetry:
   )
 }
 
-export function ChatPanel({ controller, context, anchor, onClose }: { controller: AssistantController; context: AssistantPageContext; anchor: ButtonPosition; onClose: () => void }) {
+export function ChatPanel({
+  controller,
+  context,
+  anchor,
+  storageKey,
+  onClose,
+}: {
+  controller: AssistantController
+  context: AssistantPageContext
+  anchor: ButtonPosition
+  storageKey: string
+  onClose: () => void
+}) {
   const { status, messages, requests, phase, notice } = controller
   const [draft, setDraft] = useState('')
   const phone = useIsPhone()
+  const viewport = useViewport()
   const visible = useVisibleViewport(phone)
   const scroller = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const busy = phase !== null
+
+  // phone only: how much of the screen the sheet takes, dragged by its handle and remembered
+  const [fraction, setFraction] = useState(() => readFraction(storageKey))
+  const [dragging, setDragging] = useState(false)
+  const gesture = useRef<{ pointerId: number; startY: number; startFraction: number } | null>(null)
+  const available = visible?.height ?? viewport.height
+
+  const commitFraction = useCallback(
+    (next: number) => {
+      setFraction(next)
+      writeFraction(storageKey, next)
+    },
+    [storageKey],
+  )
+
+  const onHandleDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    gesture.current = { pointerId: event.pointerId, startY: event.clientY, startFraction: fraction }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setDragging(true)
+  }
+  const onHandleMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const g = gesture.current
+    if (!g || g.pointerId !== event.pointerId) return
+    setFraction(fractionAfterDrag(g.startFraction, event.clientY - g.startY, available))
+  }
+  const onHandleEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const g = gesture.current
+    if (!g || g.pointerId !== event.pointerId) return
+    gesture.current = null
+    setDragging(false)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+    commitFraction(fraction)
+  }
+  const onHandleKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault()
+      commitFraction(fractionAfterDrag(fraction, event.key === 'ArrowUp' ? -40 : 40, available))
+    }
+  }
+  const full = fraction >= PHONE_MAX_FRACTION - 0.001
+  const toggleFull = () => commitFraction(full ? 0.58 : PHONE_MAX_FRACTION)
 
   // one timeline: what was said and what was proposed, in the order it happened
   const timeline = useMemo(() => {
@@ -90,7 +175,7 @@ export function ChatPanel({ controller, context, anchor, onClose }: { controller
   useLayoutEffect(() => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [timeline.length, phase, notice])
+  }, [timeline.length, phase, notice, fraction])
 
   useEffect(() => {
     input.current?.focus({ preventScroll: true })
@@ -115,56 +200,93 @@ export function ChatPanel({ controller, context, anchor, onClose }: { controller
   }
 
   const offline = status && !status.demo && (!status.ready || !status.workerOnline)
+  const sheet = phoneSheet(fraction, available, visible?.keyboardInset ?? 0)
+  const windowed = desktopWindow(viewport, anchor.bottom + BUTTON_SIZE + 28)
   const style: CSSProperties = phone
-    ? visible
-      ? { top: visible.top, height: visible.height }
-      : { top: 0, height: '100dvh' }
+    ? {
+        left: `${PHONE_SIDE_PERCENT}%`,
+        right: `${PHONE_SIDE_PERCENT}%`,
+        bottom: `calc(env(safe-area-inset-bottom, 0px) + ${sheet.bottomPx}px)`,
+        height: sheet.heightPx,
+      }
     : {
         bottom: `calc(env(safe-area-inset-bottom, 0px) + ${anchor.bottom + BUTTON_SIZE + 12}px)`,
-        maxHeight: `calc(100dvh - ${anchor.bottom + BUTTON_SIZE + 28}px)`,
+        width: windowed.widthPx,
+        height: windowed.heightPx,
         ...(anchor.side === 'left' ? { left: 14 } : { right: 14 }),
       }
 
   return (
     <div
       role="dialog"
-      aria-label="ผู้ช่วย Hermes"
+      aria-label={`ผู้ช่วย${ASSISTANT_NAME}`}
       data-testid="hermes-panel"
+      data-phone={phone ? 'true' : 'false'}
+      data-full={full ? 'true' : 'false'}
       style={style}
       className={cn(
-        'fixed z-50 flex flex-col overflow-hidden border bg-background shadow-2xl',
-        phone ? 'inset-x-0 w-full pt-[env(safe-area-inset-top)]' : 'h-[600px] min-h-[320px] w-[392px] rounded-2xl',
+        'fixed z-50 flex flex-col overflow-hidden rounded-[20px] border bg-background shadow-2xl',
+        dragging ? 'select-none' : 'transition-[height] duration-150 motion-reduce:transition-none',
       )}
     >
-      <header className="flex items-center gap-2 border-b px-3 py-2">
+      {phone && (
+        <div
+          role="slider"
+          tabIndex={0}
+          aria-label="ปรับความสูงของแผงสนทนา"
+          aria-orientation="vertical"
+          aria-valuemin={32}
+          aria-valuemax={95}
+          aria-valuenow={Math.round(fraction * 100)}
+          data-testid="hermes-panel-handle"
+          onPointerDown={onHandleDown}
+          onPointerMove={onHandleMove}
+          onPointerUp={onHandleEnd}
+          onPointerCancel={onHandleEnd}
+          onKeyDown={onHandleKey}
+          className="flex shrink-0 cursor-row-resize touch-none justify-center py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <span aria-hidden className="h-1 w-10 rounded-full bg-muted-foreground/30" />
+        </div>
+      )}
+
+      <header className={cn('flex shrink-0 items-center gap-2 border-b px-3', phone ? 'pb-2' : 'py-2')}>
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-sky-500 via-indigo-500 to-violet-600 text-white">
           <Bot className="size-4.5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">Hermes</p>
+          <p className="truncate text-sm font-semibold">{ASSISTANT_NAME}</p>
           <p className="truncate text-xs text-muted-foreground" data-testid="hermes-context-label">
             {status?.demo ? 'โหมดตัวอย่าง · ' : ''}กำลังดู: {PAGE_LABELS[context.pageType]}
           </p>
         </div>
-        <Button size="icon" variant="ghost" onClick={controller.newChat} disabled={busy || messages.length === 0} aria-label="เริ่มบทสนทนาใหม่" title="เริ่มบทสนทนาใหม่">
+        <Button size="icon" variant="ghost" className="size-8" onClick={controller.newChat} disabled={busy || messages.length === 0} aria-label="เริ่มบทสนทนาใหม่" title="เริ่มบทสนทนาใหม่">
           <SquarePen className="size-4" aria-hidden />
         </Button>
-        <Button size="icon" variant="ghost" onClick={onClose} aria-label="ย่อแผงสนทนา" title="ย่อ" data-testid="hermes-panel-close">
-          <Minus className="size-4" aria-hidden />
+        {phone && (
+          <Button size="icon" variant="ghost" className="size-8" onClick={toggleFull} aria-label={full ? 'ย่อขนาดแผง' : 'ขยายเต็มจอ'} title={full ? 'ย่อขนาด' : 'ขยายเต็มจอ'} data-testid="hermes-panel-expand">
+            {full ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
+          </Button>
+        )}
+        <Button size="icon" variant="ghost" className="size-8" onClick={onClose} aria-label="ย่อกลับเป็นไอคอนลอย" title="ย่อกลับเป็นไอคอน" data-testid="hermes-panel-close">
+          <ChevronDown className="size-4" aria-hidden />
         </Button>
       </header>
 
       {offline && (
-        <p className="border-b bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200" role="status" data-testid="hermes-offline">
-          {!status.ready ? 'ผู้ช่วย Hermes ยังปิดอยู่ จึงยังส่งข้อความไม่ได้' : 'Hermes ออฟไลน์อยู่ — ข้อความที่ส่งจะรอจนกว่า Hermes กลับมา (ไม่เกิน 10 นาที)'}
+        <p className="shrink-0 border-b bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200" role="status" data-testid="hermes-offline">
+          {!status.ready ? `ผู้ช่วย${ASSISTANT_NAME}ยังปิดอยู่ จึงยังส่งข้อความไม่ได้` : `${ASSISTANT_NAME}ออฟไลน์อยู่ — ข้อความที่ส่งจะรอจนกว่าจะกลับมา (ไม่เกิน 10 นาที)`}
         </p>
       )}
 
-      <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3" aria-live="polite">
+      <div ref={scroller} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3 py-2.5" aria-live="polite">
         {timeline.length === 0 && (
-          <div className="space-y-3 pt-2">
-            <p className="text-sm text-muted-foreground">ถามเกี่ยวกับห้องเรียน งาน ปฏิทิน หรือให้ Hermes เตรียมการเปลี่ยนแปลงให้ — ทุกการเปลี่ยนแปลงต้องให้คุณอนุมัติก่อนเสมอ</p>
-            <div className="flex flex-wrap gap-2" data-testid="hermes-suggestions">
+          <div className="space-y-2.5">
+            <div className="rounded-2xl rounded-bl-md bg-muted px-3 py-2 text-sm leading-relaxed" data-testid="hermes-welcome">
+              <p>{ASSISTANT_WELCOME}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{ASSISTANT_WELCOME_HINT}</p>
+            </div>
+            <div className="flex flex-wrap gap-1.5" data-testid="hermes-suggestions">
               {suggestionsFor(context.pageType).map((s) => (
                 <button
                   key={s.label}
@@ -177,7 +299,7 @@ export function ChatPanel({ controller, context, anchor, onClose }: { controller
                       input.current?.focus()
                     }
                   }}
-                  className="rounded-full border bg-card px-3 py-1.5 text-xs transition-colors hover:bg-accent disabled:opacity-50"
+                  className="rounded-full border bg-card px-2.5 py-1 text-xs transition-colors hover:bg-accent disabled:opacity-50"
                 >
                   {s.label}
                 </button>
@@ -220,14 +342,14 @@ export function ChatPanel({ controller, context, anchor, onClose }: { controller
       </div>
 
       <form
-        className="flex items-end gap-2 border-t p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        className="flex shrink-0 items-end gap-2 border-t p-2"
         onSubmit={(event) => {
           event.preventDefault()
           submit()
         }}
       >
         <label htmlFor="hermes-input" className="sr-only">
-          ข้อความถึง Hermes
+          ข้อความถึง{ASSISTANT_NAME}
         </label>
         <textarea
           id="hermes-input"
@@ -237,11 +359,11 @@ export function ChatPanel({ controller, context, anchor, onClose }: { controller
           onChange={(event) => setDraft(event.target.value.slice(0, MAX_PROMPT))}
           onKeyDown={onKeyDown}
           rows={1}
-          placeholder="พิมพ์ข้อความถึง Hermes…"
+          placeholder={`พิมพ์ข้อความถึง${ASSISTANT_NAME}…`}
           enterKeyHint="send"
-          className="max-h-28 min-h-10 flex-1 resize-none rounded-xl border bg-background px-3 py-2 text-base leading-snug outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+          className="max-h-24 min-h-9 flex-1 resize-none rounded-xl border bg-background px-3 py-2 text-base leading-snug outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
         />
-        <Button type="submit" size="icon" className="size-10 shrink-0 rounded-full" disabled={busy || !draft.trim()} aria-label="ส่งข้อความ" data-testid="hermes-send">
+        <Button type="submit" size="icon" className="size-9 shrink-0 rounded-full" disabled={busy || !draft.trim()} aria-label="ส่งข้อความ" data-testid="hermes-send">
           <Send className="size-4" aria-hidden />
         </Button>
       </form>

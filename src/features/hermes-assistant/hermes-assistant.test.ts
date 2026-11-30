@@ -7,6 +7,8 @@ import { viewRequest, plainValue, requestStatus, thaiDate, STALE_MESSAGE } from 
 import { mayLinkRuntime, mayQueueJob } from '../../../supabase/functions/_shared/hermes/owner-scope'
 
 import { createDemoBackend, jobErrorMessage, NO_RETRY_CODES } from './assistant-backend'
+import { ASSISTANT_NAME, ASSISTANT_WELCOME } from './assistant-identity'
+import { clampFraction, desktopWindow, fractionAfterDrag, phoneSheet, PHONE_DEFAULT_FRACTION, PHONE_MAX_FRACTION, PHONE_MIN_FRACTION } from './panel-size'
 import { BUTTON_SIZE, clampPosition, defaultPosition, positionFromDrop } from './button-position'
 import { parseBlocks, parseInline } from './markdown-model'
 import { derivePageContext, mergePageContext, suggestionsFor } from './page-context'
@@ -193,5 +195,62 @@ describe('owner-only release: the server rule', () => {
   it('a refused account is told plainly and gets no retry button', () => {
     expect(jobErrorMessage('assistant_not_offered')).toContain('ยังไม่เปิดให้บัญชีนี้')
     expect(NO_RETRY_CODES.has('assistant_not_offered')).toBe(true)
+  })
+})
+
+describe('the assistant\'s name in the interface', () => {
+  it('is เมนเนม everywhere a teacher reads it, and the welcome introduces it', () => {
+    expect(ASSISTANT_NAME).toBe('เมนเนม')
+    expect(ASSISTANT_WELCOME).toContain('ผมเมนเนม')
+    for (const code of ['timeout', 'expired', 'runtime_busy', 'provider_auth', 'hermes_disabled', 'assistant_not_offered']) {
+      expect(jobErrorMessage(code)).not.toMatch(/Hermes/i)
+    }
+    expect(jobErrorMessage('unknown-code')).toContain('เมนเนม')
+  })
+  it('no user-facing string of the panel or the button still says Hermes', () => {
+    for (const file of ['chat-panel.tsx', 'floating-button.tsx', 'assistant-identity.ts']) {
+      const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')
+      // comments and test ids keep the technical name; what a teacher sees must not
+      const shown = source
+        .split('\n')
+        .filter((line) => !line.trim().startsWith('*') && !line.trim().startsWith('//') && !line.includes('data-testid') && !line.includes('htmlFor') && !line.includes("id=\"hermes-input\""))
+        .join('\n')
+      expect(shown).not.toMatch(/Hermes/)
+    }
+  })
+})
+
+describe('panel size', () => {
+  it('a phone sheet keeps the page visible behind it and never fills the screen by default', () => {
+    const screen = 844
+    const sheet = phoneSheet(PHONE_DEFAULT_FRACTION, screen)
+    expect(sheet.heightPx / screen).toBeGreaterThanOrEqual(0.55)
+    expect(sheet.heightPx / screen).toBeLessThanOrEqual(0.6)
+    expect(screen - sheet.heightPx).toBeGreaterThan(300) // the page shows above it
+  })
+  it('sits above the on-screen keyboard and the safe area, so the input is never covered', () => {
+    const withKeyboard = phoneSheet(PHONE_DEFAULT_FRACTION, 480, 336, 34)
+    expect(withKeyboard.bottomPx).toBe(336 + 8 + 34)
+    expect(withKeyboard.heightPx).toBeLessThanOrEqual(480 - 16)
+  })
+  it('dragging the handle up makes it taller, down shorter, within bounds', () => {
+    expect(fractionAfterDrag(0.58, -100, 800)).toBeCloseTo(0.705, 3)
+    expect(fractionAfterDrag(0.58, 100, 800)).toBeCloseTo(0.455, 3)
+    expect(fractionAfterDrag(0.58, -10000, 800)).toBe(PHONE_MAX_FRACTION)
+    expect(fractionAfterDrag(0.58, 10000, 800)).toBe(PHONE_MIN_FRACTION)
+    expect(clampFraction(Number.NaN)).toBe(PHONE_DEFAULT_FRACTION)
+  })
+  it('the desktop window stays in the asked range and shrinks with a small screen', () => {
+    const big = desktopWindow({ width: 1920, height: 1080 }, 100)
+    expect(big.widthPx).toBe(400)
+    expect(big.heightPx).toBeGreaterThanOrEqual(520)
+    expect(big.heightPx).toBeLessThanOrEqual(600)
+    const small = desktopWindow({ width: 700, height: 600 }, 100)
+    expect(small.heightPx).toBeLessThanOrEqual(500)
+    expect(desktopWindow({ width: 300, height: 700 }, 0).widthPx).toBeLessThanOrEqual(300 - 28)
+    // a phone held sideways is wide enough for the window branch but very short: it must still fit above the button
+    const landscape = desktopWindow({ width: 664, height: 390 }, 172)
+    expect(landscape.heightPx).toBeLessThanOrEqual(390 - 172)
+    expect(landscape.widthPx).toBeLessThanOrEqual(664)
   })
 })
