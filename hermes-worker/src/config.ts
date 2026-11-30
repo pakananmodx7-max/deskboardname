@@ -27,6 +27,7 @@ export interface WorkerConfig {
   publicKey: string | null
   workerToken: string
   adapter: AdapterKind
+  historyMode: 'prompt' | 'session'
   api: { baseUrl: string; agentName: string | null; localKey: string | null; allowPrivate: boolean }
   cli: { command: string; args: string[]; versionArgs: string[] }
   stateDir: string
@@ -136,11 +137,18 @@ export function loadConfig(env: NodeJS.ProcessEnv, readFile: (path: string) => s
   const command = value(env, 'HERMES_CLI_COMMAND') ?? ''
   if (adapter === 'cli' && !command) throw new ConfigError('HERMES_ADAPTER=cli needs HERMES_CLI_COMMAND and HERMES_CLI_ARGS (see README; check them against the runtime\'s own --help).')
 
+  // 'session' only makes sense where the runtime keeps one session per conversation (the api adapter)
+  const history = value(env, 'HERMES_WORKER_HISTORY') ?? 'prompt'
+  if (!['prompt', 'session'].includes(history)) throw new ConfigError('HERMES_WORKER_HISTORY must be "prompt" (default) or "session".')
+  if (history === 'session' && adapter !== 'api') throw new ConfigError('HERMES_WORKER_HISTORY=session needs HERMES_ADAPTER=api (the runtime session carries the earlier turns).')
+  const historyMode = history as 'prompt' | 'session'
+
   return {
     gatewayUrl: gateway.toString().replace(/\/+$/, ''),
     publicKey,
     workerToken,
     adapter,
+    historyMode,
     api: {
       baseUrl: apiBase.toString().replace(/\/+$/, ''),
       // the NAME the runtime's API gives its agent — not a model of any provider; asked from the runtime when unset

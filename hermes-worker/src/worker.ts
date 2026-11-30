@@ -16,7 +16,7 @@ import { AdapterError } from './adapters/types.js'
 import type { ClaimedJob, GatewayPort } from './gateway-client.js'
 import { GatewayError } from './gateway-client.js'
 import type { Handoff } from './handoff.js'
-import { buildPrompt } from './prompt.js'
+import { buildPrompt, type HistoryMode } from './prompt.js'
 
 export type TickResult = 'unauthorized' | 'disabled' | 'unbound' | 'idle' | 'succeeded' | 'failed' | 'requeued' | 'cancelled' | 'lease_lost' | 'offline'
 
@@ -25,6 +25,8 @@ export interface WorkerDeps {
   adapter: RuntimeAdapter
   handoff: Handoff
   gatewayInfo: { url: string; publicKey: string | null }
+  /** who carries the earlier turns of a conversation (prompt.ts); default 'prompt' */
+  historyMode?: HistoryMode
   info: { platform: string; version: string }
   log: (line: string) => void
   now?: () => number
@@ -111,7 +113,7 @@ export class Worker {
     try {
       handoff.write(job, this.deps.gatewayInfo)
       const result = await adapter.run(
-        { id: job.id, kind: job.kind, prompt: buildPrompt(job, new Date(this.now())), allowedTools: job.allowed_tools, sessionKey: job.session_key },
+        { id: job.id, kind: job.kind, prompt: buildPrompt(job, new Date(this.now()), this.deps.historyMode ?? 'prompt'), allowedTools: job.allowed_tools, sessionKey: job.session_key },
         { signal: abort.signal, callTool: (tool, args) => gateway.tool(job.tool_token, tool, args) },
       )
       if (stopReason === 'lease_lost') return 'lease_lost'

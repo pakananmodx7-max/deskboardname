@@ -168,6 +168,51 @@ check(r.status === 400 && stale.status === 400 && foreign.status === 404, `an in
 for (const c of [intentId, membersId]) await A.client.rpc('smart_doc_reject_change_set', { p_change_set_id: c })
 check(docData() === before, 'after all of it the document is still exactly as it was')
 
+head('classn-documents: the same tools through a real MCP server (what Hermes starts)')
+{
+  const { spawn } = await import('node:child_process')
+  const { existsSync } = await import('node:fs')
+  const serverJs = new URL('../../mcp-bridge/dist/documents-server.js', import.meta.url).pathname
+  if (!existsSync(serverJs)) check(false, 'mcp-bridge is built (cd mcp-bridge && npm run build)')
+  else {
+    const child = spawn('node', [serverJs], { env: { PATH: process.env.PATH, SUPABASE_URL: API, SUPABASE_ANON_KEY: env.STACK_ANON_KEY, CLASSN_AGENT_TOKEN: agentA.Authorization.slice(7), CLASSN_AGENT_TELEGRAM_ID: agentA['X-Telegram-User-Id'] }, stdio: ['pipe', 'pipe', 'pipe'] })
+    let buffer = ''
+    const waiting = new Map()
+    child.stdout.on('data', (d) => {
+      buffer += d
+      for (let i = buffer.indexOf('\n'); i >= 0; i = buffer.indexOf('\n')) {
+        const line = buffer.slice(0, i)
+        buffer = buffer.slice(i + 1)
+        try {
+          const msg = JSON.parse(line)
+          waiting.get(msg.id)?.(msg)
+        } catch { /* not a message */ }
+      }
+    })
+    let n = 0
+    const rpc = (method, params) => new Promise((resolve) => {
+      const id = ++n
+      const timer = setTimeout(() => resolve({ error: { message: 'timeout' } }), 20000)
+      waiting.set(id, (m) => (clearTimeout(timer), resolve(m)))
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, ...(params ? { params } : {}) })}\n`)
+    })
+    const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'documents-it', version: '1' } })
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)
+    const listed = (await rpc('tools/list')).result?.tools ?? []
+    const offered = listed.map((t) => t.name)
+    check(init.result?.serverInfo?.name === 'classn-documents' && offered.length === 12 && offered.includes('search_staff') && offered.includes('get_school_profile') && !offered.includes('list_classrooms') && !offered.includes('mark_attendance_bulk'), `it offers the 12 document tools the server lists for this connection — and no classroom tool (${offered.length})`)
+    check(listed.every((t) => t.inputSchema?.type === 'object' && !JSON.stringify(t.inputSchema).includes('freeForm')), 'every schema reaches the runtime as plain JSON Schema')
+    const staffCall = (await rpc('tools/call', { name: 'search_staff', arguments: {} })).result
+    const staffText = staffCall?.content?.[0]?.text ?? ''
+    check(!staffCall?.isError && JSON.parse(staffText).data.staff.length === 2 && !staffText.includes('\n') && staffCall.structuredContent === undefined, 'search_staff answers through MCP: the directory\'s two people, as one compact text (no second copy)')
+    const profile = JSON.parse((await rpc('tools/call', { name: 'get_school_profile', arguments: {} })).result?.content?.[0]?.text ?? '{}')
+    check(profile.data?.school?.name === 'DOCS: โรงเรียนสมมติวิทยา' && profile.data.signers.length >= 1, 'get_school_profile answers through MCP with the school and its signer')
+    const refused = (await rpc('tools/call', { name: 'list_classrooms', arguments: {} })).result
+    check(refused?.isError === true, 'a tool that is not a document tool is refused by this server')
+    child.kill()
+  }
+}
+
 head('Completeness check')
 r = await call('check_document', { documentId: doc.id })
 const gaps = [...(r.json?.data?.missingRequired ?? []), ...(r.json?.data?.emptyOptional ?? []), ...(r.json?.data?.placeholders ?? [])]

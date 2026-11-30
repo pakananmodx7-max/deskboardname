@@ -86,6 +86,7 @@ async function run(): Promise<void> {
     adapter,
     handoff,
     gatewayInfo: { url: config.gatewayUrl, publicKey: config.publicKey },
+    historyMode: config.historyMode,
     info: { platform: `${platform()}-${arch()}`, version: WORKER_VERSION },
     log,
   })

@@ -13,7 +13,9 @@
  */
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase'
 import { ASSISTANT_NAME } from '@/features/hermes-assistant/assistant-identity'
+import { ENABLE_SMART_DOCUMENTS } from '@/lib/feature-flags'
 import { draftFollowUp, type FollowUp } from './draft-follow-up'
+import { fastAnswer, matchFastPath } from './fast-path'
 import { approveAction, approveAgentRequest, cancelHermesJob, getHermesGatewayStatus, rejectAction, rejectAgentRequest, submitHermesJob } from '@/services/hermes-gateway-client'
 import { STALE_MESSAGE, viewRequest, type RequestView } from '@/services/hermes-request-view'
 
@@ -62,6 +64,8 @@ export interface AssistantBackend {
   status(): Promise<AssistantStatus>
   submit(input: { prompt: string; context: AssistantPageContext; idempotencyKey: string; conversationId: string | null }): Promise<({ ok: true; jobId: string; conversationId: string }) | { ok: false; code: string; message: string }>
   job(jobId: string): Promise<JobState | null>
+  /** a read-only question answered from the database with no model call; null = ask เมนเนม */
+  fast?(prompt: string): Promise<string | null>
   cancel(jobId: string): Promise<void>
   /** requests proposed since the conversation began, newest last */
   requests(sinceIso: string): Promise<RequestView[]>
@@ -94,6 +98,24 @@ export const NO_RETRY_CODES = new Set(['provider_quota', 'provider_auth', 'herme
 export const jobErrorMessage = (code: string | null): string => JOB_ERRORS[code ?? ''] ?? `${ASSISTANT_NAME} ทำงานนี้ไม่สำเร็จ ลองใหม่อีกครั้ง`
 
 export const liveBackend: AssistantBackend = {
+  async fast(prompt) {
+    const kind = ENABLE_SMART_DOCUMENTS ? matchFastPath(prompt) : null
+    if (!kind) return null
+    const [{ fetchSmartDocumentsAccess }, { createStudioServices }] = await Promise.all([
+      import('@/features/smart-documents/access'),
+      import('@/features/smart-documents/studio-services'),
+    ])
+    // the same owner-only rule as the Studio: an account that may not use it is answered by เมนเนม as before
+    if ((await fetchSmartDocumentsAccess()) !== 'allowed') return null
+    const { api, registry } = createStudioServices(getSupabaseClient())
+    const templates = async () => {
+      const names = new Map((await api.listCategories()).map((c) => [c.key, c.name]))
+      const out: { name: string; category: string }[] = []
+      for (const t of await api.listTemplates()) if (await api.latestVerifiedVersion(t.id)) out.push({ name: t.name, category: names.get(t.categoryKey) ?? t.categoryKey })
+      return out
+    }
+    return fastAnswer(kind, { registry, templates })
+  },
   async status() {
     const s = await getHermesGatewayStatus()
     return { offered: s.available && s.webJobsEnabled && s.workerRegistered, ready: s.available && s.webJobsEnabled, workerOnline: s.workerOnline, demo: false }

@@ -92,6 +92,11 @@ function Bubble({ message, onRetry, canRetry }: { message: ChatMessage; onRetry:
         )}
       >
         {mine ? <p className="whitespace-pre-wrap break-words">{message.text}</p> : <SafeMarkdown text={message.text} />}
+        {message.source === 'database' && (
+          <p className="mt-1.5 border-t border-border/60 pt-1 text-[11px] text-muted-foreground" data-testid="hermes-direct">
+            ตอบจากฐานข้อมูล Class N โดยตรง · ไม่ใช้ AI · 0 โทเคน
+          </p>
+        )}
         {message.usage && (
           <p className="mt-1.5 border-t border-border/60 pt-1 text-[11px] text-muted-foreground" data-testid="hermes-usage">
             {usageLabel(message.usage)}

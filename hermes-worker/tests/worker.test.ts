@@ -394,3 +394,34 @@ describe('Phase 6C — a runtime with its own identity needs a bound worker', ()
     expect(await make(gateway, false).tick()).toBe('succeeded')
   })
 })
+
+describe('history mode: who carries the earlier turns', () => {
+  const ctx = { pageType: 'document', documentId: '44444444-4444-4444-8444-444444444444' }
+  const turns = Array.from({ length: 4 }, () => ({ prompt: 'ก'.repeat(500), reply: 'ข'.repeat(800) }))
+  const job = (history?: typeof turns) => ({ prompt: 'ข้อมูลโรงเรียนของฉันมีอะไรบ้าง', context: ctx, allowed_tools: [], kind: 'assistant', ...(history ? { history } : {}) })
+  const now = new Date('2026-11-30T02:00:00Z')
+
+  it('the default repeats the rules and the last turns in every prompt (unchanged behaviour)', () => {
+    const later = buildPrompt6c(job(turns), now)
+    expect(later).toContain('<<<EARLIER_TURNS')
+    expect(later).toContain('คุณคือ "เมนเนม"')
+    expect(buildPrompt6c(job(turns), now, 'prompt')).toBe(later)
+  })
+  it('session mode: the first turn is the full prompt; later turns are a reminder, the page context and the request — nothing quoted again', () => {
+    const first = buildPrompt6c(job(), now, 'session')
+    expect(first).toBe(buildPrompt6c(job(), now))
+    const later = buildPrompt6c(job(turns), now, 'session')
+    expect(later).not.toContain('EARLIER_TURNS')
+    expect(later).not.toContain('ก'.repeat(50))
+    expect(later).toContain('<<<PAGE_CONTEXT')
+    expect(later).toContain(ctx.documentId)
+    expect(later).toContain('ห้ามแต่งข้อมูล')
+    expect(later).toContain('คำขอรออนุมัติ')
+    expect(later).toContain('ข้อมูลโรงเรียนของฉันมีอะไรบ้าง')
+    expect(later.length).toBeLessThan(buildPrompt6c(job(turns), now).length / 8)
+  })
+  it('a job that is not the web assistant is never shortened', () => {
+    const other = { prompt: 'x', context: {}, allowed_tools: ['list_classrooms'], kind: 'ask', history: turns }
+    expect(buildPrompt6c(other, now, 'session')).toContain('เครื่องมือที่ใช้ได้ในงานนี้')
+  })
+})

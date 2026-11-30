@@ -23,6 +23,8 @@ export interface ChatMessage {
   at: string
   /** what the runtime itself reported for this reply; absent = it reported nothing (never estimated) */
   usage?: JobUsage
+  /** answered from Class N's own database with no model call (fast-path.ts) */
+  source?: 'database'
   /** an error that can be tried again: the original prompt */
   retry?: { prompt: string; key: string | null }
 }
@@ -176,9 +178,15 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
       const prompt = text.trim().slice(0, MAX_PROMPT)
       if (!prompt || running.current) return
       push({ role: 'user', text: prompt })
-      void run(prompt, context, uid())
+      // a question that only reads stored data is answered directly: no job, no tokens
+      const fast = backend.fast ? backend.fast(prompt).catch(() => null) : Promise.resolve(null)
+      void fast.then((answer) => {
+        if (!alive.current) return
+        if (answer) push({ role: 'assistant', text: answer, source: 'database' })
+        else void run(prompt, context, uid())
+      })
     },
-    [run],
+    [run, backend],
   )
 
   const retry = useCallback(

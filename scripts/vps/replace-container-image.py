@@ -11,7 +11,9 @@ MAINNAME_DOCUMENT_TOOLS_RELEASE.md, step W). Python 3 standard library only.
   plan (changes nothing, prints what would run — environment VALUES are never printed):
     python3 replace-container-image.py plan  <container> <new-image>
   apply (old container stopped, kept as <container>-backup-<time> with restart=no):
-    python3 replace-container-image.py apply <container> <new-image>
+    python3 replace-container-image.py apply <container> <new-image> [NAME=VALUE ...]
+  NAME=VALUE (plan and apply): set or replace NON-SECRET environment variables on the new
+  container, e.g. HERMES_WORKER_HISTORY=session. Everything else stays as inspected.
   rollback (new one removed, the backup renamed back, its restart policy restored, started):
     python3 replace-container-image.py rollback <container> <backup-name>
 
@@ -22,6 +24,7 @@ difference other than the image stops with a non-zero exit and the hint to roll 
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -169,9 +172,12 @@ def show_plan(name, image, args, env, entry, cmd):
 
 
 def main():
-    if len(sys.argv) != 4 or sys.argv[1] not in ("plan", "apply", "rollback"):
+    if len(sys.argv) < 4 or sys.argv[1] not in ("plan", "apply", "rollback"):
         sys.exit(__doc__)
-    mode, name, third = sys.argv[1:]
+    mode, name, third = sys.argv[1:4]
+    extra = sys.argv[4:]
+    if (mode == "rollback" and extra) or any(not re.match(r"^[A-Z][A-Z0-9_]*=[A-Za-z0-9_.:/-]*$", e) for e in extra):
+        sys.exit("extra arguments must be NAME=VALUE (plain, non-secret values) and only with plan/apply")
     if mode == "rollback":
         backup = third
         inspect("container", backup)  # it must exist before anything is removed
@@ -190,6 +196,10 @@ def main():
     old = inspect("container", name)
     old_image_env = set(inspect("image", old["Image"])["Config"].get("Env") or [])
     args, env = run_args(old, old_image_env)
+    if extra:
+        names = {e.split("=", 1)[0] for e in extra}
+        env = [e for e in env if e.split("=", 1)[0] not in names] + extra
+        print("set on the new container:", ", ".join(extra))
     entry, cmd = command_of(old, old["Image"])
     sh("docker", "image", "inspect", image)  # the new image must exist
     show_plan(name, image, args, env, entry, cmd)

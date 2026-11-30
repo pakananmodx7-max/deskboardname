@@ -292,6 +292,32 @@ try {
   const memo = docRow(latest('memo'), `coalesce(data->>'department', '') || '|' || head_seq`)
   check(memo.startsWith('BUILD: โรงเรียนสมมติวิทยา') && memo.endsWith('|2') && memoNotice.includes('ส่วนราชการ'), `"ส่วนราชการ" is the school's name from the registry, and the chat says so (${memo})`, memoNotice)
 
+  // ════════════════ read-only questions: answered from the database, no model call ════════════════
+  head('fast path: school, staff and templates are answered without a job, a model call or a token')
+  await page.goto(`${WEB}/teacher/dashboard`)
+  await fab.waitFor({ timeout: 30000 })
+  if (!(await panel.isVisible())) await fab.click()
+  const jobs = () => Number(sql(`select count(*) from public.hermes_jobs where user_id = :'a'`, { a: A.id }))
+  const calls = () => runtimeLog().length
+  const [jobsBefore, callsBefore] = [jobs(), calls()]
+  const askDirect = async (text) => {
+    const before = await panel.getByTestId('hermes-direct').count()
+    await page.getByTestId('hermes-input').fill(text)
+    await page.getByTestId('hermes-send').click()
+    await page.waitForFunction((n) => document.querySelectorAll('[data-testid="hermes-direct"]').length > n, before, { timeout: 20000 })
+    return panel.getByTestId('hermes-message-assistant').last().innerText()
+  }
+  const schoolAnswer = await askDirect('ข้อมูลโรงเรียนของฉันมีอะไรบ้าง')
+  check(schoolAnswer.includes('BUILD: โรงเรียนสมมติวิทยา') && schoolAnswer.includes('2569') && schoolAnswer.includes('ยังไม่ได้กรอก') && schoolAnswer.includes('0 โทเคน'), 'the school profile comes from the registry; what is empty is said to be empty; the reply is marked as not using AI', schoolAnswer)
+  const staffAnswer = await askDirect('มีบุคลากรในทะเบียนกี่คน')
+  check(staffAnswer.includes('ยังไม่มีบุคลากร'), 'an empty staff directory is reported as empty — nobody is invented', staffAnswer)
+  const templateAnswer = await askDirect('มีแม่แบบเอกสารอะไรให้ใช้บ้าง')
+  check(templateAnswer.includes('5 แบบ') && templateAnswer.includes('บันทึกข้อความ') && templateAnswer.includes('แผนการจัดการเรียนรู้'), 'the five installed templates are listed', templateAnswer)
+  await page.screenshot({ path: `${SHOTS}/fast-path.png` })
+  check(jobs() === jobsBefore && calls() === callsBefore, `none of the three created a job or reached the runtime (jobs ${jobsBefore} → ${jobs()}, runtime calls ${callsBefore} → ${calls()})`)
+  reply = await ask('ฉันมีห้องเรียนกี่ห้อง')
+  check(jobs() === jobsBefore + 1 && calls() === callsBefore + 1, 'a question outside the three subjects still goes to เมนเนม as before', reply)
+
   head('what the runtime was and was not given')
   const prompts = runtimeLog().map((e) => e.prompt).join('\n')
   check(prompts.includes(examId) && prompts.includes(lessonId), 'the runtime was told which document is open by id')
