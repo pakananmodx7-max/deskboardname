@@ -4,7 +4,7 @@ import { KeyRound, Unplug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { createLinkCode, listAgentConnections, revokeAgentConnection, type AgentConnection } from '@/services/hermes-gateway-client'
+import { createLinkCode, getHermesGatewayStatus, listAgentConnections, revokeAgentConnection, type AgentConnection } from '@/services/hermes-gateway-client'
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('th-TH') : '—')
 
@@ -23,12 +23,20 @@ export function AgentConnections() {
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(async () => setConnections(await listAgentConnections()), [])
+  // owner-only release: the server refuses linking for an account without a Hermes worker of its own,
+  // so the card is not shown there either (an account that already has a connection still sees it)
+  const [offered, setOffered] = useState<boolean | null>(null)
+  const load = useCallback(async () => {
+    const [list, status] = await Promise.all([listAgentConnections(), getHermesGatewayStatus()])
+    setConnections(list)
+    setOffered(!status.available || status.workerRegistered)
+  }, [])
   useEffect(() => {
     void load()
   }, [load])
 
-  if (connections === null) return null
+  if (connections === null || offered === null) return null
+  if (!offered && connections.length === 0) return null
   const active = connections.filter((c) => c.status === 'active')
 
   const issue = async () => {

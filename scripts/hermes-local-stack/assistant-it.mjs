@@ -391,9 +391,24 @@ try {
   await ctxB.close()
   const logBefore = runtimeLog().length
   let r = await gateway({ action: 'submit_job', kind: 'assistant', prompt: 'ฉันมีห้องเรียนกี่ห้อง', context: { classroomId: f.c }, idempotencyKey: `b-${run}-direct` }, bearer(B))
-  await sleep(7000)
-  const jobB = sql(`select status || ':' || coalesce(worker_id::text, 'no worker') from public.hermes_jobs where user_id = :'b'`, { b: B.id })
-  check(r.status === 200 && jobB === 'queued:no worker' && runtimeLog().length === logBefore, `teacher B calling the gateway directly: the job is never handed to A's runtime (${jobB})`)
+  await sleep(4000)
+  const jobsB = sql(`select count(*) from public.hermes_jobs where user_id = :'b'`, { b: B.id })
+  check(r.status === 403 && r.json?.error?.code === 'assistant_not_offered' && jobsB === '0' && runtimeLog().length === logBefore, `teacher B calling the gateway directly is refused by the server: no job exists, nothing reached A's runtime (${r.status} ${r.json?.error?.code}, ${jobsB} jobs)`)
+
+  head('owner-only: linking a Hermes runtime')
+  const telegramB = telegram + 1
+  const codeB = (await B.client.rpc('agent_create_link_code', { p_telegram_user_id: telegramB, p_label: 'B tries' })).data?.[0]?.code
+  r = await agent({ action: 'redeem_link_code', code: codeB, telegramUserId: telegramB })
+  const connectionsB = sql(`select count(*) from public.agent_connections where teacher_id = :'b'`, { b: B.id })
+  check(r.status === 403 && !r.json?.token && connectionsB === '0', `teacher B's link code is refused by hermes-agent: no token, no connection (${r.status} ${r.json?.error?.code})`)
+  r = await gateway({ action: 'agent_link', code: codeB }, { 'x-agent-token': randomBytes(32).toString('hex'), 'x-agent-telegram-id': String(telegramB) })
+  check(r.status === 401 && sql(`select count(*) from public.agent_connections where teacher_id = :'b'`, { b: B.id }) === '0', `the same code through the gateway's own link action is refused too (${r.status})`)
+  const telegramA2 = telegram + 2
+  const codeA2 = (await A.client.rpc('agent_create_link_code', { p_telegram_user_id: telegramA2, p_label: 'A second' })).data?.[0]?.code
+  r = await agent({ action: 'redeem_link_code', code: codeA2, telegramUserId: telegramA2 })
+  check(r.status === 200 && /^cna_/.test(r.json?.token ?? ''), 'the owner (who has the worker) can still link a runtime')
+  r = await agent({ action: 'call', tool: 'list_classrooms', args: {} }, cna)
+  check(r.status === 200, 'and the owner\'s existing connection keeps working')
   r = await gateway({ action: 'submit_job', kind: 'assistant', prompt: 'x', context: {}, idempotencyKey: `anon-${run}-1` })
   check(r.status === 401 || r.status === 403, `no session: refused (${r.status})`)
   r = await gateway({ action: 'submit_job', kind: 'assistant', prompt: 'x', context: {}, idempotencyKey: `cna-${run}-1` }, cna)

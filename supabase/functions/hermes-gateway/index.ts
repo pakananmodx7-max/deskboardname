@@ -36,6 +36,7 @@ import { validateArgs } from '../_shared/tool-schema.ts'
 import { agentSessionDeps } from '../_shared/hermes-runtime.ts'
 import { AgentSessionError, openAgentSession } from '../_shared/hermes/agent-session.ts'
 import { runApproval } from '../_shared/hermes/approval.ts'
+import { activeWorkers, linkAllowed, mayQueueJob } from '../_shared/hermes/owner-scope.ts'
 import { randomToken, sha256Hex } from '../_shared/hermes/canonical.ts'
 import { planWrite } from '../_shared/hermes/plan.ts'
 import { supabasePlanDb } from '../_shared/hermes/plan-db.ts'
@@ -174,6 +175,8 @@ Deno.serve(async (req: Request) => {
       const credential = presentedCredential((name) => req.headers.get(name))
       const code = text(body.code, 40).trim().toUpperCase()
       if (credential.kind !== 'agent' || !/^CN-[A-Z0-9]{5}-[A-Z0-9]{5}$/.test(code)) return refuse('unauthorized')
+      // owner-only mode: a code of a teacher without a worker of their own is never redeemed (and stays unused)
+      if (!(await linkAllowed(admin, await sha256Hex(code)))) return refuse('unauthorized')
       const linked = await redeemLinkCode(admin, {
         codeHash: await sha256Hex(code),
         telegramUserId: credential.telegramUserId,
@@ -220,6 +223,8 @@ Deno.serve(async (req: Request) => {
         const context = typeof body.context === 'object' && body.context !== null && !Array.isArray(body.context) ? body.context : {}
         if (!tools || prompt.trim() === '' || prompt.length > GATEWAY_LIMITS.promptChars || clientKey.length < 8) return refuse('invalid_arguments')
         if (new TextEncoder().encode(JSON.stringify(context)).length > GATEWAY_LIMITS.contextBytes) return refuse('too_large')
+        // a job is only ever answered by a Hermes worker of the teacher's own: without one, nothing is queued
+        if (!mayQueueJob((await activeWorkers(admin)) ?? [], ctx.teacherId)) return refuse('assistant_not_offered')
         return relay(
           await submitJob(admin, {
             userId: ctx.teacherId,

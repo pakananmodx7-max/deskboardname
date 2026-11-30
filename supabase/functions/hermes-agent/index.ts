@@ -26,6 +26,7 @@ import { handleCorsPreflight, jsonResponse } from '../_shared/cors.ts'
 import { catalogEntry, AGENT_CATALOG, defaultIdempotencyBasis, isRateLimited, isSecretaryTool, parseDisabledTools, redactArgs, SECRETARY_DESCRIPTIONS, splitIdempotencyKey } from '../_shared/hermes/catalog.ts'
 import { generateConnectionToken, isConnectionToken, normalizeLinkCode, parseTelegramUserId, sha256Hex, signAgentJwt, tokenHint } from '../_shared/hermes/crypto.ts'
 import { checkIdempotencyKey, SECRETARY_SCHEMAS, SecretaryInputError } from '../_shared/hermes/secretary.ts'
+import { linkAllowed } from '../_shared/hermes/owner-scope.ts'
 import { createAdminClient } from '../_shared/supabase-admin.ts'
 import { toJsonSchema, validateArgs } from '../_shared/tool-schema.ts'
 import { readTools } from '../teacher-agent-tools/tools/read-tools.ts'
@@ -34,7 +35,7 @@ import { applyBulk, applySingleRow, AtomicWriteError, BULK_RPC, SINGLE_ROW_TOOLS
 import { buildGuardedProposal, GUARDED_TOOLS, revisionFingerprint } from './proposals.ts'
 import { runSecretaryRead, runSecretaryWrite } from './secretary-tools.ts'
 
-const VERSION = '1.2.1' // 1.1.0: revision guard on approval; repeats merge only with a pending request
+const VERSION = '1.2.2' // 1.1.0: revision guard on approval; repeats merge only with a pending request
 const teacherTools = new Map([...readTools, ...writeTools].map((t) => [t.name, t]))
 
 class HttpError extends Error {
@@ -250,6 +251,8 @@ async function redeem(req: Request, admin: any, body: any): Promise<Response> {
   const code = normalizeLinkCode(body.code)
   const telegramUserId = parseTelegramUserId(body.telegramUserId)
   if (!code || telegramUserId === null) throw new HttpError(400, 'invalid_arguments', 'กรุณาระบุรหัสเชื่อมต่อ (CN-XXXXX-XXXXX) และ Telegram user id ที่เป็นตัวเลข')
+  // owner-only mode (owner-scope.ts): the code is left unused and no connection is made
+  if (!(await linkAllowed(admin, await sha256Hex(code)))) throw new HttpError(403, 'not_offered', 'การเชื่อมต่อ Hermes ยังไม่เปิดให้บัญชีนี้ใช้งาน')
   const token = generateConnectionToken()
   const { data, error } = await admin.rpc('agent_redeem_link_code', {
     p_code_hash: await sha256Hex(code),

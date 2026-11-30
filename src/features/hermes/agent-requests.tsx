@@ -21,7 +21,8 @@ export function AgentRequests() {
     void load()
   }, [load])
 
-  if (requests === null) return null
+  // an account Hermes never proposed anything for sees no card at all
+  if (requests === null || (requests.length === 0 && !notice)) return null
 
   const decide = async (request: AgentRequest, approve: boolean) => {
     setBusy(request.id)

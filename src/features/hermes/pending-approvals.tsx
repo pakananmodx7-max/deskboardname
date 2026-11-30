@@ -42,6 +42,8 @@ export function PendingApprovals() {
   }, [load])
 
   if (!status?.available) return null
+  // nothing to decide and no Hermes worker for this account: the page stays as it was
+  if (!status.workerRegistered && actions.length === 0) return null
 
   const selfTest = async () => {
     setBusy('selftest')

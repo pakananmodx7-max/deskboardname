@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 
 import { viewRequest, plainValue, requestStatus, thaiDate, STALE_MESSAGE } from '@/services/hermes-request-view'
 
+import { mayLinkRuntime, mayQueueJob } from '../../../supabase/functions/_shared/hermes/owner-scope'
+
 import { createDemoBackend, jobErrorMessage, NO_RETRY_CODES } from './assistant-backend'
 import { BUTTON_SIZE, clampPosition, defaultPosition, positionFromDrop } from './button-position'
 import { parseBlocks, parseInline } from './markdown-model'
@@ -168,5 +170,28 @@ describe('provider failures are told apart for the teacher', () => {
     expect(NO_RETRY_CODES.has('provider_auth')).toBe(true)
     expect(NO_RETRY_CODES.has('provider_rate_limited')).toBe(false)
     expect(NO_RETRY_CODES.has('provider_unavailable')).toBe(false)
+  })
+})
+
+describe('owner-only release: the server rule', () => {
+  const OWNER = 'owner-id'
+  const OTHER = 'other-id'
+  it('only a teacher with a worker of their own may queue a job', () => {
+    expect(mayQueueJob([{ user_id: OWNER }], OWNER)).toBe(true)
+    expect(mayQueueJob([{ user_id: OWNER }], OTHER)).toBe(false)
+    expect(mayQueueJob([], OWNER)).toBe(false)
+    // an unbound worker (test stacks) calls tools with the job's own token, so it may serve anyone
+    expect(mayQueueJob([{ user_id: null }], OTHER)).toBe(true)
+  })
+  it('once a bound worker exists, only its teacher may link a runtime; before that linking is unchanged', () => {
+    expect(mayLinkRuntime([{ user_id: OWNER }], OWNER)).toBe(true)
+    expect(mayLinkRuntime([{ user_id: OWNER }], OTHER)).toBe(false)
+    expect(mayLinkRuntime([{ user_id: OWNER }, { user_id: null }], OTHER)).toBe(false)
+    expect(mayLinkRuntime([], OTHER)).toBe(true)
+    expect(mayLinkRuntime([{ user_id: null }], OTHER)).toBe(true)
+  })
+  it('a refused account is told plainly and gets no retry button', () => {
+    expect(jobErrorMessage('assistant_not_offered')).toContain('ยังไม่เปิดให้บัญชีนี้')
+    expect(NO_RETRY_CODES.has('assistant_not_offered')).toBe(true)
   })
 })

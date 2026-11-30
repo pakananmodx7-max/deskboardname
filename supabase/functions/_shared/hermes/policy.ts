@@ -141,6 +141,7 @@ export function statusForCode(code: string): number {
     case 'connection_scope':
     case 'connection_revoked':
     case 'tool_not_allowed':
+    case 'assistant_not_offered':
       return 403
     case 'not_found':
       return 404
@@ -166,6 +167,7 @@ export function statusForCode(code: string): number {
 }
 
 const MESSAGES: Record<string, string> = {
+  assistant_not_offered: 'ผู้ช่วย Hermes ยังไม่เปิดให้บัญชีนี้ใช้งาน',
   hermes_disabled: 'ผู้ช่วย Hermes ยังปิดอยู่ (ผู้ดูแลระบบยังไม่เปิดใช้งาน)',
   tool_disabled: 'เครื่องมือนี้ยังไม่เปิดให้ผู้ช่วยใช้',
   approval_unavailable: 'ระบบอนุมัติยังไม่พร้อม จึงยังไม่บันทึกข้อมูลใด ๆ',

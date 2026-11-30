@@ -124,7 +124,7 @@ try {
   await page.getByTestId('hermes-agent-request').nth(await indexOf(page, r4.requestId)).getByRole('button', { name: 'อนุมัติและบันทึก' }).click()
   await card.getByText('บันทึกแล้ว').waitFor()
   check(row() === 'late|6', `approving a fresh proposal writes exactly it (${row()})`)
-  await card.getByText('ไม่มีคำขอที่รออยู่').waitFor()
+  await page.getByTestId('hermes-agent-request').first().waitFor({ state: 'detached' })
   check(true, 'the card is empty afterwards')
 } catch (err) {
   check(false, 'the UI flow ran to the end', String(err).slice(0, 300))
