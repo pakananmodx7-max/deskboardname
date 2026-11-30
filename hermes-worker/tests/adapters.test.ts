@@ -66,7 +66,7 @@ describe('runtime adapter: local API server (not verified against a real runtime
     const run = (impl: unknown) => new ApiServerAdapter({ ...api, agentName: 'a' }, impl as typeof fetch).run(job, { signal: signal() })
     await expect(run(() => Promise.reject(new Error('ECONNREFUSED')))).rejects.toMatchObject({ code: 'runtime_unreachable', retryable: true })
     await expect(run(() => json({}, 503))).rejects.toMatchObject({ retryable: true })
-    await expect(run(() => json({}, 429))).rejects.toMatchObject({ code: 'runtime_busy', retryable: true })
+    await expect(run(() => json({}, 429))).rejects.toMatchObject({ code: 'provider_rate_limited', retryable: true })
     await expect(run(() => json({}, 401))).rejects.toMatchObject({ code: 'runtime_refused', retryable: false })
     await expect(run(() => json({ choices: [{ message: { content: '  ' } }] }))).rejects.toMatchObject({ code: 'empty_result', retryable: false })
   })
@@ -141,5 +141,50 @@ describe('prompt', () => {
     expect(wrapped.split(CONTEXT_CLOSE)).toHaveLength(2)
     expect(wrapped.startsWith(CONTEXT_OPEN)).toBe(true)
     expect(wrapped.endsWith(CONTEXT_CLOSE)).toBe(true)
+  })
+})
+
+// ── a provider's error must never be reported as the assistant's answer ──
+import { classifyProviderError, providerErrorInReply } from '../src/adapters/runtime-errors.js'
+
+describe('provider errors inside a runtime reply', () => {
+  const api = { baseUrl: 'http://127.0.0.1:8642/v1', agentName: null, localKey: null }
+  const reply = (content: unknown, extra: Record<string, unknown> = {}) => vi.fn((_u: string | URL | Request, _i?: RequestInit) => json({ model: 'm', choices: [{ message: { content } }], ...extra }))
+  const runWith = (fetchImpl: ReturnType<typeof vi.fn>) => new ApiServerAdapter({ ...api, agentName: 'a' }, fetchImpl as unknown as typeof fetch).run(job, { signal: signal() })
+
+  it('HTTP 200 carrying a spending-cap 429 is a failed job that is NOT retried', async () => {
+    const text = 'API call failed after 3 retries: HTTP 429: Your project has exceeded its monthly spending cap. Please go to AI Studio to manage your project spend cap.'
+    await expect(runWith(reply(text))).rejects.toMatchObject({ code: 'provider_quota', retryable: false })
+  })
+  it('a per-minute rate limit is retryable; an overloaded provider too', async () => {
+    await expect(runWith(reply('⚠️ Error: API call failed after 3 retries: HTTP 429 RESOURCE_EXHAUSTED rate limit reached'))).rejects.toMatchObject({ code: 'provider_rate_limited', retryable: true })
+    await expect(runWith(reply('Error code: 503 - the model is overloaded'))).rejects.toMatchObject({ code: 'provider_unavailable', retryable: true })
+  })
+  it('a rejected provider key is not retried, and an error object in the body is honoured', async () => {
+    await expect(runWith(reply('Error code: 401 - API key not valid'))).rejects.toMatchObject({ code: 'provider_auth', retryable: false })
+    await expect(runWith(reply('', { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'quota exceeded, billing not enabled' } }))).rejects.toMatchObject({ code: 'provider_quota', retryable: false })
+  })
+  it('the provider text is never kept: only the class leaves the adapter', async () => {
+    const secretish = 'API call failed after 3 retries: HTTP 429 for key AIzaSyDUMMYDUMMYDUMMYDUMMYDUMMYDUMMY123 project 123456'
+    const err = await runWith(reply(secretish)).catch((e: Error) => e)
+    expect((err as Error).message).not.toMatch(/AIza|123456|API call failed/)
+  })
+  it('an HTTP 429 from the runtime with a spending cap in its body is not retried either', async () => {
+    const fetchImpl = vi.fn(() => Promise.resolve(new Response('{"error":"monthly spending cap reached"}', { status: 429 })))
+    await expect(runWith(fetchImpl)).rejects.toMatchObject({ code: 'provider_quota', retryable: false })
+    const busy = vi.fn(() => Promise.resolve(new Response('too many requests', { status: 429 })))
+    await expect(runWith(busy)).rejects.toMatchObject({ code: 'provider_rate_limited', retryable: true })
+  })
+  it('a real answer passes, also one that mentions a status code or the word quota', async () => {
+    for (const ok of ['คุณมีห้องเรียน 11 ห้อง', 'นักเรียน 429 คนส่งงานแล้ว', 'รหัส HTTP 429 หมายถึงเรียกถี่เกินไป ส่วน 503 คือบริการไม่พร้อม', 'โควตาการส่งงานของห้องนี้คือ 3 ชิ้น (quota 3)']) {
+      expect(providerErrorInReply(ok)).toBeNull()
+      expect((await runWith(reply(ok))).text).toBe(ok)
+    }
+    expect(providerErrorInReply(`Error code: 429 ${'x'.repeat(3000)}`)).toBeNull() // a long text is an answer, not an error line
+  })
+  it('classifies by what can be done about it', () => {
+    expect(classifyProviderError('daily limit reached for free tier').code).toBe('provider_quota')
+    expect(classifyProviderError('DEADLINE_EXCEEDED').code).toBe('provider_unavailable')
+    expect(classifyProviderError('something odd')).toMatchObject({ code: 'provider_error', retryable: false })
   })
 })

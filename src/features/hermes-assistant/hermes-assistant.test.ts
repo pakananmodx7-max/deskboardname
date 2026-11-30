@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { viewRequest, plainValue, requestStatus, thaiDate, STALE_MESSAGE } from '@/services/hermes-request-view'
 
-import { createDemoBackend } from './assistant-backend'
+import { createDemoBackend, jobErrorMessage, NO_RETRY_CODES } from './assistant-backend'
 import { BUTTON_SIZE, clampPosition, defaultPosition, positionFromDrop } from './button-position'
 import { parseBlocks, parseInline } from './markdown-model'
 import { derivePageContext, mergePageContext, suggestionsFor } from './page-context'
@@ -152,5 +152,21 @@ describe('demo backend (Preview builds: nothing leaves the browser)', () => {
       const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')
       expect(source).not.toMatch(/service_role|SERVICE_ROLE|generativelanguage|api[_-]?key|access_token/i)
     }
+  })
+})
+
+describe('provider failures are told apart for the teacher', () => {
+  it('each class has its own plain Thai message, and none shows provider text or a status code', () => {
+    const codes = ['provider_quota', 'provider_rate_limited', 'provider_unavailable', 'provider_auth', 'provider_error']
+    const messages = codes.map(jobErrorMessage)
+    expect(new Set(messages).size).toBe(codes.length)
+    for (const m of messages) expect(m).not.toMatch(/429|HTTP|RESOURCE|quota|API/i)
+    expect(jobErrorMessage('provider_quota')).toContain('วงเงิน')
+  })
+  it('a spending cap or a rejected key offers no retry; a busy moment does', () => {
+    expect(NO_RETRY_CODES.has('provider_quota')).toBe(true)
+    expect(NO_RETRY_CODES.has('provider_auth')).toBe(true)
+    expect(NO_RETRY_CODES.has('provider_rate_limited')).toBe(false)
+    expect(NO_RETRY_CODES.has('provider_unavailable')).toBe(false)
   })
 })

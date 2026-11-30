@@ -60,6 +60,9 @@ async function answer(prompt, signal) {
     })
     return 'เสร็จ (ช้า)'
   }
+  // what the real runtime does when its provider refuses: HTTP 200, the error as the "answer"
+  if (request.includes('/cap')) return 'API call failed after 3 retries: HTTP 429: Your project has exceeded its monthly spending cap.'
+  if (request.includes('/ratelimit')) return '⚠️ Error: API call failed after 3 retries: HTTP 429 RESOURCE_EXHAUSTED rate limit'
   if (request.includes('/fail')) throw Object.assign(new Error('runtime refused'), { status: 400 })
 
   if (/กี่ห้อง|ห้องเรียนทั้งหมด/.test(request)) {

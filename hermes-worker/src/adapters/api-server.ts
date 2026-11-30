@@ -19,6 +19,7 @@
  * GET /models returns. The model and token counts in the result are the
  * ones the runtime reported — nothing is assumed.
  */
+import { classifyProviderError, providerErrorInReply } from './runtime-errors.js'
 import { AdapterError, type ProbeResult, type RunOptions, type RunResult, type RuntimeAdapter, type RuntimeJob } from './types.js'
 
 export const SESSION_HEADER = 'X-Hermes-Session-Id'
@@ -95,7 +96,13 @@ export class ApiServerAdapter implements RuntimeAdapter {
       throw new AdapterError(`runtime API not reachable: ${err instanceof Error ? err.message : String(err)}`, 'runtime_unreachable', true)
     }
     if (!response.ok) {
-      throw new AdapterError(`runtime API answered HTTP ${response.status}`, response.status === 429 ? 'runtime_busy' : 'runtime_refused', response.status >= 500 || response.status === 429)
+      // a provider failure passed on as an HTTP error: a spending cap must not be retried like a busy moment
+      const detail = (await response.text().catch(() => '')).slice(0, 2000)
+      if (response.status === 429 || response.status >= 500) {
+        const failed = classifyProviderError(`HTTP ${response.status} ${detail}`)
+        throw new AdapterError(`runtime API answered HTTP ${response.status}: ${failed.message}`, failed.code, failed.retryable)
+      }
+      throw new AdapterError(`runtime API answered HTTP ${response.status}`, 'runtime_refused', false)
     }
     const body = (await response.json().catch(() => null)) as {
       model?: unknown
@@ -104,6 +111,16 @@ export class ApiServerAdapter implements RuntimeAdapter {
       usage?: { prompt_tokens?: unknown; completion_tokens?: unknown }
     } | null
     const text = body?.choices?.[0]?.message?.content
+    // HTTP 200 whose "answer" is the provider's error: a failed job, never a reply (the text itself is not kept)
+    const reported = (body as { error?: unknown } | null)?.error
+    if (reported) {
+      const failed = classifyProviderError(typeof reported === 'string' ? reported : JSON.stringify(reported).slice(0, 2000))
+      throw new AdapterError(failed.message, failed.code, failed.retryable)
+    }
+    if (typeof text === 'string') {
+      const failed = providerErrorInReply(text)
+      if (failed) throw new AdapterError(failed.message, failed.code, failed.retryable)
+    }
     if (typeof text !== 'string' || text.trim() === '') throw new AdapterError('the runtime returned no text', 'empty_result', false)
     const count = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined)
     return {

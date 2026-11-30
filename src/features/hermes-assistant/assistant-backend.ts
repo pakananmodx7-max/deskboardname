@@ -55,12 +55,19 @@ export const JOB_ERRORS: Record<string, string> = {
   expired: 'Hermes ไม่ได้รับงานนี้ (ผู้ช่วยอาจออฟไลน์อยู่) ลองใหม่อีกครั้ง',
   runtime_unreachable: 'ติดต่อ Hermes ไม่ได้ในขณะนี้ ลองใหม่อีกครั้ง',
   runtime_busy: 'Hermes กำลังยุ่งอยู่ ลองใหม่อีกครั้งในอีกสักครู่',
+  provider_quota: 'โควตาหรือวงเงินของบริการ AI ที่ Hermes ใช้เต็มแล้ว จึงยังตอบไม่ได้ — ต้องให้ผู้ดูแลระบบตรวจวงเงินก่อน (ลองใหม่ตอนนี้จะไม่ช่วย)',
+  provider_rate_limited: 'บริการ AI ถูกเรียกใช้ถี่เกินไปชั่วคราว รอสักครู่แล้วลองใหม่',
+  provider_unavailable: 'บริการ AI ไม่พร้อมใช้งานชั่วคราว ลองใหม่อีกครั้งในอีกสักครู่',
+  provider_auth: 'Hermes เชื่อมต่อบริการ AI ไม่ได้ (การยืนยันตัวตนถูกปฏิเสธ) — ต้องให้ผู้ดูแลระบบตรวจการตั้งค่า',
+  provider_error: 'บริการ AI ตอบกลับด้วยข้อผิดพลาด ลองใหม่อีกครั้ง หากยังไม่ได้ให้แจ้งผู้ดูแลระบบ',
   hermes_disabled: 'ผู้ช่วย Hermes ยังปิดอยู่',
   rate_limited: 'ใช้งานผู้ช่วยครบจำนวนต่อชั่วโมงแล้ว กรุณาลองใหม่ภายหลัง',
   too_many_active: 'มีงานของผู้ช่วยค้างอยู่ กรุณารอให้เสร็จก่อน',
   unauthorized: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
   network_error: 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
 }
+/** trying again right away cannot help (and could only cost money): no retry button */
+export const NO_RETRY_CODES = new Set(['provider_quota', 'provider_auth', 'hermes_disabled', 'unauthorized'])
 export const jobErrorMessage = (code: string | null): string => JOB_ERRORS[code ?? ''] ?? 'Hermes ทำงานนี้ไม่สำเร็จ ลองใหม่อีกครั้ง'
 
 export const liveBackend: AssistantBackend = {

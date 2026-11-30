@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { RequestView } from '@/services/hermes-request-view'
 
-import { jobErrorMessage, type AssistantBackend, type AssistantStatus } from './assistant-backend'
+import { jobErrorMessage, NO_RETRY_CODES, type AssistantBackend, type AssistantStatus } from './assistant-backend'
 import type { AssistantPageContext } from './page-context'
 
 /**
@@ -139,7 +139,10 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
           }
           if (job && job.status !== 'queued' && job.status !== 'running') {
             if (job.status === 'cancelled' || me.cancelled) push({ role: 'info', text: 'ยกเลิกแล้ว' })
-            else push({ role: 'error', text: jobErrorMessage(job.status === 'expired' ? 'expired' : job.errorCode), retry: { prompt, key: null } })
+            else {
+              const code = job.status === 'expired' ? 'expired' : job.errorCode
+              push({ role: 'error', text: jobErrorMessage(code), ...(NO_RETRY_CODES.has(code ?? '') ? {} : { retry: { prompt, key: null } }) })
+            }
             break
           }
           if (Date.now() - started > WAIT_LIMIT_MS) {

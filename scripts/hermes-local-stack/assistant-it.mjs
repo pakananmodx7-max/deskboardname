@@ -287,6 +287,14 @@ try {
   reply = await ask('/fail')
   check((await panel.getByTestId('hermes-retry').last().isVisible()) && reply.includes('ไม่สำเร็จ'), 'a failed job is explained plainly and can be retried', reply)
 
+  reply = await ask('/cap')
+  const capJob = sql(`select status || ':' || error_code || ':' || attempt from public.hermes_jobs where user_id = :'a' order by created_at desc limit 1`, { a: A.id })
+  const capRetry = await panel.locator('[data-testid="hermes-message-error"]').last().getByTestId('hermes-retry').count()
+  check(capJob === 'failed:provider_quota:1' && reply.includes('วงเงิน') && capRetry === 0 && !/429|spending cap|API call failed/.test(reply), `a provider spending-cap reply is a FAILED job, tried once, shown in Thai without a retry button (${capJob})`, reply)
+  reply = await ask('/ratelimit')
+  const rateJob = sql(`select status || ':' || error_code || ':' || attempt from public.hermes_jobs where user_id = :'a' order by created_at desc limit 1`, { a: A.id })
+  check(rateJob === 'failed:provider_rate_limited:2' && reply.includes('ถี่เกินไป'), `a provider rate limit is retried by the queue (2 attempts), then failed with a retry button (${rateJob})`, reply)
+
   const before = jobCount()
   await page.route('**/functions/v1/hermes-gateway', (route) => route.abort())
   reply = await ask('ฉันมีห้องเรียนกี่ห้อง')
