@@ -70,18 +70,30 @@ const propose = (tool, args) => post({ action: 'call', tool, args }, { Authoriza
 // ── the web app ──────────────────────────────────────────────────────
 const vite = spawn('npx', ['vite', '--port', String(WEB_PORT), '--strictPort', '--host', '127.0.0.1'], {
   env: { ...process.env, VITE_SUPABASE_URL: API, VITE_SUPABASE_PUBLISHABLE_KEY: env.STACK_ANON_KEY },
-  stdio: 'ignore',
+  stdio: ['ignore', 'pipe', 'pipe'],
   detached: true,
 })
+// kept so that a failure can say what the dev server was doing (a failed run once left no evidence at all)
+const viteLog = []
+let viteExit = null
+vite.stdout.on('data', (d) => viteLog.push(d))
+vite.stderr.on('data', (d) => viteLog.push(d))
+vite.on('exit', (code) => (viteExit = code))
 const stopVite = () => { try { process.kill(-vite.pid) } catch { /* already gone */ } }
 let browser
+let page
+const pageErrors = []
 try {
-  for (let i = 0; i < 60; i++) {
-    if (await fetch(`http://127.0.0.1:${WEB_PORT}/`).then((r) => r.ok, () => false)) break
-    await new Promise((r) => setTimeout(r, 1000))
+  let ready = false
+  for (let i = 0; i < 120 && !ready && viteExit === null; i++) {
+    ready = await fetch(`http://127.0.0.1:${WEB_PORT}/`).then((r) => r.ok, () => false)
+    if (!ready) await new Promise((r) => setTimeout(r, 1000))
   }
+  // say so plainly instead of going on to a page that cannot load
+  if (!ready) throw new Error(viteExit !== null ? `the dev server exited with code ${viteExit} (is port ${WEB_PORT} in use?)` : `the dev server did not answer on port ${WEB_PORT} within 120 s`)
   browser = await chromium.launch()
-  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 900, height: 1100 } })
+  page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 900, height: 1100 } })
+  page.on('pageerror', (e) => pageErrors.push(String(e).slice(0, 300)))
   // the session the app itself would have stored after signing in
   const storageKey = `sb-${new URL(API).hostname.split('.')[0]}-auth-token`
   await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [storageKey, JSON.stringify(signedIn.session)])
@@ -127,7 +139,11 @@ try {
   await page.getByTestId('hermes-agent-request').first().waitFor({ state: 'detached' })
   check(true, 'the card is empty afterwards')
 } catch (err) {
-  check(false, 'the UI flow ran to the end', String(err).slice(0, 300))
+  check(false, 'the UI flow ran to the end', String(err?.stack ?? err).slice(0, 900))
+  const failShot = SHOT.replace(/\.png$/, '-failure.png')
+  await page?.screenshot({ path: failShot, fullPage: true }).then(() => console.log(`     screenshot at the failure: ${failShot}`), () => undefined)
+  console.log(`     page: ${page?.url() ?? 'not opened'} · page errors: ${pageErrors.length ? pageErrors.join(' | ') : 'none'} · dev server: ${viteExit === null ? 'running' : `exited ${viteExit}`}`)
+  console.log(`     [vite]\n${Buffer.concat(viteLog).toString('utf8').split('\n').slice(-15).join('\n')}`)
 } finally {
   await browser?.close()
   stopVite()

@@ -65,6 +65,20 @@ async function answer(prompt, signal) {
   if (request.includes('/ratelimit')) return '⚠️ Error: API call failed after 3 retries: HTTP 429 RESOURCE_EXHAUSTED rate limit'
   if (request.includes('/fail')) throw Object.assign(new Error('runtime refused'), { status: 400 })
 
+  // a whole exam / lesson plan: the text the teacher pasted goes into ONE prebuilt intent; the Studio's parser does the rest
+  const whole = request.match(/^(สร้างข้อสอบ|สร้างแผนการสอน)[^\n]*\n([\s\S]+)$/)
+  if (whole) {
+    if (!context.documentId) return 'ยังไม่ได้เปิดเอกสารครับ เปิดเอกสารที่ต้องการก่อน'
+    const outline = await callTool('get_document_outline', { documentId: context.documentId })
+    if (!outline.ok) return `อ่านเอกสารนี้ไม่ได้: ${outline.error?.message ?? outline.error?.code}`
+    const exam = whole[1] === 'สร้างข้อสอบ'
+    const r = await callTool('propose_document_intent', {
+      documentId: outline.data.documentId, baseSeq: outline.data.headSeq, summary: exam ? 'สร้างข้อสอบจากข้อความที่ครูให้' : 'สร้างแผนการสอนจากข้อความที่ครูให้',
+      intent: exam ? 'exam.import_text' : 'lesson.import_text', params: exam ? { text: whole[2], mode: 'replace' } : { text: whole[2], mode: 'replace' },
+    })
+    return r.ok ? `เสนอ${exam ? 'ข้อสอบ' : 'แผนการสอน'}ใน **${outline.data.title}** แล้ว เปิดแผงข้อเสนอในเอกสารเพื่อดูและกดยอมรับ (เอกสารยังไม่เปลี่ยน)` : `เสนอไม่ได้: ${r.error?.message ?? r.error?.code}`
+  }
+
   // documents (Phase 6D): the document that is open comes from the page context — an id, never its text
   if (/เอกสารนี้|วันที่เป็น|เลื่อนปี/.test(request)) {
     if (!context.documentId) return 'ยังไม่ได้เปิดเอกสารครับ เปิดเอกสารที่ต้องการก่อน'
