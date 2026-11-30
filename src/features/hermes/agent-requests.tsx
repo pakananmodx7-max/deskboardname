@@ -3,6 +3,9 @@ import { Check, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Link } from 'react-router-dom'
+
+import { draftFollowUp } from '@/features/hermes-assistant/draft-follow-up'
 import { approveAgentRequest, listAgentRequests, rejectAgentRequest, type AgentRequest } from '@/services/hermes-gateway-client'
 
 /**
@@ -14,7 +17,7 @@ import { approveAgentRequest, listAgentRequests, rejectAgentRequest, type AgentR
 export function AgentRequests() {
   const [requests, setRequests] = useState<AgentRequest[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string; href?: string } | null>(null)
 
   const load = useCallback(async () => setRequests(await listAgentRequests()), [])
   useEffect(() => {
@@ -29,7 +32,8 @@ export function AgentRequests() {
     setNotice(null)
     if (approve) {
       const reply = await approveAgentRequest(request)
-      setNotice(reply.ok ? { tone: 'ok', text: `บันทึกแล้ว: ${request.summary}` } : { tone: 'error', text: reply.message })
+      const follow = reply.ok ? await draftFollowUp(request.toolName, reply.result) : null
+      setNotice(reply.ok ? { tone: 'ok', text: follow?.text ?? `บันทึกแล้ว: ${request.summary}`, href: follow?.href } : { tone: 'error', text: reply.message })
     } else {
       const done = await rejectAgentRequest(request.id)
       setNotice(done ? { tone: 'ok', text: `ปฏิเสธแล้ว: ${request.summary}` } : { tone: 'error', text: 'ปฏิเสธไม่สำเร็จ' })
@@ -48,6 +52,12 @@ export function AgentRequests() {
         {notice && (
           <p role="status" className={notice.tone === 'ok' ? 'text-success' : 'text-destructive'}>
             {notice.text}
+            {notice.href && (
+              <>
+                {' '}
+                <Link to={notice.href} className="font-medium underline underline-offset-2">เปิดใน Studio</Link>
+              </>
+            )}
           </p>
         )}
         {requests.length === 0 && <p className="text-muted-foreground">ไม่มีคำขอที่รออยู่</p>}

@@ -13,6 +13,7 @@
  */
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase'
 import { ASSISTANT_NAME } from '@/features/hermes-assistant/assistant-identity'
+import { draftFollowUp, type FollowUp } from './draft-follow-up'
 import { approveAction, approveAgentRequest, cancelHermesJob, getHermesGatewayStatus, rejectAction, rejectAgentRequest, submitHermesJob } from '@/services/hermes-gateway-client'
 import { STALE_MESSAGE, viewRequest, type RequestView } from '@/services/hermes-request-view'
 
@@ -55,7 +56,7 @@ export function usageLabel(usage: JobUsage | undefined): string {
   return [tokens, seconds, usage.model].filter(Boolean).join(' · ')
 }
 
-export type Outcome = { ok: true } | { ok: false; code: string; message: string }
+export type Outcome = { ok: true; follow?: FollowUp } | { ok: false; code: string; message: string }
 
 export interface AssistantBackend {
   status(): Promise<AssistantStatus>
@@ -136,7 +137,11 @@ export const liveBackend: AssistantBackend = {
     // a request made through the runtime's own tools (hermes-agent) is approved there, bound to the
     // exact arguments shown; one made through the gateway's job tools is approved by the gateway
     const reply = request.channel === 'legacy' ? await approveAgentRequest({ id: request.id, argsHash: request.argsHash }) : await approveAction(request.id)
-    if (reply.ok) return { ok: true }
+    if (reply.ok) {
+      // a new draft: fill what the school registry knows and say what is still missing
+      const follow = await draftFollowUp(request.toolName, 'result' in reply ? reply.result : undefined)
+      return follow ? { ok: true, follow } : { ok: true }
+    }
     return { ok: false, code: reply.code, message: reply.code === 'stale_revision' ? STALE_MESSAGE : reply.message }
   },
   async reject(request) {

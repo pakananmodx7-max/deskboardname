@@ -305,10 +305,10 @@ export async function listAgentRequests(): Promise<AgentRequest[] | null> {
 }
 
 /** Executes the request through hermes-agent as THIS teacher, once, bound to the args the teacher saw. */
-export async function approveAgentRequest(request: Pick<AgentRequest, 'id' | 'argsHash'>): Promise<GatewayReply<{ status: string }>> {
+export async function approveAgentRequest(request: Pick<AgentRequest, 'id' | 'argsHash'>): Promise<GatewayReply<{ status: string; result?: unknown }>> {
   if (!isSupabaseConfigured) return { ok: false, code: 'not_available', message: GENERIC }
   try {
-    return await parseInvoke<{ status: string }>(await getSupabaseClient().functions.invoke('hermes-agent', { body: { action: 'approve', requestId: request.id, argsHash: request.argsHash } }))
+    return await parseInvoke<{ status: string; result?: unknown }>(await getSupabaseClient().functions.invoke('hermes-agent', { body: { action: 'approve', requestId: request.id, argsHash: request.argsHash } }))
   } catch {
     return { ok: false, code: 'network_error', message: GENERIC }
   }

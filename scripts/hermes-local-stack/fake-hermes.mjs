@@ -65,6 +65,16 @@ async function answer(prompt, signal) {
   if (request.includes('/ratelimit')) return '⚠️ Error: API call failed after 3 retries: HTTP 429 RESOURCE_EXHAUSTED rate limit'
   if (request.includes('/fail')) throw Object.assign(new Error('runtime refused'), { status: 400 })
 
+  // a new document: find the template, propose a draft at once — no questions first, the school data comes from the registry
+  if (/^ทำ(คำสั่ง|บันทึกข้อความ)/.test(request)) {
+    const category = request.includes('บันทึกข้อความ') ? 'memo' : 'official_order'
+    const found = await callTool('search_templates', { category })
+    const template = (found.data?.templates ?? []).find((t) => t.usable)
+    if (!template) return 'ยังไม่พบแม่แบบที่ใช้ได้สำหรับเอกสารนี้'
+    const title = request.replace(/^ทำ/, '').trim().slice(0, 120)
+    return proposed(await callTool('create_document_from_template', { templateVersionId: template.templateVersionId, title }), `ฉบับร่าง "${title}" จากแม่แบบ ${template.name}`)
+  }
+
   // a whole exam / lesson plan: the text the teacher pasted goes into ONE prebuilt intent; the Studio's parser does the rest
   const whole = request.match(/^(สร้างข้อสอบ|สร้างแผนการสอน)[^\n]*\n([\s\S]+)$/)
   if (whole) {

@@ -152,5 +152,7 @@ export function validateArgs(
  * hand-translating or duplicating any business logic.
  */
 export function toJsonSchema(schema: ToolInputSchema): Record<string, unknown> {
-  return JSON.parse(JSON.stringify(schema))
+  // `freeForm` is this validator's own flag, not JSON Schema: a model provider may refuse a
+  // function declaration with a key it does not know, so it never leaves the server
+  return JSON.parse(JSON.stringify(schema, (key, value) => (key === 'freeForm' ? undefined : value)))
 }

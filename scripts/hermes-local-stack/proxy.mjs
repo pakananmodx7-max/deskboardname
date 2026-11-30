@@ -13,9 +13,15 @@ createServer((req, res) => {
   const route = routes.find(([prefix]) => req.url.startsWith(prefix))
   if (!route) return res.writeHead(404).end('no route')
   const [prefix, port, fixed] = route
+  // Supabase's own gateway answers CORS for Auth; GoTrue alone does not, so the browser could not
+  // call /auth/v1/user from the app here (it can on Supabase). Same answer as Supabase: any origin.
+  const cors = prefix === '/auth/v1' && req.headers.origin
+    ? { 'access-control-allow-origin': req.headers.origin, 'access-control-allow-headers': req.headers['access-control-request-headers'] ?? '*', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS', vary: 'Origin' }
+    : null
+  if (cors && req.method === 'OPTIONS') return res.writeHead(204, cors).end()
   const path = fixed || req.url.slice(prefix.length) || '/'
   const upstream = request({ host: '127.0.0.1', port, path, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${port}` } }, (up) => {
-    res.writeHead(up.statusCode ?? 502, up.headers)
+    res.writeHead(up.statusCode ?? 502, cors ? { ...up.headers, ...cors } : up.headers)
     up.pipe(res)
   })
   upstream.on('error', () => res.writeHead(502).end('upstream down'))

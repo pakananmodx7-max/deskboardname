@@ -1,5 +1,6 @@
 import { Bot, ChevronDown, Loader2, Maximize2, Minimize2, RotateCcw, Send, Square, SquarePen } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { Link } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -331,6 +332,12 @@ export function ChatPanel({
         {notice && (
           <p role="status" className={cn('text-xs', notice.tone === 'ok' ? 'text-success' : 'text-destructive')} data-testid="hermes-notice">
             {notice.text}
+            {notice.href && (
+              <>
+                {' '}
+                <Link to={notice.href} className="font-medium underline underline-offset-2" data-testid="hermes-notice-link">เปิดใน Studio</Link>
+              </>
+            )}
           </p>
         )}
 

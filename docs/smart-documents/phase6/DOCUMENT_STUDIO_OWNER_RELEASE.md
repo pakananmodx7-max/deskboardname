@@ -110,12 +110,14 @@ where t.visibility = 'system'
 
 ## ขั้น 8 — Deploy `hermes-agent` 1.3.0 (เครื่องมือเอกสารยังปิด) **(ต้องอนุมัติ)**
 
+> ขั้น 8–9 ฉบับละเอียดล่าสุด (รวมการอัปเดต worker, การตรวจ bridge และการเติมข้อมูลโรงเรียนให้ฉบับร่าง): [MAINNAME_DOCUMENT_TOOLS_RELEASE.md](MAINNAME_DOCUMENT_TOOLS_RELEASE.md)
+
 ```powershell
 npx.cmd supabase functions deploy hermes-agent --project-ref <project-ref> --no-verify-jwt
 ```
 
 **ห้าม:** deploy `hermes-gateway` หรือ `teacher-agent-tools` · ตั้ง Secret `HERMES_AGENT_DOCUMENT_TOOLS` (ยังไม่มีค่า = ปิดทุกตัว) · แตะ `HERMES_AGENT_DISABLED_TOOLS`
-**ต้องได้:** status ตอบ `version 1.3.0` · `tools` 22 ตัวเดิม · `documentTools` ทุกตัว `enabled: false` · `disabledTools` ยังเป็น 11 ตัวเดิม · Telegram ถาม "ฉันมีห้องเรียนกี่ห้อง" ตอบได้ · เมนเนมบนเว็บตอบคำถามอ่านข้อมูลได้
+**ต้องได้:** status ตอบ `version 1.3.0` · `tools` 22 ตัวเดิม · `documentTools` ว่าง (ปิดทุกตัว) · `disabledTools` ยังเป็น 11 ตัวเดิม · Telegram ถาม "ฉันมีห้องเรียนกี่ห้อง" ตอบได้ · เมนเนมบนเว็บตอบคำถามอ่านข้อมูลได้
 **หยุดถ้า:** ข้อใดไม่ตรง
 **Rollback:** deploy จาก `7b46cd6` (1.2.2) ด้วยคำสั่งเดียวกัน
 

@@ -35,7 +35,7 @@ export interface AssistantController {
   requests: RequestView[]
   phase: Phase | null
   busyRequestId: string | null
-  notice: { tone: 'ok' | 'error'; text: string } | null
+  notice: { tone: 'ok' | 'error'; text: string; href?: string } | null
   send(text: string, context: AssistantPageContext): void
   retry(message: ChatMessage, context: AssistantPageContext): void
   cancel(): void
@@ -202,7 +202,13 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
     setNotice(null)
     const outcome = approve ? await backend.approve(request) : await backend.reject(request)
     if (!alive.current) return
-    setNotice(outcome.ok ? { tone: 'ok', text: approve ? `บันทึกแล้ว: ${request.summary}` : 'ปฏิเสธคำขอแล้ว ไม่มีการเปลี่ยนแปลงข้อมูล' } : { tone: 'error', text: outcome.message })
+    setNotice(
+      outcome.ok
+        ? outcome.follow
+          ? { tone: 'ok', text: outcome.follow.text, href: outcome.follow.href }
+          : { tone: 'ok', text: approve ? `บันทึกแล้ว: ${request.summary}` : 'ปฏิเสธคำขอแล้ว ไม่มีการเปลี่ยนแปลงข้อมูล' }
+        : { tone: 'error', text: outcome.message },
+    )
     setBusyRequestId(null)
     await refreshRequests()
     // pages that show this data reload themselves (see workspace-page.tsx)

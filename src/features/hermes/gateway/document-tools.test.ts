@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { AGENT_CATALOG } from '../../../../supabase/functions/_shared/hermes/catalog.ts'
+import { toJsonSchema, validateArgs } from '../../../../supabase/functions/_shared/tool-schema.ts'
 import {
   AGENT_DOCUMENT_COMMANDS,
   checkCommands,
@@ -164,5 +165,36 @@ describe('completeness check (program logic, no content returned)', () => {
   it('a filled document is complete; a broken schema reports nothing rather than failing', () => {
     expect(completenessOf(schema, { subject: 'ก', order_date: '2026-06-24', note: 'x', members: [{ name: 'ข' }] }).complete).toBe(true)
     expect(completenessOf(null, {}).complete).toBe(true)
+  })
+})
+
+describe('what the model provider is given', () => {
+  const walk = (node: unknown, at: string, out: string[]) => {
+    if (!node || typeof node !== 'object') return
+    const n = node as Record<string, unknown>
+    if ('freeForm' in n) out.push(`${at}: freeForm leaked`)
+    if (n.type === 'array' && !n.items) out.push(`${at}: array without items`)
+    if (n.type === 'object' && at !== '' && Object.keys((n.properties as object) ?? {}).length === 0) out.push(`${at}: nested object without properties`)
+    for (const [k, v] of Object.entries((n.properties as object) ?? {})) walk(v, `${at}.${k}`, out)
+    if (n.items) walk(n.items, `${at}[]`, out)
+  }
+  it('every document tool schema is strict-provider safe: no private flag, arrays have items, nested objects have properties', () => {
+    const problems: string[] = []
+    for (const [name, schema] of Object.entries(DOCUMENT_SCHEMAS)) {
+      const local: string[] = []
+      walk(toJsonSchema(schema as never), '', local)
+      problems.push(...local.map((p) => `${name}${p}`))
+    }
+    expect([...new Set(problems)]).toEqual([])
+  })
+  it('a path sent as text digits is read as an index; other text stays a key', () => {
+    const [c] = checkCommands([{ type: 'set_field', path: ['members', '0', 'name'], value: 'x' }])
+    expect(c.path).toEqual(['members', 0, 'name'])
+    const [d] = checkCommands([{ type: 'set_field', path: ['order_date'], value: '2026-06-24' }])
+    expect(d.path).toEqual(['order_date'])
+  })
+  it('the generic validator still accepts real arguments for both proposal tools', () => {
+    expect(validateArgs(DOCUMENT_SCHEMAS.propose_document_changes as never, { documentId: '44444444-4444-4444-8444-444444444444', baseSeq: 1, summary: 's', commands: [{ type: 'set_field', path: ['a'], value: 'b' }] }).ok).toBe(true)
+    expect(validateArgs(DOCUMENT_SCHEMAS.propose_document_intent as never, { documentId: '44444444-4444-4444-8444-444444444444', baseSeq: 1, summary: 's', intent: 'exam.create', params: { parts: [{ kind: 'choice', count: 10 }], somethingElse: 1 } }).ok).toBe(true)
   })
 })
