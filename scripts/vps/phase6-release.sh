@@ -14,6 +14,7 @@
 #
 #   bash phase6-release.sh toolsets-plan     least privilege for the web platform only
 #   bash phase6-release.sh toolsets-apply
+#   bash phase6-release.sh toolsets-verify   ask Hermes's own code which tools the web platform gets now (no model, no session)
 #   bash phase6-release.sh toolsets-rollback
 #
 #   bash phase6-release.sh measure           tokens per model call, tools per session (read-only) → /tmp/classn-phase6/d4-<time>.txt
@@ -28,20 +29,21 @@
 #   CLASSN_SRC         a local copy of the repository at this commit (instead of downloading)
 set -euo pipefail
 
-COMMIT="d1d27622ceec88467c734239763b61922b722e2c"
+COMMIT="@@COMMIT@@"
 H="${HERMES_CONTAINER:-hermes-agent-hw1t-hermes-agent-1}"
 RAW="https://raw.githubusercontent.com/pakananmodx7-max/deskboardname/$COMMIT"
 TAR="https://codeload.github.com/pakananmodx7-max/deskboardname/tar.gz/$COMMIT"
 D=/tmp/classn-phase6
 IMAGE="classn-hermes-worker:${COMMIT:0:7}"
 
-SUM_BUNDLE="edd5f0c32c141d69c0c0cbfe12f6059c35aab3731c168eb0f731c7fa699577e0"
-SUM_ADD="785ec62961bfd3e34fcee477c702721ab1d981ad10dceaf51b63ab6767a40479"
-SUM_DIAG="16bb3bbbca321c536d1412a6f9b0e1e373eebab29ade463511dd283dd370d455"
-SUM_TOKENS="dcb4dfc480c0123624ca9fb3fe5497489ca5ebf963e2990808ad1bd00f1a1931"
-SUM_SWAP="c9e2465238e80e3b6ca46b4411d30d2c7cd7bb06f550b0554252b3c2f39c1d63"
-SUM_TOOLSETS="6c1089a4c922448951c463f42cbbc72f5c56d630b187bf36cf59ad9f7be4a108"
-SUM_WORKER_TREE="d1f5ac0e401752c3eb2537d809f8987fd688470a3c40e1feab397f1c693dd790"
+SUM_BUNDLE="@@SUM_BUNDLE@@"
+SUM_ADD="@@SUM_ADD@@"
+SUM_DIAG="@@SUM_DIAG@@"
+SUM_TOKENS="@@SUM_TOKENS@@"
+SUM_SWAP="@@SUM_SWAP@@"
+SUM_TOOLSETS="@@SUM_TOOLSETS@@"
+SUM_CHECK="@@SUM_CHECK@@"
+SUM_WORKER_TREE="@@SUM_WORKER_TREE@@"
 
 say() { printf '\n== %s\n' "$*"; }
 stop() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
@@ -151,8 +153,25 @@ case "$stage" in
     mode="${stage#toolsets-}"; [ "$mode" = "rollback" ] && mode=remove
     docker exec -i "$H" python3 - "$mode" < "$ts"
     if [ "$stage" = "toolsets-apply" ]; then
-      printf '\nNEXT: start a NEW web chat, ask one question, then: bash %s measure   (section 5 lists the tools of that session)\n' "$0"
+      printf '\nNEXT: bash %s toolsets-verify\n' "$0"
     fi
+    ;;
+  toolsets-verify)
+    need_hermes
+    chk="$(fetch scripts/vps/check-platform-tools.py "$SUM_CHECK")"
+    # the interpreter that runs Hermes (first line of its launcher); the check only reads
+    py="$(docker exec "$H" sh -c 'h="$(command -v hermes 2>/dev/null)"; [ -n "$h" ] && head -n 1 "$h" | sed -n "s/^#! *//p"' 2>/dev/null || true)"
+    case "$py" in *python*) ;; *) py="python3" ;; esac
+    echo "Hermes interpreter: $py"
+    set +e
+    # shellcheck disable=SC2086
+    docker exec -i "$H" $py - < "$chk"
+    code=$?
+    set -e
+    if [ "$code" = "2" ] && [ "$py" != "python3" ]; then
+      echo "(retrying with python3)"; set +e; docker exec -i "$H" python3 - < "$chk"; code=$?; set -e
+    fi
+    [ "$code" = "0" ] || stop "the web platform's tool list did not pass (exit $code) — undo with: bash $0 toolsets-rollback"
     ;;
   measure)
     need_hermes
