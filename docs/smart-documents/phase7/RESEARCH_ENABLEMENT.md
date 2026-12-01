@@ -1,6 +1,6 @@
 # Web research for เมนเนม — Hermes's own tools, no new key (Phase 7.0–7.2)
 
-Status: **7.0 passed on the VPS** (4 of 4 Thai queries answered without a key, an official page read,
+Status: **7.0 passed on the VPS; installation approved by the owner** (4 of 4 Thai queries answered without a key, an official page read,
 internal addresses refused, the hook available). **7.2 is ready to install — not installed yet.**
 Approach A of `MAINNAME_AI_FACTORY.md`: Hermes + Skills + MCP. No new framework, no subagents, no
 terminal, no code execution, no new paid service.
@@ -72,6 +72,24 @@ The web assistant searches on its own when the work needs it (worker rules of Re
 does not have to say "search". School data keeps coming only from the Class N tools; the web is used
 for public background (the meaning of a day, official guidance, curriculum, examples of activities).
 Fast-path questions still use no model and no search.
+
+## Scope now, and the gate before general use
+
+Approved scope (owner-only pilot): research is for **public information** only — the meaning of a day,
+official guidance, curriculum, examples of activities. School data comes from the Class N tools and
+is never a search term.
+
+**Before the assistant is opened to other teachers**, personal-data protection must be complete in
+code, not only by rule and by title patterns:
+
+1. the guard loads the student roster of the teacher's classrooms as well as the staff directory
+   (a read-only names endpoint in Class N, under the teacher's own rights), so a student's name is
+   refused with or without a title;
+2. names are matched per teacher/school (the guard is keyed by the session's owner, not one global list);
+3. a test on Production that a real student's name is refused, recorded in the acceptance run;
+4. the access list (`smart_doc_access`) is widened only after 1–3 pass.
+
+This is recorded as a release condition, not built in this round.
 
 ## Acceptance for 7.2 (on Production, web assistant)
 
