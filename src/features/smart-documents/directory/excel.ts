@@ -1,6 +1,6 @@
 import { read, utils } from 'xlsx'
 
-import { TEMPLATE_EXAMPLE, TEMPLATE_HEADER } from './staff-import'
+import { autoMap, HEADER_SCAN_ROWS, TEMPLATE_EXAMPLE, TEMPLATE_HEADER } from './staff-import'
 import { STAFF_TYPES, WORK_STATUSES, ACADEMIC_STANDINGS } from './types'
 
 /**
@@ -10,13 +10,31 @@ import { STAFF_TYPES, WORK_STATUSES, ACADEMIC_STANDINGS } from './types'
  * Only values are read — no formulas or macros are executed.
  */
 
+/**
+ * Rows of the sheet to import: the first sheet whose top rows hold a staff
+ * header (so a cover sheet or the template's "ค่าที่ใช้ได้" sheet is passed
+ * over), else the first sheet. Blank rows are kept so row numbers shown to the
+ * user are the spreadsheet's own.
+ */
 export async function readSheetRows(file: File): Promise<{ sheet: string; rows: unknown[][] }> {
   const book = read(await file.arrayBuffer(), { type: 'array', cellFormula: false, cellHTML: false })
-  const sheet = book.SheetNames[0]
-  if (!sheet) throw new Error('ไม่พบแผ่นงานในไฟล์')
-  const rows = utils.sheet_to_json<unknown[]>(book.Sheets[sheet], { header: 1, raw: false, defval: '', blankrows: false })
-  if (rows.length < 2) throw new Error('ไฟล์ไม่มีข้อมูล (ต้องมีแถวหัวตารางและข้อมูลอย่างน้อย 1 แถว)')
-  if (rows.length > 2001) throw new Error('นำเข้าได้ครั้งละไม่เกิน 2,000 แถว')
+  if (!book.SheetNames.length) throw new Error('ไม่พบแผ่นงานในไฟล์')
+  const load = (name: string) => utils.sheet_to_json<unknown[]>(book.Sheets[name], { header: 1, raw: false, defval: '', blankrows: true })
+  let sheet = book.SheetNames[0]
+  let rows = load(sheet)
+  if (autoMap(rows).headerIndex < 0) {
+    for (const name of book.SheetNames.slice(1)) {
+      const other = load(name)
+      if (autoMap(other).headerIndex >= 0) {
+        sheet = name
+        rows = other
+        break
+      }
+    }
+  }
+  const filled = rows.filter((r) => r.some((c) => String(c ?? '').trim() !== '')).length
+  if (filled < 2) throw new Error('ไฟล์ไม่มีข้อมูล (ต้องมีแถวหัวตารางและข้อมูลอย่างน้อย 1 แถว)')
+  if (filled > 2000 + HEADER_SCAN_ROWS) throw new Error('นำเข้าได้ครั้งละไม่เกิน 2,000 แถว')
   return { sheet, rows }
 }
 
