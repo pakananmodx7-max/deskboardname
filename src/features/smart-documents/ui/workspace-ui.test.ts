@@ -146,15 +146,33 @@ describe('Document Center', () => {
       }),
     )
     expect(text(html)).toContain('สร้างเอกสารใหม่')
-    expect(text(html)).toContain('นำเข้าแบบฟอร์ม')
     expect(text(html)).toContain('คลังแม่แบบ')
     // the start page offers exactly four ways in, and nothing else until one is chosen
     expect(html.match(/data-testid="studio-start-/g)).toHaveLength(4)
     for (const choice of ['สร้างเอกสารใหม่', 'ใช้เอกสารต้นฉบับ', 'ใช้แม่แบบ', 'เอกสารของฉัน']) expect(text(html)).toContain(choice)
     expect(html).not.toContain('ค้นหาเอกสารหรือแม่แบบ')
-    expect(html).toContain('href="/teacher/documents/import"')
     // every template card carries its verification status, spelled out
     expect(text(html)).toContain('ยังไม่ได้ตรวจสอบกับไฟล์จริง')
+  })
+
+  it('"ใช้เอกสารต้นฉบับ" lists what was imported — file name, date, usable again — and offers a new import', () => {
+    const imported = { ...entries[0], template: { ...entries[0].template, id: 'tpl-imported', name: 'คำสั่งของโรงเรียน (ต้นฉบับ)' }, source: { fileName: 'คำสั่งแต่งตั้ง-ต้นฉบับ.docx', importedAt: '2026-11-30T08:00:00Z' } }
+    const props = { categories: DEMO_CATEGORIES, documents: [], starters: entries, onOpen: noop, onCreate: noop, onInspect: noop, importHref: '/teacher/documents/import', initialView: 'source' as const }
+    const html = markup(createElement(DocumentCenter, { ...props, templates: [...entries, imported] }))
+    const t = text(html)
+    expect(t).toContain('คำสั่งของโรงเรียน (ต้นฉบับ)')
+    expect(t).toContain('ไฟล์: คำสั่งแต่งตั้ง-ต้นฉบับ.docx')
+    expect(t).toContain('นำเข้าเมื่อ')
+    expect(t).toContain('ใช้ต้นฉบับนี้')
+    expect(t).toContain('ไม่ถูกแก้ไข')
+    // only imported originals are listed here — the built-in templates are in "ใช้แม่แบบ"
+    expect(html.match(/ใช้ต้นฉบับนี้/g)).toHaveLength(1)
+    expect(html).toContain('href="/teacher/documents/import"')
+    expect(html).toContain('ค้นหาเอกสารหรือแม่แบบ')
+    // nothing imported yet: it says so, and how a file gets kept
+    const empty = text(markup(createElement(DocumentCenter, { ...props, templates: entries })))
+    expect(empty).toContain('ยังไม่มีเอกสารต้นฉบับที่นำเข้าไว้')
+    expect(empty).toContain('กดบันทึก')
   })
 
   it('the verification badge never shows a percentage and spells the status out', () => {

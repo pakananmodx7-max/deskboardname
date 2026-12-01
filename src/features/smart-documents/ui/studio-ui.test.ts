@@ -84,7 +84,7 @@ describe('Document Studio: the centre comes first, the workspace when a document
     expect(html).toContain('ระบบเอกสาร')
     expect(html).toContain('ข้อมูลจำลอง')
     expect(html).toContain('สร้างเอกสารใหม่')
-    expect(html).toContain('นำเข้าแบบฟอร์ม')
+    expect(html).toContain('ใช้เอกสารต้นฉบับ')
     expect(html).toContain('คลังแม่แบบ')
     expect(html).toContain('ฉบับร่าง')
   })

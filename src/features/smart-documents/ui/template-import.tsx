@@ -107,6 +107,11 @@ export function TemplateImport({ analyze, applyOptions, save, categories, backHr
         {busy && <p className="mt-2 flex items-center justify-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" />กำลังวิเคราะห์ไฟล์…</p>}
       </section>
 
+      {analysis && !saved && (
+        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200" data-testid="import-not-saved">
+          อ่านไฟล์แล้ว แต่<strong>ยังไม่ได้เก็บไว้ในระบบ</strong> — ตรวจผลด้านล่าง แล้วกด “บันทึกเอกสารต้นฉบับ” ท้ายหน้านี้ จึงจะเรียกใช้ซ้ำได้
+        </p>
+      )}
       {analysis && (
         <>
           <section aria-label="ผลการวิเคราะห์ไฟล์" className="grid gap-3 md:grid-cols-2">
@@ -209,7 +214,7 @@ export function TemplateImport({ analyze, applyOptions, save, categories, backHr
           )}
 
           <section aria-label="บันทึกแม่แบบ" className="rounded-xl border border-border p-3">
-            <h2 className="mb-2 text-sm font-semibold">บันทึกเป็นแม่แบบ</h2>
+            <h2 className="mb-2 text-sm font-semibold">บันทึกเอกสารต้นฉบับไว้ใช้ซ้ำ</h2>
             <div className="flex flex-wrap items-end gap-2">
               <label className="min-w-[14rem] flex-1 text-xs text-muted-foreground">
                 ชื่อแม่แบบ
@@ -229,12 +234,12 @@ export function TemplateImport({ analyze, applyOptions, save, categories, backHr
                     .then((savedName) => { setSaved(savedName); toast(`บันทึกแม่แบบ “${savedName}” เป็นฉบับร่างแล้ว`) }, (err: unknown) => toast((err as Error).message, 'error'))
                     .finally(() => setBusy(false))
                 }}>
-                บันทึกเป็นฉบับร่าง
+                บันทึกเอกสารต้นฉบับ
               </Button>
             </div>
             {saved && (
               <p className="mt-2 flex items-center gap-1.5 text-xs text-emerald-700" data-testid="import-saved">
-                <CheckCircle2 className="size-3.5" />บันทึก “{saved}” แล้ว — สถานะ {STATUS_LABELS.unverified}; ทดสอบกับไฟล์จริงและให้ผู้ใช้ยืนยันเพื่อเลื่อนสถานะ
+                <CheckCircle2 className="size-3.5" /><Link to={`${backHref}?start=source`} className="font-semibold underline underline-offset-2" data-testid="import-open-sources">เปิดเอกสารต้นฉบับของฉัน</Link> · บันทึก “{saved}” แล้ว — สถานะ {STATUS_LABELS.unverified}; ทดสอบกับไฟล์จริงและให้ผู้ใช้ยืนยันเพื่อเลื่อนสถานะ
               </p>
             )}
           </section>

@@ -344,6 +344,30 @@ const w_unknown = await w_refuse([{ type: 'set_field', path: ['title'], value: '
 const w_badDate = await w_refuse([{ type: 'set_field', path: ['issueDate'], value: '5 ธันวาคม 2569' }])
 check(w_unknown.status === 400 && String(w_unknown.json?.error?.message).includes('subject') && w_badDate.status === 400 && String(w_badDate.json?.error?.message).includes('YYYY-MM-DD'), 'a field the template does not have is refused with the fields it does have; a date that is not a date is refused')
 
+head('an original the teacher imported (a private template with only a draft version): found and usable, by its owner only')
+const imp = { tpl: id(), ver: id(), file: id() }
+sql(
+  `set session_replication_role = replica;
+   insert into public.smart_doc_source_files (id, owner_id, file_name, format, mime_type, size_bytes, sha256, storage_path) values (:'file', :'a', 'DOCS-แบบฟอร์มคำสั่งของโรงเรียน.docx', 'docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 12345, repeat('a', 64), :'a' || '/' || :'file' || '.docx');
+   insert into public.smart_doc_templates (id, owner_id, category_key, name, description, visibility) values (:'tpl', :'a', 'official_order', 'DOCS: ต้นฉบับคำสั่งของโรงเรียน', 'นำเข้าจากไฟล์ Word', 'private');
+   insert into public.smart_doc_template_versions (id, template_id, version, status, field_schema, source_file_id, created_by) values (:'ver', :'tpl', 1, 'draft', '{"type":"object","properties":{"subject":{"type":"string","title":"เรื่อง"}}}'::jsonb, :'file', :'a');
+   set session_replication_role = origin`,
+  { ...imp, a: A.id },
+)
+r = await call('search_templates', { query: 'ต้นฉบับคำสั่ง' })
+const found = (r.json?.data?.templates ?? []).find((t) => t.templateId === imp.tpl)
+check(found?.usable === true && found.templateVersionId === imp.ver && found.importedFrom?.fileName === 'DOCS-แบบฟอร์มคำสั่งของโรงเรียน.docx' && /^\d{4}-\d{2}-\d{2}$/.test(found.importedFrom?.importedAt ?? '') && String(found.verification).includes('ยังไม่ได้ตรวจสอบ'), 'the assistant finds the imported original by name: usable, with the file name, the import date and its "not yet verified" status', JSON.stringify(found))
+r = await call('search_templates', { query: 'ต้นฉบับคำสั่ง' }, agentB)
+check((r.json?.data?.templates ?? []).every((t) => t.templateId !== imp.tpl), "another teacher's runtime does not see it")
+const docsBeforeImp = count()
+r = await call('create_document_from_template', { templateVersionId: imp.ver, title: 'DOCS: คำสั่งจากต้นฉบับของโรงเรียน' })
+const impRequest = r.json?.requestId
+check(r.json?.status === 'pending_approval' && count() === docsBeforeImp, 'a draft from it is proposed and waits for approval like any other')
+r = await approve(A, impRequest)
+check(r.status === 200 && sql(`select count(*) from public.smart_doc_documents where template_version_id = :'v'`, { v: imp.ver }) === '1' && sql(`select count(*) from public.smart_doc_source_files where id = :'f'`, { f: imp.file }) === '1', 'approved: a NEW document exists from the imported original; the original file record is as it was', JSON.stringify(r.json).slice(0, 200))
+r = await call('create_document_from_template', { templateVersionId: imp.ver, title: 'x' }, agentB)
+check(r.status === 404, `another teacher's runtime cannot use it (${r.status})`)
+
 head('a finished document is not edited')
 sql(`set session_replication_role = replica; update public.smart_doc_documents set status = 'final', finalized_at = now() where id = :'d'; set session_replication_role = origin`, { d: doc.id })
 r = await call('propose_document_changes', { documentId: doc.id, baseSeq: doc.head_seq, summary: 'x', commands })

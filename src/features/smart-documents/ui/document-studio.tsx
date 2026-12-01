@@ -179,7 +179,8 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
 
   const readLists = useCallback(async () => {
     const [categories, templates, documents, files] = await Promise.all([api.listCategories(), api.listTemplates(), api.listDocuments(), api.listSourceFiles()])
-    const versions = await Promise.all(templates.map(async (t) => [t.id, await api.latestVerifiedVersion(t.id).catch(() => null)] as const))
+    // a template the teacher imported is usable by them from its draft version (the database allows its owner)
+    const versions = await Promise.all(templates.map(async (t) => [t.id, await api.latestUsableVersion(t).catch(() => null)] as const))
     return { categories, templates, documents, files, versions: Object.fromEntries(versions) }
   }, [api])
 
@@ -326,8 +327,12 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   }
 
   const entries: TemplateEntry[] = useMemo(
-    () => templates.map((template) => ({ template, version: versions[template.id] ?? null, verification: verificationOf(versions[template.id] ?? null) })),
-    [templates, versions],
+    () => templates.map((template) => {
+      const version = versions[template.id] ?? null
+      const file = version?.sourceFileId ? sourceFiles.find((f) => f.id === version.sourceFileId) : undefined
+      return { template, version, verification: verificationOf(version), ...(file ? { source: { fileName: file.fileName, importedAt: file.createdAt } } : {}) }
+    }),
+    [templates, versions, sourceFiles],
   )
   const starters = useMemo(() => {
     const wanted = ['official_order', 'memo', 'official_letter', 'exam', 'lesson_plan']
@@ -377,7 +382,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
           onOpen={(d) => void openDocument(d.id).catch((err: unknown) => toast((err as Error).message, 'error'))}
           onCreate={createFrom}
           onInspect={setInspect}
-          importHref={importHref}
+          importHref={importHref} initialView={searchParams.get('start') === 'source' ? 'source' : undefined}
         />
         {inspect?.version && (
           <VerificationDialog

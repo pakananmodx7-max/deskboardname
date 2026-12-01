@@ -116,6 +116,17 @@ export function createDocumentApi(store: SmartDocStore, options: DocumentApiOpti
       return versions.filter((v) => v.status === 'verified').sort((a, b) => b.version - a.version)[0] ?? null
     },
 
+    /**
+     * The version a document is made from. Normally the latest verified one. A template the teacher
+     * imported themselves has only a draft version until it is verified — and the database lets its
+     * owner use that draft (smart_doc_create_document: "template editors trying out their own draft").
+     * Without this the file a teacher imported could be listed but never used.
+     */
+    async latestUsableVersion(template: { id: string; visibility: string }): Promise<TemplateVersion | null> {
+      const versions = (await store.listTemplateVersions(template.id)).sort((a, b) => b.version - a.version)
+      return versions.find((v) => v.status === 'verified') ?? (template.visibility === 'private' ? (versions.find((v) => v.status === 'draft') ?? null) : null)
+    },
+
     async createDocument(input: {
       templateVersionId: string
       title: string

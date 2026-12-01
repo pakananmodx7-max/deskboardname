@@ -99,7 +99,9 @@ export function createMemoryStore(seed: MemorySeed, clock: () => Date = () => ne
     async createDocument(input: CreateDocumentInput) {
       const version = versions.get(input.templateVersionId)
       if (!version) throw new DocumentCoreError('not_found', 'ไม่พบแบบฟอร์ม')
-      if (version.status !== 'verified') throw new DocumentCoreError('version_not_verified', 'แบบฟอร์มนี้ยังไม่ผ่านการรับรอง')
+      // same rule as smart_doc_create_document (0034): only verified versions, except the template's owner trying their own draft
+      const ownDraft = version.status === 'draft' && templates.get(version.templateId)?.ownerId === uid
+      if (version.status !== 'verified' && !ownDraft) throw new DocumentCoreError('version_not_verified', 'แบบฟอร์มนี้ยังไม่ผ่านการรับรอง')
       const template = templates.get(version.templateId)
       const doc: SmartDocument = {
         id: id('doc'),

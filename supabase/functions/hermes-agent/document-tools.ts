@@ -65,16 +65,34 @@ export async function runDocumentRead(client: any, tool: string, args: Record<st
       return { documents: (data ?? []).map((d: any) => ({ documentId: d.id, title: d.title, category: d.category_key, status: d.status, statusLabel: STATUS_TH[d.status] ?? d.status, academicYear: d.academic_year, headSeq: d.head_seq, updatedAt: d.updated_at })) }
     }
     case 'search_templates': {
-      let query = client.from('smart_doc_templates').select('id, name, description, category_key, visibility, smart_doc_template_versions(id, version, status)').eq('is_archived', false).order('name').limit(cap(args.limit, DOCUMENT_LIMITS.rows, DOCUMENT_LIMITS.rows))
+      let query = client.from('smart_doc_templates').select('id, name, description, category_key, visibility, smart_doc_template_versions(id, version, status, source_file_id)').eq('is_archived', false).order('name').limit(cap(args.limit, DOCUMENT_LIMITS.rows, DOCUMENT_LIMITS.rows))
       const q = like(args.query)
       if (q) query = query.ilike('name', q)
       if (typeof args.category === 'string') query = query.eq('category_key', args.category)
       const { data, error } = await query
       if (error) throw error
+      // the version a draft can be made from: the latest verified one — or, for a template the teacher imported
+      // themselves (private), its draft version, which the database lets its owner use
+      const rows = (data ?? []).map((t: any) => {
+        const versions = [...(t.smart_doc_template_versions ?? [])].sort((a: any, b: any) => b.version - a.version)
+        const usable = versions.find((v: any) => v.status === 'verified') ?? (t.visibility === 'private' ? versions.find((v: any) => v.status === 'draft') : undefined)
+        return { t, usable }
+      })
+      const fileIds = [...new Set(rows.map((r: any) => r.usable?.source_file_id).filter(Boolean))]
+      const files = new Map<string, any>()
+      if (fileIds.length > 0) {
+        const { data: found, error: fileError } = await client.from('smart_doc_source_files').select('id, file_name, created_at').in('id', fileIds)
+        if (fileError) throw fileError
+        for (const f of found ?? []) files.set(f.id, f)
+      }
       return {
-        templates: (data ?? []).map((t: any) => {
-          const verified = (t.smart_doc_template_versions ?? []).filter((v: any) => v.status === 'verified').sort((a: any, b: any) => b.version - a.version)[0]
-          return { templateId: t.id, name: t.name, description: String(t.description ?? '').slice(0, 200), category: t.category_key, templateVersionId: verified?.id ?? null, usable: Boolean(verified) }
+        templates: rows.map(({ t, usable }: any) => {
+          const file = usable?.source_file_id ? files.get(usable.source_file_id) : undefined
+          return {
+            templateId: t.id, name: t.name, description: String(t.description ?? '').slice(0, 200), category: t.category_key, templateVersionId: usable?.id ?? null, usable: Boolean(usable),
+            ...(usable && usable.status !== 'verified' ? { verification: 'ยังไม่ได้ตรวจสอบกับไฟล์จริง (ต้นฉบับที่ครูนำเข้าเอง ใช้ได้)' } : {}),
+            ...(file ? { importedFrom: { fileName: file.file_name, importedAt: String(file.created_at).slice(0, 10) } } : {}),
+          }
         }),
       }
     }
@@ -211,10 +229,19 @@ export async function buildDocumentProposal(client: any, tool: string, args: Rec
     const title = typeof args.title === 'string' ? args.title.trim().slice(0, 300) : ''
     if (!title) throw new DocumentInputError('title: ระบุชื่อเอกสาร')
     if (args.academicYear !== undefined && !/^[0-9]{4}$/.test(String(args.academicYear))) throw new DocumentInputError('academicYear: ใช้ปี พ.ศ. 4 หลัก')
-    const { data, error } = await client.from('smart_doc_template_versions').select('id, version, status, smart_doc_templates(name)').eq('id', args.templateVersionId).maybeSingle()
+    const { data, error } = await client.from('smart_doc_template_versions').select('id, version, status, template_id, smart_doc_templates(name, visibility)').eq('id', args.templateVersionId).maybeSingle()
     if (error) throw error
     if (!data) throw new NotFoundError('ไม่พบแม่แบบนี้ หรือคุณไม่มีสิทธิ์ใช้')
-    if (data.status !== 'verified') throw new DocumentInputError('แม่แบบเวอร์ชันนี้ยังไม่ผ่านการตรวจสอบ จึงยังใช้สร้างเอกสารไม่ได้')
+    // a verified version — or the draft version of a template the teacher imported themselves (private) that has
+    // no verified version yet; a draft beside a verified version is work in progress and is not used. The database
+    // decides in the end (smart_doc_create_document lets only the template's owner use a draft).
+    let ownDraft = false
+    if (data.status === 'draft' && data.smart_doc_templates?.visibility === 'private') {
+      const { count, error: countError } = await client.from('smart_doc_template_versions').select('id', { count: 'exact', head: true }).eq('template_id', data.template_id).eq('status', 'verified')
+      if (countError) throw countError
+      ownDraft = (count ?? 0) === 0
+    }
+    if (data.status !== 'verified' && !ownDraft) throw new DocumentInputError('แม่แบบเวอร์ชันนี้ยังไม่ผ่านการตรวจสอบ จึงยังใช้สร้างเอกสารไม่ได้')
     const template = data.smart_doc_templates?.name ?? 'แม่แบบ'
     const clean = { templateVersionId: data.id, title, ...(args.academicYear ? { academicYear: String(args.academicYear) } : {}), ...(args.semester ? { semester: String(args.semester) } : {}) }
     return { summary: `สร้างฉบับร่างใหม่ “${title}” จากแม่แบบ “${template}”`, args: clean, preview: { title, template, academicYear: clean.academicYear ?? null } }

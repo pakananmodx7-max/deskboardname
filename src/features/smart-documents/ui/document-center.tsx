@@ -24,6 +24,8 @@ export interface TemplateEntry {
   version: TemplateVersion | null
   /** Fidelity Verification Status of the latest version */
   verification: VerificationStatus
+  /** the original file this template was imported from (kept unchanged; every new document is a copy) */
+  source?: { fileName: string; importedAt: string }
 }
 
 const VERIFICATION_TONE: Record<VerificationStatus, string> = {
@@ -47,7 +49,7 @@ export function VerificationBadge({ status, className }: { status: VerificationS
 }
 
 /** The four ways in. Nothing else is offered on the start page. */
-type View = 'new' | 'templates' | 'mine'
+type View = 'new' | 'source' | 'templates' | 'mine'
 type Filter = 'recent' | 'drafts' | 'all'
 
 const FILTERS: [Filter, string][] = [
@@ -93,6 +95,7 @@ export function DocumentCenter({
   onCreate,
   onInspect,
   importHref,
+  initialView,
 }: {
   categories: DocumentCategory[]
   templates: TemplateEntry[]
@@ -104,8 +107,10 @@ export function DocumentCenter({
   /** opens the template's verification status and evidence */
   onInspect?: (entry: TemplateEntry) => void
   importHref: string
+  /** open on this choice (e.g. after an import: the list of imported originals) */
+  initialView?: View
 }) {
-  const [view, setView] = useState<View>('new')
+  const [view, setView] = useState<View>(initialView ?? 'new')
   const [filter, setFilter] = useState<Filter>('recent')
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
@@ -117,7 +122,10 @@ export function DocumentCenter({
     .filter((d) => matches(d.categoryKey, d.title))
     .filter((d) => (filter === 'drafts' ? d.status === 'draft' : true))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  const shownTemplates = templates.filter((t) => matches(t.template.categoryKey, `${t.template.name} ${t.template.description}`))
+  const shownTemplates = templates.filter((t) => matches(t.template.categoryKey, `${t.template.name} ${t.template.description} ${t.source?.fileName ?? ''}`))
+  // originals the teacher imported, newest first — found by template name or by the file's own name
+  const shownSources = shownTemplates.filter((t) => t.source).sort((a, b) => b.source!.importedAt.localeCompare(a.source!.importedAt))
+  const importedOn = (iso: string) => new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })
   const list = filter === 'recent' ? shownDocuments.slice(0, 8) : shownDocuments
 
   const search = (
@@ -139,7 +147,7 @@ export function DocumentCenter({
         <h2 className="text-sm font-semibold">วันนี้จะทำเอกสารแบบไหน</h2>
         <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" data-testid="studio-start">
           <li><Choice icon={FilePlus2} title="สร้างเอกสารใหม่" hint="เลือกชนิดเอกสารแล้วเริ่มกรอก" active={view === 'new'} testId="studio-start-new" onClick={() => setView('new')} /></li>
-          <li><Choice icon={FileInput} title="ใช้เอกสารต้นฉบับ" hint="นำเข้าแบบฟอร์ม Word ของโรงเรียน คงรูปแบบเดิมไว้" testId="studio-start-source" href={importHref} /></li>
+          <li><Choice icon={FileInput} title="ใช้เอกสารต้นฉบับ" hint="ไฟล์ Word ของโรงเรียนที่นำเข้าไว้ ใช้ซ้ำได้ คงรูปแบบเดิม" active={view === 'source'} testId="studio-start-source" onClick={() => setView('source')} /></li>
           <li><Choice icon={ShieldCheck} title="ใช้แม่แบบ" hint="คลังแม่แบบ พร้อมสถานะการตรวจสอบกับไฟล์จริง" active={view === 'templates'} testId="studio-start-template" onClick={() => setView('templates')} /></li>
           <li><Choice icon={FileText} title="เอกสารของฉัน" hint="ฉบับร่างและเอกสารที่ทำไว้ นำฉบับเก่ามาใช้ซ้ำได้" active={view === 'mine'} testId="studio-start-mine" onClick={() => setView('mine')} /></li>
         </ul>
@@ -165,6 +173,39 @@ export function DocumentCenter({
         </section>
       )}
 
+      {view === 'source' && (
+        <section aria-label="เอกสารต้นฉบับที่นำเข้าไว้" className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1">{search}</div>
+            <Button asChild size="sm"><Link to={importHref} data-testid="studio-start-import"><FileInput />นำเข้าไฟล์ใหม่</Link></Button>
+          </div>
+          <ul className="grid gap-2 md:grid-cols-2" data-testid="source-list">
+            {shownSources.length === 0 && (
+              <li className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground md:col-span-2">
+                {templates.some((t) => t.source) ? 'ไม่พบเอกสารต้นฉบับที่ตรงกับคำค้น' : 'ยังไม่มีเอกสารต้นฉบับที่นำเข้าไว้ — กด "นำเข้าไฟล์ใหม่" เลือกไฟล์ แล้วกดบันทึกในหน้านั้น ไฟล์จึงจะถูกเก็บไว้ใช้ซ้ำ'}
+              </li>
+            )}
+            {shownSources.map((entry) => (
+              <li key={entry.template.id} className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{entry.template.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">ไฟล์: {entry.source!.fileName} · นำเข้าเมื่อ {importedOn(entry.source!.importedAt)}</p>
+                  <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <Badge variant="secondary">{categoryName.get(entry.template.categoryKey) ?? entry.template.categoryKey}</Badge>
+                    <VerificationBadge status={entry.verification} />
+                  </p>
+                </div>
+                <span className="flex shrink-0 flex-col gap-1.5">
+                  <Button type="button" size="sm" disabled={!entry.version} onClick={() => onCreate(entry)}>ใช้ต้นฉบับนี้</Button>
+                  {onInspect && entry.version && <Button type="button" size="sm" variant="ghost" onClick={() => onInspect(entry)}>สถานะการตรวจสอบ</Button>}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">ไฟล์ต้นฉบับถูกเก็บไว้ตามเดิม ไม่ถูกแก้ไข — ทุกครั้งที่ใช้ ระบบสร้างเอกสารฉบับใหม่จากสำเนา</p>
+        </section>
+      )}
+
       {view === 'templates' && (
         <section aria-label="คลังแม่แบบ" className="space-y-3">
           {search}
@@ -175,6 +216,7 @@ export function DocumentCenter({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{entry.template.name}</p>
                   <p className="line-clamp-2 text-xs text-muted-foreground">{entry.template.description}</p>
+                  {entry.source && <p className="truncate text-xs text-muted-foreground">ไฟล์ต้นฉบับ: {entry.source.fileName} · นำเข้าเมื่อ {importedOn(entry.source.importedAt)}</p>}
                   <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <Badge variant="secondary">{categoryName.get(entry.template.categoryKey) ?? entry.template.categoryKey}</Badge>
                     <VerificationBadge status={entry.verification} />

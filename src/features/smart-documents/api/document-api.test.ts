@@ -172,7 +172,7 @@ describe('template verification evidence (migration 0036 rules)', () => {
       mappings: [{ fieldKey: 'year', targetKind: 'docx_bookmark', locator: { name: 'sd_year' }, formatter: null, blockKey: null, sortOrder: 0 }],
     })
 
-  it('an imported template starts as an unverified draft and cannot create documents', async () => {
+  it('an imported template starts as an unverified draft; its owner can already make documents from it (as the database allows)', async () => {
     const api = fresh()
     const { template, version } = await api.createTemplateDraft({
       name: 'คำสั่ง (นำเข้า)', description: '', categoryKey: 'official_order', renderStrategy: 'docx-patch',
@@ -180,7 +180,9 @@ describe('template verification evidence (migration 0036 rules)', () => {
     })
     expect(version.status).toBe('draft')
     expect(await api.latestVerifiedVersion(template.id)).toBeNull()
-    expect(await code(api.createDocument({ templateVersionId: version.id, title: 'x' }))).toBe('version_not_verified')
+    // not verified, and said so — but usable by the teacher who imported it (0034: "template editors trying out their own draft")
+    expect((await api.latestUsableVersion(template))?.id).toBe(version.id)
+    expect(await code(api.createDocument({ templateVersionId: version.id, title: 'x' }))).toBe('ok')
   })
 
   it('a synthetic test never raises a status; a real-file test alone is only partially verified', async () => {

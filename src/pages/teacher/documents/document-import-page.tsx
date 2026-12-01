@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { createDocumentApi } from '@/features/smart-documents/api/document-api'
-import { createSupabaseStore } from '@/features/smart-documents/api/supabase-store'
-import { createDemoStore } from '@/features/smart-documents/demo/demo-store'
+import { getStudioServices } from '@/features/smart-documents/studio-services'
 import { TemplateImport } from '@/features/smart-documents/ui/template-import'
 import { dataMode } from '@/lib/data-mode'
 import { supabase } from '@/lib/supabase'
@@ -18,7 +16,8 @@ import { supabase } from '@/lib/supabase'
  */
 export default function DocumentImportPage() {
   const demo = dataMode === 'demo' || !supabase
-  const api = useMemo(() => createDocumentApi(demo || !supabase ? createDemoStore() : createSupabaseStore(supabase)), [demo])
+  // the same services as the Studio (one instance per page load): what is imported here is listed there at once
+  const api = useMemo(() => getStudioServices(demo || !supabase ? null : supabase).api, [demo])
   const [categories, setCategories] = useState<{ key: string; name: string }[]>([])
   useEffect(() => {
     let alive = true
