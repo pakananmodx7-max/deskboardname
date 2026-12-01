@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { useAuth } from '@/lib/auth-context'
@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth-context'
 import { defaultBackend, type AssistantBackend } from './assistant-backend'
 import { useAssistantController } from './assistant-controller'
 import { ChatPanel } from './chat-panel'
+import { OPEN_ASSISTANT_EVENT } from './document-proposals'
 import type { ButtonPosition } from './button-position'
 import { FloatingButton } from './floating-button'
 import { derivePageContext, mergePageContext } from './page-context'
@@ -66,6 +67,16 @@ function AssistantShell({ backend, selections }: { backend: AssistantBackend; se
     setOpen(false)
     document.querySelector<HTMLElement>('[data-testid="hermes-fab"]')?.focus()
   }, [])
+
+  // a page may ask for the panel (the Studio: "proposals are waiting")
+  useEffect(() => {
+    const show = () => {
+      refresh()
+      setOpen(true)
+    }
+    window.addEventListener(OPEN_ASSISTANT_EVENT, show)
+    return () => window.removeEventListener(OPEN_ASSISTANT_EVENT, show)
+  }, [refresh])
 
   if (!controller.status?.offered) return null
   const phone = typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches

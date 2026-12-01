@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
 import { APPLIED_EVENT, JOB_DONE_EVENT } from '@/features/hermes-assistant/assistant-controller'
+import { DOCUMENT_CHANGED_EVENT, OPEN_ASSISTANT_EVENT } from '@/features/hermes-assistant/document-proposals'
 import { useAssistantPageContext } from '@/features/hermes-assistant/page-selection'
 import { cn } from '@/lib/utils'
 
@@ -59,7 +60,7 @@ import { ImportSourceDialog } from './import-source-dialog'
 import { PreviewFrame, type PreviewMode } from './preview-frame'
 import { SourcePickerDialog } from './source-picker-dialog'
 import { StaffPickerDialog } from './staff-picker-dialog'
-import { HermesPanel, HistoryPanel, StatusBadge } from './studio-panels'
+import { HistoryPanel, ProposalsWaiting, QuickActions, StatusBadge } from './studio-panels'
 import { ValidationPanel } from './validation-panel'
 import { VerificationDialog } from './verification-dialog'
 import { WorkspaceLayout, type WorkspaceMode } from './workspace-layout'
@@ -72,7 +73,7 @@ import { WorkspaceLayout, type WorkspaceMode } from './workspace-layout'
  * template's schema drives the form, the preview and the checks.
  */
 
-type AssistantTab = 'check' | 'hermes' | 'history'
+type AssistantTab = 'check' | 'history'
 
 /** which file a template version patches — 'native' when it has no source file */
 const strategyFormat = (strategy: TemplateVersion['renderStrategy']): SourceFormat | 'native' =>
@@ -227,11 +228,27 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
           .catch(() => undefined)
       }
     }
+    // a proposal was accepted or rejected in the chat: show the document as it is now (new revision,
+    // history, remaining proposals) without a reload — the section and the view stay where they are
+    const changed = (event: Event) => {
+      const id = (event as CustomEvent<{ documentId?: string }>).detail?.documentId
+      if (!selectedId || (id && id !== selectedId)) return
+      void Promise.all([api.load(selectedId), api.listRevisions(selectedId), api.listChangeSets(selectedId)])
+        .then(async ([next, revs, sets]) => {
+          setLoaded(next)
+          setRevisions(revs)
+          setReviews(await Promise.all(sets.map((cs) => api.reviewChangeSet(cs, next))))
+        })
+        .catch(() => undefined)
+      void loadLists().catch(() => undefined)
+    }
     window.addEventListener(JOB_DONE_EVENT, refresh)
     window.addEventListener(APPLIED_EVENT, refresh)
+    window.addEventListener(DOCUMENT_CHANGED_EVENT, changed)
     return () => {
       window.removeEventListener(JOB_DONE_EVENT, refresh)
       window.removeEventListener(APPLIED_EVENT, refresh)
+      window.removeEventListener(DOCUMENT_CHANGED_EVENT, changed)
     }
   }, [api, loadLists, selectedId])
 
@@ -412,6 +429,12 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
           void run(() => api.cancel(doc.id, reason), 'ยกเลิกเอกสารแล้ว')
         }}
       />
+      <ProposalsWaiting count={reviews.filter((r) => r.changeSet.status === 'pending').length} onOpen={() => window.dispatchEvent(new CustomEvent(OPEN_ASSISTANT_EVENT))} />
+      <QuickActions
+        document={doc} busy={busy}
+        onShiftYear={(delta) => void run(() => api.executeCommands(doc.id, [{ type: 'shift_year', delta }], doc.headSeq), `เลื่อนปี ${delta > 0 ? '+' : ''}${delta} แล้ว`)}
+        onReuse={() => void run(() => api.reuseDocument(doc.id, { title: `${doc.title.replace(/\s*\d{4}$/, '')} ${doc.academicYear ? Number(doc.academicYear) + 1 : ''}`.trim(), shiftYears: 1 }), 'สร้างฉบับร่างปีถัดไปแล้ว')}
+      />
       {sections.length > 1 && (
         <nav aria-label="หัวข้อของเอกสาร" className="flex flex-wrap gap-1">
           <SectionChip label="ทั้งหมด" active={section === null} onClick={() => setSection(null)} />
@@ -428,8 +451,8 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
 
   const assistant = (
     <div className="space-y-3">
-      <div role="tablist" aria-label="ผู้ช่วยและการตรวจ" className="grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
-        {([['check', `ตรวจเอกสาร`], ['hermes', 'เมนเนม'], ['history', 'ประวัติ']] as const).map(([key, label]) => (
+      <div role="tablist" aria-label="ผู้ช่วยและการตรวจ" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
+        {([['check', `ตรวจเอกสาร`], ['history', 'ประวัติ']] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={assistantTab === key} onClick={() => setAssistantTab(key)}
             className={cn('rounded-full px-2 py-1.5 text-xs font-medium transition-colors', assistantTab === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
             {label}
@@ -447,16 +470,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
           }}
         />
       )}
-      {assistantTab === 'hermes' && mode !== 'form' && <SelectionCard selection={selectionContext} />}
-      {assistantTab === 'hermes' && (
-        <HermesPanel
-          document={doc} reviews={reviews} busy={busy}
-          onAccept={(r) => void run(() => api.acceptChangeSet(r.changeSet), 'ยอมรับข้อเสนอแล้ว')}
-          onReject={(r) => void run(async () => void (await api.rejectChangeSet(r.changeSet.id)), 'ปฏิเสธข้อเสนอแล้ว')}
-          onShiftYear={(delta) => void run(() => api.executeCommands(doc.id, [{ type: 'shift_year', delta }], doc.headSeq), `เลื่อนปี ${delta > 0 ? '+' : ''}${delta} แล้ว`)}
-          onReuse={() => void run(() => api.reuseDocument(doc.id, { title: `${doc.title.replace(/\s*\d{4}$/, '')} ${doc.academicYear ? Number(doc.academicYear) + 1 : ''}`.trim(), shiftYears: 1 }), 'สร้างฉบับร่างปีถัดไปแล้ว')}
-        />
-      )}
+      {mode !== 'form' && <SelectionCard selection={selectionContext} />}
       {assistantTab === 'history' && (
         <HistoryPanel revisions={revisions} headSeq={doc.headSeq} canRestore={isDraft} busy={busy} onRestore={(seq) => void run(() => api.restoreRevision(doc.id, seq), `กู้คืนฉบับ #${seq} แล้ว`)} />
       )}
@@ -713,10 +727,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         toolbar={pageToolbar}
         builder={committeeBuilder ? { label: 'จัดคณะกรรมการ', short: 'จัดกรรมการ', content: committeeBuilder } : examBuilder ? { label: 'จัดข้อสอบ', short: 'จัดข้อสอบ', content: examBuilder } : lessonBuilder ? { label: 'จัดแผนการสอน', short: 'จัดแผน', content: lessonBuilder } : undefined}
         mode={mode}
-        onModeChange={(next) => {
-          setMode(next)
-          if (next === 'hermes') setAssistantTab('hermes')
-        }}
+        onModeChange={setMode}
       />
       {settingsOpen && pageLayout && (
         <TemplateSettingsDialog

@@ -35,11 +35,11 @@ export async function draftFollowUp(toolName: string, result: unknown): Promise<
   // a copy of an older document already has its content; a draft from a template is empty
   const fill = toolName === 'create_document_from_template' ? { fill: { documentId } } : {}
   try {
-    const [{ createStudioServices }, { finishDraft, followUpText }] = await Promise.all([
+    const [{ getStudioServices }, { finishDraft, followUpText }] = await Promise.all([
       import('@/features/smart-documents/studio-services'),
       import('@/features/smart-documents/agent/finish-draft'),
     ])
-    const { api, registry } = createStudioServices(getSupabaseClient())
+    const { api, registry } = getStudioServices(getSupabaseClient())
     return { text: followUpText(await finishDraft(api, registry, documentId)), href, ...fill }
   } catch {
     return { text: 'สร้างฉบับร่างแล้ว — เปิดใน Studio เพื่อกรอกต่อ', href, ...fill }

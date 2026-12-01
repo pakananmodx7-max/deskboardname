@@ -43,3 +43,18 @@ export function createStudioServices(client: SupabaseClient | null): StudioServi
   })
   return { api: createDocumentApi(createSupabaseStore(client), intentOptions(registry)), registry }
 }
+
+/**
+ * The ONE set of services of a page load, shared by the Studio page and the assistant's chat panel:
+ * a proposal accepted in the chat goes through the same API object (and, in the demo build, the
+ * same in-memory store) as one accepted in the Studio.
+ */
+const shared = new Map<SupabaseClient | null, StudioServices>()
+export function getStudioServices(client: SupabaseClient | null): StudioServices {
+  let services = shared.get(client)
+  if (!services) {
+    services = createStudioServices(client)
+    shared.set(client, services)
+  }
+  return services
+}

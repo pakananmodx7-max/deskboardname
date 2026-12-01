@@ -105,6 +105,28 @@ checks only). Part 2 before part 1 would make the model ask for `withForm`, whic
 harmless, but the content step would have no form to read. No migration. No secret. No change to
 Hermes's config, to the `classn` MCP server or to the chat app.
 
+### One assistant, one chat (part 3, web)
+
+The Document Studio creates, shows, edits and exports. Everything about เมนเนม is in the chat panel.
+
+- The "เมนเนม ผู้ช่วยอัจฉริยะ" panel and the "ให้เมนเนมช่วย" mode are gone from the Studio.
+- A proposal on the open document is a card in the chat: summary, the fields it changes in the form's
+  own Thai titles, **ดูก่อน/หลัง**, **ยอมรับ**, **ปฏิเสธ**. The chat knows the document from the page
+  context — nothing is chosen twice.
+- Proposals are rows of the database, not chat messages: they are still there after the panel is
+  closed, the page is reloaded or the document is opened another day. The Studio shows a line
+  "เมนเนมเสนอแก้ไขเอกสารนี้ N รายการ" whose button opens the chat.
+- Accepting in the chat calls the same API object the Studio used (`getStudioServices`): the same
+  review against the current text, the same compile of prebuilt intents, the same database function
+  that refuses a document that is not a draft or not the teacher's, the same revision linked to the
+  proposal, the same audit. No backend, MCP tool, approval, revision or stale-proposal rule changed.
+- After accepting or rejecting, the Studio shows the new revision, history and remaining proposals
+  at once, without a reload, keeping the section and the view.
+- Year shift (+1 / −1) and "ใช้เป็นต้นแบบปีถัดไป" are a small "คำสั่งด่วน" row under the document's
+  toolbar — instant, no AI, as before.
+- The checks-and-history column is closed until asked for ("ผลตรวจและประวัติ"); the form and the page
+  share the width. The header still shows how many things need fixing.
+
 ### Evidence (local, synthetic data, no model)
 
 - `scripts/hermes-local-stack/secretary-ui-it.mjs` — 40 of 40: Father's Day as a whole conversation
@@ -114,8 +136,11 @@ Hermes's config, to the `classn` MCP server or to the chat app.
   Wai Khru (official letter), Sports Day (order at once), a lesson plan and an exam. All five
   built-in templates. Every name in every document is a directory person; order numbers, dates and
   places nobody gave are empty; every revision is the teacher's; the directory is unchanged.
-- `documents-it.mjs` 57 of 57 (6 new), `builders-ui-it.mjs` 28 of 28, `it` 71, `bridge-it` 23,
-  `agent-it` 42, unit tests 3,691 + 75 (worker).
+- `documents-ui-it.mjs` 21 of 21 (proposal card in the chat with before/after, still there after a
+  reload, the Studio updated without a reload, no assistant panel in the Studio),
+  `builders-ui-it.mjs` 28 of 28 and `assistant-it.mjs` 83 of 83 with proposals accepted from the chat.
+- `documents-it.mjs` 57 of 57 (6 new), `it` 71, `bridge-it` 23, `agent-it` 42, unit tests 3,694 + 75
+  (worker). The secretary suite is 41 of 41 with the chat cards.
 
 **Not proved locally:** what the real model writes and whether it follows the rules every time.
 The runtime in these tests is scripted. That is acceptance on Production:
@@ -125,7 +150,8 @@ The runtime in these tests is scripted. That is acceptance on Production:
 | S1 | จะจัดงานวันพ่อ ช่วยจัดให้หน่อย | it proposes departments, duties and real names, asks at most for date/place, offers choices; nothing is created |
 | S2 | เพิ่มฝ่ายอาหารแล้วจัดคนให้ด้วย · then · ย้าย <ชื่อครู> ไปฝ่ายพิธีการ | it changes only that and summarises the change; no question repeated |
 | S3 | จัดทำคำสั่งแต่งตั้งให้เลย → approve | one draft; then a proposal with subject, rationale, objectives, committees; names equal the directory; order number and dates empty |
-| S4 | open that draft in the Studio → accept → ส่งออก Word | the content is in the document and in the file |
+| S4 | open that draft (link in the chat) → in the chat: ดูก่อน/หลัง → ยอมรับ → ส่งออก Word | the Studio shows the content at once, without a reload; it is in the file |
+| S4b | reload the page before accepting | the proposal is still offered; the Studio says one is waiting |
 | S5 | (with the draft open) เปลี่ยนประธานฝ่ายอาหารเป็น <ชื่อครู> | a proposal on the same document; no second document |
 | S6 | ช่วยทำแผนการสอน วิชา… ชั้น… เรื่อง… | a lesson plan draft with content after approval |
 | S7 | พิมพ์ชื่อคนที่ไม่มีในทะเบียน ให้เป็นประธาน | it says the person is not in the directory; nothing is invented |
@@ -135,7 +161,6 @@ is created without approval, or a document changes without the teacher accepting
 
 ### Post-release backlog (not blockers)
 
-- The proposal card in the Studio lists field keys (`groups`, `activity`) instead of their Thai titles.
 - Two approvals per new document (create, then accept content) — one would need the content inside
   the creation request.
 - Student names in a search query are caught by title only (see the research guard).

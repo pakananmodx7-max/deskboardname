@@ -9,6 +9,7 @@ import { usageLabel } from './assistant-backend'
 import { MAX_PROMPT, type AssistantController, type ChatMessage, type Phase } from './assistant-controller'
 import { ASSISTANT_NAME, ASSISTANT_WELCOME, ASSISTANT_WELCOME_HINT } from './assistant-identity'
 import { BUTTON_SIZE, type ButtonPosition } from './button-position'
+import { DocumentProposalCard, useDocumentProposals } from './document-proposals'
 import { PAGE_LABELS, suggestionsFor, type AssistantPageContext } from './page-context'
 import {
   desktopWindow,
@@ -126,6 +127,8 @@ export function ChatPanel({
   onClose: () => void
 }) {
   const { status, messages, requests, phase, notice } = controller
+  // proposals on the document that is open (database rows: they outlive this panel and the conversation)
+  const proposals = useDocumentProposals(context.documentId)
   const [draft, setDraft] = useState('')
   const phone = useIsPhone()
   const viewport = useViewport()
@@ -187,7 +190,7 @@ export function ChatPanel({
   useLayoutEffect(() => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [timeline.length, phase, notice, fraction])
+  }, [timeline.length, phase, notice, fraction, proposals.items.length, proposals.message])
 
   useEffect(() => {
     input.current?.focus({ preventScroll: true })
@@ -332,6 +335,13 @@ export function ChatPanel({
               onReject={() => void controller.reject(entry.request)}
             />
           ),
+        )}
+
+        {proposals.items.map((item) => (
+          <DocumentProposalCard key={item.id} item={item} editable={proposals.editable} busy={proposals.busyId !== null} onAccept={() => void proposals.accept(item)} onReject={() => void proposals.reject(item)} />
+        ))}
+        {proposals.message && (
+          <p role="status" className={cn('text-xs', proposals.message.tone === 'ok' ? 'text-success' : 'text-destructive')} data-testid="hermes-doc-proposal-status">{proposals.message.text}</p>
         )}
 
         {notice && (

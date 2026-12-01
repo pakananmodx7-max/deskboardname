@@ -1,13 +1,14 @@
-import { Columns3, FileText, Maximize2, PanelLeftClose, PanelLeftOpen, PencilLine, Sparkles, Users } from 'lucide-react'
+import { Columns3, FileText, Maximize2, PanelLeftClose, PanelLeftOpen, PencilLine, Users } from 'lucide-react'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 /**
- * Workspace shell. Desktop: form (left) · assistant (centre) · preview
- * (right), with a drag handle between the columns, a collapsible assistant
- * and a full-screen preview. Mobile: one pane at a time through tabs — no
+ * Workspace shell. Desktop: form (left) · checks and history (centre, closed
+ * until asked for) · preview (right), with a drag handle between the columns
+ * and a full-screen preview. The assistant (เมนเนม) is not here: it is the one
+ * chat panel of the whole app, which knows which document is open. Mobile: one pane at a time through tabs — no
  * drag and drop is ever required to fill a document in.
  *
  * Three ways to work on the SAME document (Phase 4.3) — switching never
@@ -17,7 +18,6 @@ import { cn } from '@/lib/utils'
  *   form     Smart Form: the columns above
  *   page     edit on the page: a large sheet under a toolbar; the form
  *            becomes a drawer that can be opened beside it
- *   hermes   the large sheet with the assistant panel at its side
  *   builder  a builder of the document type (the Committee Builder of an
  *            order) beside the page it produces — only when one is given
  */
@@ -25,7 +25,7 @@ import { cn } from '@/lib/utils'
 export type WorkspaceMode = 'form' | 'builder' | 'page' | 'hermes'
 
 /** [mode, label, short label for a phone, icon] */
-const MODES: [WorkspaceMode, string, string, typeof FileText][] = [['form', 'กรอกแบบฟอร์ม', 'ฟอร์ม', FileText], ['builder', 'จัดคณะกรรมการ', 'จัดกรรมการ', Users], ['page', 'แก้ไขบนหน้ากระดาษ', 'หน้ากระดาษ', PencilLine], ['hermes', 'ให้เมนเนมช่วย', 'เมนเนม', Sparkles]]
+const MODES: [WorkspaceMode, string, string, typeof FileText][] = [['form', 'กรอกแบบฟอร์ม', 'ฟอร์ม', FileText], ['builder', 'จัดคณะกรรมการ', 'จัดกรรมการ', Users], ['page', 'แก้ไขบนหน้ากระดาษ', 'หน้ากระดาษ', PencilLine]]
 
 
 export type WorkspacePane = 'form' | 'assistant' | 'preview'
@@ -45,7 +45,7 @@ export interface WorkspaceLayoutProps {
   builder?: { label: string; short?: string; content: ReactNode }
 }
 
-const DEFAULT_LABELS: Record<WorkspacePane, string> = { form: 'กรอกข้อมูล', assistant: 'ผู้ช่วย', preview: 'ตัวอย่าง' }
+const DEFAULT_LABELS: Record<WorkspacePane, string> = { form: 'กรอกข้อมูล', assistant: 'ตรวจ · ประวัติ', preview: 'ตัวอย่าง' }
 
 export function WorkspaceLayout({ form, assistant, preview, header, labels = DEFAULT_LABELS, mode = 'form', onModeChange, toolbar, builder }: WorkspaceLayoutProps) {
   const [pane, setPane] = useState<WorkspacePane>('form')
@@ -57,7 +57,8 @@ export function WorkspaceLayout({ form, assistant, preview, header, labels = DEF
     onModeChange?.(next)
     setPane(next === 'form' || next === 'builder' ? 'form' : next === 'page' ? 'preview' : 'assistant')
   }
-  const [assistantOpen, setAssistantOpen] = useState(true)
+  // the checks-and-history column starts closed: the form and the page get the width (the header shows what needs fixing)
+  const [assistantOpen, setAssistantOpen] = useState(false)
   const [fullPreview, setFullPreview] = useState(false)
   /** share of the width taken by the form column (the preview takes the rest) */
   const [split, setSplit] = useState(0.42)
@@ -111,7 +112,7 @@ export function WorkspaceLayout({ form, assistant, preview, header, labels = DEF
           ) : (
             <Button type="button" variant="ghost" size="sm" onClick={() => setAssistantOpen((v) => !v)} aria-pressed={!assistantOpen}>
               {assistantOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
-              {assistantOpen ? 'ยุบผู้ช่วย' : 'แสดงผู้ช่วย'}
+              {assistantOpen ? 'ซ่อนผลตรวจและประวัติ' : 'ผลตรวจและประวัติ'}
             </Button>
           )}
           <Button type="button" variant="ghost" size="sm" onClick={() => setFullPreview((v) => !v)} aria-pressed={fullPreview}>
@@ -164,7 +165,7 @@ export function WorkspaceLayout({ form, assistant, preview, header, labels = DEF
           >
             <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border transition-colors group-hover:bg-primary/60 group-focus-visible:bg-primary" />
           </div>
-          {assistantOpen && <div className="flex w-[22rem] min-w-[16rem] shrink-0 flex-col overflow-y-auto px-2">{assistant}</div>}
+          {assistantOpen && <div className="flex w-[19rem] min-w-[15rem] shrink-0 flex-col overflow-y-auto px-2" data-testid="checks-side">{assistant}</div>}
           <div className="flex min-w-0 flex-1 flex-col overflow-y-auto pl-2">{preview}</div>
         </div>
       )}

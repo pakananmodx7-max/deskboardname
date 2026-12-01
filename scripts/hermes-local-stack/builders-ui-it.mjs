@@ -188,11 +188,10 @@ try {
     await sleep(1500)
     return id
   }
-  /** the proposal in the Studio's เมนเนม tab: look, then accept */
+  /** the proposal card in the chat (the one place for the assistant): look, then accept */
   const acceptProposal = async (id, shot) => {
-    await page.getByTestId('hermes-panel-close').click().catch(() => undefined)
-    await page.locator('[role="tab"]', { hasText: 'เมนเนม' }).first().click({ timeout: 15000 })
-    const accept = page.getByRole('button', { name: 'ยอมรับ' }).first()
+    if (!(await panel.isVisible())) await fab.click()
+    const accept = panel.getByTestId('hermes-doc-proposal-accept').first()
     const shown = await accept.waitFor({ timeout: 20000 }).then(() => true, () => false)
     await page.screenshot({ path: `${SHOTS}/${shot}-proposal.png` })
     if (!shown) return false
@@ -200,6 +199,7 @@ try {
     await accept.click()
     for (let i = 0; i < 60 && docRow(id, 'head_seq') === before; i++) await sleep(250)
     await sleep(800)
+    await page.getByTestId('hermes-panel-close').click().catch(() => undefined)
     await page.screenshot({ path: `${SHOTS}/${shot}-accepted.png` })
     return true
   }

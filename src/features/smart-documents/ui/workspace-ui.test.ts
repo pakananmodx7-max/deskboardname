@@ -127,9 +127,14 @@ describe('Workspace layout', () => {
   it('renders all three panes plus the mobile tabs', () => {
     const html = render(createElement(WorkspaceLayout, { header: 'หัว', form: 'ฟอร์ม', assistant: 'ผู้ช่วย', preview: 'ตัวอย่าง' }))
     expect(html).toContain('ฟอร์ม')
-    expect(html).toContain('ผู้ช่วย')
     expect(html).toContain('ตัวอย่าง')
     expect(html).toContain('กรอกข้อมูล')
+    // checks and history: a mobile tab and a button — closed at first, so the form and the page get the width
+    expect(html).toContain('ตรวจ · ประวัติ')
+    expect(html).toContain('ผลตรวจและประวัติ')
+    expect(html).not.toContain('ผู้ช่วย')
+    // the assistant is the app's one chat panel: no assistant mode or pane in the Studio
+    expect(html).not.toContain('เมนเนม')
   })
 })
 

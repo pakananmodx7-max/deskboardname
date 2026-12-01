@@ -22,7 +22,7 @@ import { createRequire } from 'node:module'
 
 const requireApp = createRequire(new URL('../../package.json', import.meta.url))
 const { createClient } = requireApp('@supabase/supabase-js')
-const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const { chromium } = createRequire(import.meta.url)('playwright')
 
 const STATE = process.env.HERMES_STACK_STATE ?? '/tmp/classn-hermes-stack'
 const SHOTS = process.argv[2] ?? `${STATE}/shots`
@@ -180,9 +180,8 @@ try {
     return page.url().includes(id)
   }
   const acceptProposal = async (id, shot) => {
-    await page.getByTestId('hermes-panel-close').click().catch(() => undefined)
-    await page.locator('[role="tab"]', { hasText: 'เมนเนม' }).first().click({ timeout: 15000 })
-    const accept = page.getByRole('button', { name: 'ยอมรับ' }).first()
+    if (!(await panel.isVisible())) await fab.click()
+    const accept = panel.getByTestId('hermes-doc-proposal-accept').first()
     const shown = await accept.waitFor({ timeout: 20000 }).then(() => true, () => false)
     await page.screenshot({ path: `${SHOTS}/${shot}-proposal.png` })
     if (!shown) return false
@@ -190,6 +189,7 @@ try {
     await accept.click()
     for (let i = 0; i < 60 && docRow(id, 'head_seq') === before; i++) await sleep(250)
     await sleep(800)
+    await page.getByTestId('hermes-panel-close').click().catch(() => undefined)
     await page.screenshot({ path: `${SHOTS}/${shot}-accepted.png` })
     return docRow(id, 'head_seq') !== before
   }
@@ -241,6 +241,8 @@ try {
   check(r.reply.includes('ยังขาด') && r.reply.includes('วันที่'), 'the assistant says what it put in and what is still missing', r.reply)
   check(await openFromNotice(fatherId), 'the link in the chat opens that draft in the Studio')
   check(await acceptProposal(fatherId, '1-father'), 'the teacher sees the proposal in the Studio and accepts it')
+  const onScreen = await page.locator('main').innerText()
+  check(onScreen.includes('กตัญญูกตเวที') && (await page.locator('[role="tab"]', { hasText: 'เมนเนม' }).count()) === 0, 'the Studio shows the accepted content at once, without a reload — and has no assistant panel of its own')
   let d = data(fatherId)
   const byName = Object.fromEntries((d.groups ?? []).map((g) => [g.name, g]))
   check(String(d.subject).includes('วันพ่อแห่งชาติ') && String(d.rationale).length > 40 && d.activity?.name === 'กิจกรรมวันพ่อแห่งชาติ' && String(d.activity?.purpose).includes('กตัญญู'), 'the subject, the rationale, the activity and its objectives are in the document')
