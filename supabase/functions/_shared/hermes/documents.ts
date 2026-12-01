@@ -150,6 +150,11 @@ export const DOCUMENT_DESCRIPTIONS: Record<DocumentToolName, string> = {
   reuse_document: 'เสนอสร้างฉบับร่างใหม่โดยคัดลอกจากเอกสารเดิม (เช่น ของปีที่แล้ว) เอกสารเดิมไม่ถูกแก้ — ต้องให้ครูอนุมัติก่อน',
 }
 
+// A search word goes into .ilike() and, for staff, into a PostgREST .or(...) string. Letters, digits, marks and
+// spaces are kept; every other character becomes `_` (LIKE: "any one character"), so "ม.1/1" still finds
+// "ม.1/1" while `,` `.` `(` `)` `*` `:` `"` `%` `\\` can never add a condition on a column the tool does not return.
+export const searchWord = (value: unknown): string => (typeof value === 'string' ? value.normalize('NFC').trim().slice(0, 80).replace(/[^\p{L}\p{M}\p{N} ]/gu, '_') : '')
+
 export const isDocumentTool = (name: string): name is DocumentToolName => (DOCUMENT_TOOLS as readonly string[]).includes(name)
 
 /** HERMES_AGENT_DOCUMENT_TOOLS: "" = none (the default) · "all" · "read" (the read tools) · or tool names, comma separated */

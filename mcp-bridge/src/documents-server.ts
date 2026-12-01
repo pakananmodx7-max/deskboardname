@@ -54,6 +54,7 @@ export function loadDocumentsConfig(env: NodeJS.ProcessEnv, readFile: (p: string
     return v
   }
   const url = need('SUPABASE_URL').replace(/\/+$/, '')
+  if (!/^https:\/\//i.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(url)) throw new ConfigProblem('SUPABASE_URL must be https (the connection token is sent to it)')
   const publicKey = need('SUPABASE_ANON_KEY')
   if (/^sb_secret_/.test(publicKey)) throw new ConfigProblem('SUPABASE_ANON_KEY must be the PUBLIC key, never a secret key')
   const file = env.CLASSN_AGENT_TOKEN_FILE?.trim()

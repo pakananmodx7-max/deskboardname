@@ -30,6 +30,8 @@ describe('classn-documents: the document tools, listed by the server each time',
     expect(() => loadDocumentsConfig({ ...env, CLASSN_AGENT_TOKEN: 'abc' })).toThrow(ConfigProblem)
     expect(() => loadDocumentsConfig({ ...env, SUPABASE_ANON_KEY: 'sb_secret_x' })).toThrow(/PUBLIC/)
     expect(() => loadDocumentsConfig({ ...env, CLASSN_AGENT_TELEGRAM_ID: 'me' })).toThrow(ConfigProblem)
+    expect(() => loadDocumentsConfig({ ...env, SUPABASE_URL: 'http://example.supabase.co' })).toThrow(/https/)
+    expect(loadDocumentsConfig({ ...env, SUPABASE_URL: 'http://127.0.0.1:54990' }).url).toBe('http://127.0.0.1:54990')
     expect(loadDocumentsConfig({ ...env, CLASSN_AGENT_TOKEN: '', CLASSN_AGENT_TOKEN_FILE: '/t' }, () => `${TOKEN}\n`).token).toBe(TOKEN)
   })
   it('offers exactly what hermes-agent lists for this connection, in the document group — nothing is built in', async () => {

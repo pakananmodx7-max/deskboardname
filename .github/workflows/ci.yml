@@ -96,6 +96,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm ci --no-audit --no-fund && npm run build
         working-directory: mcp-bridge
+      # the single-file MCP server the VPS downloads must be exactly what its sources build
+      - run: node scripts/build-classn-documents-bundle.mjs && git diff --exit-code -- mcp-bridge/release
       - run: scripts/hermes-local-stack/up.sh ${{ matrix.signing }}
       - run: node scripts/hermes-local-stack/it.mjs
       # the built MCP bridge in token mode, started as Hermes starts it, driven by an MCP client

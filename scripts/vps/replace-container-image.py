@@ -162,12 +162,50 @@ def compare(old, new, restart_of_old):
     return bad
 
 
+SECRETISH = re.compile(r"(key|token|secret|password|passwd|auth|credential)", re.I)
+
+
+def shown(parts):
+    """settings as printed: label values and anything that follows a secret-looking flag are hidden"""
+    out, prev = [], ""
+    for part in parts:
+        if prev == "--label":
+            out.append(part.split("=", 1)[0] + "=<value>")
+        elif SECRETISH.search(prev) and prev.startswith("-") or (SECRETISH.search(part) and "=" in part):
+            out.append(part.split("=", 1)[0] + "=<hidden>" if "=" in part else "<hidden>")
+        else:
+            out.append(part)
+        prev = part
+    return out
+
+
+def not_carried(c):
+    """settings this script does not copy: a container that uses one is refused BEFORE anything is stopped"""
+    host, net = c["HostConfig"], c.get("NetworkSettings") or {}
+    found = []
+    if host.get("Privileged"):
+        found.append("privileged")
+    if any(v for v in (host.get("PortBindings") or {}).values()):
+        found.append("published ports")
+    if host.get("Devices"):
+        found.append("devices")
+    if host.get("GroupAdd"):
+        found.append("group-add")
+    if host.get("Sysctls"):
+        found.append("sysctls")
+    if (host.get("IpcMode") or "") not in ("", "private", "shareable") or (host.get("PidMode") or "") not in ("",):
+        found.append("ipc/pid mode")
+    if len(net.get("Networks") or {}) > 1:
+        found.append("more than one network")
+    return found
+
+
 def show_plan(name, image, args, env, entry, cmd):
     print(f"container : {name}")
     print(f"new image : {image}")
-    print("settings  :", " ".join(args + entry))
+    print("settings  :", " ".join(shown(args + entry)))
     if cmd:
-        print("command   :", " ".join(cmd))
+        print("command   :", " ".join(shown(cmd)))
     print(f"env       : {len(env)} variables set on the container: {', '.join(sorted(e.split('=', 1)[0] for e in env)) or '(none)'}")
 
 
@@ -194,6 +232,9 @@ def main():
 
     image = third
     old = inspect("container", name)
+    unsupported = not_carried(old)
+    if unsupported:
+        sys.exit(f"this container uses settings this script does not copy ({', '.join(unsupported)}) — nothing was changed; replace it by hand")
     old_image_env = set(inspect("image", old["Image"])["Config"].get("Env") or [])
     args, env = run_args(old, old_image_env)
     if extra:
@@ -210,8 +251,14 @@ def main():
     restart = (old["HostConfig"].get("RestartPolicy") or {}).get("Name") or "no"
     backup = f"{name}-backup-{time.strftime('%Y%m%d%H%M%S')}"
     sh("docker", "stop", name)
-    sh("docker", "rename", name, backup)
-    sh("docker", "update", "--restart", "no", backup)  # never two workers after a reboot
+    moved = sh("docker", "rename", name, backup, check=False)
+    if moved.returncode != 0:
+        sh("docker", "start", name, check=False)
+        sys.exit(f"could not rename the container ({moved.stderr.strip()[:200]}) — it was started again; nothing else changed")
+    if sh("docker", "update", "--restart", "no", backup, check=False).returncode != 0:  # never two workers after a reboot
+        sh("docker", "rename", backup, name, check=False)
+        sh("docker", "start", name, check=False)
+        sys.exit("could not change the restart policy of the backup — the old container was restored and started; nothing else changed")
     fd, envfile = tempfile.mkstemp(prefix="worker-env-")
     try:
         os.chmod(envfile, 0o600)
@@ -237,6 +284,7 @@ def main():
     if bad:
         sys.exit(f"DIFFERENT: {', '.join(bad)} — run: python3 {sys.argv[0]} rollback {name} {backup}")
     print("same settings as before (user, read-only, mounts, tmpfs, network, limits, restart, caps, security, env, log) — only the image changed")
+    print("(checked: the settings listed above; a container with ports, devices, privileged or extra networks is refused before the swap)")
     print(f"rollback if needed: python3 {sys.argv[0]} rollback {name} {backup}")
 
 

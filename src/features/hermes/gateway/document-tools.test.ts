@@ -198,3 +198,15 @@ describe('what the model provider is given', () => {
     expect(validateArgs(DOCUMENT_SCHEMAS.propose_document_intent as never, { documentId: '44444444-4444-4444-8444-444444444444', baseSeq: 1, summary: 's', intent: 'exam.create', params: { parts: [{ kind: 'choice', count: 10 }], somethingElse: 1 } }).ok).toBe(true)
   })
 })
+
+describe('search text of the document tools', () => {
+  it('can never extend a PostgREST filter: every character that has a meaning there becomes a one-character wildcard', async () => {
+    const { searchWord } = await import('../../../../supabase/functions/_shared/hermes/documents.ts')
+    expect(searchWord('zz,note.ilike.*secret*')).toBe('zz_note_ilike__secret_')
+    expect(searchWord('a%b_c\\d(e)f:"g"')).not.toMatch(/[,.()*:"%\\]/)
+    expect(searchWord('  ครูภาษาไทย ม.1/1  ')).toBe('ครูภาษาไทย ม_1_1')
+    expect(searchWord('ผู้อำนวยการ')).toBe('ผู้อำนวยการ')
+    expect(searchWord(42)).toBe('')
+    expect(searchWord('x'.repeat(200))).toHaveLength(80)
+  })
+})

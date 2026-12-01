@@ -123,13 +123,16 @@ export class ApiServerAdapter implements RuntimeAdapter {
     }
     if (typeof text !== 'string' || text.trim() === '') throw new AdapterError('the runtime returned no text', 'empty_result', false)
     const count = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined)
+    const counted = (count(body?.usage?.prompt_tokens) ?? 0) > 0
     return {
       text,
       usage: {
         model: typeof body?.model === 'string' ? body.model : undefined,
         provider: typeof body?.provider === 'string' ? body.provider : undefined,
-        input_tokens: count(body?.usage?.prompt_tokens),
-        output_tokens: count(body?.usage?.completion_tokens),
+        // an answered call always has prompt tokens: 0 means the runtime did not count (its provider
+        // sent no usage) — reported as unknown, never as zero
+        input_tokens: counted ? count(body?.usage?.prompt_tokens) : undefined,
+        output_tokens: counted ? count(body?.usage?.completion_tokens) : undefined,
       },
     }
   }

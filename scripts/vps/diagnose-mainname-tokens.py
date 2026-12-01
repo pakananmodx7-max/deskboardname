@@ -70,18 +70,23 @@ def per_call(tokens, calls):
     return f"{tokens / calls:,.0f}" if calls else "-"
 
 
+# Hermes v0.23.0 stores a call's prompt in three columns: input_tokens (NOT served from the provider's
+# cache), cache_read_tokens and cache_write_tokens. What the model was sent per call is their sum; what
+# the API server reports to a client as prompt_tokens is that same sum (agent/usage_pricing.py).
+PROMPT_NOTE = "prompt/call = (input + cache_read + cache_write) / model calls = what ONE call sends; 'input' alone is only the part not served from cache"
+
+
 def part1(con, sc):
     head("1. per platform: tokens per model call (sessions table)")
     extra = [c for c in ("cache_read_tokens", "cache_write_tokens", "reasoning_tokens") if c in sc]
     q = (f"select coalesce(source, '?'), count(*), sum(api_call_count), sum(input_tokens), sum(output_tokens)"
          f"{''.join(f', sum({c})' for c in extra)} from sessions group by 1 order by 3 desc")
-    print(f"  {'platform':<14}{'sessions':>9}{'calls':>8}{'input':>12}{'in/call':>10}{'output':>10}" + "".join(f"{c.replace('_tokens', ''):>12}" for c in extra))
+    print(f"  {'platform':<14}{'sessions':>9}{'calls':>8}{'input':>12}{'output':>10}" + "".join(f"{c.replace('_tokens', ''):>12}" for c in extra) + f"{'prompt/call':>13}")
     for row in con.execute(q):
         src, s, calls, tin, tout = row[0], n(row[1]), n(row[2]), n(row[3]), n(row[4])
-        print(f"  {str(src)[:13]:<14}{s:>9}{calls:>8}{tin:>12,}{per_call(tin, calls):>10}{tout:>10,}" + "".join(f"{n(v):>12,}" for v in row[5:]))
-    print("  input = prompt tokens as the provider reported them, summed over the model calls of the session")
-    if "cache_read_tokens" in sc:
-        print("  cache_read = input tokens the provider served from its cache (0 everywhere = no caching in effect)")
+        cached = sum(n(v) for c, v in zip(extra, row[5:]) if c.startswith("cache_"))
+        print(f"  {str(src)[:13]:<14}{s:>9}{calls:>8}{tin:>12,}{tout:>10,}" + "".join(f"{n(v):>12,}" for v in row[5:]) + f"{per_call(tin + cached, calls):>13}")
+    print("  " + PROMPT_NOTE)
 
 
 def part2(con, sc):
@@ -91,11 +96,12 @@ def part2(con, sc):
     if not rows:
         print("  none found")
         return
-    print(f"  {'session':<10}{'platform':<12}" + "".join(f"{c.replace('_tokens', '').replace('_count', ''):>12}" for c in want) + f"{'in/call':>10}")
+    print(f"  {'session':<10}{'platform':<12}" + "".join(f"{c.replace('_tokens', '').replace('_count', ''):>12}" for c in want) + f"{'prompt/call':>13}")
     for r in rows:
         d = dict(zip(want, r[2:]))
-        print(f"  ..{str(r[0])[-6:]:<8}{str(r[1])[:11]:<12}" + "".join(f"{n(d[c]):>12,}" for c in want) + f"{per_call(n(d.get('input_tokens')), n(d.get('api_call_count'))):>10}")
-    print("  in/call = input tokens of this session divided by its model calls: the cost of ONE call, including everything Hermes adds")
+        prompt = n(d.get("input_tokens")) + n(d.get("cache_read_tokens"))
+        print(f"  ..{str(r[0])[-6:]:<8}{str(r[1])[:11]:<12}" + "".join(f"{n(d[c]):>12,}" for c in want) + f"{per_call(prompt, n(d.get('api_call_count'))):>13}")
+    print("  " + PROMPT_NOTE)
 
 
 def part3(con):
@@ -108,7 +114,7 @@ def part3(con):
     if not rows:
         print("  no rows for web sessions")
     for task, model, calls, tin, cached, tout in rows:
-        print(f"  {str(task)[:28]:<30}{str(model)[:26]:<28} calls {n(calls):>5}  input {n(tin):>10,}  cached {n(cached):>9,}  output {n(tout):>8,}  in/call {per_call(n(tin), n(calls))}")
+        print(f"  {str(task)[:28]:<30}{str(model)[:26]:<28} calls {n(calls):>5}  input {n(tin):>10,}  cached {n(cached):>9,}  output {n(tout):>8,}  prompt/call {per_call(n(tin) + n(cached), n(calls))}")
 
 
 BLOCKS = [

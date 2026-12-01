@@ -71,7 +71,7 @@ run_scenario() {
   local count=0
   for f in supabase/migrations/*.sql; do
     local base; base="$(basename "$f")"
-    case "$base" in 0034_*|0035_*|0036_*|0037_*|0038_*|0039_*|0040_*|0041_*) continue ;; esac
+    case "$base" in 0034_*|0035_*|0036_*|0037_*|0038_*|0039_*|0040_*|0041_*|0042_*) continue ;; esac
     if [ -n "$skip" ] && [[ " $skip " == *" ${base:0:4} "* ]]; then continue; fi
     psql_db -f "$f" >/dev/null
     count=$((count + 1))
@@ -257,6 +257,29 @@ SQL
   out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0041_smart_doc_access.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
   printf '%s\n' "$out" | grep -q 'ALL 0041 SMART DOCUMENT ACCESS TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
   echo "  ok 0041: precheck, apply, postcheck, rollback restores the single switch and the counts, re-apply, second run refused; $(printf '%s\n' "$out" | grep -c 'ok - ') SQL assertions"
+
+  # 0042 (Phase 6 P0-B.5): unknown usage is NULL, not 0 — precheck, apply (a stored 0/0 becomes NULL), postcheck,
+  # rollback restores the 0038 function text, re-apply, second run refused, assertions
+  local cj_before cj_after pre42 post42
+  cj_before="$(psql_db -At -c "select md5(pg_get_functiondef('public.hermes_complete_job(text,uuid,jsonb,jsonb)'::regprocedure))")"
+  psql_db >/dev/null <<'SQL'
+insert into auth.users (id, email, raw_app_meta_data) values ('42000000-0000-0000-0000-0000000000ff', 'legacy42@example.com', '{"krunameclass_allow_teacher":"true"}');
+insert into public.hermes_jobs (user_id, kind, prompt, idempotency_key, status, input_tokens, output_tokens)
+  values ('42000000-0000-0000-0000-0000000000ff', 'assistant', 'legacy', repeat('f', 32), 'succeeded', 0, 0);
+SQL
+  pre42="$(assert_checks supabase/checks/0042_precheck.sql)"
+  psql_db -f supabase/migrations/0042_hermes_usage_unknown.sql >/dev/null
+  post42="$(assert_checks supabase/checks/0042_postcheck.sql)"
+  if [ "$(printf '%s\n' "$pre42" | awk -F'|' '$1=="B1"{print $5}')" != "$(printf '%s\n' "$post42" | awk -F'|' '$1=="P4"{print $5}')" ]; then echo "  FAIL 0042 baseline changed"; exit 1; fi
+  if [ "$(psql_db -At -c "select coalesce(input_tokens::text, 'NULL') from public.hermes_jobs where idempotency_key = repeat('f', 32)")" != "NULL" ]; then echo "  FAIL 0042 did not correct the stored 0"; exit 1; fi
+  psql_db -f supabase/checks/0042_rollback.sql >/dev/null
+  cj_after="$(psql_db -At -c "select md5(pg_get_functiondef('public.hermes_complete_job(text,uuid,jsonb,jsonb)'::regprocedure))")"
+  if [ "$cj_before" != "$cj_after" ]; then echo "  FAIL 0042 rollback does not restore the 0038 function"; exit 1; fi
+  psql_db -f supabase/migrations/0042_hermes_usage_unknown.sql >/dev/null
+  if psql_db -f supabase/migrations/0042_hermes_usage_unknown.sql >/dev/null 2>&1; then echo "  FAIL 0042 ran twice"; exit 1; fi
+  out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0042_hermes_usage_unknown.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
+  printf '%s\n' "$out" | grep -q 'ALL 0042 USAGE TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
+  echo "  ok 0042: precheck, apply (stored 0 becomes NULL), postcheck, rollback restores the 0038 function, re-apply, second run refused; $(printf '%s\n' "$out" | grep -c 'ok - ') SQL assertions"
 }
 
 run_scenario full ""

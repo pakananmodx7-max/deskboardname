@@ -49,7 +49,22 @@ def head(t):
 
 
 def mask(text):
-    return re.sub(r"[A-Za-z0-9_\-\.]{24,}", "<...>", str(text))
+    text = re.sub(r"\b(cna_|sk-|sb_secret_|ghp_|gho_|xox[bap]-|AIza|eyJ)[A-Za-z0-9_\-\.]+", "<...>", str(text))
+    return re.sub(r"[A-Za-z0-9_\-\.]{24,}", "<...>", text)
+
+
+def safe_args(args):
+    """arguments as shown: a value that follows a secret-looking flag, or looks like a secret itself, is hidden"""
+    out, hide_next = [], False
+    for a in args:
+        a = str(a)
+        if hide_next or (SECRETISH.search(a) and "=" in a):
+            out.append(a.split("=", 1)[0] + "=<hidden>" if "=" in a and not hide_next else "<hidden>")
+            hide_next = False
+            continue
+        hide_next = a.startswith("-") and bool(SECRETISH.search(a))
+        out.append(mask(a) if not a.startswith("/") else a)
+    return out
 
 
 # ---------------------------------------------------------------- config.yaml (no PyYAML needed)
@@ -307,7 +322,7 @@ def part_a(cfg, how):
         env = spec.get("env") if isinstance(spec.get("env"), dict) else {}
         inc, exc = tool_filter(spec)
         kind = "url" if spec.get("url") else "stdio"
-        print(f"- {name}: {kind} | command {spec.get('command', '-')} | args {[mask(a) if SECRETISH.search(str(a)) else a for a in args]}")
+        print(f"- {name}: {kind} | command {mask(spec.get('command', '-'))} | args {safe_args(args)}")
         print(f"    env names: {', '.join(sorted(env)) or '(none)'} | enabled: {spec.get('enabled', 'not set')}")
         print(f"    include filter: {len(inc) if inc is not None else 'none (all offered tools pass)'}" + (f" -> {', '.join(map(str, inc))}" if inc else ""))
         if exc:

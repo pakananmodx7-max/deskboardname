@@ -103,7 +103,8 @@ def main():
     if lines[env].split(":", 1)[1].strip():
         sys.exit("mcp_servers.classn.env is written on one line ({...}) — not edited; add the server by hand")
     env_end = block(lines, env)
-    env_lines = [l for l in lines[env + 1:env_end] if l.strip()]
+    # everything classn has, except a group setting of its own: this server's group is written below, once
+    env_lines = [l for l in lines[env + 1:env_end] if l.strip() and not re.match(r"^\s*CLASSN_TOOL_GROUPS\s*:", l)]
     names = [l.strip().split(":", 1)[0] for l in env_lines if re.match(r"^\s*[A-Za-z_][A-Za-z0-9_]*\s*:", l)]
     command_value = lines[command].split(":", 1)[1].strip()
     missing = [n for n in ("SUPABASE_URL", "SUPABASE_ANON_KEY") if n not in names]

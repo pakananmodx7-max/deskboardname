@@ -62,6 +62,13 @@ describe('runtime adapter: local API server (not verified against a real runtime
     expect(result.usage).toEqual({ model: 'another-model', provider: undefined, input_tokens: undefined, output_tokens: undefined })
   })
 
+  it('usage of 0 / 0 on an answered call means the runtime did not count: reported as unknown, never as zero', async () => {
+    const adapter = new ApiServerAdapter({ baseUrl: 'http://127.0.0.1:8642/v1', agentName: 'hermes-agent', localKey: null, allowPrivate: false }, (async () =>
+      new Response(JSON.stringify({ model: 'm', choices: [{ message: { content: 'คำตอบ' } }], usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } }), { status: 200 })) as unknown as typeof fetch)
+    const result = await adapter.run({ id: 'j', kind: 'assistant', prompt: 'x', allowedTools: [], sessionKey: 'a'.repeat(32) }, { signal: new AbortController().signal, callTool: async () => ({ ok: true }) as never })
+    expect(result.usage).toEqual({ model: 'm', provider: undefined, input_tokens: undefined, output_tokens: undefined })
+  })
+
   it('maps failures: unreachable and 5xx/429 may be retried, a refusal or an empty answer may not', async () => {
     const run = (impl: unknown) => new ApiServerAdapter({ ...api, agentName: 'a' }, impl as typeof fetch).run(job, { signal: signal() })
     await expect(run(() => Promise.reject(new Error('ECONNREFUSED')))).rejects.toMatchObject({ code: 'runtime_unreachable', retryable: true })

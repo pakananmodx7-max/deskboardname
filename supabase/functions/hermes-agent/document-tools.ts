@@ -8,14 +8,14 @@
  * approved request, the approving teacher's own session.
  */
 import { NotFoundError } from '../_shared/agent-context.ts'
-import { checkCommands, checkIntent, completenessOf, DOCUMENT_LIMITS, DocumentInputError, fieldsWithinBudget, outlineOf, staffIdsOf } from '../_shared/hermes/documents.ts'
+import { searchWord, checkCommands, checkIntent, completenessOf, DOCUMENT_LIMITS, DocumentInputError, fieldsWithinBudget, outlineOf, staffIdsOf } from '../_shared/hermes/documents.ts'
 
 const STATUS_TH: Record<string, string> = { draft: 'ฉบับร่าง', final: 'ฉบับจริง', cancelled: 'ยกเลิก' }
 const PROPOSAL_TH: Record<string, string> = { pending: 'รอครูตรวจ', accepted: 'ยอมรับแล้ว', rejected: 'ปฏิเสธแล้ว', superseded: 'ถูกแทนที่' }
 const SIGNER_TH: Record<string, string> = { director: 'ผู้อำนวยการ', deputy_director: 'รองผู้อำนวยการ', acting_director: 'รักษาการผู้อำนวยการ', authorized_signer: 'ผู้ได้รับมอบอำนาจลงนาม' }
 
 const cap = (value: unknown, max: number, fallback: number) => (typeof value === 'number' && value >= 1 ? Math.min(Math.floor(value), max) : fallback)
-const like = (value: unknown) => (typeof value === 'string' && value.trim() ? `%${value.trim().slice(0, 80).replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null)
+const like = (value: unknown) => (/[\p{L}\p{N}]/u.test(searchWord(value)) ? `%${searchWord(value)}%` : null)
 const fullName = (s: any) => `${s.prefix ?? ''}${s.first_name} ${s.last_name}`.trim()
 
 async function requireDocument(client: any, documentId: string, columns = 'id, title, category_key, status, academic_year, semester, head_seq, updated_at, data') {

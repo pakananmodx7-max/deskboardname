@@ -124,6 +124,9 @@ check(r.json?.data?.school?.name === 'DOCS: โรงเรียนสมมต
 r = await call('search_staff', {})
 const staff = r.json?.data?.staff ?? []
 check(staff.length === 2 && staff.some((s) => s.name === 'นางตัวอย่าง ครูภาษาไทย' && s.learningArea === 'ภาษาไทย') && !JSON.stringify(staff).includes('ของโรงเรียนอื่น'), 'staff come from the teacher\'s school; another school\'s staff are not visible')
+r = await call('search_staff', { query: 'ภาษาไทย,note.ilike.*' })
+const piped = await call('search_staff', { query: 'ครู)' })
+check(r.status === 200 && r.json?.data?.staff?.length === 0 && piped.status === 200, `search text that tries to add a filter condition is taken as text: it matches nobody and breaks nothing (${r.status}, ${r.json?.data?.staff?.length})`, JSON.stringify(r.json).slice(0, 200))
 r = await call('search_staff', { query: 'ไม่มีคนนี้' })
 check(r.json?.data?.staff?.length === 0 && r.json.data.note.includes('ห้ามแต่งชื่อ'), 'nobody found → the tool says so and tells the model not to invent a name')
 r = await call('search_templates', {})
