@@ -60,6 +60,7 @@ class Install(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("plugins:\n  enabled:\n    - classn_research_guard", self.text())
         self.assertIn('"env_file": "/opt/data/classn.env"', open(os.path.join(self.dir, "plugins", "classn_research_guard", "guard.json")).read())
+        self.assertNotIn("telegram_id", open(os.path.join(self.dir, "plugins", "classn_research_guard", "guard.json")).read())
         code, out = self.run_mode("enable-web")
         self.assertEqual(code, 0, out)
         self.assertIn("api_server: [memory, skills, todo, session_search, classn, classn_documents, web]", self.text())
@@ -87,6 +88,11 @@ class Install(unittest.TestCase):
             self.assertEqual(self.run_mode("disable-guard")[0], 0)
             self.assertNotIn("classn_research_guard", self.text())
             self.assertIn("other-plugin" if "other" in existing else "disabled: []", self.text())
+
+    def test_connection_id_comes_from_config_or_the_owner_never_a_guess(self):
+        self.put(BASE.replace("  classn_documents:\n    command: /usr/local/bin/node\n", "  classn_documents:\n    command: /usr/local/bin/node\n    env:\n      CLASSN_AGENT_TELEGRAM_ID: '123456789'\n"))
+        self.assertEqual(self.run_mode("enable-guard")[0], 0)
+        self.assertIn('"telegram_id": "123456789"', open(os.path.join(self.dir, "plugins", "classn_research_guard", "guard.json")).read())
 
     def test_refusals_change_nothing(self):
         self.put(BASE, files=False)

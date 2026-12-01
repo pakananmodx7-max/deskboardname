@@ -15,7 +15,8 @@ when the file does not look as expected.
   disable-guard  take the plugin off plugins.enabled (refused while `web` is still on the list)
 
 Nothing here touches the chat app's tools, the classn MCP servers, memory or skills. No key is added.
-Environment: CONFIG (default /opt/data/config.yaml).
+Environment: CONFIG (default /opt/data/config.yaml) · TELEGRAM_ID (only if verify-guard says staff names could
+not be loaded: the numeric id the existing connection was linked for, stated by the owner).
 """
 import json
 import os
@@ -178,8 +179,17 @@ def main():
             sys.exit(f"the guard's files are not in {PLUGIN_DIR} - nothing was changed")
         if not env_file:
             sys.exit("CLASSN_ENV_FILE was not found in config.yaml: the guard could not load staff names and would refuse every search - nothing was changed")
+        settings = {"env_file": env_file, "scope": "web"}
+        # the id the existing connection was linked for: stated by the owner (TELEGRAM_ID), or already written in
+        # config.yaml for a Class N server — never guessed. Only needed when the env file does not hold it.
+        stated = os.environ.get("TELEGRAM_ID", "").strip()
+        found = re.search(r"(?:CLASSN_AGENT_TELEGRAM_ID|CLASSN_TELEGRAM_USER_ID|CLASSN_TELEGRAM_ID|CLASSN_AGENT_TELEGRAM_USER_ID|TELEGRAM_USER_ID)['\"]?\s*:\s*['\"]?([0-9]{4,15})", "\n".join(lines))
+        if stated and not stated.isdigit():
+            sys.exit("TELEGRAM_ID must be the numeric id - nothing was changed")
+        if stated or found:
+            settings["telegram_id"] = stated or found.group(1)
         with open(os.path.join(PLUGIN_DIR, "guard.json"), "w", encoding="utf-8") as f:
-            json.dump({"env_file": env_file, "scope": "web"}, f)
+            json.dump(settings, f)
         new = set_plugin(lines, True)
         if new is None:
             print("the guard is already on plugins.enabled - config.yaml not changed")
