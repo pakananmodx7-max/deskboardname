@@ -172,10 +172,16 @@ head('classn-documents: the same tools through a real MCP server (what Hermes st
 {
   const { spawn } = await import('node:child_process')
   const { existsSync } = await import('node:fs')
-  const serverJs = new URL('../../mcp-bridge/dist/documents-server.js', import.meta.url).pathname
-  if (!existsSync(serverJs)) check(false, 'mcp-bridge is built (cd mcp-bridge && npm run build)')
+  // the committed single-file bundle — exactly the file the VPS downloads — copied to an empty
+  // directory first, so it is proved to need no node_modules and no repository
+  const { copyFileSync, mkdtempSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const bundle = new URL('../../mcp-bridge/release/classn-documents-server.mjs', import.meta.url).pathname
+  const serverJs = `${mkdtempSync(`${tmpdir()}/classn-documents-`)}/classn-documents-server.mjs`
+  if (existsSync(bundle)) copyFileSync(bundle, serverJs)
+  if (!existsSync(serverJs)) check(false, 'the bundle exists (node scripts/build-classn-documents-bundle.mjs)')
   else {
-    const child = spawn('node', [serverJs], { env: { PATH: process.env.PATH, SUPABASE_URL: API, SUPABASE_ANON_KEY: env.STACK_ANON_KEY, CLASSN_AGENT_TOKEN: agentA.Authorization.slice(7), CLASSN_AGENT_TELEGRAM_ID: agentA['X-Telegram-User-Id'] }, stdio: ['pipe', 'pipe', 'pipe'] })
+    const child = spawn('node', [serverJs], { cwd: '/', env: { PATH: process.env.PATH, SUPABASE_URL: API, SUPABASE_ANON_KEY: env.STACK_ANON_KEY, CLASSN_AGENT_TOKEN: agentA.Authorization.slice(7), CLASSN_AGENT_TELEGRAM_ID: agentA['X-Telegram-User-Id'] }, stdio: ['pipe', 'pipe', 'pipe'] })
     let buffer = ''
     const waiting = new Map()
     child.stdout.on('data', (d) => {

@@ -11,7 +11,7 @@ server is not edited. Run INSIDE the Hermes container (Python 3 standard library
 The new server uses the SAME connection as "classn": its `env:` lines are copied as
 they are (values are never printed — names only). Environment, optional:
   CONFIG      (default /opt/data/config.yaml)
-  SERVER_JS   (default /opt/data/classn-documents/dist/documents-server.js)
+  SERVER_JS   (default /opt/data/classn-documents/classn-documents-server.mjs)
   TELEGRAM_ID only if "classn" has no CLASSN_AGENT_TELEGRAM_ID of its own
 
 `apply` writes a backup first (config.yaml.bak-classn-documents-<time>) and refuses,
@@ -24,7 +24,7 @@ import sys
 import time
 
 CONFIG = os.environ.get("CONFIG", "/opt/data/config.yaml")
-SERVER_JS = os.environ.get("SERVER_JS", "/opt/data/classn-documents/dist/documents-server.js")
+SERVER_JS = os.environ.get("SERVER_JS", "/opt/data/classn-documents/classn-documents-server.mjs")
 NAME = "classn_documents"
 
 

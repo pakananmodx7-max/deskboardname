@@ -154,7 +154,8 @@ async function main(): Promise<void> {
   logInfo(`classn-documents connected over stdio — groups ${config.groups.join(',')} — ${tools.length} tools offered now: ${tools.map((t) => t.name).join(', ') || '(none: switched off on the server)'}`)
 }
 
-if (process.argv[1] && /documents-server\.js$/.test(process.argv[1])) {
+// started directly (dist/documents-server.js, or the single-file bundle …documents-server.mjs) — not when imported by a test
+if (process.argv[1] && /documents-server\.m?js$/.test(process.argv[1])) {
   main().catch((err: unknown) => {
     logError(err instanceof ConfigProblem ? `Configuration error: ${err.message}` : `failed to start: ${err instanceof Error ? err.message : String(err)}`)
     process.exit(1)
