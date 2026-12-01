@@ -222,6 +222,57 @@ head('classn-documents: the same tools through a real MCP server (what Hermes st
   }
 }
 
+head('install script, Production shape: classn gets its connection ONLY through CLASSN_ENV_FILE')
+{
+  const { spawnSync } = await import('node:child_process')
+  const { mkdtempSync, writeFileSync, readFileSync: read, copyFileSync, readdirSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const dir = mkdtempSync(`${tmpdir()}/classn-install-`)
+  const bundle = `${dir}/classn-documents-server.mjs`
+  copyFileSync(new URL('../../mcp-bridge/release/classn-documents-server.mjs', import.meta.url).pathname, bundle)
+  const script = new URL('../vps/add-classn-documents.py', import.meta.url).pathname
+  const token = agentA.Authorization.slice(7)
+  const telegram = agentA['X-Telegram-User-Id']
+  // what the VPS has: the server entry names an env file; the values live in that file, under the bridge's own names
+  const config = ['model:', '  default: test', 'mcp_servers:', '  classn:', '    command: node', '    args:', '      - /root/classn/mcp-bridge/dist/index.js', '    env:', `      CLASSN_ENV_FILE: ${dir}/classn.env`, '    tools:', '      include: [list_classrooms, search_staff]', 'telegram:', '  enabled: true', ''].join('\n')
+  const envFile = (withTelegram) => [`SUPABASE_URL=${API}`, `SUPABASE_ANON_KEY="${env.STACK_ANON_KEY}"`, `export CLASSN_AGENT_TOKEN=${token}`, ...(withTelegram ? [`CLASSN_TELEGRAM_USER_ID=${telegram}`] : ['SOMETHING_ELSE=1']), ''].join('\n')
+  const run = (mode, extra = {}) => spawnSync('python3', [script, mode], { env: { PATH: process.env.PATH, CONFIG: `${dir}/config.yaml`, SERVER_JS: bundle, ...extra }, encoding: 'utf8' })
+  const leaks = (out) => out.includes(token) || out.includes(env.STACK_ANON_KEY) || out.includes(telegram)
+  writeFileSync(`${dir}/config.yaml`, config)
+
+  writeFileSync(`${dir}/classn.env`, envFile(false), { mode: 0o600 })
+  let r = run('apply')
+  let out = r.stdout + r.stderr
+  check(r.status !== 0 && out.includes('missing the Telegram id') && out.includes('names in CLASSN_ENV_FILE') && out.includes('SOMETHING_ELSE') && read(`${dir}/config.yaml`, 'utf8') === config && !leaks(out),
+    'the env file has no Telegram id: apply refuses, names what is missing and which NAMES the file has, prints no value, and leaves config.yaml as it was', out.slice(-300))
+  r = run('apply', { TELEGRAM_ID: 'abc' })
+  check(r.status !== 0 && read(`${dir}/config.yaml`, 'utf8') === config, 'a Telegram id that is not a number is refused — nothing is guessed or written')
+
+  writeFileSync(`${dir}/classn.env`, envFile(true), { mode: 0o600 })
+  r = run('plan')
+  out = r.stdout + r.stderr
+  check(r.status === 0 && out.includes('classn env (names): CLASSN_ENV_FILE') && out.includes('connection probe  : OK') && out.includes('12 document tools') && read(`${dir}/config.yaml`, 'utf8') === config && !leaks(out),
+    'plan: the new server starts with classn\'s own connection read from the env file, Class N offers it the document tools, nothing is written, no value is printed', out.slice(-300))
+  r = run('apply')
+  out = r.stdout + r.stderr
+  const after = read(`${dir}/config.yaml`, 'utf8')
+  const added = after.slice(after.indexOf('  classn_documents:'), after.indexOf('telegram:'))
+  check(r.status === 0 && after.startsWith(config.slice(0, config.indexOf('telegram:'))) && added.includes(`CLASSN_ENV_FILE: ${dir}/classn.env`) && added.includes('CLASSN_TOOL_GROUPS: "document"') && !added.includes(token) && !added.includes('CLASSN_AGENT_TELEGRAM_ID') && readdirSync(dir).some((f) => f.startsWith('config.yaml.bak-')) && !leaks(out),
+    'apply: classn is byte for byte as before; the new entry points at the SAME env file (no token, no Telegram id copied into config.yaml); a backup was made', added)
+  // the entry exactly as Hermes would start it: only what the config gives it
+  const started = spawnSync('node', [bundle], { env: { PATH: process.env.PATH, CLASSN_ENV_FILE: `${dir}/classn.env`, CLASSN_TOOL_GROUPS: 'document' }, cwd: '/', encoding: 'utf8', timeout: 20000,
+    input: [{ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }, { jsonrpc: '2.0', method: 'notifications/initialized' }, { jsonrpc: '2.0', id: 2, method: 'tools/list' }, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_school_profile', arguments: {} } }].map((m) => JSON.stringify(m)).join('\n') + '\n' })
+  const replies = started.stdout.split('\n').filter(Boolean).map((l) => JSON.parse(l))
+  const offeredNow = replies.find((m) => m.id === 2)?.result?.tools?.map((t) => t.name) ?? []
+  const school = JSON.parse(replies.find((m) => m.id === 3)?.result?.content?.[0]?.text ?? '{}')
+  check(offeredNow.length === 12 && !offeredNow.includes('list_classrooms') && school.data?.school?.name === 'DOCS: โรงเรียนสมมติวิทยา' && !(started.stderr ?? '').includes(token),
+    `started from that entry it is the same teacher's connection: 12 document tools, no classroom tool, the teacher's own school (${offeredNow.length})`, (started.stderr ?? '').slice(-200))
+  r = run('apply')
+  check(r.status !== 0 && read(`${dir}/config.yaml`, 'utf8') === after, 'a second apply changes nothing')
+  r = run('remove')
+  check(r.status === 0 && read(`${dir}/config.yaml`, 'utf8') === config, 'remove: config.yaml is exactly the original again')
+}
+
 head('Completeness check')
 r = await call('check_document', { documentId: doc.id })
 const gaps = [...(r.json?.data?.missingRequired ?? []), ...(r.json?.data?.emptyOptional ?? []), ...(r.json?.data?.placeholders ?? [])]

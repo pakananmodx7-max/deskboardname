@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ConfigProblem, HermesAgentClient, loadDocumentsConfig, type DocumentsConfig } from '../src/documents-server.js'
+import { ConfigProblem, HermesAgentClient, loadDocumentsConfig, parseEnvFile, type DocumentsConfig } from '../src/documents-server.js'
 
 const TOKEN = `cna_${'a'.repeat(43)}`
 const env = { SUPABASE_URL: 'https://example.supabase.co/', SUPABASE_ANON_KEY: 'sb_publishable_test', CLASSN_AGENT_TOKEN: TOKEN, CLASSN_AGENT_TELEGRAM_ID: '123456' }
@@ -54,5 +54,49 @@ describe('classn-documents: the document tools, listed by the server each time',
     const client = new HermesAgentClient(config, fakeFetch([]))
     expect(await client.call('reuse_document', {})).toEqual({ ok: false, text: 'tool_disabled: ปิดอยู่' })
     await expect(new HermesAgentClient(config, fakeFetch([], 401)).tools()).rejects.toThrow(/does not accept/)
+  })
+})
+
+describe('classn-documents: the connection of the existing server, read from CLASSN_ENV_FILE (Production)', () => {
+  const file = [
+    '# the runtime connection — written by the owner when the bridge was linked',
+    'export SUPABASE_URL="https://example.supabase.co"',
+    "SUPABASE_ANON_KEY='sb_publishable_test'",
+    `CLASSN_AGENT_TOKEN=${TOKEN}   # linked for the owner`,
+    'CLASSN_TELEGRAM_USER_ID=123456',
+    'UNRELATED=value with = sign',
+  ].join('\n')
+  const read = (p: string) => {
+    if (p !== '/opt/data/classn.env') throw new Error('ENOENT')
+    return file
+  }
+  it('only CLASSN_ENV_FILE is set: every value comes from that file, under the names a hand-installed bridge uses', () => {
+    const config = loadDocumentsConfig({ CLASSN_ENV_FILE: '/opt/data/classn.env' }, read)
+    expect(config).toEqual({ url: 'https://example.supabase.co', publicKey: 'sb_publishable_test', token: TOKEN, telegramUserId: '123456', groups: ['document'] })
+  })
+  it('the process environment wins over the file; the group stays "document" unless set for THIS server', () => {
+    const config = loadDocumentsConfig({ CLASSN_ENV_FILE: '/opt/data/classn.env', CLASSN_AGENT_TELEGRAM_ID: '777', CLASSN_TOOL_GROUPS: 'document' }, read)
+    expect(config.telegramUserId).toBe('777')
+    expect(config.groups).toEqual(['document'])
+  })
+  it('a missing value is reported with the NAMES found in the file — never a value', () => {
+    const partial = (p: string) => (p === '/x.env' ? `SUPABASE_URL=https://example.supabase.co\nSUPABASE_ANON_KEY=sb_publishable_test\nCLASSN_AGENT_TOKEN=${TOKEN}\nSOME_OTHER_NAME=424242` : '')
+    let message = ''
+    try {
+      loadDocumentsConfig({ CLASSN_ENV_FILE: '/x.env' }, partial)
+    } catch (err) {
+      message = (err as Error).message
+    }
+    expect(message).toContain('missing the Telegram id')
+    expect(message).toContain('names in CLASSN_ENV_FILE: CLASSN_AGENT_TOKEN, SOME_OTHER_NAME, SUPABASE_ANON_KEY, SUPABASE_URL')
+    expect(message).not.toContain(TOKEN)
+    expect(message).not.toContain('424242')
+    expect(message).not.toContain('sb_publishable_test')
+  })
+  it('an unreadable file is said plainly; nothing is guessed', () => {
+    expect(() => loadDocumentsConfig({ CLASSN_ENV_FILE: '/nope.env' }, read)).toThrow(/cannot be read/)
+  })
+  it('parses export, quotes and trailing comments', () => {
+    expect(parseEnvFile(file)).toMatchObject({ SUPABASE_URL: 'https://example.supabase.co', SUPABASE_ANON_KEY: 'sb_publishable_test', CLASSN_AGENT_TOKEN: TOKEN, UNRELATED: 'value with = sign' })
   })
 })

@@ -13,6 +13,7 @@
  * was linked for), exactly what the existing bridge on the VPS uses:
  *   SUPABASE_URL, SUPABASE_ANON_KEY (public key only),
  *   CLASSN_AGENT_TOKEN or CLASSN_AGENT_TOKEN_FILE, CLASSN_AGENT_TELEGRAM_ID
+ *   — given in the environment, or in the env file named by CLASSN_ENV_FILE (see ENV_NAMES)
  *   CLASSN_TOOL_GROUPS   which catalogue groups to offer (default "document")
  *
  * Every rule (owner-only, Row Level Security, approval before any write) is on
@@ -47,22 +48,70 @@ export interface OfferedTool {
 
 export class ConfigProblem extends Error {}
 
+/** KEY=VALUE lines of an env file (optional `export `, quotes, comments). Values are never logged. */
+export function parseEnvFile(text: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const raw of text.split(/\r?\n/)) {
+    const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(raw)
+    if (!m) continue
+    let value = m[2].trim()
+    if (value.length >= 2 && value[0] === value[value.length - 1] && (value[0] === '"' || value[0] === "'")) value = value.slice(1, -1)
+    else value = value.replace(/\s+#.*$/, '').trim()
+    out[m[1]] = value
+  }
+  return out
+}
+
+/**
+ * The names each value may have. The first name is the one this repository uses; the others are
+ * what a bridge installed by hand may have chosen. A value is taken from the process environment
+ * first, then from the file named by CLASSN_ENV_FILE — the way the existing "classn" server on the
+ * VPS gets its connection, so this server uses the SAME connection without a new link or token.
+ */
+export const ENV_NAMES = {
+  url: ['SUPABASE_URL', 'CLASSN_SUPABASE_URL', 'CLASSN_URL'],
+  publicKey: ['SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEY', 'CLASSN_SUPABASE_ANON_KEY', 'CLASSN_ANON_KEY', 'SUPABASE_KEY'],
+  token: ['CLASSN_AGENT_TOKEN', 'CLASSN_TOKEN', 'CLASSN_CONNECTION_TOKEN', 'HERMES_AGENT_TOKEN'],
+  telegramUserId: ['CLASSN_AGENT_TELEGRAM_ID', 'CLASSN_TELEGRAM_USER_ID', 'CLASSN_TELEGRAM_ID', 'TELEGRAM_USER_ID', 'CLASSN_AGENT_TELEGRAM_USER_ID'],
+} as const
+
 export function loadDocumentsConfig(env: NodeJS.ProcessEnv, readFile: (p: string) => string = (p) => readFileSync(p, 'utf8')): DocumentsConfig {
-  const need = (k: string) => {
-    const v = env[k]?.trim()
-    if (!v) throw new ConfigProblem(`missing ${k}`)
+  const envFile = env.CLASSN_ENV_FILE?.trim()
+  let fromFile: Record<string, string> = {}
+  if (envFile) {
+    try {
+      fromFile = parseEnvFile(readFile(envFile))
+    } catch {
+      throw new ConfigProblem('CLASSN_ENV_FILE is set but the file cannot be read by this process')
+    }
+  }
+  const pick = (names: readonly string[]): string => {
+    for (const source of [env as Record<string, string | undefined>, fromFile]) {
+      for (const name of names) {
+        const v = source[name]?.trim()
+        if (v) return v
+      }
+    }
+    return ''
+  }
+  // names only — so a missing value can be mapped without anyone reading the file aloud
+  const seen = envFile ? ` · names in CLASSN_ENV_FILE: ${Object.keys(fromFile).sort().join(', ') || '(none)'}` : ''
+  const need = (label: string, names: readonly string[]) => {
+    const v = pick(names)
+    if (!v) throw new ConfigProblem(`missing ${label} (looked for ${names.join(' / ')})${seen}`)
     return v
   }
-  const url = need('SUPABASE_URL').replace(/\/+$/, '')
+  const url = need('the Supabase URL', ENV_NAMES.url).replace(/\/+$/, '')
   if (!/^https:\/\//i.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(url)) throw new ConfigProblem('SUPABASE_URL must be https (the connection token is sent to it)')
-  const publicKey = need('SUPABASE_ANON_KEY')
+  const publicKey = need('the public (anon) key', ENV_NAMES.publicKey)
   if (/^sb_secret_/.test(publicKey)) throw new ConfigProblem('SUPABASE_ANON_KEY must be the PUBLIC key, never a secret key')
-  const file = env.CLASSN_AGENT_TOKEN_FILE?.trim()
-  const token = env.CLASSN_AGENT_TOKEN?.trim() || (file ? readFile(file).trim() : '')
-  if (!/^cna_[A-Za-z0-9_-]{20,}$/.test(token)) throw new ConfigProblem('CLASSN_AGENT_TOKEN (or _FILE) must hold the runtime connection token (cna_…)')
-  const telegramUserId = need('CLASSN_AGENT_TELEGRAM_ID')
-  if (!/^[1-9][0-9]{0,14}$/.test(telegramUserId)) throw new ConfigProblem('CLASSN_AGENT_TELEGRAM_ID must be the numeric Telegram id the connection was linked for')
-  const groups = (env.CLASSN_TOOL_GROUPS?.trim() || 'document').split(',').map((g) => g.trim()).filter(Boolean)
+  const tokenFile = pick(['CLASSN_AGENT_TOKEN_FILE'])
+  const token = pick(ENV_NAMES.token) || (tokenFile ? readFile(tokenFile).trim() : '')
+  if (!token) throw new ConfigProblem(`missing the runtime connection token (looked for ${ENV_NAMES.token.join(' / ')} / CLASSN_AGENT_TOKEN_FILE)${seen}`)
+  if (!/^cna_[A-Za-z0-9_-]{20,}$/.test(token)) throw new ConfigProblem('the connection token is not a Class N runtime token (cna_…)')
+  const telegramUserId = need('the Telegram id the connection was linked for', ENV_NAMES.telegramUserId)
+  if (!/^[1-9][0-9]{0,14}$/.test(telegramUserId)) throw new ConfigProblem('the Telegram id must be numeric')
+  const groups = (pick(['CLASSN_TOOL_GROUPS']) || 'document').split(',').map((g) => g.trim()).filter(Boolean)
   return { url, publicKey, token, telegramUserId, groups }
 }
 

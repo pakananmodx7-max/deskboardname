@@ -9,17 +9,24 @@ server is not edited. Run INSIDE the Hermes container (Python 3 standard library
   docker exec -i <hermes> python3 - remove < scripts/vps/add-classn-documents.py
 
 The new server uses the SAME connection as "classn": its `env:` lines are copied as
-they are (values are never printed — names only). Environment, optional:
+they are (values are never printed — names only), whether classn holds the values inline or
+points at an env file with CLASSN_ENV_FILE. Before anything is written, the new server is
+started once with that environment and asked for its tools: if it cannot start, the reason
+is shown (variable NAMES only) and config.yaml is left alone. Environment, optional:
   CONFIG      (default /opt/data/config.yaml)
   SERVER_JS   (default /opt/data/classn-documents/classn-documents-server.mjs)
-  TELEGRAM_ID only if "classn" has no CLASSN_AGENT_TELEGRAM_ID of its own
+  TELEGRAM_ID only if the probe says the Telegram id is missing: the numeric id the existing
+              connection was linked for, stated by the owner (it is never guessed)
 
 `apply` writes a backup first (config.yaml.bak-classn-documents-<time>) and refuses,
 changing nothing, when the file does not look as expected. Afterwards: /reload-mcp.
 """
+import json
 import os
 import re
+import select
 import shutil
+import subprocess
 import sys
 import time
 
@@ -37,6 +44,103 @@ def save_backup():
         path = f"{base}-{n}"
     shutil.copy2(CONFIG, path)
     return path
+
+
+def unquote(v):
+    v = str(v).strip()
+    if v and v[0] not in "\"'":
+        v = re.sub(r"\s+#.*$", "", v).strip()
+    return v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'" else v
+
+
+def hide(text):
+    """long strings are masked — except variable NAMES (capitals, digits, underscores), which the owner needs to see"""
+    return re.sub(r"[A-Za-z0-9_\-\.]{28,}", lambda m: m.group(0) if re.fullmatch(r"[A-Z][A-Z0-9_]*", m.group(0)) else "<...>", str(text))
+
+
+def dotenv_values():
+    out = {}
+    try:
+        for line in open(os.path.join(os.path.dirname(CONFIG), ".env"), encoding="utf-8", errors="replace"):
+            m = re.match(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$", line.rstrip("\n"))
+            if m:
+                out[m.group(1)] = unquote(m.group(2))
+    except OSError:
+        pass
+    return out
+
+
+def probe(command, env_lines, cwd):
+    """Start the documents server once with the environment the new entry will have; ask tools/list."""
+    base = {**dotenv_values(), **os.environ}
+    env = dict(os.environ)
+    for line in env_lines:
+        m = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$", line)
+        if m:
+            value = unquote(m.group(2))
+            env[m.group(1)] = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-[^}]*)?\}", lambda x: base.get(x.group(1), ""), value)
+    env["CLASSN_TOOL_GROUPS"] = "document"
+    try:
+        p = subprocess.Popen([command, SERVER_JS], env=env, cwd=cwd if cwd and os.path.isdir(cwd) else os.path.dirname(CONFIG) or "/",
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError as e:
+        return False, f"could not start {command}: {e.strerror}"
+    buf = b""
+
+    def ask(n, method, params=None):
+        nonlocal buf
+        msg = {"jsonrpc": "2.0", "id": n, "method": method}
+        if params is not None:
+            msg["params"] = params
+        try:
+            p.stdin.write((json.dumps(msg) + "\n").encode())
+            p.stdin.flush()
+        except OSError:
+            return None
+        end = time.time() + 40
+        while time.time() < end:
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(r, dict) and r.get("id") == n:
+                    return r
+            if not select.select([p.stdout], [], [], 1.0)[0]:
+                if p.poll() is not None:
+                    return None
+                continue
+            chunk = os.read(p.stdout.fileno(), 65536)
+            if not chunk:
+                return None
+            buf += chunk
+        return None
+
+    try:
+        init = ask(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "classn-install", "version": "1"}})
+        if not init or "result" not in init:
+            p.kill()
+            err = (p.stderr.read() or b"").decode("utf-8", "replace").strip().splitlines()
+            # the server's own messages name variables, never values; long strings are masked all the same
+            return False, hide(err[-1])[:1200] if err else "the server did not answer"
+        p.stdin.write((json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n").encode())
+        p.stdin.flush()
+        listed = ask(2, "tools/list")
+        tools = [t.get("name") for t in ((listed or {}).get("result") or {}).get("tools") or []]
+        if not listed or "result" not in listed:
+            return False, "the server started but did not list its tools"
+        if not tools:
+            p.kill()
+            err = (p.stderr.read() or b"").decode("utf-8", "replace").strip().splitlines()
+            said = hide(err[-1])[:600] if err else ""
+            return False, "the server started but Class N offered it no document tool — the connection was refused, or no document tool is switched on there (Secret HERMES_AGENT_DOCUMENT_TOOLS)" + (f" · server said: {said}" if said else "")
+        return True, f"the server started with classn's connection and Class N offers it {len(tools)} document tools"
+    finally:
+        try:
+            p.kill()
+        except OSError:
+            pass
 
 
 def indent(line):
@@ -107,30 +211,34 @@ def main():
     env_lines = [l for l in lines[env + 1:env_end] if l.strip() and not re.match(r"^\s*CLASSN_TOOL_GROUPS\s*:", l)]
     names = [l.strip().split(":", 1)[0] for l in env_lines if re.match(r"^\s*[A-Za-z_][A-Za-z0-9_]*\s*:", l)]
     command_value = lines[command].split(":", 1)[1].strip()
-    missing = [n for n in ("SUPABASE_URL", "SUPABASE_ANON_KEY") if n not in names]
-    if not ("CLASSN_AGENT_TOKEN" in names or "CLASSN_AGENT_TOKEN_FILE" in names):
-        missing.append("CLASSN_AGENT_TOKEN (or _FILE)")
+    cwd = find(lines, "cwd", classn + 1, classn_end, at=child)
     env_ind = indent(env_lines[0]) if env_lines else child + 2
     extra = []
-    if "CLASSN_AGENT_TELEGRAM_ID" not in names:
-        tid = os.environ.get("TELEGRAM_ID", "")
+    tid = os.environ.get("TELEGRAM_ID", "")
+    if tid:
+        # only when the owner states it: the id the existing connection was linked for is never guessed
         if not re.match(r"^[1-9][0-9]{0,14}$", tid):
-            missing.append("CLASSN_AGENT_TELEGRAM_ID (pass TELEGRAM_ID=<the numeric id the connection was linked for>)")
-        else:
-            extra.append(" " * env_ind + f'CLASSN_AGENT_TELEGRAM_ID: "{tid}"')
+            sys.exit("TELEGRAM_ID must be the numeric id the connection was linked for. Nothing was changed.")
+        extra.append(" " * env_ind + f'CLASSN_AGENT_TELEGRAM_ID: "{tid}"')
     print(f"config            : {CONFIG}")
-    print(f"classn            : lines {classn + 1}–{classn_end}, command {command_value}")
-    print(f"classn env (names): {', '.join(names)}")
-    print(f"new server        : {NAME} → {command_value} {SERVER_JS}")
+    print(f"classn            : lines {classn + 1}–{classn_end}, command {unquote(command_value)}")
+    print(f"classn env (names): {', '.join(names)}" + (" + CLASSN_AGENT_TELEGRAM_ID (from TELEGRAM_ID)" if extra else ""))
+    print(f"new server        : {NAME} → {unquote(command_value)} {SERVER_JS}")
     print(f"server file exists: {os.path.isfile(SERVER_JS)}")
-    if missing:
-        sys.exit("cannot add the server — missing in classn's env: " + "; ".join(missing))
     if not os.path.isfile(SERVER_JS):
         sys.exit("the server file is not there yet — copy it first (see the guide). Nothing was changed.")
+    # the connection is proved BEFORE the config is touched: the new server is started once with exactly
+    # the environment it will get (the same connection as classn — inline values or CLASSN_ENV_FILE) and
+    # asked which tools it offers. Nothing is guessed, no model is called, and no value is printed.
+    ok, detail = probe(unquote(command_value), [l for l in env_lines + extra], unquote(lines[cwd].split(":", 1)[1]) if cwd is not None else None)
+    print(f"connection probe  : {'OK — ' if ok else 'FAILED — '}{detail}")
+    if not ok:
+        sys.exit("cannot add the server: it cannot start with classn's connection (see the line above). Nothing was changed.")
     new = [
         " " * ind + f"{NAME}:",
         " " * child + f"command: {command_value}",
         " " * child + f'args: ["{SERVER_JS}"]',
+        *([lines[cwd]] if cwd is not None else []),
         " " * child + "env:",
         *env_lines,
         *extra,
@@ -142,7 +250,7 @@ def main():
         return
     backup = save_backup()
     open(CONFIG, "w", encoding="utf-8").write("\n".join(lines[:classn_end] + new + lines[classn_end:]))
-    print(f"added. backup: {backup}\nnow send /reload-mcp in the chat app, then run the diagnosis again with MATCH=documents-server")
+    print(f"added. backup: {backup}\nnow send /reload-mcp in the chat app")
 
 
 if __name__ == "__main__":
