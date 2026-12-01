@@ -31,7 +31,7 @@ describe('header words', () => {
 
   it.each<[string[], ImportField]>([
     [['คำนำหน้า', 'คำนำหน้า-ยศ', 'คำนำหน้า/ยศ', 'คำนำหน้านาม', ' คำนำหน้า ', 'คํานําหน้า'], 'prefix'],
-    [['ชื่อ', 'ชื่อจริง', 'ชื่อ​'], 'firstName'],
+    [['ชื่อ', 'ชื่อจริง', 'ชื่อ\u200B'], 'firstName'],
     [['นามสกุล', 'สกุล'], 'lastName'],
     [['ชื่อ-นามสกุล', 'ชื่อ นามสกุล', 'ชื่อ - นามสกุล', 'ชื่อ – นามสกุล', 'ชื่อ-สกุล', 'ชื่อ-นามสกุล (ภาษาไทย)'], 'fullName'],
     [['คศ.', 'คศ', 'ระดับ คศ.', 'ระดับ คศ'], 'civilGrade'],
@@ -122,7 +122,7 @@ describe('finding the header under a title', () => {
 
   it('the template example row is never imported; hidden characters do not create a second person', () => {
     expect(rowsToImport([TEMPLATE_HEADER, TEMPLATE_EXAMPLE], detectMapping(TEMPLATE_HEADER))).toEqual([])
-    expect(cleanCell(' สม​มติ  ')).toBe('สมมติ')
+    expect(cleanCell(' สม\u200Bมติ\u00A0 ')).toBe('สมมติ')
     expect(cleanCell('คํานํา')).toBe('คำนำ')
   })
 })
