@@ -40,3 +40,27 @@ is created or changed without approval/acceptance · a search containing a perso
 answering.
 
 Phase 6 is closed when steps 1–15 pass (A9 stays "not tested" while there is no second account).
+
+---
+
+## Results on Production (web `a51f58c` · hermes-agent 1.3.2 · worker `bd109be`) — reported by the owner
+
+Test document: `f3b3b81f-01e3-4e1a-a90d-6746db0b8fd5` (committee order, Father's Day).
+
+| Item | Result |
+|---|---|
+| R1 — research with real official addresses and access date | pass |
+| A2 / S3 — approval card, draft, content proposed (subject, rationale, objectives, signer, official wording), committee of 8 departments | pass (proposals created; accepted in the run below) |
+| Auto Navigation | pass |
+| Persistent Chat | pass |
+| Live Document Preview | pass |
+| Field Highlight | pass |
+| Change in conversation: a ninth department (food and drinks) with five duties | pass |
+| Approval from the chat: "accepted 1 item", the document became a new revision | pass |
+
+Open: steps 1, 2, 4, 5 (chat app, plain question, the two guard refusals), 12–15, and the Excel import
+check on real data. A9 not tested (no second account).
+
+**Performance finding (not a blocker for correctness, recorded for analysis):** adding one department
+in a long conversation used 254,190 input tokens, 3,549 output tokens, 26.1 s. No code was changed for
+it in this release.
