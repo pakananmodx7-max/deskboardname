@@ -8,7 +8,7 @@
  * approved request, the approving teacher's own session.
  */
 import { NotFoundError } from '../_shared/agent-context.ts'
-import { searchWord, checkCommands, checkIntent, completenessOf, DOCUMENT_LIMITS, DocumentInputError, fieldsWithinBudget, outlineOf, staffIdsOf } from '../_shared/hermes/documents.ts'
+import { searchWord, checkCommands, checkIntent, completenessOf, DOCUMENT_LIMITS, DocumentInputError, fieldsWithinBudget, formOf, outlineOf, prepareCommands, staffIdsInCommands, staffIdsOf, type PersonSnapshot } from '../_shared/hermes/documents.ts'
 
 const STATUS_TH: Record<string, string> = { draft: 'ฉบับร่าง', final: 'ฉบับจริง', cancelled: 'ยกเลิก' }
 const PROPOSAL_TH: Record<string, string> = { pending: 'รอครูตรวจ', accepted: 'ยอมรับแล้ว', rejected: 'ปฏิเสธแล้ว', superseded: 'ถูกแทนที่' }
@@ -23,6 +23,32 @@ async function requireDocument(client: any, documentId: string, columns = 'id, t
   if (error) throw error
   if (!data) throw new NotFoundError('ไม่พบเอกสารนี้ หรือคุณไม่มีสิทธิ์เข้าถึง')
   return data as any
+}
+
+async function fieldSchemaOf(client: any, templateVersionId: string): Promise<unknown> {
+  const { data, error } = await client.from('smart_doc_template_versions').select('field_schema').eq('id', templateVersionId).maybeSingle()
+  if (error) throw error
+  return data?.field_schema ?? {}
+}
+
+/** Thai date of today (Asia/Bangkok has no daylight saving) */
+const todayBangkok = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)
+
+/** The directory's own record of the people an agent named — the only source of a name in a proposal. */
+async function peopleByIds(client: any, ids: string[]): Promise<Map<string, PersonSnapshot>> {
+  const out = new Map<string, PersonSnapshot>()
+  if (ids.length === 0) return out
+  const { data, error } = await client.from('smart_doc_staff').select('id, prefix, first_name, last_name, position, civil_grade, academic_standing, smart_doc_learning_areas(name), smart_doc_staff_assignments(is_primary, smart_doc_org_units(name))').in('id', ids)
+  if (error) throw error
+  for (const s of data ?? []) {
+    const units = (s.smart_doc_staff_assignments ?? []) as any[]
+    out.set(String(s.id).toLowerCase(), {
+      name: fullName(s), prefix: s.prefix ?? '', firstName: s.first_name ?? '', lastName: s.last_name ?? '', position: s.position ?? '',
+      grade: s.civil_grade != null ? `คศ.${s.civil_grade}` : '', standing: s.academic_standing ?? '',
+      unit: (units.find((u) => u.is_primary) ?? units[0])?.smart_doc_org_units?.name ?? '', learningArea: s.smart_doc_learning_areas?.name ?? '', staffId: s.id,
+    })
+  }
+  return out
 }
 
 export async function runDocumentRead(client: any, tool: string, args: Record<string, any>) {
@@ -53,9 +79,13 @@ export async function runDocumentRead(client: any, tool: string, args: Record<st
       }
     }
     case 'get_document_outline': {
-      const d = await requireDocument(client, args.documentId)
+      const d = await requireDocument(client, args.documentId, 'id, title, category_key, status, academic_year, semester, head_seq, updated_at, data, template_version_id')
       const { count } = await client.from('smart_doc_change_sets').select('id', { count: 'exact', head: true }).eq('document_id', d.id).eq('status', 'pending')
-      return { documentId: d.id, title: d.title, category: d.category_key, status: d.status, statusLabel: STATUS_TH[d.status] ?? d.status, academicYear: d.academic_year, semester: d.semester, headSeq: d.head_seq, editable: d.status === 'draft', pendingProposals: count ?? 0, fields: outlineOf(d.data) }
+      const outline = { documentId: d.id, title: d.title, category: d.category_key, status: d.status, statusLabel: STATUS_TH[d.status] ?? d.status, academicYear: d.academic_year, semester: d.semester, headSeq: d.head_seq, editable: d.status === 'draft', pendingProposals: count ?? 0, fields: outlineOf(d.data) }
+      if (args.withForm !== true) return outline
+      // the template's form: what can be filled and how — asked for only when the assistant is going to write
+      const form = formOf(await fieldSchemaOf(client, d.template_version_id))
+      return { ...outline, form: form.fields, formTruncated: form.truncated || undefined, formNote: 'form = ช่องของแม่แบบ (path, ชื่อ, ชนิด) — ช่องที่ไม่อยู่ใน fields ยังว่างอยู่ · เสนอเติมด้วย propose_document_changes ครั้งเดียว: {"type":"set_field","path":["ช่อง"],"value":…} ช่องในกลุ่มใช้ path ["กลุ่ม","ช่อง"] · list ใส่ทั้งรายการเป็น array' }
     }
     case 'get_document_fields': {
       if (!Array.isArray(args.paths) || args.paths.length === 0 || args.paths.some((p: unknown) => typeof p !== 'string')) throw new DocumentInputError('paths: ระบุชื่อช่องอย่างน้อยหนึ่งช่อง')
@@ -113,13 +143,15 @@ export async function runDocumentRead(client: any, tool: string, args: Record<st
  * refuses a document that is not a draft or not the caller's to edit.
  */
 export async function proposeDocumentChanges(client: any, args: Record<string, any>) {
-  const commands = checkCommands(args.commands)
+  const checked = checkCommands(args.commands)
   const summary = typeof args.summary === 'string' ? args.summary.trim().slice(0, DOCUMENT_LIMITS.summaryChars) : ''
   if (!summary) throw new DocumentInputError('summary: อธิบายสั้น ๆ ว่าเสนอแก้อะไร')
-  const d = await requireDocument(client, args.documentId, 'id, title, status, head_seq')
+  const d = await requireDocument(client, args.documentId, 'id, title, status, head_seq, template_version_id')
   if (d.status !== 'draft') throw new DocumentInputError('เสนอแก้ไขได้เฉพาะฉบับร่าง — เอกสารฉบับจริงต้องสร้างฉบับร่างใหม่จากเอกสารนี้ก่อน (reuse_document)')
   // proposed against what the assistant read: if the document moved on, it must read again first
   if (Number(args.baseSeq) !== Number(d.head_seq)) throw new DocumentInputError(`เอกสารถูกแก้ไขไปแล้ว (revision ล่าสุดคือ ${d.head_seq}) — อ่านเอกสารใหม่ก่อนเสนอ`)
+  // checked against the template's form; people are written from the directory, never from the model
+  const commands = prepareCommands(checked, await fieldSchemaOf(client, d.template_version_id), await peopleByIds(client, staffIdsInCommands(checked)), todayBangkok())
   const { data, error } = await client.rpc('smart_doc_propose_change_set', { p_document_id: d.id, p_base_seq: d.head_seq, p_commands: commands, p_summary: summary })
   if (error) throw error
   const row = Array.isArray(data) ? data[0] : data

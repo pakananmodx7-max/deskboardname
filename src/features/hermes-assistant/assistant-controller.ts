@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RequestView } from '@/services/hermes-request-view'
 
 import { jobErrorMessage, NO_RETRY_CODES, type AssistantBackend, type AssistantStatus, type JobUsage } from './assistant-backend'
+import { FILL_PROMPT } from './draft-follow-up'
 import type { AssistantPageContext } from './page-context'
 
 /**
@@ -221,6 +222,15 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
     await refreshRequests()
     // pages that show this data reload themselves (see workspace-page.tsx)
     if (outcome.ok && approve && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(APPLIED_EVENT, { detail: { tool: request.toolName } }))
+    // a new draft from a template: the assistant goes on, in this conversation, to write the content
+    // into it. What it writes is a proposal — the teacher reviews before/after in the Studio.
+    const fill = outcome.ok && approve ? outcome.follow?.fill : undefined
+    if (fill && outcome.ok && outcome.follow && savedRef.current.conversationId && !running.current) {
+      const { text, href } = outcome.follow
+      push({ role: 'info', text: `${text} — เมนเนมกำลังร่างเนื้อหาลงในเอกสาร…` })
+      await run(FILL_PROMPT, { route: href, pageType: 'documents', documentId: fill.documentId }, uid())
+      if (alive.current) setNotice({ tone: 'ok', text: `${text} · เปิดใน Studio เพื่อตรวจเนื้อหาที่เมนเนมเสนอ (ก่อน/หลัง) แล้วกดยอมรับ`, href })
+    }
   }
 
   const newChat = useCallback(() => {

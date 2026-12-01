@@ -307,6 +307,43 @@ check(r.status === 200 && sql(`select status || '|' || academic_year from public
 r = await call('create_document_from_template', { templateVersionId: f.ver, title: 'x' }, agentB)
 check(r.status === 404, `another teacher's runtime cannot use a private template (${r.status})`)
 
+head('writing real w_content: the template w_form, one proposal, people from the directory (hermes-agent 1.3.2)')
+execFileSync('psql', ['-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-d', 'classn_hermes_it', '-f', new URL('../../supabase/seeds/smart_doc_builtin_templates.sql', import.meta.url).pathname], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+r = await call('search_templates', { category: 'official_order' })
+const w_orderTpl = (r.json?.data?.templates ?? []).find((t) => t.usable && t.name === 'คำสั่งแต่งตั้งคณะกรรมการ')
+check(Boolean(w_orderTpl), 'the built-in committee order template is found by category')
+r = await call('create_document_from_template', { templateVersionId: w_orderTpl?.templateVersionId, title: 'DOCS: คำสั่งแต่งตั้งคณะกรรมการกิจกรรมวันพ่อแห่งชาติ' })
+r = await approve(A, r.json?.requestId)
+const w_authored = r.json?.result?.documentId ?? sql(`select id from public.smart_doc_documents where title = 'DOCS: คำสั่งแต่งตั้งคณะกรรมการกิจกรรมวันพ่อแห่งชาติ'`)
+r = await call('get_document_outline', { documentId: w_authored })
+const w_plain = r.json?.data
+r = await call('get_document_outline', { documentId: w_authored, withForm: true })
+const w_form = r.json?.data?.form ?? []
+const w_membersField = w_form.find((x) => x.path === 'groups')?.fields?.find((x) => x.path === 'members')
+check(w_plain && w_plain.form === undefined && w_form.some((x) => x.path === 'subject' && x.required) && w_membersField?.fields?.some((x) => x.path === 'role') && !JSON.stringify(w_form).includes('pageFormat') && !w_membersField.fields.some((x) => x.path === 'name'), 'the outline returns the template w_form only when asked: fields, kinds, committee roles — no page format, no directory-owned keys')
+const w_content = [
+  { type: 'set_field', path: ['subject'], value: 'แต่งตั้งคณะกรรมการดำเนินงานกิจกรรมวันพ่อแห่งชาติ' },
+  { type: 'set_field', path: ['activity', 'name'], value: 'กิจกรรมวันพ่อแห่งชาติ' },
+  { type: 'set_field', path: ['rationale'], value: 'ด้วยโรงเรียนกำหนดจัดกิจกรรมวันพ่อแห่งชาติ เพื่อให้นักเรียนได้แสดงความกตัญญูกตเวที' },
+  { type: 'set_field', path: ['groups'], value: [
+    { name: 'คณะกรรมการอำนวยการ', members: [{ staffId: f.s1, role: 'ประธานกรรมการ', name: 'ชื่อที่โมเดลแต่งเอง', position: 'ตำแหน่งที่โมเดลแต่งเอง' }], duties: [{ text: 'อำนวยการ กำกับ ดูแล' }], subs: [] },
+    { name: 'คณะกรรมการฝ่ายพิธีการ', members: [{ staffId: f.s2, role: 'กรรมการและเลขานุการ' }], duties: [{ text: 'จัดลำดับพิธีการ' }], subs: [] },
+  ] },
+]
+const w_seqNow = Number(sql(`select head_seq from public.smart_doc_documents where id = :'d'`, { d: w_authored }))
+r = await call('propose_document_changes', { documentId: w_authored, baseSeq: w_seqNow, summary: 'ร่างเรื่อง หลักการและเหตุผล และคณะกรรมการ 2 ฝ่าย', commands: w_content })
+const storedPeople = sql(`select (commands->3->'value'->0->'members'->0->>'name') || '|' || (commands->3->'value'->0->'members'->0->>'position') || '|' || (commands->3->'value'->0->'members'->0->>'personSource') || '|' || (commands->3->'value'->1->'members'->0->>'name') || '|' || (commands->3->'value'->1->'members'->0->>'learningArea') || '|' || jsonb_array_length(commands) from public.smart_doc_change_sets where id = :'c'`, { c: r.json?.proposalId })
+check(r.status === 200 && storedPeople === 'นายสมมติ ผู้อำนวยการ|ผู้อำนวยการโรงเรียน|directory|นางตัวอย่าง ครูภาษาไทย|ภาษาไทย|4', `ONE proposal carries the whole w_content; the names and positions stored are the directory's — what the model w_typed for them is gone (${storedPeople})`, JSON.stringify(r.json).slice(0, 300))
+check(sql(`select coalesce(data->>'subject', '') from public.smart_doc_documents where id = :'d'`, { d: w_authored }) === '', 'the document itself is unchanged until the teacher accepts')
+const w_refuse = async (commands) => call('propose_document_changes', { documentId: w_authored, baseSeq: w_seqNow, summary: 'x', commands })
+const w_typed = await w_refuse([{ type: 'add_block_item', path: ['groups', 0, 'members'], item: { name: 'นายแต่งขึ้น เอง', role: 'กรรมการ' } }])
+const w_foreign = await w_refuse([{ type: 'add_block_item', path: ['groups', 0, 'members'], item: { staffId: f.sB, role: 'กรรมการ' } }])
+const w_signer = await w_refuse([{ type: 'set_field', path: ['w_signer', 'name'], value: 'นายแต่งขึ้น เอง' }])
+check(w_typed.status === 400 && w_foreign.status === 400 && w_signer.status === 400 && String(w_foreign.json?.error?.message).includes('ไม่อยู่ในทะเบียน'), `a w_typed name, a person of another school and a w_signer w_typed by hand are all refused (${w_typed.status}, ${w_foreign.status}, ${w_signer.status})`)
+const w_unknown = await w_refuse([{ type: 'set_field', path: ['title'], value: 'x' }])
+const w_badDate = await w_refuse([{ type: 'set_field', path: ['issueDate'], value: '5 ธันวาคม 2569' }])
+check(w_unknown.status === 400 && String(w_unknown.json?.error?.message).includes('subject') && w_badDate.status === 400 && String(w_badDate.json?.error?.message).includes('YYYY-MM-DD'), 'a field the template does not have is refused with the fields it does have; a date that is not a date is refused')
+
 head('a finished document is not edited')
 sql(`set session_replication_role = replica; update public.smart_doc_documents set status = 'final', finalized_at = now() where id = :'d'; set session_replication_role = origin`, { d: doc.id })
 r = await call('propose_document_changes', { documentId: doc.id, baseSeq: doc.head_seq, summary: 'x', commands })

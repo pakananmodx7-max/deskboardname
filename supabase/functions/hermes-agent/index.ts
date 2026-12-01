@@ -37,7 +37,7 @@ import { buildGuardedProposal, GUARDED_TOOLS, revisionFingerprint } from './prop
 import { buildDocumentProposal, proposeDocumentChanges, proposeDocumentIntent, runDocumentRead, runDocumentWrite } from './document-tools.ts'
 import { runSecretaryRead, runSecretaryWrite } from './secretary-tools.ts'
 
-const VERSION = '1.3.1' // 1.3.1: search text cannot extend a filter · 1.1.0: revision guard on approval; repeats merge only with a pending request
+const VERSION = '1.3.2' // 1.3.2: outline can return the template form, proposals are checked against it, people come from the directory · 1.3.1: search text cannot extend a filter · 1.1.0: revision guard on approval; repeats merge only with a pending request
 const teacherTools = new Map([...readTools, ...writeTools].map((t) => [t.name, t]))
 
 class HttpError extends Error {
