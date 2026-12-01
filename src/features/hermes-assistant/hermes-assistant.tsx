@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '@/lib/auth-context'
+import { dataMode } from '@/lib/data-mode'
+import { supabase } from '@/lib/supabase'
 
 import { defaultBackend, type AssistantBackend } from './assistant-backend'
 import { useAssistantController } from './assistant-controller'
@@ -11,6 +13,7 @@ import type { ButtonPosition } from './button-position'
 import { FloatingButton } from './floating-button'
 import { derivePageContext, mergePageContext } from './page-context'
 import { SelectionContext, type PageSelection } from './page-selection'
+import { routeFor, type UiAction } from './ui-actions'
 
 /**
  * The floating assistant of the teacher area (called เมนเนม in the interface): one button on every
@@ -46,8 +49,31 @@ function AssistantShell({ backend, selections }: { backend: AssistantBackend; se
   const { user } = useAuth()
   const location = useLocation()
   const owner = user?.id ?? 'demo'
-  const controller = useAssistantController(backend, `classn.hermes.chat.${owner}`)
-  const [open, setOpen] = useState(false)
+  const navigate = useNavigate()
+  /**
+   * The one place a UI Action becomes a page: the route comes from the allowlist (ui-actions.ts), a
+   * document is first read with the teacher's own session (Row Level Security decides), and the app's
+   * router does the move — the chat panel stays open, the conversation and any running job go on.
+   */
+  const open = useCallback(
+    async (action: UiAction): Promise<string | null> => {
+      const route = routeFor(action)
+      if (!route) return 'เปิดหน้านี้ไม่ได้'
+      if (action.target === 'document' && action.documentId) {
+        try {
+          const { getStudioServices } = await import('@/features/smart-documents/studio-services')
+          await getStudioServices(dataMode === 'demo' || !supabase ? null : supabase).api.load(action.documentId)
+        } catch {
+          return 'ไม่พบเอกสารนี้ หรือบัญชีนี้ไม่มีสิทธิ์เปิด'
+        }
+      }
+      navigate(route)
+      return null
+    },
+    [navigate],
+  )
+  const controller = useAssistantController(backend, `classn.hermes.chat.${owner}`, { onAction: open })
+  const [panelOpen, setOpen] = useState(false)
   const [anchor, setAnchor] = useState<ButtonPosition>({ side: 'right', bottom: 24 })
 
   const context = useMemo(() => {
@@ -82,8 +108,8 @@ function AssistantShell({ backend, selections }: { backend: AssistantBackend; se
   const phone = typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches
   return (
     <>
-      <FloatingButton storageKey={`classn.hermes.fab.${owner}`} open={open} working={controller.phase !== null} hidden={open && phone} onToggle={toggle} onPosition={setAnchor} />
-      {open && <ChatPanel controller={controller} context={context} anchor={anchor} storageKey={`classn.hermes.panel.${owner}`} onClose={close} />}
+      <FloatingButton storageKey={`classn.hermes.fab.${owner}`} open={panelOpen} working={controller.phase !== null} hidden={panelOpen && phone} onToggle={toggle} onPosition={setAnchor} />
+      {panelOpen && <ChatPanel controller={controller} context={context} anchor={anchor} storageKey={`classn.hermes.panel.${owner}`} onClose={close} />}
     </>
   )
 }

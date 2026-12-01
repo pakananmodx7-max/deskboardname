@@ -16,6 +16,8 @@ import { ASSISTANT_NAME } from '@/features/hermes-assistant/assistant-identity'
 import { ENABLE_SMART_DOCUMENTS } from '@/lib/feature-flags'
 import { draftFollowUp, type FollowUp } from './draft-follow-up'
 import { fastAnswer, matchFastPath } from './fast-path'
+import { answerNavigation, matchNavigation } from './navigation'
+import type { UiAction } from './ui-actions'
 import { approveAction, approveAgentRequest, cancelHermesJob, getHermesGatewayStatus, rejectAction, rejectAgentRequest, submitHermesJob } from '@/services/hermes-gateway-client'
 import { STALE_MESSAGE, viewRequest, type RequestView } from '@/services/hermes-request-view'
 
@@ -58,6 +60,9 @@ export function usageLabel(usage: JobUsage | undefined): string {
   return [tokens, seconds, usage.model].filter(Boolean).join(' · ')
 }
 
+/** a reply made without a model call: text, and UI Actions when the request was to open something */
+export type FastReply = string | { text: string; actions: UiAction[]; offerOnly?: boolean }
+
 export type Outcome = { ok: true; follow?: FollowUp } | { ok: false; code: string; message: string }
 
 export interface AssistantBackend {
@@ -65,7 +70,7 @@ export interface AssistantBackend {
   submit(input: { prompt: string; context: AssistantPageContext; idempotencyKey: string; conversationId: string | null }): Promise<({ ok: true; jobId: string; conversationId: string }) | { ok: false; code: string; message: string }>
   job(jobId: string): Promise<JobState | null>
   /** a read-only question answered from the database with no model call; null = ask เมนเนม */
-  fast?(prompt: string): Promise<string | null>
+  fast?(prompt: string, context: AssistantPageContext): Promise<FastReply | null>
   cancel(jobId: string): Promise<void>
   /** requests proposed since the conversation began, newest last */
   requests(sinceIso: string): Promise<RequestView[]>
@@ -97,17 +102,35 @@ export const JOB_ERRORS: Record<string, string> = {
 export const NO_RETRY_CODES = new Set(['provider_quota', 'provider_auth', 'hermes_disabled', 'assistant_not_offered', 'unauthorized'])
 export const jobErrorMessage = (code: string | null): string => JOB_ERRORS[code ?? ''] ?? `${ASSISTANT_NAME} ทำงานนี้ไม่สำเร็จ ลองใหม่อีกครั้ง`
 
+/**
+ * "เปิดคำสั่งวันพ่อ" · "พาไปหน้าทะเบียนบุคลากร": a UI Action from program logic and the teacher's own document
+ * list (read under Row Level Security) — no job, no model call. null = not navigation: ask เมนเนม.
+ */
+async function navigationReply(prompt: string, context: AssistantPageContext, client: ReturnType<typeof getSupabaseClient> | null): Promise<FastReply | null> {
+  if (!ENABLE_SMART_DOCUMENTS) return null
+  const intent = matchNavigation(prompt, Boolean(context.documentId))
+  if (!intent) return null
+  if (intent.kind !== 'document') return answerNavigation(intent, [])
+  const { getStudioServices } = await import('@/features/smart-documents/studio-services')
+  const documents = await getStudioServices(client).api.listDocuments()
+  return answerNavigation(intent, documents.map((d) => ({ id: d.id, title: d.title, categoryKey: d.categoryKey, status: d.status, updatedAt: d.updatedAt })))
+}
+
 export const liveBackend: AssistantBackend = {
-  async fast(prompt) {
-    const kind = ENABLE_SMART_DOCUMENTS ? matchFastPath(prompt) : null
-    if (!kind) return null
-    const [{ fetchSmartDocumentsAccess }, { createStudioServices }] = await Promise.all([
+  async fast(prompt, context) {
+    if (!ENABLE_SMART_DOCUMENTS) return null
+    const navigating = matchNavigation(prompt, Boolean(context.documentId)) !== null
+    const kind = navigating ? null : matchFastPath(prompt)
+    if (!navigating && !kind) return null
+    const [{ fetchSmartDocumentsAccess }, { getStudioServices }] = await Promise.all([
       import('@/features/smart-documents/access'),
       import('@/features/smart-documents/studio-services'),
     ])
     // the same owner-only rule as the Studio: an account that may not use it is answered by เมนเนม as before
     if ((await fetchSmartDocumentsAccess()) !== 'allowed') return null
-    const { api, registry } = createStudioServices(getSupabaseClient())
+    if (navigating) return navigationReply(prompt, context, getSupabaseClient())
+    if (!kind) return null
+    const { api, registry } = getStudioServices(getSupabaseClient())
     const templates = async () => {
       const names = new Map((await api.listCategories()).map((c) => [c.key, c.name]))
       const out: { name: string; category: string }[] = []
@@ -198,6 +221,8 @@ export function createDemoBackend(now: () => number = Date.now): AssistantBacken
   }
   return {
     status: () => Promise.resolve({ offered: true, ready: true, workerOnline: true, demo: true }),
+    // navigation works in the demo build too (its own in-memory documents), so the flow can be tried without a server
+    fast: (prompt, context) => navigationReply(prompt, context, null),
     submit({ prompt, context }) {
       const id = `demo-job-${++n}`
       jobs.set(id, { at: now(), text: answer(prompt, context), cancelled: false })

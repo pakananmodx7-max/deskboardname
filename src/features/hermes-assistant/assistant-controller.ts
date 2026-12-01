@@ -5,6 +5,7 @@ import type { RequestView } from '@/services/hermes-request-view'
 import { jobErrorMessage, NO_RETRY_CODES, type AssistantBackend, type AssistantStatus, type JobUsage } from './assistant-backend'
 import { FILL_PROMPT } from './draft-follow-up'
 import type { AssistantPageContext } from './page-context'
+import { parseActions, type UiAction } from './ui-actions'
 
 /**
  * The conversation with Hermes: sending, waiting, cancelling, retrying and
@@ -26,6 +27,8 @@ export interface ChatMessage {
   usage?: JobUsage
   /** answered from Class N's own database with no model call (fast-path.ts) */
   source?: 'database'
+  /** what the reply asks the interface to open (validated UI Actions — data, never code) */
+  actions?: UiAction[]
   /** an error that can be tried again: the original prompt */
   retry?: { prompt: string; key: string | null }
 }
@@ -46,6 +49,8 @@ export interface AssistantController {
   reject(request: RequestView): Promise<void>
   newChat(): void
   refresh(): void
+  /** open what an action names (a button under a reply) */
+  act(action: UiAction): void
 }
 
 interface Saved {
@@ -76,7 +81,16 @@ function load(storageKey: string): Saved {
   }
 }
 
-export function useAssistantController(backend: AssistantBackend, storageKey: string, options: { sleep?: (ms: number) => Promise<void> } = {}): AssistantController {
+export interface ControllerOptions {
+  sleep?: (ms: number) => Promise<void>
+  /**
+   * Opens what a UI Action names (the shell checks access and uses the app's router). Resolves to an
+   * error text when it could not be opened, else null. Without it, actions are only shown as buttons.
+   */
+  onAction?: (action: UiAction) => Promise<string | null>
+}
+
+export function useAssistantController(backend: AssistantBackend, storageKey: string, options: ControllerOptions = {}): AssistantController {
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
   const [saved, setSaved] = useState<Saved>(() => load(storageKey))
   const [status, setStatus] = useState<AssistantStatus | null>(null)
@@ -115,6 +129,19 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
     }
   }, [refresh])
 
+  const onAction = useRef(options.onAction)
+  onAction.current = options.onAction
+  const act = useCallback((action: UiAction) => {
+    void onAction.current?.(action).then((problem) => {
+      if (problem && alive.current) setNotice({ tone: 'error', text: problem })
+    })
+  }, [])
+  /** a reply that names exactly ONE thing to open is opened at once; several are a choice for the teacher */
+  const arrive = (reply: { text: string; actions: UiAction[]; offerOnly?: boolean }, extra: Partial<ChatMessage> = {}) => {
+    push({ role: 'assistant', text: reply.text || 'เสร็จแล้ว', ...(reply.actions.length ? { actions: reply.actions } : {}), ...extra })
+    if (reply.actions.length === 1 && !reply.offerOnly) act(reply.actions[0])
+  }
+
   const push = (message: Omit<ChatMessage, 'id' | 'at'>) => setSaved((s) => ({ ...s, messages: [...s.messages, { ...message, id: uid(), at: new Date().toISOString() }] }))
 
   const run = useCallback(
@@ -141,7 +168,7 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
           if (!alive.current) return
           const job = await backend.job(submitted.jobId)
           if (job?.status === 'succeeded') {
-            push({ role: 'assistant', text: job.text?.trim() || 'เสร็จแล้ว', ...(job.usage ? { usage: job.usage } : {}) })
+            arrive(parseActions(job.text?.trim() ?? ''), job.usage ? { usage: job.usage } : {})
             if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(JOB_DONE_EVENT))
             break
           }
@@ -180,10 +207,10 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
       if (!prompt || running.current) return
       push({ role: 'user', text: prompt })
       // a question that only reads stored data is answered directly: no job, no tokens
-      const fast = backend.fast ? backend.fast(prompt).catch(() => null) : Promise.resolve(null)
+      const fast = backend.fast ? backend.fast(prompt, context).catch(() => null) : Promise.resolve(null)
       void fast.then((answer) => {
         if (!alive.current) return
-        if (answer) push({ role: 'assistant', text: answer, source: 'database' })
+        if (answer) arrive(typeof answer === 'string' ? { text: answer, actions: [] } : answer, { source: 'database' })
         else void run(prompt, context, uid())
       })
     },
@@ -227,6 +254,7 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
     const fill = outcome.ok && approve ? outcome.follow?.fill : undefined
     if (fill && outcome.ok && outcome.follow && savedRef.current.conversationId && !running.current) {
       const { text, href } = outcome.follow
+      act({ type: 'open', target: 'document', documentId: fill.documentId })
       push({ role: 'info', text: `${text} — เมนเนมกำลังร่างเนื้อหาลงในเอกสาร…` })
       await run(FILL_PROMPT, { route: href, pageType: 'documents', documentId: fill.documentId }, uid())
       if (alive.current) setNotice({ tone: 'ok', text: `${text} · เปิดใน Studio เพื่อตรวจเนื้อหาที่เมนเนมเสนอ (ก่อน/หลัง) แล้วกดยอมรับ`, href })
@@ -254,5 +282,6 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
     reject: (r) => decide(r, false),
     newChat,
     refresh,
+    act,
   }
 }

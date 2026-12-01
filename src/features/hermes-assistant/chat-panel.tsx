@@ -1,4 +1,4 @@
-import { Bot, ChevronDown, Loader2, Maximize2, Minimize2, RotateCcw, Send, Square, SquarePen } from 'lucide-react'
+import { Bot, ChevronDown, ExternalLink, Loader2, Maximize2, Minimize2, RotateCcw, Send, Square, SquarePen } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -22,6 +22,7 @@ import {
 } from './panel-size'
 import { RequestCard } from './request-card'
 import { SafeMarkdown } from './safe-markdown'
+import { TARGET_LABELS, type UiAction } from './ui-actions'
 
 const PHASE_TEXT: Record<Phase, string> = {
   sending: `กำลังส่งถึง${ASSISTANT_NAME}…`,
@@ -81,7 +82,7 @@ function useViewport(): { width: number; height: number } {
   return size
 }
 
-function Bubble({ message, onRetry, canRetry }: { message: ChatMessage; onRetry: () => void; canRetry: boolean }) {
+function Bubble({ message, onRetry, canRetry, onAct }: { message: ChatMessage; onRetry: () => void; canRetry: boolean; onAct: (action: UiAction) => void }) {
   if (message.role === 'info') return <p className="text-center text-xs text-muted-foreground">{message.text}</p>
   const mine = message.role === 'user'
   return (
@@ -93,6 +94,16 @@ function Bubble({ message, onRetry, canRetry }: { message: ChatMessage; onRetry:
         )}
       >
         {mine ? <p className="whitespace-pre-wrap break-words">{message.text}</p> : <SafeMarkdown text={message.text} />}
+        {message.actions && message.actions.length > 0 && (
+          <div className="mt-2 flex flex-col items-start gap-1.5" data-testid="hermes-actions">
+            {message.actions.map((action, i) => (
+              <Button key={i} size="sm" variant="outline" className="h-auto max-w-full whitespace-normal py-1.5 text-left" onClick={() => onAct(action)} data-testid="hermes-action">
+                <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+                {action.label ?? `เปิด${TARGET_LABELS[action.target]}`}
+              </Button>
+            ))}
+          </div>
+        )}
         {message.source === 'database' && (
           <p className="mt-1.5 border-t border-border/60 pt-1 text-[11px] text-muted-foreground" data-testid="hermes-direct">
             ตอบจากฐานข้อมูล Class N โดยตรง · ไม่ใช้ AI · 0 โทเคน
@@ -325,7 +336,7 @@ export function ChatPanel({
 
         {timeline.map((entry) =>
           entry.kind === 'message' ? (
-            <Bubble key={entry.message.id} message={entry.message} canRetry={!busy} onRetry={() => controller.retry(entry.message, context)} />
+            <Bubble key={entry.message.id} message={entry.message} canRetry={!busy} onRetry={() => controller.retry(entry.message, context)} onAct={controller.act} />
           ) : (
             <RequestCard
               key={entry.request.id}
