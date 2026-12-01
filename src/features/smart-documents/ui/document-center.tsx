@@ -147,7 +147,7 @@ export function DocumentCenter({
         <h2 className="text-sm font-semibold">วันนี้จะทำเอกสารแบบไหน</h2>
         <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" data-testid="studio-start">
           <li><Choice icon={FilePlus2} title="สร้างเอกสารใหม่" hint="เลือกชนิดเอกสารแล้วเริ่มกรอก" active={view === 'new'} testId="studio-start-new" onClick={() => setView('new')} /></li>
-          <li><Choice icon={FileInput} title="ใช้เอกสารต้นฉบับ" hint="ไฟล์ Word ของโรงเรียนที่นำเข้าไว้ ใช้ซ้ำได้ คงรูปแบบเดิม" active={view === 'source'} testId="studio-start-source" onClick={() => setView('source')} /></li>
+          <li><Choice icon={FileInput} title="ใช้เอกสารต้นฉบับ" hint="ไฟล์ Word ของโรงเรียนที่นำเข้าไว้ ใช้ซ้ำได้ — ดูสถานะการตรวจสอบของแต่ละไฟล์" active={view === 'source'} testId="studio-start-source" onClick={() => setView('source')} /></li>
           <li><Choice icon={ShieldCheck} title="ใช้แม่แบบ" hint="คลังแม่แบบ พร้อมสถานะการตรวจสอบกับไฟล์จริง" active={view === 'templates'} testId="studio-start-template" onClick={() => setView('templates')} /></li>
           <li><Choice icon={FileText} title="เอกสารของฉัน" hint="ฉบับร่างและเอกสารที่ทำไว้ นำฉบับเก่ามาใช้ซ้ำได้" active={view === 'mine'} testId="studio-start-mine" onClick={() => setView('mine')} /></li>
         </ul>
@@ -202,7 +202,7 @@ export function DocumentCenter({
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted-foreground">ไฟล์ต้นฉบับถูกเก็บไว้ตามเดิม ไม่ถูกแก้ไข — ทุกครั้งที่ใช้ ระบบสร้างเอกสารฉบับใหม่จากสำเนา</p>
+          <p className="text-xs text-muted-foreground">ไฟล์ต้นฉบับถูกเก็บไว้ตามเดิม ไม่ถูกแก้ไข — ทุกครั้งที่ใช้ ระบบสร้างเอกสารฉบับใหม่จากสำเนา · รายการที่ขึ้นว่า “ยังไม่ได้ตรวจสอบกับไฟล์จริง” ยังไม่มีการยืนยันว่ารูปแบบที่ส่งออกตรงกับต้นฉบับ ควรเปิดไฟล์ Word ที่ส่งออกเทียบก่อนใช้งานจริง</p>
         </section>
       )}
 

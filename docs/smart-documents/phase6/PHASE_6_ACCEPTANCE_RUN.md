@@ -64,3 +64,16 @@ check on real data. A9 not tested (no second account).
 **Performance finding (not a blocker for correctness, recorded for analysis):** adding one department
 in a long conversation used 254,190 input tokens, 3,549 output tokens, 26.1 s. No code was changed for
 it in this release.
+
+### Defect fixes of Phase 6 found in real use
+
+| Found | Cause | Fix | Deployed |
+|---|---|---|---|
+| A Word file imported through "ใช้เอกสารต้นฉบับ" could not be found or used again | It is stored as a private template with a draft version; the database lets its owner use that draft, but the Studio asked only for verified versions (button disabled, no way to verify), nothing listed imported files, and the import page kept nothing until a button at the bottom was pressed | web: own imported templates usable from their draft, a list of imported originals (file name, date, search, use again, import new), a clear "not kept yet" notice; hermes-agent 1.3.3: the assistant finds and can use them. No migration, no RLS change, originals never rewritten | web `660e236` |
+| Accepting several proposals did not say which were saved when one failed | the outcome was reported as one error | the message lists what was applied, what failed and why, and what was not attempted | web `a51f58c` |
+
+To check after deploy (only what changed): the earlier import appears under "ใช้เอกสารต้นฉบับ" with its file
+name and date (if it was saved at the time) · "ใช้ต้นฉบับนี้" opens a new document · export to Word and
+compare with the original · import one new file end to end · ask เมนเนม for the school's own form
+(after 1.3.3). Not verified by a real file yet = shown as "ยังไม่ได้ตรวจสอบกับไฟล์จริง"; the interface does
+not claim the format is preserved until it is.

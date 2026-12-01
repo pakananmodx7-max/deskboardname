@@ -537,7 +537,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     try {
       const [{ bytes, kind }, { downloadFile, DOCX_MIME }] = await Promise.all([buildDocumentDocx(doc, version, school, api.readSourceFile), import('../export/native-docx.ts')])
       downloadFile(bytes, `${fileName}.docx`, DOCX_MIME)
-      toast(kind === 'original-file' ? 'เติมข้อมูลลงไฟล์ Word ต้นฉบับแล้ว — รูปแบบเดิมของไฟล์ถูกรักษาไว้' : kind === 'native-layout' ? 'ส่งออกไฟล์ Word ตามแม่แบบของเอกสารแล้ว — เปิดด้วย Microsoft Word เพื่อดูหน้าจริง' : 'ส่งออกไฟล์ Word แล้ว (แม่แบบนี้ยังไม่มีรูปแบบหน้ากระดาษของตนเอง จึงเป็นรายการข้อมูล)')
+      toast(kind === 'original-file' ? (version.status === 'verified' ? 'เติมข้อมูลลงไฟล์ Word ต้นฉบับแล้ว — รูปแบบเดิมของไฟล์ถูกรักษาไว้' : 'เติมข้อมูลลงไฟล์ Word ต้นฉบับแล้ว — แม่แบบนี้ยังไม่ได้ตรวจสอบกับไฟล์จริง โปรดเปิดไฟล์เทียบกับต้นฉบับก่อนใช้งาน') : kind === 'native-layout' ? 'ส่งออกไฟล์ Word ตามแม่แบบของเอกสารแล้ว — เปิดด้วย Microsoft Word เพื่อดูหน้าจริง' : 'ส่งออกไฟล์ Word แล้ว (แม่แบบนี้ยังไม่มีรูปแบบหน้ากระดาษของตนเอง จึงเป็นรายการข้อมูล)')
     } catch (err) {
       toast((err as Error).message || 'ส่งออกไม่สำเร็จ', 'error')
     } finally {
