@@ -32,7 +32,7 @@ export const PREVIEW_MODE_EVENT = 'classn:proposal-preview-mode'
 
 const services = async () => {
   const [{ getStudioServices }, view] = await Promise.all([import('@/features/smart-documents/studio-services'), import('@/features/smart-documents/agent/proposal-view')])
-  return { api: getStudioServices(dataMode === 'demo' || !supabase ? null : supabase).api, loadCombined: view.loadCombined, acceptCombined: view.acceptCombined }
+  return { api: getStudioServices(dataMode === 'demo' || !supabase ? null : supabase).api, loadCombined: view.loadCombined, acceptCombined: view.acceptCombined, acceptMessage: view.acceptMessage }
 }
 
 export interface DocumentProposals {
@@ -77,12 +77,13 @@ export function useDocumentProposals(documentId: string | undefined): DocumentPr
 
   const shown = state && state.documentId === documentId && state.combined.items.length > 0 ? state.combined : null
 
-  const run = async (work: (s: Awaited<ReturnType<typeof services>>) => Promise<string>) => {
+  const run = async (work: (s: Awaited<ReturnType<typeof services>>) => Promise<string | { tone: 'ok' | 'error'; text: string }>) => {
     if (!shown) return
     setBusy(true)
     setMessage(null)
     try {
-      setMessage({ tone: 'ok', text: await work(await services()) })
+      const result = await work(await services())
+      setMessage(typeof result === 'string' ? { tone: 'ok', text: result } : result)
     } catch (err) {
       setMessage({ tone: 'error', text: (err as Error).message || 'ทำรายการไม่สำเร็จ' })
     } finally {
@@ -96,17 +97,26 @@ export function useDocumentProposals(documentId: string | undefined): DocumentPr
     busy,
     message,
     acceptAll: () =>
-      run(async ({ api, loadCombined, acceptCombined }) => {
+      run(async ({ api, loadCombined, acceptCombined, acceptMessage }) => {
         // what is accepted is what the document holds NOW plus the proposals — read again, never a stale preview
         const fresh = await loadCombined(api, documentId!)
-        const { accepted, closed } = await acceptCombined(api, fresh)
-        return `ยอมรับแล้ว ${accepted} รายการ — เอกสารอัปเดตเป็นฉบับแก้ไขใหม่${closed ? ` (ปิดข้อเสนอเก่าที่ถูกแทนที่ ${closed} รายการ)` : ''}`
+        // the message says exactly what was applied, what failed and what was not attempted
+        return acceptMessage(await acceptCombined(api, fresh))
       }),
     reject: (id) =>
       run(async ({ api }) => {
         const targets = shown!.items.filter((i) => !id || i.id === id)
-        for (const item of targets) await api.rejectChangeSet(item.id)
-        return targets.length > 1 ? `ปฏิเสธข้อเสนอ ${targets.length} รายการแล้ว เอกสารไม่เปลี่ยน` : 'ปฏิเสธข้อเสนอแล้ว เอกสารไม่เปลี่ยน'
+        const failed: string[] = []
+        for (const item of targets) {
+          try {
+            await api.rejectChangeSet(item.id)
+          } catch {
+            failed.push(item.summary)
+          }
+        }
+        const done = targets.length - failed.length
+        if (failed.length) return { tone: 'error' as const, text: `ปฏิเสธแล้ว ${done} รายการ · ยังปฏิเสธไม่สำเร็จ ${failed.length} รายการ: ${failed.map((f) => `“${f}”`).join(', ')} — เอกสารไม่เปลี่ยน` }
+        return done > 1 ? `ปฏิเสธข้อเสนอ ${done} รายการแล้ว เอกสารไม่เปลี่ยน` : 'ปฏิเสธข้อเสนอแล้ว เอกสารไม่เปลี่ยน'
       }),
   }
 }

@@ -5,7 +5,7 @@ import { createDocumentApi } from '../api/document-api.ts'
 import type { DocumentCommand } from '../core/index.ts'
 import { createDemoStore } from '../demo/demo-store.ts'
 import { layoutTexts } from '../ui/layout-preview.tsx'
-import { acceptCombined, loadCombined } from './proposal-view.ts'
+import { acceptCombined, acceptMessage, loadCombined } from './proposal-view.ts'
 
 /** Several proposals on one document shown as ONE preview — and accepted exactly as previewed. */
 
@@ -47,7 +47,7 @@ describe('combined preview of pending proposals', () => {
     expect(c.items.map((i) => i.state)).toEqual(['superseded', 'applies', 'applies'])
     expect(c.after).toMatchObject({ subject: 'เรื่องล่าสุด', closing: 'ปิดท้ายใหม่' })
     const before = (await api.load(id)).document.headSeq
-    expect(await acceptCombined(api, c)).toEqual({ accepted: 2, closed: 1 })
+    expect(await acceptCombined(api, c)).toEqual({ accepted: ['ข้อความปิดท้าย', 'เรื่อง ล่าสุด'], failed: null, notAttempted: [], closed: 1 })
     const after = (await api.load(id)).document
     expect(after.data).toMatchObject({ subject: 'เรื่องล่าสุด', closing: 'ปิดท้ายใหม่' })
     expect(after.headSeq).toBe(before + 2) // two revisions, none for the superseded proposal
@@ -96,8 +96,51 @@ describe('combined preview of pending proposals', () => {
     const c = await loadCombined(api, id)
     expect(c.items.map((i) => i.state)).toEqual(['error', 'applies'])
     expect(c.after.subject).toBe('เรื่องใหม่')
-    expect(await acceptCombined(api, c)).toEqual({ accepted: 1, closed: 0 })
+    expect(await acceptCombined(api, c)).toMatchObject({ accepted: ['เรื่อง'], failed: null, closed: 0 })
     expect((await api.listChangeSets(id)).filter((cs) => cs.status === 'pending')).toHaveLength(1)
+  })
+})
+
+describe('accepting several proposals when one fails', () => {
+  it('stops at the failure and says exactly what was applied, what failed and what was not attempted — the replaced one is not closed', async () => {
+    const { api, id, propose } = await orderDraft()
+    await propose([set(['subject'], 'เรื่องเก่า')], 'เรื่อง (เก่า)')
+    await propose([set(['closing'], 'ปิดท้ายใหม่')], 'ข้อความปิดท้าย')
+    await propose([set(['rationale'], 'เหตุผลใหม่')], 'หลักการและเหตุผล')
+    await propose([set(['subject'], 'เรื่องใหม่')], 'เรื่อง (ใหม่)')
+    const c = await loadCombined(api, id)
+    expect(c.items.map((i) => i.state)).toEqual(['superseded', 'applies', 'applies', 'applies'])
+    // the second applicable proposal fails (as a lost connection or a refused write would)
+    const real = api.acceptChangeSet.bind(api)
+    let calls = 0
+    const flaky = { ...api, acceptChangeSet: async (cs: Parameters<typeof real>[0]) => { if (++calls === 2) throw new Error('เชื่อมต่อไม่ได้'); return real(cs) } } as typeof api
+    const outcome = await acceptCombined(flaky, c)
+    expect(outcome).toEqual({ accepted: ['ข้อความปิดท้าย'], failed: { summary: 'หลักการและเหตุผล', reason: 'เชื่อมต่อไม่ได้' }, notAttempted: ['เรื่อง (ใหม่)'], closed: 0 })
+    const message = acceptMessage(outcome)
+    expect(message.tone).toBe('error')
+    for (const part of ['บันทึกแล้ว 1 รายการ', '“ข้อความปิดท้าย”', 'ไม่สำเร็จ: “หลักการและเหตุผล” (เชื่อมต่อไม่ได้)', 'ยังไม่ได้ดำเนินการ 1 รายการ', '“เรื่อง (ใหม่)”']) expect(message.text).toContain(part)
+    expect(message.text).not.toContain('ยอมรับแล้ว')
+    // the data agrees with the message: one applied, three still waiting (the replaced one was NOT closed)
+    const stored = (await api.load(id)).document.data
+    expect(stored).toMatchObject({ closing: 'ปิดท้ายใหม่', subject: 'เรื่องเดิม' })
+    expect(stored.rationale ?? '').toBe('')
+    expect((await api.listChangeSets(id)).map((cs) => cs.status).sort()).toEqual(['accepted', 'pending', 'pending', 'pending'])
+    // trying again finishes the rest, and only then is the replaced proposal closed
+    const again = await acceptCombined(api, await loadCombined(api, id))
+    expect(again).toEqual({ accepted: ['หลักการและเหตุผล', 'เรื่อง (ใหม่)'], failed: null, notAttempted: [], closed: 1 })
+    expect(acceptMessage(again)).toEqual({ tone: 'ok', text: 'ยอมรับแล้ว 2 รายการ — เอกสารอัปเดตเป็นฉบับแก้ไขใหม่ (ปิดข้อเสนอเก่าที่ถูกแทนที่ 1 รายการ)' })
+    expect((await api.load(id)).document.data).toMatchObject({ closing: 'ปิดท้ายใหม่', subject: 'เรื่องใหม่', rationale: 'เหตุผลใหม่' })
+  })
+
+  it('a failure on the first one: nothing is reported as saved', async () => {
+    const { api, id, propose } = await orderDraft()
+    await propose([set(['subject'], 'เรื่องใหม่')], 'เรื่อง')
+    const failing = { ...api, acceptChangeSet: async () => { throw new Error('เอกสารถูกแก้ไขพร้อมกัน') } } as unknown as typeof api
+    const message = acceptMessage(await acceptCombined(failing, await loadCombined(api, id)))
+    expect(message.tone).toBe('error')
+    expect(message.text).toContain('ยังไม่มีรายการใดถูกบันทึก')
+    expect(message.text).toContain('เอกสารถูกแก้ไขพร้อมกัน')
+    expect((await api.load(id)).document.data.subject).toBe('เรื่องเดิม')
   })
 })
 

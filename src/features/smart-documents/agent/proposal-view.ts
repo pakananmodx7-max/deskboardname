@@ -185,25 +185,61 @@ export async function loadCombined(api: StudioApi, documentId: string): Promise<
   return combineProposals(api, loaded, await api.listChangeSets(documentId))
 }
 
+export interface AcceptOutcome {
+  /** summaries of the proposals that were applied (each is now a revision of the document) */
+  accepted: string[]
+  /** the proposal that could not be applied, and why — everything after it was NOT attempted */
+  failed: { summary: string; reason: string } | null
+  /** proposals not attempted because an earlier one failed (they are still pending) */
+  notAttempted: string[]
+  /** replaced proposals closed as rejected (only when everything applicable was applied) */
+  closed: number
+}
+
 /**
  * Accept what the preview shows: the applicable proposals in order (each becomes a revision of the
- * teacher, linked to its proposal, through the same API as always), and the superseded ones are closed
- * as rejected so an older result can never be applied over a newer one later. Proposals in error stay.
+ * teacher, linked to its proposal, through the same API as always). If one fails, the work STOPS there
+ * — later proposals were previewed on top of it — and the outcome says exactly which were applied,
+ * which failed and which were not attempted; nothing is reported as done that was not. Replaced
+ * proposals are closed as rejected only after everything applicable succeeded, so an older result can
+ * never be applied over a newer one later. Proposals in error stay as they are.
  */
-export async function acceptCombined(api: StudioApi, combined: CombinedProposals): Promise<{ accepted: number; closed: number }> {
-  let accepted = 0
-  let closed = 0
-  for (const item of combined.items) {
-    if (item.state === 'applies') {
+export async function acceptCombined(api: StudioApi, combined: CombinedProposals): Promise<AcceptOutcome> {
+  const outcome: AcceptOutcome = { accepted: [], failed: null, notAttempted: [], closed: 0 }
+  const applicable = combined.items.filter((item) => item.state === 'applies')
+  for (const [i, item] of applicable.entries()) {
+    try {
       await api.acceptChangeSet(item.changeSet)
-      accepted += 1
+      outcome.accepted.push(item.summary)
+    } catch (err) {
+      outcome.failed = { summary: item.summary, reason: (err as Error).message || 'ไม่ทราบสาเหตุ' }
+      outcome.notAttempted = applicable.slice(i + 1).map((x) => x.summary)
+      return outcome
     }
   }
   for (const item of combined.items) {
-    if (item.state === 'superseded') {
+    if (item.state !== 'superseded') continue
+    try {
       await api.rejectChangeSet(item.id)
-      closed += 1
+      outcome.closed += 1
+    } catch {
+      // it stays pending and is shown again; nothing was applied wrongly
     }
   }
-  return { accepted, closed }
+  return outcome
+}
+
+/** One honest sentence about an accept: what was applied, what failed, what was left. */
+export function acceptMessage(outcome: AcceptOutcome): { tone: 'ok' | 'error'; text: string } {
+  const list = (items: string[]) => items.map((s) => `“${s}”`).join(', ')
+  if (!outcome.failed) {
+    return { tone: 'ok', text: `ยอมรับแล้ว ${outcome.accepted.length} รายการ — เอกสารอัปเดตเป็นฉบับแก้ไขใหม่${outcome.closed ? ` (ปิดข้อเสนอเก่าที่ถูกแทนที่ ${outcome.closed} รายการ)` : ''}` }
+  }
+  const parts = [
+    outcome.accepted.length ? `บันทึกแล้ว ${outcome.accepted.length} รายการ: ${list(outcome.accepted)}` : 'ยังไม่มีรายการใดถูกบันทึก',
+    `ไม่สำเร็จ: ${list([outcome.failed.summary])} (${outcome.failed.reason})`,
+    ...(outcome.notAttempted.length ? [`ยังไม่ได้ดำเนินการ ${outcome.notAttempted.length} รายการ: ${list(outcome.notAttempted)}`] : []),
+    'รายการที่ยังไม่สำเร็จยังรออยู่ในการ์ดนี้ ลองยอมรับอีกครั้งหรือปฏิเสธได้',
+  ]
+  return { tone: 'error', text: parts.join(' · ') }
 }
