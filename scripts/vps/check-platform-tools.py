@@ -22,6 +22,9 @@ HOST_LEVEL = {
     "manage_connections", "text_to_speech",
 }
 WEB = "api_server"
+# tools the owner has approved for the web platform on top of the Phase 6 list (e.g. "web_search,web_extract"
+# once the research guard is in place) — they are reported, and no longer counted as host-level
+ALLOWED = {t.strip() for t in os.environ.get("ALLOWED_ON_WEB", "").split(",") if t.strip()}
 
 try:
     from hermes_cli.config import load_config_readonly
@@ -66,8 +69,13 @@ def main():
         print(f"  host-level tools ({len(HOST_LEVEL & set(tools))}): {', '.join(sorted(HOST_LEVEL & set(tools))) or 'none'}")
     toolsets, servers, tools = report[WEB]
     problems = []
-    if HOST_LEVEL & set(tools):
-        problems.append("the web platform still has host-level tools: " + ", ".join(sorted(HOST_LEVEL & set(tools))))
+    forbidden = (HOST_LEVEL - ALLOWED) & set(tools)
+    if ALLOWED:
+        print(f"\napproved for the web platform: {', '.join(sorted(ALLOWED))} — present: {', '.join(sorted(ALLOWED & set(tools))) or 'none'}")
+        if ALLOWED - set(tools):
+            problems.append("approved tools are not on the web platform: " + ", ".join(sorted(ALLOWED - set(tools))))
+    if forbidden:
+        problems.append("the web platform still has host-level tools: " + ", ".join(sorted(forbidden)))
     if not any(s.replace("mcp-", "").startswith("classn") for s in servers):
         problems.append("the web platform has no Class N MCP server")
     if "memory" not in tools:
@@ -77,7 +85,7 @@ def main():
     if problems:
         print("\nFAIL: " + " · ".join(problems))
         sys.exit(1)
-    print(f"\nPASS: the web platform has {len(tools)} built-in tools, none host-level, memory kept, and Class N through {', '.join(servers)}")
+    print(f"\nPASS: the web platform has {len(tools)} built-in tools, none host-level{' beyond the approved ones' if ALLOWED else ''}, memory kept, and Class N through {', '.join(servers)}")
 
 
 if __name__ == "__main__":

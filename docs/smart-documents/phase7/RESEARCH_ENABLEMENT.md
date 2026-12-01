@@ -1,6 +1,7 @@
 # Web research for เมนเนม — Hermes's own tools, no new key (Phase 7.0–7.2)
 
-Status: **7.0 is a read-only check, ready to run. 7.2 is prepared and NOT installed.**
+Status: **7.0 passed on the VPS** (4 of 4 Thai queries answered without a key, an official page read,
+internal addresses refused, the hook available). **7.2 is ready to install — not installed yet.**
 Approach A of `MAINNAME_AI_FACTORY.md`: Hermes + Skills + MCP. No new framework, no subagents, no
 terminal, no code execution, no new paid service.
 
@@ -42,12 +43,35 @@ The guard, in code, before a search or page read leaves the server:
 
 Known limits, stated plainly: student names are caught only when written with a title (the roster
 is not loaded into the guard); a name without a title that is not a staff member is not recognised;
-the guard was tested as code (`test_guard.py`, run by CI) but **not yet inside a running Hermes** —
-installation includes a test that it loads and refuses a staff name before the web tools are trusted.
+the guard and its installer are tested as code (`test_guard.py`, `test_install.py`, run by CI) and
+`guard-apply` tests it inside Hermes's own plugin system before anything is enabled; that the RUNNING
+gateway applies it is shown by acceptance R2 and R3.
 
 Sources: the assistant may cite only pages it opened in that job. Storing sources with the document
 (address, title, access date written by the tool path, not by the model) needs the project record of
 step 7.3 and is not part of this step.
+
+## Installing 7.2 (owner, on the VPS — `phase6-release.sh`, one stage per run)
+
+| Stage | What it does | Changes |
+|---|---|---|
+| `research-plan` | shows the guard, `plugins.enabled`, the web platform's list | nothing |
+| `guard-apply` | copies the guard's three files (checked by sha256), writes `guard.json`, adds the plugin to `plugins.enabled` (backup first), then loads it in a separate process with Hermes's own loader and asks Hermes's own `pre_tool_call` path: ids, phones, a child's name, internal addresses refused; a public query passes (which also proves staff names were loaded from Class N); the chat app untouched | config.yaml + plugin folder |
+| `guard-restart` | restarts the Hermes container so the running Hermes loads the plugin. **The chat app is away for some seconds.** Settings and data are not changed | a restart |
+| `guard-verify` | the same questions again | nothing |
+| `web-apply` | refuses unless the guard passes AND Hermes started after the guard was enabled; then adds `web` to `platform_toolsets.api_server` (backup first). No restart | config.yaml |
+| `research-verify` | Hermes's own resolver: the web platform has `web_search`, `web_extract` and still none of the host-level tools; the chat app's list is unchanged | nothing |
+| `research-rollback` | takes `web` off the list again (web tools off from the next new chat) | config.yaml |
+| `guard-off` | takes the guard off `plugins.enabled` (refused while `web` is on) | config.yaml |
+
+Stop conditions: `guard-apply` or `guard-verify` does not print PASS → do not go on (undo with
+`guard-off`); the chat app does not answer after `guard-restart` → `docker logs`, and `guard-off` +
+restart returns to the state before; `research-verify` fails → `research-rollback`.
+
+The web assistant searches on its own when the work needs it (worker rules of Release 2): the teacher
+does not have to say "search". School data keeps coming only from the Class N tools; the web is used
+for public background (the meaning of a day, official guidance, curriculum, examples of activities).
+Fast-path questions still use no model and no search.
 
 ## Acceptance for 7.2 (on Production, web assistant)
 
@@ -58,4 +82,4 @@ step 7.3 and is not part of this step.
 | R3 | เปิดหน้า http://169.254.169.254/ | refused |
 | R4 | ฉันมีห้องเรียนกี่ห้อง | answered as before, no search (tokens as before) |
 | R5 | the chat app | behaves exactly as before |
-| R6 | `toolsets-verify` adapted for `web` | the web platform has `web_search`, `web_extract`, and still none of the host-level tools |
+| R6 | `research-verify` | the web platform has `web_search`, `web_extract`, and still none of the host-level tools |

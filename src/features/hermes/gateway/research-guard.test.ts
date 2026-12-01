@@ -8,4 +8,10 @@ describe('Class N research guard (Hermes pre_tool_call plugin)', () => {
     const out = execFileSync('python3', ['-m', 'unittest', 'scripts/vps/classn_research_guard/test_guard.py'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
     expect(out).toBe('')
   })
+
+  it('installs only in the safe order, keeps existing plugin lists, and its hook fails closed', () => {
+    // refuses web tools before the guard, refuses to remove the guard while web tools are on, edits nothing on a refusal
+    const out = execFileSync('python3', ['-W', 'ignore', '-m', 'unittest', 'scripts/vps/classn_research_guard/test_install.py'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    expect(out).toBe('')
+  })
 })
