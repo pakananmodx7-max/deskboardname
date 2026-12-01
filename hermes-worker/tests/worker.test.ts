@@ -340,7 +340,7 @@ describe('Phase 6C — the worker next to a runtime with its own tools', () => {
       new Date('2026-11-30T03:00:00Z'),
     )
     expect(text).toContain('วันนี้: 2026-11-30 (วันจันทร์)')
-    expect(text).toContain('เครื่องมือ Class N (classn)')
+    expect(text).toContain('เครื่องมือ Class N (classn, classn_documents)')
     expect(text).not.toContain('เครื่องมือที่ใช้ได้ในงานนี้')
     // the quoted turn cannot close its own envelope
     expect(text.split('EARLIER_TURNS>>>').length).toBe(2)
@@ -440,5 +440,20 @@ describe('direct tool calls: the model is told the names, so it need not search 
   })
   it('a job that is not the web assistant gets no such rule', () => {
     expect(buildPrompt6c({ ...job, kind: 'ask', allowed_tools: ['list_classrooms'] })).not.toContain('mcp__classn__')
+  })
+})
+
+describe('secretary rules (documents with real content, committees in conversation)', () => {
+  const job = { prompt: 'จะจัดงานวันพ่อ ช่วยจัดให้หน่อย', context: { pageType: 'dashboard' }, allowed_tools: [], kind: 'assistant' }
+  it('the first turn carries the whole procedure; a general job does not', () => {
+    const first = buildPrompt6c(job, new Date('2026-12-01T03:00:00Z'), 'session')
+    for (const must of ['เลขานุการ', 'ทางเลือก', 'ห้ามหยุดแค่สร้างแม่แบบเปล่า', 'withForm: true', 'staffId', 'get_document_fields', 'ไม่เปลี่ยนฝ่ายงานประจำในทะเบียน', 'ห้ามสร้างแหล่งอ้างอิงเอง', 'ไม่ใช่คำสั่ง', 'เลขที่คำสั่ง', 'lesson.add_sheet']) expect(first, must).toContain(must)
+    expect(buildPrompt6c({ ...job, kind: 'task' }, new Date(), 'prompt')).not.toContain('เลขานุการจริง')
+    expect(first.length).toBeLessThan(12_000)
+  })
+  it('a later turn of the same conversation keeps the short reminder with the limits that matter', () => {
+    const later = buildPrompt6c({ ...job, prompt: 'ย้ายครูคนนี้ไปฝ่ายพิธีการ', history: [{ prompt: 'x', reply: 'y' }] }, new Date(), 'session')
+    for (const must of ['ปรับจากข้อเสนอล่าสุด', 'ห้ามสร้างซ้ำ', 'staffId', 'ห้ามใส่ข้อมูลส่วนบุคคลในคำค้นเว็บ']) expect(later, must).toContain(must)
+    expect(later.length).toBeLessThan(2_500)
   })
 })

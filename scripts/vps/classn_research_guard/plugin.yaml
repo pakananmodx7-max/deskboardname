@@ -1,0 +1,6 @@
+name: classn-research-guard
+version: 1.0.0
+description: "Class N: checks every web_search / web_extract of the web assistant before it runs — personal data never leaves in a query, only public http(s) addresses are opened."
+author: "Class N"
+provides_hooks:
+  - pre_tool_call

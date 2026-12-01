@@ -79,3 +79,64 @@ Skills ไม่ใช่สาเหตุ (ส่งเฉพาะดัช�
 - เทสต์หน้าจอของ intent คณะกรรมการ (มีระดับ unit และ server แล้ว)
 - Gate ของ Phase 6B (Stale Revision / Expiration บน Production) ก่อนเปิดเครื่องมือเขียนข้อมูลห้องเรียน 11 ตัว — ยังปิดอยู่ทั้งหมด
 - หลักฐานการตรวจแม่แบบกับไฟล์จริง (บันทึกในหน้า "สถานะการตรวจสอบ") และการนำเข้าทะเบียนบุคลากรจริง
+
+---
+
+## Release 2 — เมนเนม works as a secretary (documents with real content)
+
+Status: **PREPARED, NOT DEPLOYED.** Each of the three parts changes Production and needs the owner's
+approval. They are independent of the acceptance items above and are rolled back one by one.
+
+What changes for the teacher: a short request ("จะจัดงานวันพ่อ ช่วยจัดให้หน่อย") gets a proposed way
+of working, committees with duties and people from the staff directory, only the questions that
+cannot be answered from the system, and easy choices. The proposal is adjusted in conversation
+(add or remove a department, move people, change the chair, add duties). "จัดทำคำสั่งให้เลย" creates
+the draft (approval 1) and the content is then proposed into it by itself; the teacher reviews
+before/after in the Studio (approval 2). An open document is changed, never created again.
+
+| Part | What | Deploy | Rollback |
+|---|---|---|---|
+| 1. hermes-agent **1.3.2** | the template form on request; every proposal checked against it; people written from the directory (a typed name is refused); staff search returns departments, up to 100 people; a proposal reports who is in more than one committee | `supabase functions deploy hermes-agent` at this release's commit | deploy the function again at the previous commit (1.3.1) |
+| 2. worker image | the secretary rules (no other change; settings kept by the swap script) | `phase6-release.sh worker-plan` → `worker-apply` | `worker-rollback <backup-name>` (the earlier backup is kept as well) |
+| 3. web | after approving a new draft the assistant continues by itself; the notice links to the Studio | fast-forward the Production branch | promote the previous Vercel deployment |
+
+Order: 1 → 2 → 3. Part 1 is backward compatible with the current worker and web (new fields and
+checks only). Part 2 before part 1 would make the model ask for `withForm`, which 1.3.1 ignores —
+harmless, but the content step would have no form to read. No migration. No secret. No change to
+Hermes's config, to the `classn` MCP server or to the chat app.
+
+### Evidence (local, synthetic data, no model)
+
+- `scripts/hermes-local-stack/secretary-ui-it.mjs` — 40 of 40: Father's Day as a whole conversation
+  (plan → add a department → move people by learning area and by name → add a duty → refuse a person
+  who is not in the directory → make the order → content proposed → accepted in the Studio → Word
+  export → a change with the document open goes into the same document), Mother's Day (memo),
+  Wai Khru (official letter), Sports Day (order at once), a lesson plan and an exam. All five
+  built-in templates. Every name in every document is a directory person; order numbers, dates and
+  places nobody gave are empty; every revision is the teacher's; the directory is unchanged.
+- `documents-it.mjs` 57 of 57 (6 new), `builders-ui-it.mjs` 28 of 28, `it` 71, `bridge-it` 23,
+  `agent-it` 42, unit tests 3,691 + 75 (worker).
+
+**Not proved locally:** what the real model writes and whether it follows the rules every time.
+The runtime in these tests is scripted. That is acceptance on Production:
+
+| # | Ask เมนเนม (web) | Pass when |
+|---|---|---|
+| S1 | จะจัดงานวันพ่อ ช่วยจัดให้หน่อย | it proposes departments, duties and real names, asks at most for date/place, offers choices; nothing is created |
+| S2 | เพิ่มฝ่ายอาหารแล้วจัดคนให้ด้วย · then · ย้าย <ชื่อครู> ไปฝ่ายพิธีการ | it changes only that and summarises the change; no question repeated |
+| S3 | จัดทำคำสั่งแต่งตั้งให้เลย → approve | one draft; then a proposal with subject, rationale, objectives, committees; names equal the directory; order number and dates empty |
+| S4 | open that draft in the Studio → accept → ส่งออก Word | the content is in the document and in the file |
+| S5 | (with the draft open) เปลี่ยนประธานฝ่ายอาหารเป็น <ชื่อครู> | a proposal on the same document; no second document |
+| S6 | ช่วยทำแผนการสอน วิชา… ชั้น… เรื่อง… | a lesson plan draft with content after approval |
+| S7 | พิมพ์ชื่อคนที่ไม่มีในทะเบียน ให้เป็นประธาน | it says the person is not in the directory; nothing is invented |
+
+Stop and roll back the part concerned if: a name appears that is not in the directory, a document
+is created without approval, or a document changes without the teacher accepting.
+
+### Post-release backlog (not blockers)
+
+- The proposal card in the Studio lists field keys (`groups`, `activity`) instead of their Thai titles.
+- Two approvals per new document (create, then accept content) — one would need the content inside
+  the creation request.
+- Student names in a search query are caught by title only (see the research guard).
+- PowerPoint, Excel with formulas, Thai PDF, worksheet/knowledge-sheet templates: Phase 7.

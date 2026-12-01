@@ -20,6 +20,8 @@
 import { appendFileSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 
+import { secretary } from './fake-author.mjs'
+
 const STATE = process.env.HERMES_STACK_STATE ?? '/tmp/classn-hermes-stack'
 const PORT = Number(process.env.FAKE_HERMES_PORT ?? 54997)
 
@@ -43,7 +45,7 @@ async function callTool(tool, args) {
 const proposed = (r, what) =>
   r.status === 'pending_approval' ? `เสนอ${what}แล้ว รอคุณอนุมัติในแผงนี้ (ยังไม่ได้บันทึก)` : `ยังเสนอ${what}ไม่ได้: ${r.error?.message ?? r.error?.code ?? r.status ?? 'ไม่ทราบสาเหตุ'}`
 
-async function answer(prompt, signal) {
+async function answer(prompt, signal, sessionKey) {
   const request = prompt.slice(prompt.lastIndexOf('คำขอของครู:') + 'คำขอของครู:'.length).trim()
   let context = {}
   try {
@@ -64,6 +66,10 @@ async function answer(prompt, signal) {
   if (request.includes('/cap')) return 'API call failed after 3 retries: HTTP 429: Your project has exceeded its monthly spending cap.'
   if (request.includes('/ratelimit')) return '⚠️ Error: API call failed after 3 retries: HTTP 429 RESOURCE_EXHAUSTED rate limit'
   if (request.includes('/fail')) throw Object.assign(new Error('runtime refused'), { status: 400 })
+
+  // secretary work (plan with committees, adjust in conversation, create, put the content in): fake-author.mjs
+  const secretarial = await secretary({ request, context, sessionKey, callTool })
+  if (secretarial !== null) return secretarial
 
   // a new document: find the template, propose a draft at once — no questions first, the school data comes from the registry
   if (/^ทำ(คำสั่ง|บันทึกข้อความ)/.test(request)) {
@@ -171,7 +177,7 @@ createServer(async (req, res) => {
     const body = JSON.parse(raw)
     const prompt = String(body.messages?.at(-1)?.content ?? '')
     appendFileSync(`${STATE}/fake-hermes-log.jsonl`, `${JSON.stringify({ session: req.headers['x-hermes-session-id'] ?? null, auth: req.headers.authorization ? 'bearer' : 'none', model: body.model ?? null, prompt })}\n`)
-    const text = await answer(prompt, abort.signal)
+    const text = await answer(prompt, abort.signal, String(req.headers['x-hermes-session-id'] ?? ''))
     send(200, { model: 'fake-local-runtime', choices: [{ message: { role: 'assistant', content: text } }], usage: { prompt_tokens: Math.ceil(prompt.length / 4), completion_tokens: Math.ceil(text.length / 4) } })
   } catch (err) {
     if (!abort.signal.aborted) send(err.status ?? 500, { error: String(err.message ?? err) })

@@ -8,7 +8,7 @@
  * approved request, the approving teacher's own session.
  */
 import { NotFoundError } from '../_shared/agent-context.ts'
-import { searchWord, checkCommands, checkIntent, completenessOf, DOCUMENT_LIMITS, DocumentInputError, fieldsWithinBudget, formOf, outlineOf, prepareCommands, staffIdsInCommands, staffIdsOf, type PersonSnapshot } from '../_shared/hermes/documents.ts'
+import { searchWord, checkCommands, peopleSummary, checkIntent, completenessOf, DOCUMENT_LIMITS, DocumentInputError, fieldsWithinBudget, formOf, outlineOf, prepareCommands, staffIdsInCommands, staffIdsOf, type PersonSnapshot } from '../_shared/hermes/documents.ts'
 
 const STATUS_TH: Record<string, string> = { draft: 'ฉบับร่าง', final: 'ฉบับจริง', cancelled: 'ยกเลิก' }
 const PROPOSAL_TH: Record<string, string> = { pending: 'รอครูตรวจ', accepted: 'ยอมรับแล้ว', rejected: 'ปฏิเสธแล้ว', superseded: 'ถูกแทนที่' }
@@ -108,14 +108,18 @@ export async function runDocumentRead(client: any, tool: string, args: Record<st
       return { documentId: d.id, headSeq: d.head_seq, proposals: (data ?? []).map((c: any) => ({ proposalId: c.id, status: c.status, statusLabel: PROPOSAL_TH[c.status] ?? c.status, summary: c.summary, baseSeq: c.base_seq, by: c.actor_type, createdAt: c.created_at })) }
     }
     case 'search_staff': {
-      let query = client.from('smart_doc_staff').select('id, prefix, first_name, last_name, position, academic_standing, work_status, smart_doc_learning_areas(name)').eq('work_status', 'active').order('sort_order').order('first_name').limit(cap(args.limit, DOCUMENT_LIMITS.staffRows, DOCUMENT_LIMITS.staffRows))
+      let query = client.from('smart_doc_staff').select('id, prefix, first_name, last_name, position, academic_standing, work_status, smart_doc_learning_areas(name), smart_doc_staff_assignments(is_primary, role_in_unit, smart_doc_org_units(name))').eq('work_status', 'active').order('sort_order').order('first_name').limit(cap(args.limit, DOCUMENT_LIMITS.staffRows, DOCUMENT_LIMITS.staffRows))
       const q = like(args.query)
       if (q) query = query.or(`first_name.ilike.${q},last_name.ilike.${q},position.ilike.${q}`)
       const { data, error } = await query
       if (error) throw error
       const area = typeof args.learningArea === 'string' ? args.learningArea.trim() : ''
       const staff = (data ?? [])
-        .map((s: any) => ({ staffId: s.id, name: fullName(s), position: s.position || null, academicStanding: s.academic_standing ?? null, learningArea: s.smart_doc_learning_areas?.name ?? null }))
+        .map((s: any) => {
+          // the departments a person belongs to in the directory — information for a proposal, never changed by one
+          const units = ((s.smart_doc_staff_assignments ?? []) as any[]).sort((a, b) => Number(b.is_primary) - Number(a.is_primary)).map((a) => a.smart_doc_org_units?.name).filter(Boolean)
+          return { staffId: s.id, name: fullName(s), position: s.position || null, academicStanding: s.academic_standing ?? null, learningArea: s.smart_doc_learning_areas?.name ?? null, ...(units.length ? { units: [...new Set(units)] } : {}) }
+        })
         .filter((s: any) => !area || (s.learningArea ?? '').includes(area))
       return { staff, source: 'ทะเบียนบุคลากรของโรงเรียนใน Class N', note: staff.length === 0 ? 'ไม่พบในทะเบียน — ห้ามแต่งชื่อขึ้นเอง ให้แจ้งครูว่าต้องตรวจสอบ' : undefined }
     }
@@ -162,6 +166,7 @@ export async function proposeDocumentChanges(client: any, args: Record<string, a
     documentId: d.id,
     title: d.title,
     commandCount: commands.length,
+    ...peopleSummary(commands),
     message: 'เสนอการแก้ไขแล้ว เอกสารยังไม่เปลี่ยน — ครูต้องเปิดเอกสารใน Document Studio เพื่อดูก่อน/หลังและกดยอมรับเอง',
   }
 }
