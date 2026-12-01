@@ -17,6 +17,9 @@
 #   bash phase6-release.sh toolsets-verify   ask Hermes's own code which tools the web platform gets now (no model, no session)
 #   bash phase6-release.sh toolsets-rollback
 #
+#   bash phase6-release.sh web-check         READ-ONLY (Phase 7.0): web search settings, private-address guard, plugin hook — no network
+#   bash phase6-release.sh web-check-live    the same + a few fixed public Thai searches with the backend Hermes would use (no key added)
+#
 #   bash phase6-release.sh measure           tokens per model call, tools per session (read-only) → /tmp/classn-phase6/d4-<time>.txt
 #
 # Nothing here calls a model, restarts the Hermes container, edits the existing "classn" MCP
@@ -29,7 +32,7 @@
 #   CLASSN_SRC         a local copy of the repository at this commit (instead of downloading)
 set -euo pipefail
 
-COMMIT="22190872620cd1cb20886280ffef44c7f41d5e34"
+COMMIT="bd109be1e16a4781fc42b00ba611fb013e63b8fe"
 H="${HERMES_CONTAINER:-hermes-agent-hw1t-hermes-agent-1}"
 RAW="https://raw.githubusercontent.com/pakananmodx7-max/deskboardname/$COMMIT"
 TAR="https://codeload.github.com/pakananmodx7-max/deskboardname/tar.gz/$COMMIT"
@@ -43,7 +46,8 @@ SUM_TOKENS="dcb4dfc480c0123624ca9fb3fe5497489ca5ebf963e2990808ad1bd00f1a1931"
 SUM_SWAP="c9e2465238e80e3b6ca46b4411d30d2c7cd7bb06f550b0554252b3c2f39c1d63"
 SUM_TOOLSETS="6c1089a4c922448951c463f42cbbc72f5c56d630b187bf36cf59ad9f7be4a108"
 SUM_CHECK="0aab92f2d86a9ca259b487ec8c6acddafa7445404525ced5950e6453aa48b0ea"
-SUM_WORKER_TREE="d1f5ac0e401752c3eb2537d809f8987fd688470a3c40e1feab397f1c693dd790"
+SUM_WEBCHECK="6746ae852b5aa11f69bd516045173878810bb3a72cbcf6003b3f83eb18903669"
+SUM_WORKER_TREE="cf3a1e33fd5be02a34f1fb5677dc9f082083fa9ee5d3d9ab3a588a21ffa228e3"
 
 say() { printf '\n== %s\n' "$*"; }
 stop() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
@@ -180,8 +184,26 @@ case "$stage" in
     docker exec -i "$H" python3 - < "$tok" 2>&1 | tee "$out"
     printf '\nsaved: %s\n' "$out"
     ;;
+  web-check|web-check-live)
+    need_hermes
+    chk="$(fetch scripts/vps/check-web-research.py "$SUM_WEBCHECK")"
+    mode="plan"; [ "$stage" = "web-check-live" ] && mode="live"
+    py="$(docker exec "$H" sh -c 'h="$(command -v hermes 2>/dev/null)"; [ -n "$h" ] && head -n 1 "$h" | sed -n "s/^#! *//p"' 2>/dev/null || true)"
+    case "$py" in *python*) ;; *) py="python3" ;; esac
+    echo "Hermes interpreter: $py"
+    set +e
+    # shellcheck disable=SC2086
+    docker exec -i "$H" $py - "$mode" < "$chk"
+    code=$?
+    set -e
+    if [ "$code" = "2" ] && [ "$py" != "python3" ]; then
+      echo "(retrying with python3)"; set +e; docker exec -i "$H" python3 - "$mode" < "$chk"; code=$?; set -e
+    fi
+    [ "$code" = "0" ] || stop "web research is not usable as it is (see above) — nothing was changed"
+    if [ "$mode" = "plan" ]; then printf '\nNEXT (sends 4 fixed public searches, changes nothing): bash %s web-check-live\n' "$0"; fi
+    ;;
   *)
-    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac
