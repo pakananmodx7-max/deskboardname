@@ -17,7 +17,8 @@ import { supabase } from '@/lib/supabase'
 export default function DocumentImportPage() {
   const demo = dataMode === 'demo' || !supabase
   // the same services as the Studio (one instance per page load): what is imported here is listed there at once
-  const api = useMemo(() => getStudioServices(demo || !supabase ? null : supabase).api, [demo])
+  const services = useMemo(() => getStudioServices(demo || !supabase ? null : supabase), [demo])
+  const api = services.api
   const [categories, setCategories] = useState<{ key: string; name: string }[]>([])
   useEffect(() => {
     let alive = true
@@ -52,6 +53,15 @@ export default function DocumentImportPage() {
       applyOptions={async (file, options) => {
         const { applyOptions } = await import('@/features/smart-documents/fidelity/analyze-import')
         return (await applyOptions(await bytesOf(file), options)).summary
+      }}
+      readOrder={async (file) => {
+        if (!/\.docx$/i.test(file.name)) return null
+        const { readOrder } = await import('@/features/smart-documents/import/smart-order')
+        return readOrder(services, await bytesOf(file))
+      }}
+      createSmart={async (mapping) => {
+        const { createSmartOrder } = await import('@/features/smart-documents/import/smart-order')
+        return (await createSmartOrder(services, mapping)).id
       }}
       save={async (file, input) => {
         const [{ saveImportedTemplate }, { analyzeImport }, { installedFonts }] = await Promise.all([

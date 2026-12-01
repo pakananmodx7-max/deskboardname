@@ -9,6 +9,8 @@ import { useToast } from '@/components/ui/toast'
 import { APPLIED_EVENT, JOB_DONE_EVENT } from '@/features/hermes-assistant/assistant-controller'
 import { DOCUMENT_CHANGED_EVENT, OPEN_ASSISTANT_EVENT, PREVIEW_MODE_EVENT } from '@/features/hermes-assistant/document-proposals'
 import { combineProposals, type CombinedProposals } from '../agent/proposal-view.ts'
+import type { OrderMapping } from '../import/auto-map.ts'
+import { SmartOrderDialog } from './smart-order-dialog'
 import { useAssistantPageContext } from '@/features/hermes-assistant/page-selection'
 import { cn } from '@/lib/utils'
 
@@ -80,10 +82,11 @@ type AssistantTab = 'check' | 'history'
 const strategyFormat = (strategy: TemplateVersion['renderStrategy']): SourceFormat | 'native' =>
   strategy === 'docx-patch' ? 'docx' : strategy === 'xlsx-patch' ? 'xlsx' : strategy === 'pdf-overlay' ? 'pdf' : 'native'
 
+const fieldKeys = (version: TemplateVersion | null | undefined): string[] => Object.keys(version?.fieldSchema.properties ?? {})
+
 /** Verification status of a template version until the evidence table exists (migration 0036). */
 function verificationOf(version: TemplateVersion | null): TemplateEntry['verification'] {
   if (!version) return 'unverified'
-  if (version.renderStrategy !== 'native') return version.status === 'verified' ? 'partially_verified' : 'limited_support'
   return version.status === 'verified' ? 'partially_verified' : 'unverified'
 }
 
@@ -109,6 +112,8 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   const [reviews, setReviews] = useState<ChangeSetReview[]>([])
   // every pending proposal of the open document as ONE preview (a computation on a copy — nothing is saved)
   const [combined, setCombined] = useState<CombinedProposals | null>(null)
+  /** what was read from a stored original, waiting for the teacher to look at it before a document is made */
+  const [smartOrder, setSmartOrder] = useState<{ name: string; mapping: OrderMapping } | null>(null)
   const [showOriginal, setShowOriginal] = useState(false)
   const [autoScroll, setAutoScroll] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -217,7 +222,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   const linkedDocument = searchParams.get('doc')
   const openedLink = useRef<string | null>(null)
   useEffect(() => {
-    if (!linkedDocument || openedLink.current === linkedDocument || !/^[0-9a-f-]{36}$/i.test(linkedDocument)) return
+    if (!linkedDocument || openedLink.current === linkedDocument || !/^[0-9a-z-]{6,64}$/i.test(linkedDocument)) return
     openedLink.current = linkedDocument
     void openDocument(linkedDocument).catch(() => undefined)
   }, [linkedDocument, openDocument])
@@ -330,7 +335,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     () => templates.map((template) => {
       const version = versions[template.id] ?? null
       const file = version?.sourceFileId ? sourceFiles.find((f) => f.id === version.sourceFileId) : undefined
-      return { template, version, verification: verificationOf(version), ...(file ? { source: { fileName: file.fileName, importedAt: file.createdAt } } : {}) }
+      return { template, version, verification: verificationOf(version), ...(file ? { source: { fileName: file.fileName, importedAt: file.createdAt, format: file.format, fields: fieldKeys(version).length, auto: fieldKeys(version).length > 0 && fieldKeys(version).every((k) => k.startsWith('sd_p')) } } : {}) }
     }),
     [templates, versions, sourceFiles],
   )
@@ -346,6 +351,34 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
       const data = await prefillFromRegistry(entry.version.fieldSchema, emptyDataFor(entry.version.fieldSchema), registry)
       return api.createDocument({ templateVersionId: entry.version.id, title: `${entry.template.name} (ฉบับร่าง)`, data })
     }, 'สร้างฉบับร่างแล้ว')
+
+  // ── originals already stored: read again without uploading anything (the file is only read) ──
+  const smartFrom = (entry: TemplateEntry) => {
+    const sourceFileId = entry.version?.sourceFileId
+    if (!sourceFileId || !registry) return
+    setBusy(true)
+    void (async () => {
+      const [{ readOrder }, bytes] = await Promise.all([import('../import/smart-order.ts'), api.readSourceFile(sourceFileId)])
+      setSmartOrder({ name: entry.template.name, mapping: await readOrder({ api, registry }, bytes) })
+    })()
+      .catch((err: unknown) => toast((err as Error).message || 'อ่านไฟล์ต้นฉบับไม่สำเร็จ', 'error'))
+      .finally(() => setBusy(false))
+  }
+  const remapFrom = (entry: TemplateEntry) => {
+    const sourceFileId = entry.version?.sourceFileId
+    if (!sourceFileId || !entry.source) return
+    void run(async () => {
+      const [{ analyzeImport }, { autoMarks }, { saveImportedTemplate }, bytes] = await Promise.all([
+        import('../fidelity/analyze-import.ts'), import('../import/auto-map.ts'), import('../import/save-template.ts'), api.readSourceFile(sourceFileId),
+      ])
+      const analysis = await analyzeImport({ name: entry.source!.fileName, bytes, mime: '' }, [])
+      const { marks, skipped } = autoMarks(analysis.paragraphs)
+      if (marks.length === 0) throw new DocumentCoreError('validation_failed', 'ไม่พบข้อความที่แก้ไขได้ในไฟล์นี้')
+      // a NEW template from the stored original (not uploaded again); the original and the old template stay as they are
+      await saveImportedTemplate(api, { file: new File([bytes.slice().buffer], entry.source!.fileName), bytes, analysis, name: `${entry.template.name} (แก้ได้ทั้งฉบับ)`.slice(0, 200), categoryKey: entry.template.categoryKey, mode: 'preserve', marks, options: {}, existingSourceFileId: sourceFileId })
+      toast(`สร้างช่องแก้ไขอัตโนมัติ ${marks.length} ช่อง${skipped ? ` (อีก ${skipped} ย่อหน้าเกินจำนวนที่รองรับ ยังแก้ไม่ได้)` : ''}`)
+    })
+  }
 
   if (loadError) {
     return <p className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">โหลดระบบเอกสารไม่สำเร็จ: {loadError}</p>
@@ -383,6 +416,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
           onCreate={createFrom}
           onInspect={setInspect}
           importHref={importHref} initialView={searchParams.get('start') === 'source' ? 'source' : undefined}
+          onSmart={registry ? smartFrom : undefined} onRemap={remapFrom} busy={busy}
         />
         {inspect?.version && (
           <VerificationDialog
@@ -392,6 +426,17 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
             version={inspect.version}
             templateName={inspect.template.name}
             sourceFormat={strategyFormat(inspect.version.renderStrategy)}
+          />
+        )}
+        {smartOrder && (
+          <SmartOrderDialog
+            name={smartOrder.name} mapping={smartOrder.mapping} busy={busy} onClose={() => setSmartOrder(null)}
+            onCreate={() => {
+              const { mapping } = smartOrder
+              setSmartOrder(null)
+              if (!registry) return
+              void run(async () => (await import('../import/smart-order.ts')).createSmartOrder({ api, registry }, mapping), 'สร้างเอกสารอัจฉริยะจากไฟล์ต้นฉบับแล้ว — ไฟล์ต้นฉบับไม่ถูกแก้ไข')
+            }}
           />
         )}
         <ImportSourceDialog open={importOpen} onOpenChange={setImportOpen} files={sourceFiles} demo={demo}

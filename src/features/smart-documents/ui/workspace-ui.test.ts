@@ -169,6 +169,18 @@ describe('Document Center', () => {
     expect(html.match(/ใช้ต้นฉบับนี้/g)).toHaveLength(1)
     expect(html).toContain('href="/teacher/documents/import"')
     expect(html).toContain('ค้นหาเอกสารหรือแม่แบบ')
+    // what the file can do is read from the file itself, never one fixed label
+    expect(t).toContain('ยังไม่มีช่องแก้ไข')
+    expect(t).toContain('ยังไม่ได้ตรวจสอบรูปแบบ Word')
+    expect(t).not.toContain('รองรับแบบจำกัด')
+    const word = { ...imported, source: { ...imported.source, format: 'docx', fields: 3 } }
+    const again = markup(createElement(DocumentCenter, { ...props, templates: [word], onSmart: noop, onRemap: noop }))
+    expect(text(again)).toContain('แก้ไขข้อความได้ 3 ช่อง')
+    expect(again).toContain('data-testid="source-smart"')
+    expect(again).toContain('data-testid="source-remap"')
+    // already made from every paragraph: nothing more to read again
+    const full = markup(createElement(DocumentCenter, { ...props, templates: [{ ...word, source: { ...word.source, auto: true } }], onSmart: noop, onRemap: noop }))
+    expect(full).not.toContain('data-testid="source-remap"')
     // nothing imported yet: it says so, and how a file gets kept
     const empty = text(markup(createElement(DocumentCenter, { ...props, templates: entries })))
     expect(empty).toContain('ยังไม่มีเอกสารต้นฉบับที่นำเข้าไว้')

@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileInput, Info, Loader2, Plus, Trash2, Upload } from 'lucide-react'
 import { useId, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,10 +12,12 @@ import { cn } from '@/lib/utils'
 import { CAPABILITY_LABELS, STATUS_LABELS, type CapabilityEntry } from '../fidelity/capabilities.ts'
 import type { ImportAnalysis } from '../fidelity/analyze-import.ts'
 import type { ImportOptions } from '../fidelity/docx/standardize.ts'
+import { autoMarks, type OrderMapping } from '../import/auto-map.ts'
 import type { FieldMark } from '../import/save-template.ts'
 import { BROWSER_FONT_SOURCE } from '../fidelity/fonts/installed.ts'
 import { MODES, type WorkingMode } from '../fidelity/modes.ts'
 import { VerificationBadge } from './document-center'
+import { OrderReport } from './order-report'
 
 /**
  * Template Import. Reads the uploaded file with the Phase 3 engine, shows
@@ -36,12 +38,23 @@ export interface TemplateImportProps {
   save: (file: File, input: { name: string; categoryKey: string; mode: WorkingMode; marks: FieldMark[]; options: ImportOptions }) => Promise<string>
   categories: { key: string; name: string }[]
   backHref: string
+  /**
+   * Auto Document Mapping (Word): reads the file as a committee order with the school's staff directory.
+   * Returns null for other formats. Nothing is created by reading.
+   */
+  readOrder?: (file: File) => Promise<OrderMapping | null>
+  /** creates the structured document from what was read and returns its id */
+  createSmart?: (mapping: OrderMapping) => Promise<string>
 }
+
+/** how the imported Word file will be worked on */
+export type UseMode = 'smart' | 'keep'
 
 const SUPPORT_TONE: Record<CapabilityEntry['support'], string> = { yes: 'text-emerald-700', limited: 'text-amber-700', no: 'text-muted-foreground' }
 const SUPPORT_LABEL: Record<CapabilityEntry['support'], string> = { yes: 'ทำได้', limited: 'ทำได้บางส่วน', no: 'ทำไม่ได้' }
 
-export function TemplateImport({ analyze, applyOptions, save, categories, backHref }: TemplateImportProps) {
+export function TemplateImport({ analyze, applyOptions, save, categories, backHref, readOrder, createSmart }: TemplateImportProps) {
+  const navigate = useNavigate()
   const { toast } = useToast()
   const inputId = useId()
   const [busy, setBusy] = useState(false)
@@ -54,6 +67,8 @@ export function TemplateImport({ analyze, applyOptions, save, categories, backHr
   const [name, setName] = useState('')
   const [categoryKey, setCategoryKey] = useState(categories[0]?.key ?? 'other')
   const [saved, setSaved] = useState<string | null>(null)
+  const [order, setOrder] = useState<OrderMapping | null>(null)
+  const [useMode, setUseMode] = useState<UseMode>('keep')
 
   const pick = async (chosen: File) => {
     setBusy(true)
@@ -62,9 +77,14 @@ export function TemplateImport({ analyze, applyOptions, save, categories, backHr
     setMarks([])
     setOptionSummary(null)
     setSaved(null)
+    setOrder(null)
     try {
       const result = await analyze(chosen)
       setAnalysis(result)
+      // Auto Document Mapping: read at once; the mode that fits is suggested, the teacher can change it
+      const mapping = result.format === 'docx' && readOrder ? await readOrder(chosen).catch(() => null) : null
+      setOrder(mapping)
+      setUseMode(mapping?.usable ? 'smart' : 'keep')
       setName(chosen.name.replace(/\.[^.]+$/, ''))
       setMode(result.profile.profile === 'unknown' ? 'preserve' : 'repair')
       if (result.format === 'docx' && result.profile.profile === 'appointment_order') setCategoryKey('official_order')
@@ -111,6 +131,35 @@ export function TemplateImport({ analyze, applyOptions, save, categories, backHr
         <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200" data-testid="import-not-saved">
           อ่านไฟล์แล้ว แต่<strong>ยังไม่ได้เก็บไว้ในระบบ</strong> — ตรวจผลด้านล่าง แล้วกด “บันทึกเอกสารต้นฉบับ” ท้ายหน้านี้ จึงจะเรียกใช้ซ้ำได้
         </p>
+      )}
+      {analysis && analysis.format === 'docx' && (
+        <section aria-label="ผลการอ่านอัตโนมัติ" className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3" data-testid="auto-mapping">
+          <h2 className="text-sm font-semibold">ผลการอ่านอัตโนมัติ — เลือกวิธีใช้งานเอกสารนี้</h2>
+          <div className="grid gap-2 md:grid-cols-2">
+            <label className={cn('flex cursor-pointer gap-2 rounded-xl border bg-card p-3 text-sm', useMode === 'smart' ? 'border-primary' : 'border-border', !order?.usable && 'cursor-not-allowed opacity-60')}>
+              <input type="radio" name="use-mode" className="mt-1 accent-[var(--primary)]" checked={useMode === 'smart'} disabled={!order?.usable} onChange={() => setUseMode('smart')} data-testid="mode-smart" />
+              <span>
+                <span className="font-medium">เอกสารอัจฉริยะ{order?.usable ? ' (แนะนำ)' : ''}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {order?.usable
+                    ? 'ระบบอ่านฝ่ายงาน รายชื่อ และหน้าที่จากไฟล์มาเป็นเอกสารที่แก้ได้ครบ ใช้ตัวจัดคณะกรรมการและเมนเนมได้ทันที — หน้ากระดาษจะเป็นรูปแบบคำสั่งมาตรฐานของ Class N ไม่ใช่หน้าตาของไฟล์เดิม'
+                    : 'ใช้ได้เมื่อระบบอ่านโครงสร้างของเอกสารได้ — ตอนนี้รองรับคำสั่งแต่งตั้งคณะกรรมการ และไฟล์นี้ยังอ่านเป็นคำสั่งแต่งตั้งไม่ได้'}
+                </span>
+              </span>
+            </label>
+            <label className={cn('flex cursor-pointer gap-2 rounded-xl border bg-card p-3 text-sm', useMode === 'keep' ? 'border-primary' : 'border-border')}>
+              <input type="radio" name="use-mode" className="mt-1 accent-[var(--primary)]" checked={useMode === 'keep'} onChange={() => setUseMode('keep')} data-testid="mode-keep" />
+              <span>
+                <span className="font-medium">รักษาต้นฉบับ{order?.usable ? '' : ' (แนะนำ)'}</span>
+                <span className="block text-xs text-muted-foreground">
+                  ทุกย่อหน้าและทุกช่องตาราง ({autoMarks(analysis.paragraphs).marks.length} ช่อง) แก้ข้อความได้โดยไม่ต้องกำหนดเอง ส่งออกเป็นสำเนาของไฟล์เดิม — ยังเพิ่มหรือลบย่อหน้าและแถวตารางไม่ได้ และยังไม่ได้ตรวจสอบรูปแบบกับ Word จริง
+                </span>
+              </span>
+            </label>
+          </div>
+          {order?.usable && useMode === 'smart' && <OrderReport mapping={order} />}
+          {order && !order.usable && order.found.length > 0 && <p className="text-xs text-muted-foreground">ที่อ่านได้: {order.found.map((f) => f.label).join(' · ')}</p>}
+        </section>
       )}
       {analysis && (
         <>
@@ -206,11 +255,11 @@ export function TemplateImport({ analyze, applyOptions, save, categories, backHr
           </section>
 
           {analysis.format === 'docx' && (
-            <section aria-label="กำหนดช่องข้อมูล" className="rounded-xl border border-border p-3">
-              <h2 className="text-sm font-semibold">กำหนดช่องข้อมูล</h2>
+            <details aria-label="กำหนดช่องข้อมูล" className="rounded-xl border border-border p-3" data-testid="manual-marks">
+              <summary className="cursor-pointer text-sm font-semibold">ตั้งค่าขั้นสูง: กำหนดช่องข้อมูลเอง ({marks.length ? `${marks.length} ช่อง — ใช้แทนการสร้างช่องอัตโนมัติ` : 'ไม่จำเป็น — ระบบสร้างช่องให้ทุกย่อหน้าอยู่แล้ว'})</summary>
               <p className="text-xs text-muted-foreground">เลือกย่อหน้าแล้วระบุข้อความที่จะกลายเป็นช่องกรอก — ระบบจะติด “จุดยึด” ในสำเนาของไฟล์ ต้นฉบับไม่ถูกแก้</p>
               <MarkEditor paragraphs={analysis.paragraphs} marks={marks} onChange={setMarks} />
-            </section>
+            </details>
           )}
 
           <section aria-label="บันทึกแม่แบบ" className="rounded-xl border border-border p-3">
@@ -230,11 +279,21 @@ export function TemplateImport({ analyze, applyOptions, save, categories, backHr
                 onClick={() => {
                   if (!file) return
                   setBusy(true)
-                  save(file, { name: name.trim(), categoryKey, mode, marks, options })
-                    .then((savedName) => { setSaved(savedName); toast(`บันทึกแม่แบบ “${savedName}” เป็นฉบับร่างแล้ว`) }, (err: unknown) => toast((err as Error).message, 'error'))
+                  // the original is always kept, with every paragraph editable unless fields were marked by hand
+                  const fields = marks.length || analysis.format !== 'docx' ? marks : autoMarks(analysis.paragraphs).marks
+                  save(file, { name: name.trim(), categoryKey, mode, marks: fields, options })
+                    .then(async (savedName) => {
+                      setSaved(savedName)
+                      if (useMode === 'smart' && order?.usable && createSmart) {
+                        const documentId = await createSmart(order)
+                        toast('เก็บไฟล์ต้นฉบับแล้ว และสร้างเอกสารอัจฉริยะจากเนื้อหาในไฟล์')
+                        navigate(`${backHref}?doc=${documentId}`)
+                      } else toast(`เก็บเอกสารต้นฉบับ “${savedName}” แล้ว`)
+                    })
+                    .catch((err: unknown) => toast((err as Error).message, 'error'))
                     .finally(() => setBusy(false))
                 }}>
-                บันทึกเอกสารต้นฉบับ
+                {useMode === 'smart' && order?.usable ? 'เก็บต้นฉบับและสร้างเอกสารอัจฉริยะ' : 'บันทึกเอกสารต้นฉบับ'}
               </Button>
             </div>
             {saved && (

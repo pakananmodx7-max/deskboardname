@@ -12,9 +12,9 @@ import type { WorkingMode } from '../fidelity/modes.ts'
  *   second file, so the original can always be exported or re-read.
  * - Anchors ("จุดยึด") are data in the version, not code: a teacher can
  *   add a new form without a developer (ADR-0002/0014).
- * - The version stays `draft`, so it cannot create documents until a
- *   person verifies it. Nothing here claims a capability the file type
- *   cannot deliver — the capability report comes from the analysis.
+ * - The version stays `draft` (not verified against the real file); its owner
+ *   can already make documents from it. Nothing here claims a capability the
+ *   file type cannot deliver — the capability report comes from the analysis.
  */
 
 export interface FieldMark {
@@ -34,6 +34,8 @@ export interface SaveImportedTemplateInput {
   mode: WorkingMode
   marks: FieldMark[]
   options: ImportOptions
+  /** the original is already stored (analysing a stored original again): it is not uploaded a second time */
+  existingSourceFileId?: string
 }
 
 export interface SavedImportedTemplate {
@@ -56,7 +58,7 @@ function fileFrom(bytes: Uint8Array, name: string, mime: string): File {
 export async function saveImportedTemplate(api: DocumentApi, input: SaveImportedTemplateInput): Promise<SavedImportedTemplate> {
   const { analysis } = input
   const notes: string[] = []
-  const original = await api.importSourceFile(input.file)
+  const original = input.existingSourceFileId ? { id: input.existingSourceFileId } : await api.importSourceFile(input.file)
 
   let instrumentedId: string | null = null
   let anchorCount = 0
@@ -79,7 +81,9 @@ export async function saveImportedTemplate(api: DocumentApi, input: SaveImported
       bytes = result.bytes
       anchorCount = result.anchors.length
       for (const [i, mark] of input.marks.entries()) {
-        properties[mark.name] = { type: 'string', title: mark.label }
+        // a new document starts with the text the original has: nothing is blank until the teacher changes it,
+        // and an untouched field is written back exactly as it was
+        properties[mark.name] = { type: 'string', title: mark.label, default: mark.text, ...(mark.text.length > 80 ? { 'x-kind': 'long-text' as const } : {}), 'x-order': i }
         mappings.push({ fieldKey: mark.name, targetKind: 'docx_bookmark', locator: { name: mark.name, part: 'word/document.xml' }, formatter: null, blockKey: null, sortOrder: i })
       }
     }

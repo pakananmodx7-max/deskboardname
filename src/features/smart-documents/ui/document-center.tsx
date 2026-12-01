@@ -25,7 +25,7 @@ export interface TemplateEntry {
   /** Fidelity Verification Status of the latest version */
   verification: VerificationStatus
   /** the original file this template was imported from (kept unchanged; every new document is a copy) */
-  source?: { fileName: string; importedAt: string }
+  source?: { fileName: string; importedAt: string; format?: string; /** fields that can be edited in a document made from it */ fields?: number; /** the fields were made automatically from every paragraph */ auto?: boolean }
 }
 
 const VERIFICATION_TONE: Record<VerificationStatus, string> = {
@@ -96,6 +96,9 @@ export function DocumentCenter({
   onInspect,
   importHref,
   initialView,
+  onSmart,
+  onRemap,
+  busy,
 }: {
   categories: DocumentCategory[]
   templates: TemplateEntry[]
@@ -109,6 +112,11 @@ export function DocumentCenter({
   importHref: string
   /** open on this choice (e.g. after an import: the list of imported originals) */
   initialView?: View
+  /** read a stored Word original again into a structured document (nothing is uploaded) */
+  onSmart?: (entry: TemplateEntry) => void
+  /** make every paragraph of a stored Word original editable (a new template from the same stored file) */
+  onRemap?: (entry: TemplateEntry) => void
+  busy?: boolean
 }) {
   const [view, setView] = useState<View>(initialView ?? 'new')
   const [filter, setFilter] = useState<Filter>('recent')
@@ -190,13 +198,20 @@ export function DocumentCenter({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{entry.template.name}</p>
                   <p className="truncate text-xs text-muted-foreground">ไฟล์: {entry.source!.fileName} · นำเข้าเมื่อ {importedOn(entry.source!.importedAt)}</p>
-                  <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {/* what THIS file can do, from its own analysis — not one fixed label */}
+                  <p className="mt-1.5 flex flex-wrap items-center gap-1.5" data-testid="source-capabilities">
                     <Badge variant="secondary">{categoryName.get(entry.template.categoryKey) ?? entry.template.categoryKey}</Badge>
-                    <VerificationBadge status={entry.verification} />
+                    {(entry.source!.fields ?? 0) > 0
+                      ? <Badge variant="success">แก้ไขข้อความได้ {entry.source!.fields} ช่อง</Badge>
+                      : <Badge variant="warning">ยังไม่มีช่องแก้ไข</Badge>}
+                    <Badge variant="outline">{entry.verification === 'verified' || entry.verification === 'partially_verified' ? 'ตรวจสอบรูปแบบ Word แล้วบางส่วน' : 'ยังไม่ได้ตรวจสอบรูปแบบ Word'}</Badge>
                   </p>
                 </div>
                 <span className="flex shrink-0 flex-col gap-1.5">
-                  <Button type="button" size="sm" disabled={!entry.version} onClick={() => onCreate(entry)}>ใช้ต้นฉบับนี้</Button>
+                  <Button type="button" size="sm" disabled={!entry.version || busy} onClick={() => onCreate(entry)}>ใช้ต้นฉบับนี้</Button>
+                  {/* fields marked by hand cover only part of the file: the same stored file can be read again in full */}
+                  {onRemap && entry.source!.format === 'docx' && !entry.source!.auto && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onRemap(entry)} data-testid="source-remap">วิเคราะห์ใหม่ให้แก้ได้ทั้งฉบับ</Button>}
+                  {onSmart && entry.source!.format === 'docx' && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onSmart(entry)} data-testid="source-smart">แปลงเป็นเอกสารอัจฉริยะ</Button>}
                   {onInspect && entry.version && <Button type="button" size="sm" variant="ghost" onClick={() => onInspect(entry)}>สถานะการตรวจสอบ</Button>}
                 </span>
               </li>
