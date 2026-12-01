@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import type { ProposalView } from '@/features/smart-documents/agent/proposal-view'
+import type { CombinedProposals } from '@/features/smart-documents/agent/proposal-view'
 import { dataMode } from '@/lib/data-mode'
 import { ENABLE_SMART_DOCUMENTS } from '@/lib/feature-flags'
 import { supabase } from '@/lib/supabase'
@@ -27,23 +27,28 @@ export const DOCUMENT_CHANGED_EVENT = 'classn:document-changed'
 /** the Studio asks the assistant panel to open (e.g. "proposals are waiting") */
 export const OPEN_ASSISTANT_EVENT = 'classn:hermes-open'
 
+/** show the stored document / the proposals' preview on the page (the Studio listens; the chat card has the button) */
+export const PREVIEW_MODE_EVENT = 'classn:proposal-preview-mode'
+
 const services = async () => {
   const [{ getStudioServices }, view] = await Promise.all([import('@/features/smart-documents/studio-services'), import('@/features/smart-documents/agent/proposal-view')])
-  return { api: getStudioServices(dataMode === 'demo' || !supabase ? null : supabase).api, loadProposals: view.loadProposals }
+  return { api: getStudioServices(dataMode === 'demo' || !supabase ? null : supabase).api, loadCombined: view.loadCombined, acceptCombined: view.acceptCombined }
 }
 
 export interface DocumentProposals {
-  items: ProposalView[]
-  editable: boolean
-  busyId: string | null
+  /** every pending proposal of the open document as one preview; null = none */
+  combined: CombinedProposals | null
+  busy: boolean
   message: { tone: 'ok' | 'error'; text: string } | null
-  accept(item: ProposalView): Promise<void>
-  reject(item: ProposalView): Promise<void>
+  /** accept what the preview shows (applicable proposals in order; superseded ones are closed) */
+  acceptAll(): Promise<void>
+  /** reject one proposal, or all of them when no id is given */
+  reject(id?: string): Promise<void>
 }
 
 export function useDocumentProposals(documentId: string | undefined): DocumentProposals {
-  const [state, setState] = useState<{ documentId: string; items: ProposalView[]; editable: boolean } | null>(null)
-  const [busyId, setBusyId] = useState<string | null>(null)
+  const [state, setState] = useState<{ documentId: string; combined: CombinedProposals } | null>(null)
+  const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<DocumentProposals['message']>(null)
   const current = useRef(documentId)
 
@@ -51,12 +56,12 @@ export function useDocumentProposals(documentId: string | undefined): DocumentPr
     const id = current.current
     if (!ENABLE_SMART_DOCUMENTS || !id) return
     try {
-      const { api, loadProposals } = await services()
-      const { proposals, editable } = await loadProposals(api, id)
-      if (current.current === id) setState({ documentId: id, items: proposals, editable })
+      const { api, loadCombined } = await services()
+      const combined = await loadCombined(api, id)
+      if (current.current === id) setState({ documentId: id, combined })
     } catch {
-      // a document the teacher cannot read, or no connection: no cards
-      if (current.current === id) setState({ documentId: id, items: [], editable: false })
+      // a document the teacher cannot read, or no connection: no card
+      if (current.current === id) setState(null)
     }
   }, [])
 
@@ -70,77 +75,124 @@ export function useDocumentProposals(documentId: string | undefined): DocumentPr
     return () => events.forEach((e) => window.removeEventListener(e, again))
   }, [documentId, read])
 
-  const decide = async (item: ProposalView, accept: boolean) => {
-    setBusyId(item.id)
+  const shown = state && state.documentId === documentId && state.combined.items.length > 0 ? state.combined : null
+
+  const run = async (work: (s: Awaited<ReturnType<typeof services>>) => Promise<string>) => {
+    if (!shown) return
+    setBusy(true)
     setMessage(null)
     try {
-      const { api } = await services()
-      if (accept) await api.acceptChangeSet(item.changeSet)
-      else await api.rejectChangeSet(item.id)
-      setMessage({ tone: 'ok', text: accept ? 'ยอมรับแล้ว — เอกสารอัปเดตเป็นฉบับแก้ไขใหม่' : 'ปฏิเสธข้อเสนอแล้ว เอกสารไม่เปลี่ยน' })
+      setMessage({ tone: 'ok', text: await work(await services()) })
     } catch (err) {
       setMessage({ tone: 'error', text: (err as Error).message || 'ทำรายการไม่สำเร็จ' })
     } finally {
-      setBusyId(null)
-      window.dispatchEvent(new CustomEvent(DOCUMENT_CHANGED_EVENT, { detail: { documentId: item.documentId } }))
+      setBusy(false)
+      window.dispatchEvent(new CustomEvent(DOCUMENT_CHANGED_EVENT, { detail: { documentId } }))
     }
   }
 
-  const shown = state && state.documentId === documentId ? state : null
-  return { items: shown?.items ?? [], editable: shown?.editable ?? false, busyId, message, accept: (i) => decide(i, true), reject: (i) => decide(i, false) }
+  return {
+    combined: shown,
+    busy,
+    message,
+    acceptAll: () =>
+      run(async ({ api, loadCombined, acceptCombined }) => {
+        // what is accepted is what the document holds NOW plus the proposals — read again, never a stale preview
+        const fresh = await loadCombined(api, documentId!)
+        const { accepted, closed } = await acceptCombined(api, fresh)
+        return `ยอมรับแล้ว ${accepted} รายการ — เอกสารอัปเดตเป็นฉบับแก้ไขใหม่${closed ? ` (ปิดข้อเสนอเก่าที่ถูกแทนที่ ${closed} รายการ)` : ''}`
+      }),
+    reject: (id) =>
+      run(async ({ api }) => {
+        const targets = shown!.items.filter((i) => !id || i.id === id)
+        for (const item of targets) await api.rejectChangeSet(item.id)
+        return targets.length > 1 ? `ปฏิเสธข้อเสนอ ${targets.length} รายการแล้ว เอกสารไม่เปลี่ยน` : 'ปฏิเสธข้อเสนอแล้ว เอกสารไม่เปลี่ยน'
+      }),
+  }
 }
 
 const MARK = { added: '＋', removed: '−', changed: '～' } as const
+const STATE_NOTE = { applies: '', superseded: 'ถูกแทนที่โดยข้อเสนอที่ใหม่กว่า — จะไม่ถูกนำไปใช้', error: 'ใช้กับเอกสารฉบับปัจจุบันไม่ได้' } as const
 
-export function DocumentProposalCard({ item, editable, busy, onAccept, onReject }: { item: ProposalView; editable: boolean; busy: boolean; onAccept: () => void; onReject: () => void }) {
+/**
+ * ONE card for the open document: every pending proposal, what they change together, and the three
+ * decisions — accept, reject, look at the stored document. The page in the Studio shows the same
+ * preview with the changes marked; nothing is saved until "ยอมรับ".
+ */
+export function DocumentProposalCard({ proposals }: { proposals: DocumentProposals }) {
   const [open, setOpen] = useState(false)
+  const [original, setOriginal] = useState(false)
+  useEffect(() => {
+    const mode = (event: Event) => setOriginal(Boolean((event as CustomEvent<{ original?: boolean }>).detail?.original))
+    window.addEventListener(PREVIEW_MODE_EVENT, mode)
+    return () => window.removeEventListener(PREVIEW_MODE_EVENT, mode)
+  }, [])
+  const combined = proposals.combined
+  if (!combined) return null
+  const applicable = combined.items.filter((i) => i.state === 'applies').length
+  const several = combined.items.length > 1
+  const toggleOriginal = () => {
+    const next = !original
+    window.dispatchEvent(new CustomEvent(PREVIEW_MODE_EVENT, { detail: { original: next } }))
+  }
   return (
     <article className="rounded-2xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="hermes-doc-proposal">
       <div className="flex flex-wrap items-center gap-1.5">
         <FileText className="size-4 text-primary" aria-hidden />
-        <span className="text-xs font-semibold">ข้อเสนอแก้ไขเอกสาร</span>
-        {!item.byAssistant && <Badge variant="secondary">ผู้ใช้</Badge>}
-        {item.stale && <Badge variant="warning">เอกสารเปลี่ยนไปหลังจากเสนอ</Badge>}
+        <span className="text-xs font-semibold">ข้อเสนอแก้ไขเอกสาร{several ? ` (${combined.items.length} รายการ)` : ''}</span>
+        <Badge variant="outline">ยังไม่บันทึก</Badge>
       </div>
-      <p className="mt-1.5 leading-relaxed">{item.summary}</p>
-      {item.error ? (
-        <p className="mt-1 text-xs text-destructive">ใช้กับเอกสารฉบับปัจจุบันไม่ได้: {item.error}</p>
-      ) : (
-        <p className="mt-1 text-xs text-muted-foreground" data-testid="hermes-doc-proposal-fields">
-          จะแก้ไข: {item.fields.map((f) => (f.count > 1 ? `${f.title} (${f.count} จุด)` : f.title)).join(' · ') || 'ไม่มีการเปลี่ยนแปลง'}
-        </p>
-      )}
-      {!item.error && item.changes.length > 0 && (
+      <ul className="mt-1.5 space-y-1.5">
+        {combined.items.map((item) => (
+          <li key={item.id} className={cn('leading-relaxed', item.state !== 'applies' && 'text-muted-foreground')} data-testid="hermes-doc-proposal-item">
+            <span className={cn(item.state === 'superseded' && 'line-through')}>{item.summary}</span>
+            {item.stale && item.state === 'applies' && <Badge variant="warning" className="ml-1.5">เอกสารเปลี่ยนไปหลังจากเสนอ</Badge>}
+            {item.state !== 'applies' && <span className="block text-xs">{STATE_NOTE[item.state]}{item.state === 'error' && item.error ? `: ${item.error}` : ''}</span>}
+            {several && combined.editable && (
+              <button type="button" disabled={proposals.busy} onClick={() => void proposals.reject(item.id)} className="ml-1.5 text-xs text-muted-foreground underline underline-offset-2 hover:text-destructive disabled:opacity-50">
+                ปฏิเสธรายการนี้
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-xs text-muted-foreground" data-testid="hermes-doc-proposal-fields">
+        {combined.fields.length ? `ตัวอย่างบนหน้ากระดาษแสดงการแก้ไข: ${combined.fields.map((f) => (f.count > 1 ? `${f.title} (${f.count} จุด)` : f.title)).join(' · ')}` : 'ไม่มีการเปลี่ยนแปลงกับเอกสารฉบับปัจจุบัน'}
+      </p>
+      {combined.details.length > 0 && (
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline" data-testid="hermes-doc-proposal-details">
           {open ? <ChevronUp className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
-          {open ? 'ซ่อนรายละเอียด' : 'ดูก่อน/หลัง'}
+          {open ? 'ซ่อนรายละเอียด' : 'รายละเอียดก่อน/หลัง'}
         </button>
       )}
       {open && (
         <ul className="mt-1.5 max-h-64 space-y-1.5 overflow-y-auto rounded-xl bg-background/70 p-2 text-xs" data-testid="hermes-doc-proposal-changes">
-          {item.changes.map((c, i) => (
+          {combined.details.map((c, i) => (
             <li key={i}>
               <p className="font-medium">{MARK[c.kind]} {c.label}</p>
               {c.kind !== 'added' && <p className="whitespace-pre-wrap text-muted-foreground line-through decoration-muted-foreground/50">{c.before}</p>}
               {c.kind !== 'removed' && <p className="whitespace-pre-wrap">{c.after}</p>}
             </li>
           ))}
-          {item.total > item.changes.length && <li className="text-muted-foreground">และอีก {item.total - item.changes.length} จุด — ดูทั้งหมดได้ในเอกสารหลังยอมรับ (ย้อนกลับได้จากประวัติ)</li>}
+          {combined.changes.length > combined.details.length && <li className="text-muted-foreground">และอีก {combined.changes.length - combined.details.length} จุด — ดูทั้งหมดได้บนหน้ากระดาษ</li>}
         </ul>
       )}
-      {editable ? (
-        <div className="mt-2 flex gap-2">
-          <Button type="button" size="sm" disabled={busy || !!item.error} onClick={onAccept} data-testid="hermes-doc-proposal-accept">
-            {busy ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : <Check aria-hidden />}
-            ยอมรับ
+      {combined.editable ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={proposals.busy || applicable === 0} onClick={() => void proposals.acceptAll()} data-testid="hermes-doc-proposal-accept">
+            {proposals.busy ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : <Check aria-hidden />}
+            {several ? `ยอมรับทั้งหมด (${applicable})` : 'ยอมรับ'}
           </Button>
-          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onReject} data-testid="hermes-doc-proposal-reject">
+          <Button type="button" size="sm" variant="ghost" disabled={proposals.busy} onClick={() => void proposals.reject()} data-testid="hermes-doc-proposal-reject">
             <X aria-hidden />
-            ปฏิเสธ
+            {several ? 'ปฏิเสธทั้งหมด' : 'ปฏิเสธ'}
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={toggleOriginal} aria-pressed={original} data-testid="hermes-doc-proposal-original">
+            {original ? 'ดูตัวอย่างข้อเสนอ' : 'ดูเอกสารเดิม'}
           </Button>
         </div>
       ) : (
-        <p className={cn('mt-2 text-xs text-muted-foreground')}>เอกสารนี้ไม่ใช่ฉบับร่างแล้ว จึงยอมรับข้อเสนอไม่ได้</p>
+        <p className="mt-2 text-xs text-muted-foreground">เอกสารนี้ไม่ใช่ฉบับร่างแล้ว จึงยอมรับข้อเสนอไม่ได้</p>
       )}
     </article>
   )

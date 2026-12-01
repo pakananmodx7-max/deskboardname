@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
 import { APPLIED_EVENT, JOB_DONE_EVENT } from '@/features/hermes-assistant/assistant-controller'
-import { DOCUMENT_CHANGED_EVENT, OPEN_ASSISTANT_EVENT } from '@/features/hermes-assistant/document-proposals'
+import { DOCUMENT_CHANGED_EVENT, OPEN_ASSISTANT_EVENT, PREVIEW_MODE_EVENT } from '@/features/hermes-assistant/document-proposals'
+import { combineProposals, type CombinedProposals } from '../agent/proposal-view.ts'
 import { useAssistantPageContext } from '@/features/hermes-assistant/page-selection'
 import { cn } from '@/lib/utils'
 
@@ -52,7 +53,7 @@ import { CommitteeBuilder } from './committee-builder'
 import { ExamBuilder } from './exam-builder'
 import { LessonBuilder, type LessonExport } from './lesson-builder'
 import { resolveStyle } from '../layouts/style.ts'
-import { LayoutPreview, type PageEditing } from './layout-preview'
+import { layoutTexts, LayoutPreview, type PageEditing } from './layout-preview'
 import { PageToolbar } from './page-toolbar'
 import { SelectionCard } from './selection-card'
 import { TemplateSettingsDialog } from './template-settings-dialog'
@@ -106,6 +107,10 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   const [loaded, setLoaded] = useState<LoadedDocument | null>(null)
   const [revisions, setRevisions] = useState<DocumentRevision[]>([])
   const [reviews, setReviews] = useState<ChangeSetReview[]>([])
+  // every pending proposal of the open document as ONE preview (a computation on a copy — nothing is saved)
+  const [combined, setCombined] = useState<CombinedProposals | null>(null)
+  const [showOriginal, setShowOriginal] = useState(false)
+  const [autoScroll, setAutoScroll] = useState(true)
   const [busy, setBusy] = useState(false)
 
   const [assistantTab, setAssistantTab] = useState<AssistantTab>('check')
@@ -253,6 +258,38 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   }, [api, loadLists, selectedId])
 
   useEffect(() => {
+    if (!loaded) {
+      setCombined(null)
+      return
+    }
+    let active = true
+    combineProposals(api, loaded, reviews.map((r) => r.changeSet))
+      .then((c) => active && setCombined(c.items.length > 0 ? c : null))
+      .catch(() => active && setCombined(null))
+    return () => {
+      active = false
+    }
+  }, [api, loaded, reviews])
+  // a new proposal is shown at once; the chat card's "ดูเอกสารเดิม" switches between the two views
+  const pendingKey = reviews.filter((r) => r.changeSet.status === 'pending').map((r) => r.changeSet.id).join(',')
+  useEffect(() => setShowOriginal(false), [pendingKey])
+  useEffect(() => {
+    const mode = (event: Event) => setShowOriginal(Boolean((event as CustomEvent<{ original?: boolean }>).detail?.original))
+    window.addEventListener(PREVIEW_MODE_EVENT, mode)
+    return () => window.removeEventListener(PREVIEW_MODE_EVENT, mode)
+  }, [])
+  // bring the first marked change into view (the teacher can switch this off)
+  useEffect(() => {
+    if (!combined || combined.changes.length === 0 || showOriginal || !autoScroll) return
+    const timer = window.setTimeout(() => {
+      const marks = [...document.querySelectorAll<HTMLElement>('[data-proposed], [data-proposed-field]')].filter((el) => el.offsetParent !== null)
+      marks.find((el) => el.hasAttribute('data-proposed'))?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      marks.find((el) => el.hasAttribute('data-proposed-field'))?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [combined, showOriginal, autoScroll, pendingKey])
+
+  useEffect(() => {
     let active = true
     readLists().then(
       (lists) => active && applyLists(lists),
@@ -364,6 +401,11 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
 
   const isDraft = doc.status === 'draft'
   const version = loaded.version
+  // Temporary preview: what the page and the form SHOW while proposals wait. `doc` stays the stored
+  // document — every command, check and export below works on `doc`, never on the preview.
+  const previewing = isDraft && !!combined && combined.changes.length > 0 && !showOriginal
+  const shown = previewing ? { ...doc, data: combined.after } : doc
+  const proposedKeys = previewing ? new Set(combined.fields.map((f) => f.key)) : undefined
   const template = templates.find((t) => t.id === version.templateId)
   const issues: ValidationIssue[] = validateForSave(version.fieldSchema, doc.data, true)
   const sections = sectionsOf(version.fieldSchema).map((s) => s.title).filter(Boolean)
@@ -429,7 +471,11 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
           void run(() => api.cancel(doc.id, reason), 'ยกเลิกเอกสารแล้ว')
         }}
       />
-      <ProposalsWaiting count={reviews.filter((r) => r.changeSet.status === 'pending').length} onOpen={() => window.dispatchEvent(new CustomEvent(OPEN_ASSISTANT_EVENT))} />
+      <ProposalsWaiting
+        count={reviews.filter((r) => r.changeSet.status === 'pending').length} previewing={previewing} canPreview={isDraft && !!combined && combined.changes.length > 0}
+        autoScroll={autoScroll} onAutoScroll={setAutoScroll} onMode={(original) => window.dispatchEvent(new CustomEvent(PREVIEW_MODE_EVENT, { detail: { original } }))}
+        onOpen={() => window.dispatchEvent(new CustomEvent(OPEN_ASSISTANT_EVENT))}
+      />
       <QuickActions
         document={doc} busy={busy}
         onShiftYear={(delta) => void run(() => api.executeCommands(doc.id, [{ type: 'shift_year', delta }], doc.headSeq), `เลื่อนปี ${delta > 0 ? '+' : ''}${delta} แล้ว`)}
@@ -442,7 +488,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         </nav>
       )}
       <DynamicForm
-        schema={version.fieldSchema} data={doc.data} disabled={!isDraft || busy} issues={issues}
+        schema={version.fieldSchema} data={shown.data} disabled={!isDraft || busy || previewing} issues={previewing ? [] : issues} highlight={proposedKeys}
         sections={section ? [section] : undefined}
         onCommand={sendCommand} onPickPeople={pickPeople} onPickSource={pickSource} onPickPrevious={setPreviousPick} onError={(m) => toast(m, 'error')}
       />
@@ -477,7 +523,8 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     </div>
   )
 
-  const pageLayout = layoutOf(doc, version, school)
+  const pageLayout = layoutOf(shown, version, school)
+  const baseline = previewing ? layoutTexts(layoutOf(doc, version, school)) : null
   const fileName = doc.title.replace(/[\\/:*?"<>|]/g, '_')
 
   const exportDocx = async () => {
@@ -646,7 +693,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
           </span>
         </div>
       )}
-      {pageLayout && pageView === 'edit' && <LayoutPreview layout={pageLayout} fontReady={fontReady} schoolLogo={school.logo} editing={editing} wide />}
+      {pageLayout && pageView === 'edit' && <LayoutPreview layout={pageLayout} fontReady={fontReady} schoolLogo={school.logo} editing={editing} wide baseline={baseline} />}
       {pageLayout && pageView === 'check' && (
         <div className="mx-auto max-w-[960px] space-y-2" data-testid="actual-render">
           {!renderer ? (
@@ -692,7 +739,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     >
       {pageLayout ? (
         <>
-          <LayoutPreview layout={pageLayout} fontReady={fontReady} schoolLogo={school.logo} />
+          <LayoutPreview layout={pageLayout} fontReady={fontReady} schoolLogo={school.logo} baseline={baseline} />
           {pageLayout.blanks.length > 0 && (
             <p className="mx-auto mt-2 max-w-[640px] text-center text-[11px] text-muted-foreground" data-testid="layout-blanks">
               ช่องที่ยังเว้นไว้ในหน้ากระดาษ ({pageLayout.blanks.length}): {pageLayout.blanks.slice(0, 6).join(' · ')}{pageLayout.blanks.length > 6 ? ' …' : ''}
@@ -701,7 +748,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         </>
       ) : (
         <DocumentPreview
-          heading={doc.title} schema={version.fieldSchema} data={doc.data} formatters={version.formatters} numeralStyle={doc.numeralStyle}
+          heading={doc.title} schema={version.fieldSchema} data={shown.data} formatters={version.formatters} numeralStyle={doc.numeralStyle}
           watermark={doc.status === 'draft' ? 'ฉบับร่าง' : doc.status === 'cancelled' ? 'ยกเลิก' : null}
         />
       )}

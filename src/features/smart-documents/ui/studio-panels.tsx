@@ -2,6 +2,7 @@ import { Bot, CopyPlus, History, Sparkles, Undo2 } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 import type { DocumentRevision, SmartDocument } from '../core/index.ts'
 import { commandLabel, statusLabel } from './studio-labels.ts'
@@ -38,14 +39,36 @@ export function QuickActions({ document, busy, onShiftYear, onReuse }: { documen
   )
 }
 
-/** Proposals wait in the chat; the Studio only says so and opens it. */
-export function ProposalsWaiting({ count, onOpen }: { count: number; onOpen: () => void }) {
+/**
+ * Proposals wait in the chat. While they do, the page and the form show what the document WOULD be
+ * (marked, read-only, not saved); this bar says so, switches to the stored document and back, and
+ * opens the chat — where accepting and rejecting happen.
+ */
+export function ProposalsWaiting({ count, previewing, canPreview, autoScroll, onAutoScroll, onMode, onOpen }: {
+  count: number; previewing: boolean; canPreview: boolean; autoScroll: boolean
+  onAutoScroll: (on: boolean) => void; onMode: (original: boolean) => void; onOpen: () => void
+}) {
   if (count === 0) return null
   return (
-    <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-sm" data-testid="proposals-waiting">
-      <Bot className="size-4 text-primary" aria-hidden="true" />
-      <span>เมนเนมเสนอแก้ไขเอกสารนี้ {count} รายการ รอคุณตรวจ</span>
-      <Button type="button" size="sm" className="ml-auto h-7" onClick={onOpen}>เปิดแชตเพื่อดูและยอมรับ</Button>
+    <div role="status" className={cn('flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm', previewing ? 'border-yellow-400/70 bg-yellow-100/60 dark:bg-yellow-500/10' : 'border-primary/30 bg-primary/5')} data-testid="proposals-waiting">
+      <Bot className="size-4 shrink-0 text-primary" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        {previewing
+          ? <><strong>ตัวอย่างข้อเสนอของเมนเนม — ยังไม่บันทึก</strong> · ส่วนที่ไฮไลต์คือสิ่งที่จะเพิ่มหรือแก้ไข ({count} รายการ)</>
+          : <>เมนเนมเสนอแก้ไขเอกสารนี้ {count} รายการ รอคุณตรวจ{canPreview ? ' — กำลังดูเอกสารเดิม' : ''}</>}
+      </span>
+      {canPreview && (
+        <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => onMode(previewing)} data-testid="proposal-preview-toggle">
+          {previewing ? 'ดูเอกสารเดิม' : 'ดูตัวอย่างข้อเสนอ'}
+        </Button>
+      )}
+      <Button type="button" size="sm" className="h-7" onClick={onOpen}>เปิดแชตเพื่อยอมรับหรือปฏิเสธ</Button>
+      {previewing && (
+        <label className="flex w-full cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+          <input type="checkbox" className="size-3.5 accent-[var(--primary)]" checked={autoScroll} onChange={(e) => onAutoScroll(e.target.checked)} />
+          เลื่อนไปยังส่วนที่เปลี่ยนให้อัตโนมัติ
+        </label>
+      )}
     </div>
   )
 }

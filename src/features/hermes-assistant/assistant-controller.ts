@@ -5,6 +5,7 @@ import type { RequestView } from '@/services/hermes-request-view'
 import { jobErrorMessage, NO_RETRY_CODES, type AssistantBackend, type AssistantStatus, type JobUsage } from './assistant-backend'
 import { FILL_PROMPT } from './draft-follow-up'
 import type { AssistantPageContext } from './page-context'
+import { progressText } from './progress'
 import { parseActions, type UiAction } from './ui-actions'
 
 /**
@@ -40,6 +41,8 @@ export interface AssistantController {
   messages: ChatMessage[]
   requests: RequestView[]
   phase: Phase | null
+  /** the latest REAL step of the running job in plain words (from recorded tool calls); null = nothing to say */
+  progress: string | null
   busyRequestId: string | null
   notice: { tone: 'ok' | 'error'; text: string; href?: string } | null
   send(text: string, context: AssistantPageContext): void
@@ -96,6 +99,7 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
   const [status, setStatus] = useState<AssistantStatus | null>(null)
   const [requests, setRequests] = useState<RequestView[]>([])
   const [phase, setPhase] = useState<Phase | null>(null)
+  const [progress, setProgress] = useState<string | null>(null)
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null)
   const [notice, setNotice] = useState<AssistantController['notice']>(null)
   const savedRef = useRef(saved)
@@ -163,6 +167,7 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
         setSaved((s) => ({ ...s, conversationId: submitted.conversationId }))
         if (me.cancelled) void backend.cancel(submitted.jobId)
         const started = Date.now()
+        const since = new Date(started - 2000).toISOString()
         for (let round = 0; ; round++) {
           await sleep(round < 8 ? 1000 : 2500)
           if (!alive.current) return
@@ -186,12 +191,17 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
             break
           }
           if (job) setPhase(me.cancelled ? 'cancelling' : job.status === 'queued' ? 'queued' : 'working')
+          // what the runtime has really done so far (a recorded tool call) — asked every other round
+          if (job?.status === 'running' && round % 2 === 1 && backend.activity) {
+            void backend.activity(since).then((latest) => alive.current && running.current === me && setProgress(progressText(latest)), () => undefined)
+          }
           if (round % 3 === 2) void refreshRequests()
         }
       } finally {
         running.current = null
         if (alive.current) {
           setPhase(null)
+          setProgress(null)
           void refreshRequests()
         }
       }
@@ -273,6 +283,7 @@ export function useAssistantController(backend: AssistantBackend, storageKey: st
     messages: saved.messages,
     requests,
     phase,
+    progress,
     busyRequestId,
     notice,
     send,

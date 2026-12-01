@@ -60,6 +60,8 @@ export interface DynamicFormProps {
   onError?: (message: string) => void
   /** Only these top-level sections (by title); omit for all. */
   sections?: string[]
+  /** top-level fields a proposal's preview changes: marked (the form is read-only while it shows a preview) */
+  highlight?: ReadonlySet<string>
 }
 
 interface Shared {
@@ -72,7 +74,7 @@ interface Shared {
   onError?: (message: string) => void
 }
 
-export function DynamicForm({ schema, data, disabled, issues = [], onCommand, onPickPeople, onPickSource, onPickPrevious, onError, sections }: DynamicFormProps) {
+export function DynamicForm({ schema, data, disabled, issues = [], onCommand, onPickPeople, onPickSource, onPickPrevious, onError, sections, highlight }: DynamicFormProps) {
   const shared: Shared = { disabled, issues, onCommand, onPickPeople, onPickSource, onPickPrevious, onError }
   const all = sectionsOf(schema)
   const shown = sections ? all.filter((s) => sections.includes(s.title)) : all
@@ -80,7 +82,9 @@ export function DynamicForm({ schema, data, disabled, issues = [], onCommand, on
     <div className="space-y-4" data-testid="dynamic-form">
       {shown.map((section, index) => {
         const body = section.fields.map(([key, child]) => (
-          <FieldEditor key={key} name={key} schema={child} value={data[key]} path={[key]} required={schema.required?.includes(key)} {...shared} />
+          highlight?.has(key)
+            ? <div key={key} data-proposed-field={key} className="rounded-xl bg-yellow-100/70 p-1.5 ring-1 ring-yellow-400/70 dark:bg-yellow-500/10"><FieldEditor name={key} schema={child} value={data[key]} path={[key]} required={schema.required?.includes(key)} {...shared} /></div>
+            : <FieldEditor key={key} name={key} schema={child} value={data[key]} path={[key]} required={schema.required?.includes(key)} {...shared} />
         ))
         if (!section.title) return <div key={`s${index}`} className="space-y-4">{body}</div>
         const off = section.optionalKey ? isSectionOff(data[section.optionalKey], schema.properties?.[section.optionalKey]) : false

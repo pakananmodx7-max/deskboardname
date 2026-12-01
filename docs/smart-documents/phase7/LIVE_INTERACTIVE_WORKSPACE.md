@@ -12,7 +12,7 @@ the deployed release (`264c9f0`) and is not affected. One sentence was added to 
 (how the model asks for a page); it only takes effect with a later worker image and is not needed for
 Stage 1, whose "open …" requests are handled without a model.
 
-## Stage 1 — Auto Navigation + Persistent Chat (built, not deployed)
+## Stage 1 — Auto Navigation + Persistent Chat (deployed, `ea5180d`)
 
 **UI Action** (`src/features/hermes-assistant/ui-actions.ts`): data, never code.
 
@@ -46,38 +46,53 @@ real stack (`documents-ui-it.mjs`): open a document by what it is, the chat stil
 conversation and the new context, a page by name, a document that does not exist, and no job or
 runtime call for any of it. The other browser suites pass unchanged (41, 28, 83).
 
-## Stage 2 — Live Progress + Field Highlight (designed)
+## Stages 2 and 3 — Live Progress, Highlight, Proposal Preview (built together, web only)
 
-Only real events, no percentages.
+No migration, no Edge Function change, no new tool, no model call for any of it.
 
-- **Source of events that exists today:** every tool call of the runtime is recorded by `hermes-agent`
-  (`agent_log`) with the tool's name and time, and a job has its own states (queued, running, finished).
-  The chat can show, while a job runs, the latest recorded tool call of the teacher's own connection,
-  mapped by code to plain words: `search_staff` → "กำลังค้นทะเบียนบุคลากร", `search_templates` /
-  `get_document_outline` → "กำลังอ่านแม่แบบ", `web_search` (once reported) → "กำลังค้นคว้าข้อมูล",
-  `propose_document_changes` → "พร้อมให้ตรวจสอบและอนุมัติ". To verify first: that the teacher can read
-  their own log rows under RLS (if not: a small read function — a migration, to be approved).
-- "กำลังร่างเนื้อหา" has no event of its own (it is the model thinking between tool calls); it is shown
-  only as "กำลังทำงาน" unless the runtime can stream — to be checked against the API server.
-- **Highlight:** the Studio already receives the pending proposals of the open document; the fields a
-  proposal changes (its diff paths) are marked in the form and on the page. Front-end code only.
+**Live progress from real events.** Every Class N tool call of the runtime is already recorded by
+`hermes-agent` in `agent_activity_log` (tool name, time), and the teacher may read their own rows
+(existing policy). While a job runs, the chat asks for the latest row since the job began and says it
+in plain words from a fixed table (`progress.ts`): "กำลังค้นทะเบียนบุคลากร", "กำลังอ่านแม่แบบและโครงเอกสาร",
+"ใส่เนื้อหาเป็นข้อเสนอแล้ว — พร้อมให้ตรวจสอบและอนุมัติ" … No percentage, nothing invented.
+Limits, stated plainly: the time the model spends thinking and writing has no event, so the line keeps
+the last real step; Hermes's own web search is not recorded in Class N, so "กำลังค้นคว้า" is not shown.
 
-## Stage 3 — Live Draft Preview + Interactive Collaboration (designed)
+**Proposal preview on the page, automatically.** While proposals wait on the open draft, the page and
+the form show the document *as it would be* — a computation on a copy (`combineProposals`), never
+saved. A bar says "ตัวอย่างข้อเสนอของเมนเนม — ยังไม่บันทึก"; "ดูเอกสารเดิม" switches to the stored
+document and back (the same button is on the chat card). The form is read-only while it shows the
+preview; every command, check and export keeps working on the stored document.
 
-- **Temporary preview = the proposal applied to a copy.** The Studio already computes "the document
-  after this proposal" for the review. Stage 3 shows that copy on the page, labelled clearly as
-  "ตัวอย่างข้อเสนอ — ยังไม่บันทึก", with the changed fields highlighted and scroll-to-change (which
-  the teacher can switch off). The stored document is untouched until the teacher accepts — the same
-  proposal, revision and approval as today. The content shown has passed the server's schema check
-  (hermes-agent 1.3.2), because only stored proposals are previewed.
-- **Changing course mid-work:** a new instruction produces a new proposal; the earlier pending
-  proposal of the same document is marked superseded (the status exists) so an older result can never
-  be applied over the latest instruction; "ยกเลิกข้อเสนอ" = reject; "หยุดก่อน" = the existing job
-  cancel; "ทำต่อ" = a new message in the same conversation. "เลื่อนไปดูผู้ลงนาม" = a UI Action
-  `{type:"focus", section}` added to the same schema (front end scrolls; no model).
-- Gradual, field-by-field appearance would need the runtime to stream partial tool arguments; it is
-  not promised here. What is promised is proposal-by-proposal: each step the assistant finishes is
-  visible on the page at once.
+**Highlight.** On the page, every text that is not on the stored document's page is marked (new
+subject, rationale, departments, names, duties). In the form, the changed fields are marked. The
+first change is brought into view; the teacher can switch that off.
+
+**Several proposals, one preview — and one decision.**
+- Applied oldest first, each to the result of the ones before: proposals on different fields add up;
+  where two write the same place, the later one wins. This is exactly what accepting them in that
+  order does, so what is previewed is what is saved.
+- "Replaced" is narrow on purpose: a proposal is marked "ถูกแทนที่" only when later proposals write
+  every place it writes (the same field, or a field containing it). A proposal on another field, or
+  only partly covered, stays. A change inside a list (add, edit, remove an item) never replaces
+  anything; it builds on what is there.
+- The chat shows ONE card: each proposal with its state, what changes in total, details before/after,
+  and **ยอมรับทั้งหมด · ปฏิเสธ (all or one) · ดูเอกสารเดิม**. Accepting re-reads the document, applies
+  the applicable proposals in order through the same API as always (each a revision of the teacher
+  linked to its proposal), and closes the replaced ones as rejected — so an older result can never be
+  applied over a newer one later.
+- Known limit: when two proposals each replace a whole list (the committees), the later list is what
+  is kept, as shown in the preview. The teacher sees that result before accepting.
+
+**Conversation.** Add, remove, move people, change duties, "ยกเลิกข้อเสนอ" (reject), "หยุดก่อน" (the
+existing cancel) are ordinary messages in the same chat; each finished step appears on the page as a
+new preview. Word-by-word streaming is not part of this.
+
+Tests: `combined-proposals.test.ts` (adds up; same field; partial overlap; whole list; a proposal that
+no longer applies; accept order and closing), and in the browser `secretary-ui-it.mjs` 52 of 52 —
+preview shown without pressing anything, marks on page and form, stored document unchanged, view
+original and back, tool calls recorded and readable by the teacher, two instructions before accepting
+→ one card, one preview, accepted as previewed. The other suites pass (26, 28, 83).
 
 ## Security and tokens
 

@@ -17,6 +17,7 @@ import { ENABLE_SMART_DOCUMENTS } from '@/lib/feature-flags'
 import { draftFollowUp, type FollowUp } from './draft-follow-up'
 import { fastAnswer, matchFastPath } from './fast-path'
 import { answerNavigation, matchNavigation } from './navigation'
+import type { ActivityEvent } from './progress'
 import type { UiAction } from './ui-actions'
 import { approveAction, approveAgentRequest, cancelHermesJob, getHermesGatewayStatus, rejectAction, rejectAgentRequest, submitHermesJob } from '@/services/hermes-gateway-client'
 import { STALE_MESSAGE, viewRequest, type RequestView } from '@/services/hermes-request-view'
@@ -71,6 +72,8 @@ export interface AssistantBackend {
   job(jobId: string): Promise<JobState | null>
   /** a read-only question answered from the database with no model call; null = ask เมนเนม */
   fast?(prompt: string, context: AssistantPageContext): Promise<FastReply | null>
+  /** the latest tool call the runtime made for this teacher since `sinceIso` (a recorded event, not an estimate); null = none */
+  activity?(sinceIso: string): Promise<ActivityEvent | null>
   cancel(jobId: string): Promise<void>
   /** requests proposed since the conversation began, newest last */
   requests(sinceIso: string): Promise<RequestView[]>
@@ -138,6 +141,19 @@ export const liveBackend: AssistantBackend = {
       return out
     }
     return fastAnswer(kind, { registry, templates })
+  },
+  async activity(sinceIso) {
+    // the teacher's own log rows (policy: teacher_id = auth.uid()); only tool calls of the runtime
+    const { data, error } = await getSupabaseClient()
+      .from('agent_activity_log')
+      .select('tool_name, event, ok, created_at')
+      .in('event', ['read', 'propose', 'denied'])
+      .gte('created_at', sinceIso)
+      .order('created_at', { ascending: false })
+      .limit(1)
+    if (error || !data || data.length === 0) return null
+    const row = data[0] as { tool_name: string | null; event: string; ok: boolean; created_at: string }
+    return { tool: row.tool_name, event: row.event, ok: row.ok, at: row.created_at }
   },
   async status() {
     const s = await getHermesGatewayStatus()

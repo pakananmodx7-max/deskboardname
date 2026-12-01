@@ -1,5 +1,6 @@
 import type { ChangeSetReview } from '../api/document-api.ts'
-import type { ChangeSet, FieldSchema, JsonValue } from '../core/index.ts'
+import { diffData, type ChangeSet, type DataChange, type FieldSchema, type JsonObject, type JsonValue } from '../core/index.ts'
+import type { LoadedDocument } from '../api/document-api.ts'
 import type { StudioApi } from '../studio-services.ts'
 
 /**
@@ -88,4 +89,121 @@ export async function loadProposals(api: StudioApi, documentId: string): Promise
   const pending = (await api.listChangeSets(documentId)).filter((cs) => cs.status === 'pending')
   const reviews = await Promise.all(pending.map((cs) => api.reviewChangeSet(cs, loaded)))
   return { editable: loaded.document.status === 'draft', proposals: reviews.map((r) => proposalView(r, loaded.version.fieldSchema)) }
+}
+
+// ── Several proposals on one document: one preview ───────────────────
+
+export type ProposalState =
+  /** part of the preview; accepted with the others, oldest first */
+  | 'applies'
+  /** everything it changes is changed again by a later proposal: the later one stands, this one is not applied */
+  | 'superseded'
+  /** it cannot be applied to the document as it is now */
+  | 'error'
+
+export interface CombinedProposals {
+  editable: boolean
+  /** the document as it would be after every applicable proposal, oldest first — NOT saved anywhere */
+  after: JsonObject
+  /** stored document → after */
+  changes: DataChange[]
+  /** top-level fields that change */
+  fields: { key: string; title: string; count: number }[]
+  details: ProposalChange[]
+  items: (ProposalView & { state: ProposalState })[]
+}
+
+const key = (path: readonly (string | number)[]) => path.map(String).join('\u0000')
+/** a later write at `later` replaces an earlier write at `earlier` when it is the same place or a place that contains it */
+const covers = (later: string, earlier: string) => later === earlier || earlier.startsWith(`${later}\u0000`)
+
+/**
+ * The places a proposal WRITES, from its commands: a field it sets or clears, a list it adds to, edits
+ * or reorders. Null when that cannot be told from the commands (a prebuilt intent, a year shift): the
+ * caller then uses the places that actually differ.
+ */
+function writePaths(commands: readonly unknown[]): string[] | null {
+  const out: string[] = []
+  for (const command of commands) {
+    const c = command as { type?: string; path?: (string | number)[]; commands?: unknown[] }
+    if (c.type === 'batch' && Array.isArray(c.commands)) {
+      const inner = writePaths(c.commands)
+      if (!inner) return null
+      out.push(...inner)
+    } else if (Array.isArray(c.path) && (c.type === 'set_field' || c.type === 'clear_field')) out.push(key(c.path))
+    // a change INSIDE a list builds on what is there: it can be replaced by a later write of the list, but replaces nothing itself
+    else if (Array.isArray(c.path) && ['add_block_item', 'update_block_item', 'remove_block_item', 'move_block_item'].includes(String(c.type))) out.push(key([...c.path, `#${String(c.type)}#${out.length}`]))
+    else return null
+  }
+  return out
+}
+const HIDDEN = ['staffId', 'personSource', 'asOf', 'prefix', 'firstName', 'lastName']
+
+/**
+ * Pending proposals of one document as ONE preview. They are applied oldest first, each to the result
+ * of the ones before it, so proposals on different fields add up and, where two touch the same place,
+ * the later one wins — exactly what accepting them in that order does. A proposal is "superseded" only
+ * when later ones write every place it writes (the same field, or a field that contains it); a proposal
+ * on other fields, or one only partly covered, is never dropped because a newer one exists. Nothing is written: this is a computation on a copy.
+ */
+export async function combineProposals(api: StudioApi, loaded: LoadedDocument, changeSets: ChangeSet[]): Promise<CombinedProposals> {
+  const schema = loaded.version.fieldSchema
+  const pending = changeSets.filter((cs) => cs.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  let data = loaded.document.data
+  const steps: { view: ProposalView; paths: string[]; error: boolean }[] = []
+  for (const cs of pending) {
+    // reviewed against the document AS THE EARLIER PROPOSALS LEAVE IT (the same review the Studio always used)
+    const review = await api.reviewChangeSet(cs, { ...loaded, document: { ...loaded.document, data } })
+    const view = proposalView({ ...review, stale: cs.baseSeq !== loaded.document.headSeq }, schema)
+    steps.push({ view, paths: writePaths(cs.commands) ?? review.changes.map((c) => key(c.path)), error: Boolean(review.error) })
+    if (!review.error) data = review.after
+  }
+  const items = steps.map((step, i) => {
+    const later = steps.slice(i + 1).filter((s) => !s.error).flatMap((s) => s.paths)
+    const state: ProposalState = step.error ? 'error' : step.paths.length > 0 && step.paths.every((p) => later.some((l) => covers(l, p))) ? 'superseded' : 'applies'
+    return { ...step.view, state }
+  })
+  const changes = diffData(loaded.document.data, data)
+  const counts = new Map<string, number>()
+  for (const c of changes) counts.set(String(c.path[0]), (counts.get(String(c.path[0])) ?? 0) + 1)
+  return {
+    editable: loaded.document.status === 'draft',
+    after: data,
+    changes,
+    fields: [...counts].map(([k, count]) => ({ key: k, title: titledPath(schema, [k]), count })),
+    details: changes
+      .filter((c) => !HIDDEN.includes(String(c.path.at(-1))))
+      .slice(0, MAX_CHANGES)
+      .map((c) => ({ label: titledPath(schema, c.path), kind: c.kind, before: show(c.before), after: show(c.after) })),
+    items,
+  }
+}
+
+/** The combined proposals of a document, read through the Studio API. */
+export async function loadCombined(api: StudioApi, documentId: string): Promise<CombinedProposals> {
+  const loaded = await api.load(documentId)
+  return combineProposals(api, loaded, await api.listChangeSets(documentId))
+}
+
+/**
+ * Accept what the preview shows: the applicable proposals in order (each becomes a revision of the
+ * teacher, linked to its proposal, through the same API as always), and the superseded ones are closed
+ * as rejected so an older result can never be applied over a newer one later. Proposals in error stay.
+ */
+export async function acceptCombined(api: StudioApi, combined: CombinedProposals): Promise<{ accepted: number; closed: number }> {
+  let accepted = 0
+  let closed = 0
+  for (const item of combined.items) {
+    if (item.state === 'applies') {
+      await api.acceptChangeSet(item.changeSet)
+      accepted += 1
+    }
+  }
+  for (const item of combined.items) {
+    if (item.state === 'superseded') {
+      await api.rejectChangeSet(item.id)
+      closed += 1
+    }
+  }
+  return { accepted, closed }
 }

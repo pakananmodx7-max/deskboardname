@@ -201,7 +201,7 @@ export function ChatPanel({
   useLayoutEffect(() => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [timeline.length, phase, notice, fraction, proposals.items.length, proposals.message])
+  }, [timeline.length, phase, notice, fraction, proposals.combined?.items.length, proposals.message])
 
   useEffect(() => {
     input.current?.focus({ preventScroll: true })
@@ -348,9 +348,7 @@ export function ChatPanel({
           ),
         )}
 
-        {proposals.items.map((item) => (
-          <DocumentProposalCard key={item.id} item={item} editable={proposals.editable} busy={proposals.busyId !== null} onAccept={() => void proposals.accept(item)} onReject={() => void proposals.reject(item)} />
-        ))}
+        <DocumentProposalCard proposals={proposals} />
         {proposals.message && (
           <p role="status" className={cn('text-xs', proposals.message.tone === 'ok' ? 'text-success' : 'text-destructive')} data-testid="hermes-doc-proposal-status">{proposals.message.text}</p>
         )}
@@ -370,7 +368,7 @@ export function ChatPanel({
         {phase && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status" data-testid="hermes-thinking">
             <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden />
-            <span>{PHASE_TEXT[phase]}</span>
+            <span data-testid="hermes-progress">{phase === 'working' && controller.progress ? controller.progress : PHASE_TEXT[phase]}</span>
             {phase !== 'cancelling' && (
               <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={controller.cancel} data-testid="hermes-cancel">
                 <Square className="size-3" aria-hidden /> ยกเลิก

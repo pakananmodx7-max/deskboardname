@@ -42,6 +42,26 @@ export interface PageEditing {
   onSelect: (selection: { field: string | null; text: string } | null) => void
 }
 const Editing = createContext<PageEditing | null>(null)
+/**
+ * Texts of the STORED document's page, set while the page shows a proposal's preview: a run whose text
+ * is not among them is new or changed, and is marked. Nothing here knows about proposals — it compares text.
+ */
+const Baseline = createContext<ReadonlySet<string> | null>(null)
+const PROPOSED_STYLE: CSSProperties = { backgroundColor: 'rgb(254 240 138 / 0.75)', borderRadius: 2, boxShadow: '0 0 0 1px rgb(250 204 21 / 0.6)' }
+
+/** every text a layout shows (for Baseline) */
+export function layoutTexts(layout: unknown): Set<string> {
+  const out = new Set<string>()
+  const visit = (node: unknown, depth: number) => {
+    if (depth > 12 || node === null || typeof node !== 'object') return
+    if (Array.isArray(node)) return node.forEach((n) => visit(n, depth + 1))
+    const record = node as Record<string, unknown>
+    if (typeof record.text === 'string' && record.text.trim()) out.add(record.text.trim())
+    Object.values(record).forEach((v) => visit(v, depth + 1))
+  }
+  visit(layout, 0)
+  return out
+}
 
 const runStyle = (run: Run): CSSProperties => ({
   fontWeight: run.bold ? 700 : undefined,
@@ -54,6 +74,11 @@ const runStyle = (run: Run): CSSProperties => ({
 
 function Span({ run }: { run: Run }) {
   const edit = useContext(Editing)
+  const baseline = useContext(Baseline)
+  if (baseline) {
+    const proposed = !run.blank && run.text.trim() !== '' && !baseline.has(run.text.trim())
+    return <span style={proposed ? { ...runStyle(run), ...PROPOSED_STYLE } : runStyle(run)} {...(proposed ? { 'data-proposed': '' } : {})}>{run.text}</span>
+  }
   if (!edit || !run.field) return <span style={runStyle(run)}>{run.text}</span>
   const field = run.field
   return (
@@ -183,7 +208,9 @@ const renderBlock = (block: Block, i: number, style: LayoutStyle, logo?: string 
       : block.kind === 'table' ? <Table key={i} block={block} style={style} logo={logo} />
         : <hr key={i} style={{ border: 0, borderTop: `${pt(1)} dashed #9ca3af`, margin: `${pt(14)} 0` }} aria-label="ขึ้นหน้าใหม่" />
 
-export function LayoutPreview({ layout, schoolLogo, fontReady, className, editing, wide }: {
+export function LayoutPreview({ layout, schoolLogo, fontReady, className, editing, wide, baseline }: {
+  /** texts of the stored document: set to mark what a proposal's preview adds or changes (the page is then read-only) */
+  baseline?: ReadonlySet<string> | null
   layout: LayoutDocument; schoolLogo?: string | null
   /** false when the device lacks the layout's font */
   fontReady?: boolean
@@ -224,7 +251,8 @@ export function LayoutPreview({ layout, schoolLogo, fontReady, className, editin
               {layout.watermark} — ยังไม่ใช่เอกสารที่ลงนาม
             </span>
           )}
-          <Editing.Provider value={editing ?? null}>
+          <Baseline.Provider value={baseline ?? null}>
+          <Editing.Provider value={baseline ? null : (editing ?? null)}>
             {(layout.columns ? layout.blocks.slice(0, layout.columns.fromBlock) : layout.blocks).map((block, i) => renderBlock(block, i, layout.style, schoolLogo))}
             {layout.columns && (
               <div style={{ columnCount: layout.columns.count, columnGap: cm(layout.columns.gapCm) }} data-testid="layout-columns">
@@ -232,6 +260,7 @@ export function LayoutPreview({ layout, schoolLogo, fontReady, className, editin
               </div>
             )}
           </Editing.Provider>
+          </Baseline.Provider>
         </article>
       </div>
       {fontReady === false && (

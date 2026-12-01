@@ -204,7 +204,7 @@ try {
   check((await page.locator('[role="tab"]', { hasText: 'เมนเนม' }).count()) === 0 && (await page.locator('[data-testid="proposals-waiting"]:visible').first().isVisible()), 'the Studio has no assistant panel of its own; it only says a proposal is waiting')
   await page.reload()
   await fab.waitFor({ timeout: 30000 })
-  await page.locator('[data-testid="proposals-waiting"]:visible').first().getByRole('button').click({ timeout: 20000 })
+  await page.locator('[data-testid="proposals-waiting"]:visible').first().getByRole('button', { name: /เปิดแชต/ }).click({ timeout: 20000 })
   check(await accept.waitFor({ timeout: 15000 }).then(() => true, () => false), 'after a reload the proposal is still there: the Studio says so and its button opens the chat with the card')
   if (shown) {
     await accept.click()
