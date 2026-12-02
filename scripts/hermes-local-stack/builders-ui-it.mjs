@@ -175,16 +175,17 @@ try {
     return panel.locator('[data-testid="hermes-message-assistant"], [data-testid="hermes-message-error"]').last().innerText()
   }
 
-  /** start page → "สร้างเอกสารใหม่" → the starter card; returns the new document's id */
-  const startFrom = async (category, starterName) => {
-    await page.goto(`${WEB}/teacher/documents/studio`)
-    await page.getByTestId('studio-start-new').click({ timeout: 30000 })
-    await page.getByTestId('starter-list').getByRole('button', { name: new RegExp(starterName) }).first().click()
-    let id = ''
-    for (let i = 0; i < 60 && !id; i++) {
-      id = latest(category)
-      if (!id) await sleep(250)
-    }
+  /**
+   * a new draft of a ready-made document type, opened in the Studio. The ready-made types are no
+   * longer offered in the template menu (the school's own templates are); they still exist, and a
+   * draft of one is made here through the same database function the Studio uses.
+   */
+  const startFrom = async (category) => {
+    const version = sql(`select v.id from public.smart_doc_template_versions v join public.smart_doc_templates t on t.id = v.template_id where t.visibility = 'system' and t.category_key = :'c' order by v.version desc limit 1`, { c: category })
+    const made = await A.client.rpc('smart_doc_create_document', { p_template_version_id: version, p_title: `BUILD: ${category}`, p_data: {}, p_academic_year: '2569' })
+    const id = made.data?.id ?? made.data?.[0]?.id ?? latest(category)
+    await page.goto(`${WEB}/teacher/documents/studio?doc=${id}`)
+    await page.getByTestId('workspace').first().waitFor({ timeout: 30000 }).catch(() => undefined)
     await sleep(1500)
     return id
   }
@@ -220,8 +221,8 @@ try {
   }
 
   // ════════════════ a whole exam ════════════════
-  head('an exam: started from the start page, built from text by ONE intent')
-  const examId = await startFrom('exam', 'แบบทดสอบ')
+  head('an exam: a new draft, built from text by ONE intent')
+  const examId = await startFrom('exam')
   check(Boolean(examId) && docRow(examId, "status || '|' || head_seq") === 'draft|1', `the teacher starts an exam draft from the built-in template (${examId ? 'created' : 'not created'})`)
   await fab.waitFor({ timeout: 30000 })
   const itemsBefore = docRow(examId, `coalesce((select sum(jsonb_array_length(coalesce(p->'items', '[]'::jsonb))) from jsonb_array_elements(coalesce(data->'parts', '[]'::jsonb)) p), 0)`)
@@ -238,8 +239,8 @@ try {
   check(examFile.isPackage && examFile.sarabun && examFile.xml.includes('เมืองหลวงของประเทศไทยคือข้อใด'), `the exam exports as a Word package in TH Sarabun with the questions in it${examFile.a4 ? ', A4' : ''}`, examFile.error ?? `package ${examFile.isPackage} sarabun ${examFile.sarabun}`)
 
   // ════════════════ a whole lesson plan ════════════════
-  head('a lesson plan: started from the start page, built from text by ONE intent')
-  const lessonId = await startFrom('lesson_plan', 'แผนการจัดการเรียนรู้')
+  head('a lesson plan: a new draft, built from text by ONE intent')
+  const lessonId = await startFrom('lesson_plan')
   check(Boolean(lessonId) && docRow(lessonId, "status || '|' || head_seq") === 'draft|1', `the teacher starts a lesson plan draft from the built-in template (${lessonId ? 'created' : 'not created'})`)
   await fab.waitFor({ timeout: 30000 })
   reply = await ask(`สร้างแผนการสอนจากข้อความนี้\n${LESSON_TEXT}`)

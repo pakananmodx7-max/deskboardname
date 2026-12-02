@@ -7,6 +7,7 @@ import { createDemoStore } from './demo/demo-store'
 import { getDemoDirectoryStore } from './directory/demo-directory'
 import { createSupabaseDirectoryStore } from './directory/supabase-directory-store'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DirectoryStore } from './directory/directory-store'
 
 /**
  * The Studio's document API and its ONE Data Source Registry, under the
@@ -25,15 +26,17 @@ const intentOptions = (registry: DataSourceRegistry): DocumentApiOptions => ({
 })
 
 export type StudioApi = ReturnType<typeof createDocumentApi>
-export interface StudioServices { api: StudioApi; registry: DataSourceRegistry }
+export interface StudioServices { api: StudioApi; registry: DataSourceRegistry; directory?: DirectoryStore }
 
 export function createStudioServices(client: SupabaseClient | null): StudioServices {
   if (!client) {
-    const registry = createAppDataSources('demo', { directory: getDemoDirectoryStore() })
-    return { api: createDocumentApi(createDemoStore(), intentOptions(registry)), registry }
+    const directory = getDemoDirectoryStore()
+    const registry = createAppDataSources('demo', { directory })
+    return { api: createDocumentApi(createDemoStore(), intentOptions(registry)), registry, directory }
   }
+  const directory = createSupabaseDirectoryStore(client)
   const registry = createAppDataSources('supabase', {
-    directory: createSupabaseDirectoryStore(client),
+    directory,
     profile: async () => {
       const { data } = await client.auth.getUser()
       if (!data.user) return null
@@ -41,7 +44,7 @@ export function createStudioServices(client: SupabaseClient | null): StudioServi
       return p ? { id: p.id as string, displayName: p.display_name as string | null, email: p.email as string | null } : null
     },
   })
-  return { api: createDocumentApi(createSupabaseStore(client), intentOptions(registry)), registry }
+  return { api: createDocumentApi(createSupabaseStore(client), intentOptions(registry)), registry, directory }
 }
 
 /**

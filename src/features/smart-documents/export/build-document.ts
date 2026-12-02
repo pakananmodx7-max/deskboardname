@@ -1,4 +1,4 @@
-import type { SmartDocument, TemplateVersion } from '../core/index.ts'
+import type { JsonObject, SmartDocument, TemplateVersion } from '../core/index.ts'
 import type { SchoolInfo } from '../layouts/helpers.ts'
 import type { LayoutDocument } from '../layouts/model.ts'
 import { nativeLayoutFor } from '../layouts/registry.ts'
@@ -75,6 +75,18 @@ export async function buildDocumentDocx(
 ): Promise<{ bytes: Uint8Array; kind: ExportKind; fonts: string[] }> {
   // every way out of the system passes here: no writer ever sees a character Word cannot open
   document = { ...document, title: xmlSafeText(document.title), data: xmlSafeData(document.data) }
+  // a school template (001 …): its original file with the editable parts replaced; the editor's yellow marks never reach the file
+  if (version.renderStrategy === 'docx-patch' && version.fieldSchema['x-committee-docx']) {
+    if (!version.sourceFileId || !readSource) throw new Error('อ่านไฟล์ต้นฉบับของแม่แบบไม่ได้ จึงส่งออกไม่ได้')
+    const [{ readOpenDocument }, { writeOpenDocument }, { buildContent, committeeMapOf }] = await Promise.all([
+      import('../open/docx-read.ts'), import('../open/docx-write.ts'), import('../school-templates/committee-docx.ts'),
+    ])
+    const original = await readSource(version.sourceFileId)
+    const { content, skeleton } = await readOpenDocument(original)
+    const built = buildContent(content, committeeMapOf(version.fieldSchema)!, document.data)
+    const { bytes } = await writeOpenDocument(original, built as unknown as JsonObject, { removeYellowHighlight: true })
+    return { bytes, kind: 'original-file', fonts: skeleton.fonts }
+  }
   if (version.renderStrategy === 'docx-patch') {
     // An imported template is NEVER regenerated from its data: without the
     // file there is nothing faithful to hand out, so this fails loudly

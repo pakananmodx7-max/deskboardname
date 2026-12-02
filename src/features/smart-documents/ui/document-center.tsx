@@ -99,6 +99,9 @@ export function DocumentCenter({
   onSmart,
   onRemap,
   busy,
+  schoolTemplates,
+  onInstall,
+  inMenu,
 }: {
   categories: DocumentCategory[]
   templates: TemplateEntry[]
@@ -117,6 +120,14 @@ export function DocumentCenter({
   /** make every paragraph of a stored Word original editable (a new template from the same stored file) */
   onRemap?: (entry: TemplateEntry) => void
   busy?: boolean
+  /**
+   * the school's own templates (001 …) — when given, they are the only choices of "สร้างเอกสารใหม่";
+   * one that is not installed yet asks for its original Word file
+   */
+  schoolTemplates?: { id: string; name: string; description: string; entry: TemplateEntry | null }[]
+  onInstall?: (id: string) => void
+  /** which templates the "ใช้แม่แบบ" menu offers (default: all) */
+  inMenu?: (entry: TemplateEntry) => boolean
 }) {
   const [view, setView] = useState<View>(initialView ?? 'new')
   const [filter, setFilter] = useState<Filter>('recent')
@@ -130,9 +141,11 @@ export function DocumentCenter({
     .filter((d) => matches(d.categoryKey, d.title))
     .filter((d) => (filter === 'drafts' ? d.status === 'draft' : true))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  const shownTemplates = templates.filter((t) => matches(t.template.categoryKey, `${t.template.name} ${t.template.description} ${t.source?.fileName ?? ''}`))
+  const found = templates.filter((t) => matches(t.template.categoryKey, `${t.template.name} ${t.template.description} ${t.source?.fileName ?? ''}`))
+  const shownTemplates = inMenu ? found.filter(inMenu) : found
   // originals the teacher imported, newest first — found by template name or by the file's own name
-  const shownSources = shownTemplates.filter((t) => t.source).sort((a, b) => b.source!.importedAt.localeCompare(a.source!.importedAt))
+  // (a school template is used from its card, not as a loose original)
+  const shownSources = found.filter((t) => t.source && !t.version?.fieldSchema['x-template-id']).sort((a, b) => b.source!.importedAt.localeCompare(a.source!.importedAt))
   const importedOn = (iso: string) => new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })
   const list = filter === 'recent' ? shownDocuments.slice(0, 8) : shownDocuments
 
@@ -164,7 +177,23 @@ export function DocumentCenter({
       {view === 'new' && (
         <section aria-label="เลือกชนิดเอกสาร" className="space-y-2" data-testid="starter-list">
           <h2 className="text-sm font-semibold">เลือกชนิดเอกสาร</h2>
-          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {schoolTemplates && (
+            <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="school-templates">
+              {schoolTemplates.map((t) => (
+                <li key={t.id}>
+                  <div className="flex h-full flex-col gap-1.5 rounded-xl border border-border bg-card p-3" data-testid="school-template" data-installed={t.entry ? 'true' : 'false'}>
+                    <span className="text-xs font-semibold tabular-nums text-muted-foreground">แม่แบบ {t.id}</span>
+                    <span className="text-sm font-semibold text-foreground">{t.name}</span>
+                    <span className="line-clamp-3 text-xs text-muted-foreground">{t.description}</span>
+                    {t.entry
+                      ? <Button type="button" size="sm" className="mt-auto self-start" disabled={busy || !t.entry.version} onClick={() => onCreate(t.entry!)} data-testid="school-template-use">สร้างเอกสาร</Button>
+                      : <Button type="button" size="sm" variant="outline" className="mt-auto self-start" disabled={busy || !onInstall} onClick={() => onInstall?.(t.id)} data-testid="school-template-install">ติดตั้งจากไฟล์ต้นฉบับ (.docx)</Button>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!schoolTemplates && <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {starters.map((entry) => (
               <li key={entry.template.id}>
                 <button
@@ -177,7 +206,7 @@ export function DocumentCenter({
                 </button>
               </li>
             ))}
-          </ul>
+          </ul>}
         </section>
       )}
 

@@ -10,6 +10,15 @@ import { APPLIED_EVENT, JOB_DONE_EVENT } from '@/features/hermes-assistant/assis
 import { DOCUMENT_CHANGED_EVENT, OPEN_ASSISTANT_EVENT, PREVIEW_MODE_EVENT } from '@/features/hermes-assistant/document-proposals'
 import { combineProposals, type CombinedProposals } from '../agent/proposal-view.ts'
 import type { OrderMapping } from '../import/auto-map.ts'
+import type { DirectoryStore } from '../directory/directory-store.ts'
+import type { ReadResult } from '../open/docx-read.ts'
+import { buildRenderModel } from '../open/layout.ts'
+import { buildContent, commandForEdit, committeeMapOf, editablePaths, readData } from '../school-templates/committee-docx.ts'
+import { installSchoolTemplate, offeredInMenu, SCHOOL_TEMPLATES, schoolTemplateId, schoolTemplateStart } from '../school-templates/catalog.ts'
+import type { StaffCandidate } from '../school-templates/staff-from-file.ts'
+import { CommitteeDocxForm } from './committee-docx-form'
+import { OpenPage } from './open-page'
+import { StaffCandidatesDialog } from './staff-candidates-dialog'
 import { SmartOrderDialog } from './smart-order-dialog'
 import { useAssistantPageContext } from '@/features/hermes-assistant/page-selection'
 import { cn } from '@/lib/utils'
@@ -90,10 +99,12 @@ function verificationOf(version: TemplateVersion | null): TemplateEntry['verific
   return version.status === 'verified' ? 'partially_verified' : 'unverified'
 }
 
-export function DocumentStudio({ api, demo, registry, importHref = '/teacher/documents/import', renderToken }: {
+export function DocumentStudio({ api, demo, registry, importHref = '/teacher/documents/import', renderToken, directory }: {
   api: DocumentApi
   demo: boolean
   registry?: DataSourceRegistry
+  /** the staff directory: a school template's file can add the people it names (checked for duplicates first) */
+  directory?: DirectoryStore
   importHref?: string
   /** access token of the signed-in user for the Rendering Service (none in Demo Mode) */
   renderToken?: () => Promise<string | null>
@@ -112,6 +123,27 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   const [reviews, setReviews] = useState<ChangeSetReview[]>([])
   // every pending proposal of the open document as ONE preview (a computation on a copy — nothing is saved)
   const [combined, setCombined] = useState<CombinedProposals | null>(null)
+  // ── school templates (001 …): their original files, read once per version; the install in progress; people to add ──
+  const [originals, setOriginals] = useState<Record<string, ReadResult | 'error'>>({})
+  const [installing, setInstalling] = useState<string | null>(null)
+  const installInput = useRef<HTMLInputElement | null>(null)
+  const [candidates, setCandidates] = useState<{ list: StaffCandidate[]; fileName: string } | null>(null)
+  const [marks, setMarks] = useState(true)
+  const committeeVersion = loaded && committeeMapOf(loaded.version.fieldSchema) ? loaded.version : null
+  useEffect(() => {
+    const v = committeeVersion
+    if (!v || !v.sourceFileId || originals[v.id]) return
+    let alive = true
+    void Promise.all([import('../open/docx-read.ts'), api.readSourceFile(v.sourceFileId)])
+      .then(([{ readOpenDocument }, bytes]) => readOpenDocument(bytes))
+      .then(
+        (result) => alive && setOriginals((o) => ({ ...o, [v.id]: result })),
+        () => alive && setOriginals((o) => ({ ...o, [v.id]: 'error' })),
+      )
+    return () => {
+      alive = false
+    }
+  }, [api, committeeVersion, originals])
   /** what was read from a stored original, waiting for the teacher to look at it before a document is made */
   const [smartOrder, setSmartOrder] = useState<{ name: string; mapping: OrderMapping } | null>(null)
   const [showOriginal, setShowOriginal] = useState(false)
@@ -347,10 +379,48 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   const createFrom = (entry: TemplateEntry) =>
     void run(async () => {
       if (!entry.version) throw new DocumentCoreError('version_not_verified', 'แบบฟอร์มนี้ยังไม่มีเวอร์ชันที่ใช้งานได้')
+      // a school template starts with what its original file says
+      if (schoolTemplateId(entry.version.fieldSchema)) {
+        const data = await schoolTemplateStart(api, entry.version)
+        return api.createDocument({ templateVersionId: entry.version.id, title: `${entry.template.name} (ฉบับร่าง)`, data })
+      }
       // what the registry already knows (default signer, school, academic year) is filled in before the user types anything
       const data = await prefillFromRegistry(entry.version.fieldSchema, emptyDataFor(entry.version.fieldSchema), registry)
       return api.createDocument({ templateVersionId: entry.version.id, title: `${entry.template.name} (ฉบับร่าง)`, data })
     }, 'สร้างฉบับร่างแล้ว')
+
+  // ── school templates: install one from its original Word file, then offer the people it names to the staff directory ──
+  const schoolTemplates = SCHOOL_TEMPLATES.map((item) => ({ ...item, entry: entries.find((e) => schoolTemplateId(e.version?.fieldSchema) === item.id) ?? null }))
+  const install = (file: File) => {
+    const item = SCHOOL_TEMPLATES.find((t) => t.id === installing)
+    setInstalling(null)
+    if (!item) return
+    void run(async () => {
+      const result = await installSchoolTemplate(api, item, file)
+      if (!directory) return
+      const schools = await directory.listMySchools()
+      const school = schools[0]?.school
+      if (!school) return
+      const [{ staffCandidates }, staff] = await Promise.all([import('../school-templates/staff-from-file.ts'), directory.listStaff(school.id)])
+      const members = readData(result.data, result.map).groups.flatMap((g) => g.members)
+      setCandidates({ list: staffCandidates(members, staff), fileName: file.name })
+    }, `ติดตั้งแม่แบบ ${item.id} แล้ว — ไฟล์ต้นฉบับถูกเก็บไว้ไม่แก้ไข`)
+  }
+  const addPeople = (chosen: StaffCandidate[]) => {
+    const fileName = candidates?.fileName ?? 'แม่แบบ'
+    setCandidates(null)
+    if (!directory) return
+    setBusy(true)
+    void (async () => {
+      const school = (await directory.listMySchools())[0]?.school
+      if (!school) throw new Error('ไม่พบโรงเรียนของบัญชีนี้')
+      const { addCandidates } = await import('../school-templates/staff-from-file.ts')
+      const result = await addCandidates(directory, school.id, chosen, fileName)
+      toast(`เพิ่มบุคลากร ${result.added} คนเข้าทะเบียนแล้ว${result.skipped.length ? ` · ข้าม ${result.skipped.length} คน (มีในทะเบียนแล้ว)` : ''}`)
+    })()
+      .catch((err: unknown) => toast((err as Error).message || 'เพิ่มบุคลากรไม่สำเร็จ', 'error'))
+      .finally(() => setBusy(false))
+  }
 
   // ── originals already stored: read again without uploading anything (the file is only read) ──
   const smartFrom = (entry: TemplateEntry) => {
@@ -412,6 +482,8 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         {header}
         <DocumentCenter
           categories={categories} templates={entries} documents={documents} starters={starters}
+          schoolTemplates={schoolTemplates} inMenu={(e) => offeredInMenu(e.template)}
+          onInstall={(id) => { setInstalling(id); installInput.current?.click() }}
           onOpen={(d) => void openDocument(d.id).catch((err: unknown) => toast((err as Error).message, 'error'))}
           onCreate={createFrom}
           onInspect={setInspect}
@@ -439,6 +511,9 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
             }}
           />
         )}
+        <input ref={installInput} type="file" accept=".docx" className="hidden" data-testid="school-template-file"
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) install(f) }} />
+        {candidates && <StaffCandidatesDialog candidates={candidates.list} busy={busy} onAdd={addPeople} onClose={() => setCandidates(null)} />}
         <ImportSourceDialog open={importOpen} onOpenChange={setImportOpen} files={sourceFiles} demo={demo}
           onImport={async (file) => {
             const result = await api.importSourceFile(file)
@@ -456,6 +531,15 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   const previewing = isDraft && !!combined && combined.changes.length > 0 && !showOriginal
   const shown = previewing ? { ...doc, data: combined.after } : doc
   const proposedKeys = previewing ? new Set(combined.fields.map((f) => f.key)) : undefined
+  // a school template: its page is its original file with the editable parts filled from the data
+  const committeeMap = committeeMapOf(version.fieldSchema)
+  const original = committeeMap ? originals[version.id] : undefined
+  const committee = committeeMap && original && original !== 'error'
+    ? (() => {
+      const built = buildContent(original.content, committeeMap, shown.data)
+      return { built, model: buildRenderModel(original.skeleton, built), highlight: editablePaths(built, committeeMap) }
+    })()
+    : null
   const template = templates.find((t) => t.id === version.templateId)
   const issues: ValidationIssue[] = validateForSave(version.fieldSchema, doc.data, true)
   const sections = sectionsOf(version.fieldSchema).map((s) => s.title).filter(Boolean)
@@ -526,6 +610,16 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         autoScroll={autoScroll} onAutoScroll={setAutoScroll} onMode={(original) => window.dispatchEvent(new CustomEvent(PREVIEW_MODE_EVENT, { detail: { original } }))}
         onOpen={() => window.dispatchEvent(new CustomEvent(OPEN_ASSISTANT_EVENT))}
       />
+      {committeeMap ? (
+        <CommitteeDocxForm
+          map={committeeMap} data={shown.data} disabled={!isDraft || busy || previewing}
+          onCommand={(command, success) => savePageEdit(() => command, success)}
+          onPickStaff={registry ? (add) => setPicker({
+            initial: [],
+            apply: (people) => add(people.map((p) => ({ name: String(p.value.name ?? p.label), position: String(p.value.positionLine || p.value.position || ''), staffId: p.id }))),
+          }) : undefined}
+        />
+      ) : (<>
       <QuickActions
         document={doc} busy={busy}
         onShiftYear={(delta) => void run(() => api.executeCommands(doc.id, [{ type: 'shift_year', delta }], doc.headSeq), `เลื่อนปี ${delta > 0 ? '+' : ''}${delta} แล้ว`)}
@@ -542,6 +636,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         sections={section ? [section] : undefined}
         onCommand={sendCommand} onPickPeople={pickPeople} onPickSource={pickSource} onPickPrevious={setPreviousPick} onError={(m) => toast(m, 'error')}
       />
+      </>)}
     </div>
   )
 
@@ -776,6 +871,42 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     </div>
   )
 
+  /** prints the page as it is handed out: no yellow marks (the same page as the Word file, drawn by the browser) */
+  const printPage = () => {
+    const source = document.querySelector('[data-testid="print-source"]')
+    const win = window.open('', '_blank')
+    if (!source || !win) return toast('เปิดหน้าต่างพิมพ์ไม่ได้ — อนุญาตป๊อปอัปของเว็บนี้ หรือส่งออก Word แล้วพิมพ์จาก Word', 'error')
+    win.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${doc.title.replace(/[<>&]/g, '')}</title><style>@page{size:A4;margin:0}body{margin:0;background:#fff}article{box-shadow:none!important;break-after:page}[data-testid="open-page"]>div{max-width:none!important}</style></head><body>${source.innerHTML}</body></html>`)
+    win.document.close()
+    win.focus()
+    setTimeout(() => win.print(), 300)
+  }
+  const committeePage = committeeMap ? (
+    <div className="space-y-2" data-testid="school-template-page">
+      <div className="mx-auto flex max-w-[880px] flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <label className="flex items-center gap-1.5"><input type="checkbox" checked={marks} onChange={(e) => setMarks(e.target.checked)} data-testid="toggle-marks" />แสดงแถบสีเหลือง (ส่วนที่แก้ไขได้)</label>
+        <span className="ml-auto flex gap-1.5">
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void exportDocx()}><FileDown />ส่งออก Word</Button>
+          <Button type="button" size="sm" variant="outline" disabled={!committee} onClick={printPage} data-testid="print-pdf">พิมพ์ / PDF</Button>
+        </span>
+      </div>
+      {original === 'error' ? (
+        <p className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive" data-testid="original-error">อ่านไฟล์ต้นฉบับของแม่แบบไม่ได้ — หน้ากระดาษจึงแสดงไม่ได้ (ระบบไม่แสดงหน้าว่างแทน)</p>
+      ) : !committee ? (
+        <p className="p-6 text-center text-sm text-muted-foreground">กำลังเปิดไฟล์ต้นฉบับ…</p>
+      ) : (
+        <>
+          <OpenPage
+            model={committee.model} highlight={committee.highlight} marks={marks}
+            onEdit={isDraft && !previewing ? (path, text) => savePageEdit((data) => commandForEdit(committee.built, committeeMap, data, path, text)) : undefined}
+          />
+          <div hidden data-testid="print-source"><OpenPage model={committee.model} marks={false} /></div>
+          <p className="mx-auto max-w-[880px] text-center text-[11px] text-muted-foreground">หน้านี้วาดจากไฟล์ต้นฉบับของโรงเรียน — แก้ได้เฉพาะส่วนสีเหลือง (พิมพ์บนหน้ากระดาษหรือในแบบฟอร์มก็ได้) · เบราว์เซอร์ตัดบรรทัดและแบ่งหน้าเอง หน้าจริงคือไฟล์ Word ที่ส่งออก · แถบสีเหลืองไม่ปรากฏในไฟล์ Word/PDF</p>
+        </>
+      )}
+    </div>
+  ) : null
+
   const preview = (
     <PreviewFrame
       mode={previewMode} onModeChange={setPreviewMode}
@@ -820,7 +951,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         form={form}
         assistant={assistant}
         // a document without a page of its own keeps the ordinary preview in every mode
-        preview={mode !== 'form' && pageLayout ? pageEditor : mode !== 'form' && editBlock ? <div className="space-y-2">{pageEditor}{preview}</div> : preview}
+        preview={committeePage ?? (mode !== 'form' && pageLayout ? pageEditor : mode !== 'form' && editBlock ? <div className="space-y-2">{pageEditor}{preview}</div> : preview)}
         toolbar={pageToolbar}
         builder={committeeBuilder ? { label: 'จัดคณะกรรมการ', short: 'จัดกรรมการ', content: committeeBuilder } : examBuilder ? { label: 'จัดข้อสอบ', short: 'จัดข้อสอบ', content: examBuilder } : lessonBuilder ? { label: 'จัดแผนการสอน', short: 'จัดแผน', content: lessonBuilder } : undefined}
         mode={mode}

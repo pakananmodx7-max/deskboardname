@@ -82,6 +82,10 @@ export interface FieldSchema {
   'x-columns'?: string[]
   /** on the ROOT schema of a template: the native page layout of this document type (layouts/registry.ts) */
   'x-layout'?: string
+  /** on the ROOT schema: the number of a school template made from the school's own Word file ("001") */
+  'x-template-id'?: string
+  /** on the ROOT schema: where the editable parts of a committee-order template are in its original file (school-templates/committee-docx.ts) */
+  'x-committee-docx'?: JsonObject
   /** on the ROOT schema: typography and page settings of the template (layouts/style.ts) — line spacing, paragraph spacing, indent, margins */
   'x-style'?: JsonObject
   /** a field the Staff Directory fills in when a person is picked; shown only under "แก้เฉพาะเอกสารนี้" */

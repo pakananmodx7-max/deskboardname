@@ -14,8 +14,8 @@ import { supabase } from '@/lib/supabase'
  */
 export default function DocumentStudioPage() {
   const demo = dataMode === 'demo' || !supabase
-  const { api, registry } = useMemo(() => getStudioServices(demo ? null : supabase), [demo])
+  const { api, registry, directory } = useMemo(() => getStudioServices(demo ? null : supabase), [demo])
   // the Rendering Service identifies the caller by this session token; Demo Mode has none
   const renderToken = useCallback(async () => (supabase ? ((await supabase.auth.getSession()).data.session?.access_token ?? null) : null), [])
-  return <DocumentStudio api={api} demo={demo} registry={registry} renderToken={renderToken} />
+  return <DocumentStudio api={api} demo={demo} registry={registry} renderToken={renderToken} directory={directory} />
 }
