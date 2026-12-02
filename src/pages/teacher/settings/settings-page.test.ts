@@ -39,3 +39,13 @@ describe('SettingsPage route — teacher-only (Data Safety phase, Section 4)', (
     expect(studentSection).not.toContain('SettingsPage')
   })
 })
+
+describe('SettingsPage — Hermes Agent moved here from the sidebar', () => {
+  it('links to the Hermes Agent page (approvals, connections, usage), which keeps its own route', () => {
+    const source = readSource()
+    expect(source).toContain('to="/teacher/hermes"')
+    expect(source).toContain('Hermes Agent')
+    const router = readFileSync(new URL('../../../app/router.tsx', import.meta.url), 'utf-8')
+    expect(router).toContain("path: 'hermes', element: <HermesAgentPage />")
+  })
+})

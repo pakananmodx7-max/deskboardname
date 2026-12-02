@@ -1,4 +1,5 @@
-import { Bot, CheckCircle2, HelpCircle, Lock, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Bot, CheckCircle2, HelpCircle, Lock, ShieldCheck } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Disclosure } from '@/components/ui/disclosure'
@@ -52,6 +53,10 @@ function CapabilityRow({ tool }: { tool: HermesToolInfo }) {
 export function HermesAgentPage() {
   return (
     <div className="space-y-6">
+      {/* the page lives under ตั้งค่า (it left the sidebar) */}
+      <Link to="/teacher/settings" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" data-testid="hermes-back-settings">
+        <ArrowLeft className="size-4" />ตั้งค่า
+      </Link>
       <div className="flex items-center gap-3">
         <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
           <Bot className="size-5" />

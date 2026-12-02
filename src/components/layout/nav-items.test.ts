@@ -26,15 +26,16 @@ describe('navItems — teacher sidebar hierarchy', () => {
     ])
   })
 
-  it('ระบบเอกสาร, พื้นที่ทำงาน, Hermes Agent and ตั้งค่า stay outside the group, in this order', () => {
+  it('ระบบเอกสาร, พื้นที่ทำงาน and ตั้งค่า stay outside the group, in this order; Hermes Agent is under ตั้งค่า', () => {
     const rest = navItems.slice(1)
     expect(rest.every((e) => e.type === 'link')).toBe(true)
     expect(rest.map((e) => (e.type === 'link' ? [e.label, e.to] : null))).toEqual([
       ['ระบบเอกสาร', '/teacher/documents'],
       ['พื้นที่ทำงาน', '/teacher/workspace'],
-      ['Hermes Agent', '/teacher/hermes'],
       ['ตั้งค่า', '/teacher/settings'],
     ])
+    // the Hermes page keeps its route; on it, the sidebar shows ตั้งค่า as the active item
+    expect(isLinkActive(rest[2] as NavLink, '/teacher/hermes')).toBe(true)
     // ระบบเอกสาร is a real page now — no "เร็ว ๆ นี้" tag.
     expect((rest[0] as NavLink).badge).toBeUndefined()
   })

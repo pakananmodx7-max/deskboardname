@@ -1,7 +1,6 @@
 import {
   BarChart3,
   BookOpen,
-  Bot,
   ClipboardList,
   FileText,
   LayoutDashboard,
@@ -61,7 +60,9 @@ export type NavEntry = NavLink | NavGroup | NavSection
  *       redirect there — see router.tsx). A classroom's own page
  *       (/teacher/classrooms/:id) also highlights ภาพรวม.
  *     รายวิชา, งานและสื่อการสอน, รายงาน
- *   ระบบเอกสาร, พื้นที่ทำงาน (notes/links/tasks), Hermes Agent, ตั้งค่า
+ *   ระบบเอกสาร, พื้นที่ทำงาน (notes/links/tasks), ตั้งค่า
+ *   (Hermes Agent — approvals, connections, usage — lives under ตั้งค่า: /teacher/hermes keeps its
+ *   route and is opened from ตั้งค่า, the home page card and เมนเนม; the sidebar shows ตั้งค่า active there)
  *
  * งานและสื่อการสอน opens the existing "เลือกรายวิชาก่อน" entry page.
  * Attendance has no sidebar entry of its own: it is taken in each subject's
@@ -87,8 +88,7 @@ export const navItems: NavEntry[] = [
   },
   { type: 'link', label: 'ระบบเอกสาร', to: '/teacher/documents', icon: FileText },
   { type: 'link', label: 'พื้นที่ทำงาน', to: '/teacher/workspace', icon: NotebookPen },
-  { type: 'link', label: 'Hermes Agent', to: '/teacher/hermes', icon: Bot },
-  { type: 'link', label: 'ตั้งค่า', to: '/teacher/settings', icon: Settings },
+  { type: 'link', label: 'ตั้งค่า', to: '/teacher/settings', icon: Settings, activePrefixes: ['/teacher/hermes'] },
 ]
 
 /** Every real, navigable `to` target across the whole tree, in a flat

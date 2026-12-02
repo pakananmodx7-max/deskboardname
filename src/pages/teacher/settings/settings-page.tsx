@@ -1,4 +1,5 @@
-import { AlertCircle, Download, Loader2, Settings } from 'lucide-react'
+import { AlertCircle, Bot, ChevronRight, Download, Loader2, Settings } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -46,6 +47,22 @@ export function SettingsPage() {
           <p className="text-sm text-muted-foreground">การตั้งค่าบัญชี ห้องเรียน และระบบ</p>
         </div>
       </div>
+
+      {/* Hermes Agent left the sidebar: its page (approvals, connections, usage) is opened from here */}
+      <Link to="/teacher/hermes" className="block" data-testid="settings-hermes">
+        <Card className="transition-colors hover:border-primary/40 hover:bg-primary/5">
+          <CardHeader className="flex flex-row items-center gap-3 space-y-0">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Bot className="size-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <CardTitle>ผู้ช่วยเมนเนม (Hermes Agent)</CardTitle>
+              <CardDescription>อนุมัติคำขอที่รออยู่ เชื่อมต่อหรือตัดการเชื่อมต่อ Telegram ดูสรุปการใช้งาน และสิ่งที่ผู้ช่วยทำได้</CardDescription>
+            </div>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          </CardHeader>
+        </Card>
+      </Link>
 
       <Card>
         <CardHeader>
