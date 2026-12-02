@@ -10,12 +10,14 @@ import type { CommitteeMember } from './committee-docx.ts'
  *             written differently) — nothing is added or changed
  *   external  named only as an outside adviser (ผู้ทรงคุณวุฒิ, ผู้แทน…, a monk) — not school staff,
  *             offered unticked
+ *   similar   not in the directory as written, but a name there differs by a letter or two (same
+ *             first name, or same last name) — offered unticked, with the name it resembles
  *   new       not in the directory — offered ticked; the teacher decides
  *
  * Two people with the same first name and different last names are two people.
  */
 
-export type CandidateStatus = 'new' | 'exists' | 'external'
+export type CandidateStatus = 'new' | 'exists' | 'similar' | 'external'
 
 export interface StaffCandidate {
   key: string
@@ -25,6 +27,8 @@ export interface StaffCandidate {
   positions: string[]
   status: CandidateStatus
   existingId?: string
+  /** a name in the directory that differs by a letter or two (a typo, or the same person written differently) */
+  similarTo?: string
 }
 
 const PREFIXES: [RegExp, string][] = [
@@ -69,18 +73,48 @@ const STANDING: Record<string, { position: string; standing: AcademicStanding | 
   'ครู': { position: 'ครู', standing: null, type: 'civil_servant' },
   'ครูอัตราจ้าง': { position: 'ครูอัตราจ้าง', standing: null, type: 'contract_teacher' },
   'พนักงานราชการ': { position: 'พนักงานราชการ', standing: null, type: 'government_employee' },
+  'เจ้าหน้าที่ธุรการ': { position: 'เจ้าหน้าที่ธุรการ', standing: null, type: 'other' },
+}
+const THAI_DIGIT = '๐๑๒๓๔๕๖๗๘๙'
+/** "ครู คศ.๓" → ครู, civil grade 3 */
+const GRADE = /^ครู\s*คศ\.?\s*([๑-๕1-5])$/
+
+/** edit distance, for "the same name with a typo" */
+function distance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]
+    row[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const keep = row[j]
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1))
+      prev = keep
+    }
+  }
+  return row[b.length]
+}
+const squash = (s: string) => s.replace(/\s+/g, '')
+/** same first name and a last name one or two letters off, or the other way round */
+function resembles(a: { firstName: string; lastName: string }, b: { firstName: string; lastName: string }): boolean {
+  const [af, al, bf, bl] = [squash(a.firstName), squash(a.lastName), squash(b.firstName), squash(b.lastName)]
+  if (!af || !al || !bf || !bl) return false
+  if (af === bf && al !== bl) return distance(al, bl) <= 2 || squash(al + af) === squash(bl + bf)
+  if (al === bl && af !== bf) return distance(af, bf) <= 2
+  return false
 }
 
 function staffInput(name: string, positions: string[]): StaffInput {
   const { prefix, firstName, lastName } = splitName(name)
   // the position that says what the person IS (a standing), not their duty in a committee
   const known = positions.map((p) => STANDING[p.trim()]).find(Boolean)
-  const input: StaffInput = { prefix, firstName, lastName, position: (known?.position ?? positions[0] ?? '').slice(0, 120), staffType: known?.type ?? 'civil_servant' }
+  const grade = positions.map((p) => GRADE.exec(p.trim())?.[1]).find(Boolean)
+  const input: StaffInput = { prefix, firstName, lastName, position: (known?.position ?? (grade ? 'ครู' : positions[0]) ?? '').slice(0, 120), staffType: known?.type ?? 'civil_servant' }
   if (known?.standing) input.academicStanding = known.standing
+  if (!known && grade) input.civilGrade = Number(grade.replace(/[๐-๙]/, (d) => String(THAI_DIGIT.indexOf(d))))
   return input
 }
 
-export function staffCandidates(members: CommitteeMember[], existing: Pick<StaffMember, 'id' | 'firstName' | 'lastName'>[]): StaffCandidate[] {
+export function staffCandidates(members: (Pick<CommitteeMember, 'name' | 'position'> & { role?: string })[], existing: (Pick<StaffMember, 'id' | 'firstName' | 'lastName'> & { prefix?: string })[]): StaffCandidate[] {
   const byKey = new Map<string, { name: string; positions: string[] }>()
   for (const m of members) {
     const { firstName, lastName } = splitName(m.name)
@@ -93,8 +127,12 @@ export function staffCandidates(members: CommitteeMember[], existing: Pick<Staff
   const directory = new Map(existing.map((s) => [nameKey(s.firstName, s.lastName), s.id]))
   return [...byKey.entries()].map(([key, { name, positions }]) => {
     const existingId = directory.get(key)
-    const outside = /^พระ/.test(name) || (positions.length > 0 && positions.every((p) => EXTERNAL.test(p)))
-    return { key, name, positions, input: staffInput(name, positions), status: existingId ? 'exists' : outside ? 'external' : 'new', ...(existingId ? { existingId } : {}) }
+    const input = staffInput(name, positions)
+    // an outside adviser, a monk, or an entry that is not one person ("นักเรียนชุมนุม…": no last name, or students)
+    const outside = /^พระ/.test(name) || !input.lastName || positions.some((p) => /^นักเรียน/.test(p.trim())) || (positions.length > 0 && positions.every((p) => EXTERNAL.test(p)))
+    const like = existingId || outside ? undefined : existing.find((s) => resembles(input, s))
+    const status: CandidateStatus = existingId ? 'exists' : outside ? 'external' : like ? 'similar' : 'new'
+    return { key, name, positions, input, status, ...(existingId ? { existingId } : {}), ...(like ? { similarTo: `${like.prefix ?? ''}${like.firstName} ${like.lastName}` } : {}) }
   })
 }
 
@@ -107,7 +145,7 @@ export interface StaffImportResult { added: number; skipped: string[] }
  */
 export async function addCandidates(store: DirectoryStore, schoolId: string, chosen: StaffCandidate[], fileName: string): Promise<StaffImportResult> {
   const now = new Map((await store.listStaff(schoolId)).map((s) => [nameKey(s.firstName, s.lastName), s.id]))
-  const fresh = chosen.filter((c) => c.status !== 'exists' && !now.has(c.key))
+  const fresh = chosen.filter((c) => c.status !== 'exists' && c.status !== 'external' && !now.has(c.key))
   const skipped = chosen.filter((c) => !fresh.includes(c)).map((c) => c.name)
   if (!fresh.length) return { added: 0, skipped }
   const rows = fresh.map((c, i) => ({ row: i + 2, data: c.input }))

@@ -79,14 +79,17 @@ describe('Document Studio: the centre comes first, the workspace when a document
     return text(renderToStaticMarkup(element))
   }
 
-  it('shows the document centre with the four starters, the filters and the import link', async () => {
+  it('the start page has two ways in — new document (the school templates) and my documents', async () => {
     const html = await render(false)
     expect(html).toContain('ระบบเอกสาร')
     expect(html).toContain('ข้อมูลจำลอง')
     expect(html).toContain('สร้างเอกสารใหม่')
-    expect(html).toContain('ใช้เอกสารต้นฉบับ')
-    expect(html).toContain('คลังแม่แบบ')
-    expect(html).toContain('ฉบับร่าง')
+    expect(html).toContain('เอกสารของฉัน')
+    expect(html).toContain('แม่แบบ 001')
+    expect(html).toContain('แม่แบบ 002')
+    // the import system and the template library still exist, but are not main menus any more
+    expect(html).not.toContain('ใช้เอกสารต้นฉบับ')
+    expect(html).not.toContain('คลังแม่แบบ')
   })
 })
 

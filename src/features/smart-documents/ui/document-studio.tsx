@@ -13,10 +13,12 @@ import type { OrderMapping } from '../import/auto-map.ts'
 import type { DirectoryStore } from '../directory/directory-store.ts'
 import type { ReadResult } from '../open/docx-read.ts'
 import { buildRenderModel } from '../open/layout.ts'
-import { buildContent, commandForEdit, committeeMapOf, editablePaths, readData } from '../school-templates/committee-docx.ts'
+import { buildContent, commandForEdit, committeeMapOf, editablePaths } from '../school-templates/committee-docx.ts'
+import { activityCommandForEdit, activityMapOf, activityMarks, buildActivityContent } from '../school-templates/activity-docx.ts'
 import { installSchoolTemplate, offeredInMenu, SCHOOL_TEMPLATES, schoolTemplateId, schoolTemplateStart } from '../school-templates/catalog.ts'
 import type { StaffCandidate } from '../school-templates/staff-from-file.ts'
 import { CommitteeDocxForm } from './committee-docx-form'
+import { ActivityDocxForm } from './activity-docx-form'
 import { OpenPage } from './open-page'
 import { StaffCandidatesDialog } from './staff-candidates-dialog'
 import { SmartOrderDialog } from './smart-order-dialog'
@@ -91,6 +93,21 @@ type AssistantTab = 'check' | 'history'
 const strategyFormat = (strategy: TemplateVersion['renderStrategy']): SourceFormat | 'native' =>
   strategy === 'docx-patch' ? 'docx' : strategy === 'xlsx-patch' ? 'xlsx' : strategy === 'pdf-overlay' ? 'pdf' : 'native'
 
+/**
+ * Prints the page of a school template as it is handed out: the copy drawn without yellow marks
+ * (the same page as the Word file, drawn by the browser). Returns false when it could not open.
+ */
+function printPrintSource(title: string): boolean {
+  const source = document.querySelector('[data-testid="print-source"]')
+  const win = window.open('', '_blank')
+  if (!source || !win) return false
+  win.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${title.replace(/[<>&]/g, '')}</title><style>@page{size:A4;margin:0}body{margin:0;background:#fff}article{box-shadow:none!important;break-after:page}[data-testid="open-page"]>div{max-width:none!important}</style></head><body>${source.innerHTML}</body></html>`)
+  win.document.close()
+  win.focus()
+  setTimeout(() => win.print(), 300)
+  return true
+}
+
 const fieldKeys = (version: TemplateVersion | null | undefined): string[] => Object.keys(version?.fieldSchema.properties ?? {})
 
 /** Verification status of a template version until the evidence table exists (migration 0036). */
@@ -129,7 +146,15 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   const installInput = useRef<HTMLInputElement | null>(null)
   const [candidates, setCandidates] = useState<{ list: StaffCandidate[]; fileName: string } | null>(null)
   const [marks, setMarks] = useState(true)
-  const committeeVersion = loaded && committeeMapOf(loaded.version.fieldSchema) ? loaded.version : null
+  /** "PDF" pressed in เอกสารของฉัน: the document is opened, and printed once its page is drawn */
+  const [pendingPrint, setPendingPrint] = useState<string | null>(null)
+  useEffect(() => {
+    if (!pendingPrint || loaded?.document.id !== pendingPrint) return
+    if (!document.querySelector('[data-testid="print-source"] [data-testid="open-page"]')) return
+    setPendingPrint(null)
+    if (!printPrintSource(loaded.document.title)) toast('เปิดหน้าต่างพิมพ์ไม่ได้ — อนุญาตป๊อปอัปของเว็บนี้ แล้วกด "พิมพ์ / PDF" อีกครั้ง', 'error')
+  })
+  const committeeVersion = loaded && (committeeMapOf(loaded.version.fieldSchema) || activityMapOf(loaded.version.fieldSchema)) ? loaded.version : null
   useEffect(() => {
     const v = committeeVersion
     if (!v || !v.sourceFileId || originals[v.id]) return
@@ -390,6 +415,23 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     }, 'สร้างฉบับร่างแล้ว')
 
   // ── school templates: install one from its original Word file, then offer the people it names to the staff directory ──
+  /** เอกสารของฉัน → Word / PDF of a saved document, always from its latest saved data */
+  const exportSaved = (d: SmartDocument, format: 'docx' | 'pdf') => {
+    if (format === 'pdf') {
+      setPendingPrint(d.id)
+      void openDocument(d.id).catch((err: unknown) => toast((err as Error).message, 'error'))
+      return
+    }
+    setBusy(true)
+    void (async () => {
+      const { document: saved, version } = await api.load(d.id)
+      const [{ bytes }, { downloadFile, DOCX_MIME }] = await Promise.all([buildDocumentDocx(saved, version, school, api.readSourceFile), import('../export/native-docx.ts')])
+      downloadFile(bytes, `${saved.title.replace(/[\\/:*?"<>|]/g, '_')}.docx`, DOCX_MIME)
+      toast('ส่งออก Word จากข้อมูลล่าสุดที่บันทึกไว้แล้ว')
+    })()
+      .catch((err: unknown) => toast((err as Error).message || 'ส่งออกไม่สำเร็จ', 'error'))
+      .finally(() => setBusy(false))
+  }
   const schoolTemplates = SCHOOL_TEMPLATES.map((item) => ({ ...item, entry: entries.find((e) => schoolTemplateId(e.version?.fieldSchema) === item.id) ?? null }))
   const install = (file: File) => {
     const item = SCHOOL_TEMPLATES.find((t) => t.id === installing)
@@ -402,7 +444,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
       const school = schools[0]?.school
       if (!school) return
       const [{ staffCandidates }, staff] = await Promise.all([import('../school-templates/staff-from-file.ts'), directory.listStaff(school.id)])
-      const members = readData(result.data, result.map).groups.flatMap((g) => g.members)
+      const members = result.members
       setCandidates({ list: staffCandidates(members, staff), fileName: file.name })
     }, `ติดตั้งแม่แบบ ${item.id} แล้ว — ไฟล์ต้นฉบับถูกเก็บไว้ไม่แก้ไข`)
   }
@@ -482,7 +524,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         {header}
         <DocumentCenter
           categories={categories} templates={entries} documents={documents} starters={starters}
-          schoolTemplates={schoolTemplates} inMenu={(e) => offeredInMenu(e.template)}
+          schoolTemplates={schoolTemplates} inMenu={(e) => offeredInMenu(e.template)} simple onExport={exportSaved}
           onInstall={(id) => { setInstalling(id); installInput.current?.click() }}
           onOpen={(d) => void openDocument(d.id).catch((err: unknown) => toast((err as Error).message, 'error'))}
           onCreate={createFrom}
@@ -532,12 +574,20 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
   const shown = previewing ? { ...doc, data: combined.after } : doc
   const proposedKeys = previewing ? new Set(combined.fields.map((f) => f.key)) : undefined
   // a school template: its page is its original file with the editable parts filled from the data
+  // a school template (001 committee orders, 002 activity orders …): its page is its original file with the editable parts filled from the data
   const committeeMap = committeeMapOf(version.fieldSchema)
-  const original = committeeMap ? originals[version.id] : undefined
-  const committee = committeeMap && original && original !== 'error'
+  const activityMap = activityMapOf(version.fieldSchema)
+  const schoolKind = committeeMap ? 'committee' : activityMap ? 'activity' : null
+  const original = schoolKind ? originals[version.id] : undefined
+  const committee = schoolKind && original && original !== 'error'
     ? (() => {
-      const built = buildContent(original.content, committeeMap, shown.data)
-      return { built, model: buildRenderModel(original.skeleton, built), highlight: editablePaths(built, committeeMap) }
+      if (committeeMap) {
+        const built = buildContent(original.content, committeeMap, shown.data)
+        return { model: buildRenderModel(original.skeleton, built), highlight: editablePaths(built, committeeMap), ranges: undefined, edit: (data: SmartDocument['data'], path: string, text: string) => commandForEdit(built, committeeMap, data, path, text) }
+      }
+      const built = buildActivityContent(original.content, activityMap!, shown.data)
+      const marks = activityMarks(built, activityMap!, shown.data)
+      return { model: buildRenderModel(original.skeleton, built), highlight: marks.whole, ranges: marks.ranges, edit: (data: SmartDocument['data'], path: string, text: string) => activityCommandForEdit(built, activityMap!, data, path, text) }
     })()
     : null
   const template = templates.find((t) => t.id === version.templateId)
@@ -585,6 +635,12 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
     void run(() => api.restoreRevision(doc.id, target))
   }
 
+  const pickStaffForTemplate = registry
+    ? (add: (people: { name: string; position: string; staffId: string }[]) => void) => setPicker({
+      initial: [],
+      apply: (people) => add(people.map((p) => ({ name: String(p.value.name ?? p.label), position: String(p.value.positionLine || p.value.position || ''), staffId: p.id }))),
+    })
+    : undefined
   const form = (
     <div className="space-y-3">
       <DocumentToolbar
@@ -614,10 +670,13 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         <CommitteeDocxForm
           map={committeeMap} data={shown.data} disabled={!isDraft || busy || previewing}
           onCommand={(command, success) => savePageEdit(() => command, success)}
-          onPickStaff={registry ? (add) => setPicker({
-            initial: [],
-            apply: (people) => add(people.map((p) => ({ name: String(p.value.name ?? p.label), position: String(p.value.positionLine || p.value.position || ''), staffId: p.id }))),
-          }) : undefined}
+          onPickStaff={pickStaffForTemplate}
+        />
+      ) : activityMap ? (
+        <ActivityDocxForm
+          map={activityMap} data={shown.data} disabled={!isDraft || busy || previewing}
+          onCommand={(command, success) => savePageEdit(() => command, success)}
+          onPickStaff={pickStaffForTemplate}
         />
       ) : (<>
       <QuickActions
@@ -873,15 +932,9 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
 
   /** prints the page as it is handed out: no yellow marks (the same page as the Word file, drawn by the browser) */
   const printPage = () => {
-    const source = document.querySelector('[data-testid="print-source"]')
-    const win = window.open('', '_blank')
-    if (!source || !win) return toast('เปิดหน้าต่างพิมพ์ไม่ได้ — อนุญาตป๊อปอัปของเว็บนี้ หรือส่งออก Word แล้วพิมพ์จาก Word', 'error')
-    win.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${doc.title.replace(/[<>&]/g, '')}</title><style>@page{size:A4;margin:0}body{margin:0;background:#fff}article{box-shadow:none!important;break-after:page}[data-testid="open-page"]>div{max-width:none!important}</style></head><body>${source.innerHTML}</body></html>`)
-    win.document.close()
-    win.focus()
-    setTimeout(() => win.print(), 300)
+    if (!printPrintSource(doc.title)) toast('เปิดหน้าต่างพิมพ์ไม่ได้ — อนุญาตป๊อปอัปของเว็บนี้ หรือส่งออก Word แล้วพิมพ์จาก Word', 'error')
   }
-  const committeePage = committeeMap ? (
+  const committeePage = schoolKind ? (
     <div className="space-y-2" data-testid="school-template-page">
       <div className="mx-auto flex max-w-[880px] flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <label className="flex items-center gap-1.5"><input type="checkbox" checked={marks} onChange={(e) => setMarks(e.target.checked)} data-testid="toggle-marks" />แสดงแถบสีเหลือง (ส่วนที่แก้ไขได้)</label>
@@ -897,8 +950,8 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
       ) : (
         <>
           <OpenPage
-            model={committee.model} highlight={committee.highlight} marks={marks}
-            onEdit={isDraft && !previewing ? (path, text) => savePageEdit((data) => commandForEdit(committee.built, committeeMap, data, path, text)) : undefined}
+            model={committee.model} highlight={committee.highlight} ranges={committee.ranges} marks={marks}
+            onEdit={isDraft && !previewing ? (path, text) => savePageEdit((data) => committee.edit(data, path, text)) : undefined}
           />
           <div hidden data-testid="print-source"><OpenPage model={committee.model} marks={false} /></div>
           <p className="mx-auto max-w-[880px] text-center text-[11px] text-muted-foreground">หน้านี้วาดจากไฟล์ต้นฉบับของโรงเรียน — แก้ได้เฉพาะส่วนสีเหลือง (พิมพ์บนหน้ากระดาษหรือในแบบฟอร์มก็ได้) · เบราว์เซอร์ตัดบรรทัดและแบ่งหน้าเอง หน้าจริงคือไฟล์ Word ที่ส่งออก · แถบสีเหลืองไม่ปรากฏในไฟล์ Word/PDF</p>

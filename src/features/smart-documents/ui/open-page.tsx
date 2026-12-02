@@ -25,6 +25,8 @@ export interface OpenPageProps {
   /** paths whose text changed in a pending proposal (marked, read-only) */
   changed?: ReadonlySet<string>
   onEdit?: (path: string, text: string) => void
+  /** parts of a paragraph's text that are editable (character ranges), marked yellow without the rest of the paragraph */
+  ranges?: ReadonlyMap<string, [number, number][]>
   /** draw the yellow marks (off for printing) */
   marks?: boolean
   className?: string
@@ -63,6 +65,8 @@ function Paragraph({ block, ctx, inCell }: { block: RenderParagraph; ctx: Ctx; i
   const marked = ctx.marks && (ctx.highlight.has(block.path) || ctx.highlightCells)
   const lineHeight = !f || f.line.rule === 'auto' ? 1.135 * (f?.line.rule === 'auto' ? f.line.value : 1) : undefined
   const style: CSSProperties = {
+    // the paragraph mark's font and size first: everything below (spacing, the yellow mark) wins over it
+    ...(f?.mark ? runStyle({ ...f.mark, highlight: undefined, color: undefined }) : {}),
     margin: 0,
     marginTop: f?.beforePt ? pt(f.beforePt) : undefined,
     marginBottom: f?.afterPt ? pt(f.afterPt) : undefined,
@@ -76,16 +80,32 @@ function Paragraph({ block, ctx, inCell }: { block: RenderParagraph; ctx: Ctx; i
     overflowWrap: 'anywhere',
     tabSize: cm(1.27) as unknown as number,
     backgroundColor: marked ? YELLOW : ctx.changed.has(block.path) ? 'rgb(254 240 138 / 0.75)' : undefined,
-    ...(f?.mark ? runStyle({ ...f.mark, highlight: undefined, color: undefined }) : {}),
   }
   const parts: ReactNode[] = []
   if (block.number) {
     parts.push(<span key="n" data-fixed="" contentEditable={false} style={{ display: 'inline-block', minWidth: f?.hangingCm ? cm(f.hangingCm) : undefined }}>{block.number}</span>)
   }
+  const marks = ctx.marks ? ctx.ranges?.get(block.path) : undefined
+  let at = 0
   block.segments.forEach((s, i) => {
     if (s.kind === 'text') {
       const run = block.runs[s.run]
-      if (run) parts.push(<span key={i} style={runStyle(run.format)}>{run.text}</span>)
+      if (!run) return
+      const start = at
+      at += run.text.length
+      if (!marks?.length) {
+        parts.push(<span key={i} style={runStyle(run.format)}>{run.text}</span>)
+        return
+      }
+      // split the run where an editable range starts or ends
+      const cuts = new Set([0, run.text.length])
+      for (const [a, b] of marks) for (const c of [a - start, b - start]) if (c > 0 && c < run.text.length) cuts.add(c)
+      const points = [...cuts].sort((x, y) => x - y)
+      points.slice(0, -1).forEach((c, k) => {
+        const piece = run.text.slice(c, points[k + 1])
+        const inside = marks.some(([a, b]) => start + c >= a && start + c < b)
+        parts.push(<span key={`${i}.${k}`} style={{ ...runStyle(run.format), ...(inside ? { backgroundColor: YELLOW } : {}) }}>{piece}</span>)
+      })
     } else if (s.kind === 'image') {
       parts.push(s.src
         ? <img key={i} data-fixed="" src={s.src} alt={s.name} style={{ width: cm(s.widthCm), height: cm(s.heightCm), display: 'inline-block', verticalAlign: 'bottom' }} />
@@ -140,15 +160,15 @@ function Table({ block, ctx }: { block: RenderTable; ctx: Ctx }) {
 /** the text cells of a table that can be edited: every column but the first (the automatic number) */
 const cellPaths = (t: RenderTable) => t.rows.flatMap((r) => r.cells.slice(1).flatMap((c) => c.paragraphs.map((p) => p.path)))
 
-interface Ctx { highlight: ReadonlySet<string>; changed: ReadonlySet<string>; onEdit?: (path: string, text: string) => void; marks: boolean; highlightCells: boolean }
+interface Ctx { highlight: ReadonlySet<string>; changed: ReadonlySet<string>; onEdit?: (path: string, text: string) => void; marks: boolean; highlightCells: boolean; ranges?: ReadonlyMap<string, [number, number][]> }
 
 const renderBlock = (b: RenderBlock, ctx: Ctx) =>
   b.kind === 'p' ? <Paragraph key={b.path} block={b} ctx={ctx} />
     : b.kind === 't' ? <Table key={b.path} block={b} ctx={ctx} />
       : <div key={b.path} className="rounded border border-dashed border-slate-300 px-1 text-slate-500" title="ส่วนพิเศษของไฟล์ แสดงตามต้นฉบับ">{b.text || '[ส่วนพิเศษของไฟล์]'}</div>
 
-export function OpenPage({ model, highlight, changed, onEdit, marks = true, className }: OpenPageProps) {
-  const ctx: Ctx = { highlight: highlight ?? new Set(), changed: changed ?? new Set(), onEdit, marks, highlightCells: false }
+export function OpenPage({ model, highlight, changed, onEdit, ranges, marks = true, className }: OpenPageProps) {
+  const ctx: Ctx = { highlight: highlight ?? new Set(), changed: changed ?? new Set(), onEdit, marks, highlightCells: false, ranges }
   return (
     <div className={cn('mx-auto w-full max-w-[880px] space-y-4', className)} data-testid="open-page">
       {model.sheets.map((sheet, si) => {

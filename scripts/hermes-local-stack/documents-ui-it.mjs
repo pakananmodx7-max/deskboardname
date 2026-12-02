@@ -142,12 +142,12 @@ try {
   await page.getByTestId('studio-start').waitFor({ timeout: 20000 })
   const choices = await page.getByTestId('studio-start').innerText()
   await page.screenshot({ path: `${SHOTS}/studio-start.png` })
-  check((await page.locator('[data-testid^="studio-start-"]').count()) === 4 && ['สร้างเอกสารใหม่', 'ใช้เอกสารต้นฉบับ', 'ใช้แม่แบบ', 'เอกสารของฉัน'].every((c) => choices.includes(c)), 'the start page offers the four ways in')
+  check((await page.locator('[data-testid^="studio-start-"]').count()) === 2 && ['สร้างเอกสารใหม่', 'เอกสารของฉัน'].every((c) => choices.includes(c)) && !choices.includes('ใช้เอกสารต้นฉบับ'), 'the start page offers two ways in: a new document from the school templates, and my documents')
+  const cards = await page.getByTestId('school-template').count()
   await page.getByTestId('studio-start-mine').click()
   const mine = await page.getByText('DOCUI: บันทึกปี 2568').first().waitFor({ timeout: 20000 }).then(() => true, () => false)
-  await page.getByTestId('studio-start-template').click()
-  const tpl = await page.getByTestId('template-list').getByText('DOCUI: บันทึกข้อความ').first().waitFor({ timeout: 10000 }).then(() => true, () => false)
-  check(mine && tpl, '"เอกสารของฉัน" lists the teacher\'s own document; "ใช้แม่แบบ" lists the template library')
+  const row = mine ? await page.getByTestId('document-row').filter({ hasText: 'DOCUI: บันทึกปี 2568' }).first().innerText() : ''
+  check(mine && cards >= 2 && /สร้าง/.test(row) && /Word/.test(row) && /PDF/.test(row), `"สร้างเอกสารใหม่" offers the school templates (${cards}); "เอกสารของฉัน" lists the teacher's own document with its dates and Word / PDF`)
 
   head('เมนเนม takes the teacher there: a UI Action, no model call, the chat stays open')
   await page.goto(`${WEB}/teacher/dashboard`)

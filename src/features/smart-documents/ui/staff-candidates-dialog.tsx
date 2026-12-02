@@ -24,21 +24,21 @@ export function StaffCandidatesDialog({ candidates, busy, onAdd, onClose }: {
     else next.add(key)
     return next
   })
-  const label = { new: 'ยังไม่มีในทะเบียน', exists: 'มีในทะเบียนแล้ว — ไม่เพิ่มซ้ำ', external: 'บุคคลภายนอก — ไม่ใช่บุคลากรของโรงเรียน' } as const
+  const label = { new: 'ยังไม่มีในทะเบียน', exists: 'มีในทะเบียนแล้ว — ไม่เพิ่มซ้ำ', similar: 'ชื่อคล้ายคนในทะเบียน — ตรวจก่อน อาจเป็นคนเดียวกัน', external: 'บุคคลภายนอก / ไม่ใช่ชื่อบุคลากร — ไม่เพิ่ม' } as const
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl" data-testid="staff-candidates">
         <DialogHeader>
           <DialogTitle>นำรายชื่อจากไฟล์เข้าทะเบียนบุคลากร</DialogTitle>
-          <DialogDescription>ตรวจชื่อซ้ำกับทะเบียนเดิมแล้ว: ใหม่ {count('new')} · มีอยู่แล้ว {count('exists')} · บุคคลภายนอก {count('external')} — เพิ่มเฉพาะคนที่เลือก ข้อมูลเดิมในทะเบียนไม่ถูกแก้</DialogDescription>
+          <DialogDescription>ตรวจชื่อซ้ำกับทะเบียนเดิมแล้ว: ใหม่ {count('new')} · มีอยู่แล้ว {count('exists')} · ชื่อคล้าย {count('similar')} · บุคคลภายนอก {count('external')} — เพิ่มเฉพาะคนที่เลือก ข้อมูลเดิมในทะเบียนไม่ถูกแก้</DialogDescription>
         </DialogHeader>
         <ul className="max-h-[55vh] space-y-1 overflow-y-auto pr-1 text-sm">
           {candidates.map((c) => (
             <li key={c.key} className="flex items-start gap-2 rounded-lg border border-border px-2.5 py-1.5" data-testid="staff-candidate" data-status={c.status}>
-              <input type="checkbox" className="mt-1" aria-label={c.name} disabled={c.status === 'exists' || busy} checked={chosen.has(c.key)} onChange={() => toggle(c.key)} />
+              <input type="checkbox" className="mt-1" aria-label={c.name} disabled={c.status === 'exists' || c.status === 'external' || busy} checked={chosen.has(c.key)} onChange={() => toggle(c.key)} />
               <span className="min-w-0 flex-1">
                 <span className="font-medium">{c.name}</span>
-                <span className="block text-xs text-muted-foreground">{c.positions.join(' · ') || '—'} · {label[c.status]}</span>
+                <span className="block text-xs text-muted-foreground">{c.positions.join(' · ') || '—'} · {label[c.status]}{c.similarTo ? ` (${c.similarTo})` : ''}</span>
               </span>
             </li>
           ))}

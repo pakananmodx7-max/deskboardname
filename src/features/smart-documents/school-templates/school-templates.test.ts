@@ -68,7 +68,7 @@ describe('installing and using a school template', () => {
   it('installs from its original file, starts documents with the file’s own data, exports without yellow', async () => {
     const api = createDocumentApi(createDemoStore())
     const result = await installSchoolTemplate(api, SCHOOL_TEMPLATES[0], await file(committeeTemplateFile()))
-    expect(result.map.groups).toHaveLength(4)
+    expect(result.groups).toBe(4)
     const templates = await api.listTemplates()
     const installed = templates.find((t) => t.id === result.templateId)!
     expect(installed.name).toBe('001 คำสั่งแต่งตั้งคณะกรรมการหลักสูตร')

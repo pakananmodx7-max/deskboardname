@@ -1,7 +1,8 @@
 import type { DocumentApi } from '../api/document-api.ts'
 import type { DocumentTemplate, FieldSchema, JsonObject, TemplateVersion } from '../core/index.ts'
 import { readOpenDocument } from '../open/docx-read.ts'
-import { committeeSchema, initialData, mapCommitteeDocx, type CommitteeDocxMap } from './committee-docx.ts'
+import { activityInitialData, activitySchema, mapActivityDocx, readActivity } from './activity-docx.ts'
+import { committeeSchema, initialData, mapCommitteeDocx, readData } from './committee-docx.ts'
 
 /**
  * The school's own templates, made one at a time from the Word files the school sends — nothing
@@ -18,7 +19,7 @@ export interface SchoolTemplate {
   name: string
   description: string
   categoryKey: string
-  kind: 'committee-docx'
+  kind: 'committee-docx' | 'activity-docx'
 }
 
 export const SCHOOL_TEMPLATES: SchoolTemplate[] = [
@@ -28,6 +29,13 @@ export const SCHOOL_TEMPLATES: SchoolTemplate[] = [
     description: 'คำสั่งแต่งตั้งคณะกรรมการบริหารหลักสูตร และคณะกรรมการปรับปรุงหลักสูตร — ตามไฟล์ต้นฉบับของโรงเรียน แก้เลขที่ วันที่ และรายชื่อคณะกรรมการได้',
     categoryKey: 'official_order',
     kind: 'committee-docx',
+  },
+  {
+    id: '002',
+    name: 'คำสั่งแต่งตั้งคณะกรรมการดำเนินกิจกรรมวันพ่อแห่งชาติ',
+    description: 'คำสั่งแต่งตั้งคณะกรรมการดำเนินกิจกรรมวันพ่อแห่งชาติ พร้อมหน้าที่และกำหนดการ — ตามไฟล์ต้นฉบับของโรงเรียน แก้เลขที่ วันที่ สถานที่ รายชื่อ หน้าที่ และกำหนดการได้',
+    categoryKey: 'official_order',
+    kind: 'activity-docx',
   },
 ]
 
@@ -39,7 +47,7 @@ export const schoolTemplateId = (schema: FieldSchema | null | undefined): string
  */
 export const offeredInMenu = (template: Pick<DocumentTemplate, 'visibility'>): boolean => template.visibility !== 'system'
 
-export interface InstallResult { templateId: string; versionId: string; map: CommitteeDocxMap; data: JsonObject }
+export interface InstallResult { templateId: string; versionId: string; data: JsonObject; groups: number; members: { name: string; position: string; role: string }[] }
 
 /**
  * Makes a school template from its original Word file. The file is stored once, unchanged; the
@@ -50,8 +58,10 @@ export async function installSchoolTemplate(api: DocumentApi, entry: SchoolTempl
   if (!/\.docx$/i.test(file.name)) throw new Error('แม่แบบนี้สร้างจากไฟล์ Word (.docx) เท่านั้น')
   const bytes = new Uint8Array(await file.arrayBuffer())
   const { content } = await readOpenDocument(bytes)
-  const map = mapCommitteeDocx(content)
-  if (!map) throw new Error('ไฟล์นี้ไม่ตรงกับรูปแบบของแม่แบบ: ไม่พบคำสั่งที่มีบรรทัด "ที่ …" / "สั่ง ณ วันที่ …" และตารางรายชื่อคณะกรรมการ')
+  const read = readTemplate(entry.kind, entry.id, content)
+  if (!read) throw new Error(entry.kind === 'committee-docx'
+    ? 'ไฟล์นี้ไม่ตรงกับรูปแบบของแม่แบบ: ไม่พบคำสั่งที่มีบรรทัด "ที่ …" / "สั่ง ณ วันที่ …" และตารางรายชื่อคณะกรรมการ'
+    : 'ไฟล์นี้ไม่ตรงกับรูปแบบของแม่แบบ: ไม่พบคำสั่งที่มีบรรทัด "ที่ …" และตารางคณะกรรมการ (ชื่อ | ตำแหน่ง | หน้าที่)')
   const original = await api.importSourceFile(file)
   const { template, version } = await api.createTemplateDraft({
     name: `${entry.id} ${entry.name}`,
@@ -60,20 +70,34 @@ export async function installSchoolTemplate(api: DocumentApi, entry: SchoolTempl
     renderStrategy: 'docx-patch',
     sourceFileId: original.id,
     instrumentedFileId: null,
-    fieldSchema: committeeSchema(entry.id, map),
+    fieldSchema: read.schema,
     repeatableBlocks: [],
     formatters: {},
     mappings: [],
-    notes: [`แม่แบบโรงเรียน ${entry.id} จากไฟล์ ${file.name}`, `คำสั่ง ${map.orders.length} ฉบับ · คณะกรรมการ ${map.groups.length} กลุ่ม`, 'ส่วนที่แก้ได้: เลขที่คำสั่ง วันที่สั่ง และรายชื่อคณะกรรมการ — ส่วนอื่นคงตามต้นฉบับ'].join('\n'),
+    notes: [`แม่แบบโรงเรียน ${entry.id} จากไฟล์ ${file.name}`, `คณะกรรมการ ${read.groups} กลุ่ม`, 'ส่วนที่แก้ได้ตามแม่แบบ — ส่วนอื่นคงตามต้นฉบับ'].join('\n'),
   })
-  return { templateId: template.id, versionId: version.id, map, data: initialData(content, map) }
+  return { templateId: template.id, versionId: version.id, data: read.data, groups: read.groups, members: read.members }
 }
 
 /** the data a new document of an installed school template starts with: what its original file says */
 export async function schoolTemplateStart(api: DocumentApi, version: Pick<TemplateVersion, 'fieldSchema' | 'sourceFileId'>): Promise<JsonObject> {
   if (!version.sourceFileId) throw new Error('แม่แบบนี้ไม่มีไฟล์ต้นฉบับ')
   const { content } = await readOpenDocument(await api.readSourceFile(version.sourceFileId))
-  const map = mapCommitteeDocx(content)
-  if (!map) throw new Error('อ่านไฟล์ต้นฉบับของแม่แบบไม่ได้')
-  return initialData(content, map)
+  const read = readTemplate(version.fieldSchema['x-activity-docx'] ? 'activity-docx' : 'committee-docx', schoolTemplateId(version.fieldSchema) ?? '', content)
+  if (!read) throw new Error('อ่านไฟล์ต้นฉบับของแม่แบบไม่ได้')
+  return read.data
+}
+
+/** what a file gives a template of this kind: its schema, its starting data, and the people it names */
+function readTemplate(kind: SchoolTemplate['kind'], id: string, content: Awaited<ReturnType<typeof readOpenDocument>>['content']) {
+  if (kind === 'committee-docx') {
+    const map = mapCommitteeDocx(content)
+    if (!map) return null
+    const data = initialData(content, map)
+    return { schema: committeeSchema(id, map), data, groups: map.groups.length, members: readData(data, map).groups.flatMap((g) => g.members) }
+  }
+  const map = mapActivityDocx(content)
+  if (!map) return null
+  const data = activityInitialData(content, map)
+  return { schema: activitySchema(id, map), data, groups: map.groups.length, members: readActivity(data, map).groups.flatMap((g) => g.members) }
 }

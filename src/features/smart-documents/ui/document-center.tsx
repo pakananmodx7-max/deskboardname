@@ -102,6 +102,8 @@ export function DocumentCenter({
   schoolTemplates,
   onInstall,
   inMenu,
+  simple,
+  onExport,
 }: {
   categories: DocumentCategory[]
   templates: TemplateEntry[]
@@ -128,6 +130,13 @@ export function DocumentCenter({
   onInstall?: (id: string) => void
   /** which templates the "ใช้แม่แบบ" menu offers (default: all) */
   inMenu?: (entry: TemplateEntry) => boolean
+  /**
+   * the simple start page: only "สร้างเอกสารใหม่" (the school's templates) and "เอกสารของฉัน".
+   * The imported originals and the template library still exist (and open by link) — they are just not main menus.
+   */
+  simple?: boolean
+  /** export a saved document again from its latest data, without opening it */
+  onExport?: (document: SmartDocument, format: 'docx' | 'pdf') => void
 }) {
   const [view, setView] = useState<View>(initialView ?? 'new')
   const [filter, setFilter] = useState<Filter>('recent')
@@ -166,11 +175,11 @@ export function DocumentCenter({
     <div className="space-y-5" data-testid="document-center">
       <section aria-label="เริ่มต้น" className="space-y-2">
         <h2 className="text-sm font-semibold">วันนี้จะทำเอกสารแบบไหน</h2>
-        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" data-testid="studio-start">
-          <li><Choice icon={FilePlus2} title="สร้างเอกสารใหม่" hint="เลือกชนิดเอกสารแล้วเริ่มกรอก" active={view === 'new'} testId="studio-start-new" onClick={() => setView('new')} /></li>
-          <li><Choice icon={FileInput} title="ใช้เอกสารต้นฉบับ" hint="ไฟล์ Word ของโรงเรียนที่นำเข้าไว้ ใช้ซ้ำได้ — ดูสถานะการตรวจสอบของแต่ละไฟล์" active={view === 'source'} testId="studio-start-source" onClick={() => setView('source')} /></li>
-          <li><Choice icon={ShieldCheck} title="ใช้แม่แบบ" hint="คลังแม่แบบ พร้อมสถานะการตรวจสอบกับไฟล์จริง" active={view === 'templates'} testId="studio-start-template" onClick={() => setView('templates')} /></li>
-          <li><Choice icon={FileText} title="เอกสารของฉัน" hint="ฉบับร่างและเอกสารที่ทำไว้ นำฉบับเก่ามาใช้ซ้ำได้" active={view === 'mine'} testId="studio-start-mine" onClick={() => setView('mine')} /></li>
+        <ul className={cn('grid gap-2 sm:grid-cols-2', !simple && 'xl:grid-cols-4')} data-testid="studio-start">
+          <li><Choice icon={FilePlus2} title="สร้างเอกสารใหม่" hint={simple ? 'เลือกแม่แบบของโรงเรียน แล้วเอกสารจะเปิดพร้อมข้อมูลเริ่มต้นทันที' : 'เลือกชนิดเอกสารแล้วเริ่มกรอก'} active={view === 'new'} testId="studio-start-new" onClick={() => setView('new')} /></li>
+          {!simple && <li><Choice icon={FileInput} title="ใช้เอกสารต้นฉบับ" hint="ไฟล์ Word ของโรงเรียนที่นำเข้าไว้ ใช้ซ้ำได้ — ดูสถานะการตรวจสอบของแต่ละไฟล์" active={view === 'source'} testId="studio-start-source" onClick={() => setView('source')} /></li>}
+          {!simple && <li><Choice icon={ShieldCheck} title="ใช้แม่แบบ" hint="คลังแม่แบบ พร้อมสถานะการตรวจสอบกับไฟล์จริง" active={view === 'templates'} testId="studio-start-template" onClick={() => setView('templates')} /></li>}
+          <li><Choice icon={FileText} title="เอกสารของฉัน" hint={simple ? 'เอกสารที่สร้างไว้ทั้งหมด — วันที่สร้าง แก้ไขล่าสุด สถานะ เปิดแก้ต่อ และส่งออก Word / PDF ใหม่ได้' : 'ฉบับร่างและเอกสารที่ทำไว้ นำฉบับเก่ามาใช้ซ้ำได้'} active={view === 'mine'} testId="studio-start-mine" onClick={() => setView('mine')} /></li>
         </ul>
       </section>
 
@@ -294,25 +303,33 @@ export function DocumentCenter({
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border" data-testid="document-list">
             {list.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">{filter === 'drafts' ? 'ยังไม่มีฉบับร่าง' : 'ยังไม่มีเอกสาร — เริ่มจาก “สร้างเอกสารใหม่” ด้านบน'}</li>}
             {list.map((d) => (
-              <li key={d.id}>
-                <button type="button" onClick={() => onOpen(d)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/60">
+              <li key={d.id} className="flex items-center gap-1 pr-2 hover:bg-muted/60" data-testid="document-row">
+                <button type="button" onClick={() => onOpen(d)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left">
                   <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{d.title}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{categoryName.get(d.categoryKey) ?? d.categoryKey} · แก้ไข{relative(d.updatedAt)}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {categoryName.get(d.categoryKey) ?? d.categoryKey}{simple ? ` · สร้าง ${new Date(d.createdAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })}` : ''} · แก้ไข{relative(d.updatedAt)}
+                    </span>
                   </span>
                   <Badge variant={d.status === 'draft' ? 'secondary' : d.status === 'final' ? 'default' : 'outline'}>{statusLabel(d.status)}</Badge>
                 </button>
+                {onExport && (
+                  <span className="flex shrink-0 gap-1">
+                    <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={busy} onClick={() => onExport(d, 'docx')} data-testid="row-export-docx">Word</Button>
+                    <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={busy} onClick={() => onExport(d, 'pdf')} data-testid="row-export-pdf">PDF</Button>
+                  </span>
+                )}
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <p className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+      {!simple && <p className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
         <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         แม่แบบที่นำเข้าใหม่จะเริ่มที่สถานะ “{STATUS_LABELS.unverified}” และเลื่อนขึ้นเมื่อทดสอบกับไฟล์จริงและผู้ใช้ยืนยันผลลัพธ์แล้ว
-      </p>
+      </p>}
     </div>
   )
 }
