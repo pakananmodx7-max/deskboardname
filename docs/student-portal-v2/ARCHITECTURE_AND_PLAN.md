@@ -73,9 +73,9 @@ students without a new, reviewed read policy (a migration — Phase 3, needs app
 | 0 | Audit, plan, risks | done (this file) |
 | 1 | Layout, 8-item navigation (sidebar + mobile bottom bar), dashboard, my work, grades, attendance, notifications, profile — real data, no migration | done — local stack + browser: `scripts/hermes-local-stack/student-portal-it.mjs` 38/38 |
 | 2 | My Classrooms, course cards, course detail with 6 tabs (overview, lessons, work, scores, attendance, announcements) | done — see `PHASE_2_3.md` |
-| 3 | Migration 0043 (units, lessons, blocks, per-room publishing, progress, announcements, private bucket) + teacher Content Studio + student lesson player | done locally — `learning-it.mjs` 69/69; **0043 not applied to Production** (needs approval) |
-| 4 | Learning library on units, richer progress views, continue learning across subjects (lesson player, progress and announcements already shipped in 3) | planned |
-| 5 | QA: responsive, RLS/IDOR tests, regression, browser E2E | runs every phase |
+| 3 | Migration 0043 (units, lessons, blocks, per-room publishing, progress, announcements, private bucket) + teacher Content Studio + student lesson player | done — `learning-it.mjs`; web deployed (`5318163`), **0043 applied on Production by the owner** |
+| 4 | Lesson player (video only loads on play), document viewer, progress engine, continue learning, library on units, learning history, teacher analytics + CSV, announcements (edit/pin/unpublish), notification centre via migration 0044 | done locally — see `PHASE_4_5.md`; **0044 not applied, not deployed** |
+| 5 | QA: permission matrix, security, performance on school-sized data, responsive (6 widths), accessibility, empty/error states, regression, 18-step E2E | done locally — `portal-qa-it.mjs` 87/87, `learning-it.mjs` 104/104; see `PHASE_4_5.md` and `RELEASE_READINESS.md` |
 
 Out of scope (as requested): missions, XP, badges, leaderboards, games, rewards, AI tutor, payments.
 

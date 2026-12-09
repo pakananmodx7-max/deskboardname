@@ -1,0 +1,7 @@
+-- Run AFTER 0044 (read-only). Expected: triggers 5, functions 7, all three new types allowed, old types kept, learning_notices_so_far 0 right after install (it grows as teachers publish).
+select
+  (select count(*) from pg_trigger where tgname in ('notify_on_learning_unit_published', 'notify_on_learning_unit_target', 'notify_on_learning_lesson_published', 'notify_on_learning_block_added', 'notify_on_course_announcement')) as triggers,
+  (select count(*) from pg_proc where proname in ('learning_notify_unit', 'learning_notify_day', 'notify_on_learning_unit_published', 'notify_on_learning_unit_target', 'notify_on_learning_lesson_published', 'notify_on_learning_block_added', 'notify_on_course_announcement') and pronamespace = 'public'::regnamespace) as functions,
+  (select pg_get_constraintdef(oid) like '%lesson_published%' and pg_get_constraintdef(oid) like '%material_added%' and pg_get_constraintdef(oid) like '%announcement_published%' from pg_constraint where conname = 'notifications_notification_type_check') as new_types_allowed,
+  (select pg_get_constraintdef(oid) like '%assignment_published%' and pg_get_constraintdef(oid) like '%link_request%' from pg_constraint where conname = 'notifications_notification_type_check') as old_types_kept,
+  (select count(*) from public.notifications where notification_type in ('lesson_published', 'material_added', 'announcement_published')) as learning_notices_so_far;
