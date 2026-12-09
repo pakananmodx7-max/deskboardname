@@ -343,10 +343,19 @@ try {
     }
     const sideways = document.documentElement.scrollWidth > window.innerWidth + 1
     const smallTargets = [...document.querySelectorAll('[data-testid="student-bottom-nav"] a, [data-testid="student-bottom-nav"] button')].filter(vis).filter((el) => { const r = el.getBoundingClientRect(); return r.height < 44 || r.width < 44 }).length
-    return { unnamed, unlabeled, noAlt, lowContrast, sideways, smallTargets }
+    // text cut off (ellipsis / line clamp / hidden overflow) with no way to read the rest (no title on it or a parent)
+    const clipped = [...document.querySelectorAll('main *, nav *, header *')].filter(vis).filter((el) => {
+      if (!el.textContent.trim() || el.children.length > 3) return false
+      const st = getComputedStyle(el)
+      const hides = st.overflow.includes('hidden') || st.overflowX.includes('hidden') || st.textOverflow === 'ellipsis' || st.webkitLineClamp !== 'none'
+      if (!hides) return false
+      const cut = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2
+      return cut && !el.closest('[title]') && !el.closest('[aria-label]') && !el.closest('[aria-hidden="true"]') && getComputedStyle(el).position !== 'absolute'
+    }).map((el) => el.textContent.trim().slice(0, 30))
+    return { unnamed, unlabeled, noAlt, lowContrast, sideways, smallTargets, clipped }
   }
   const widths = [360, 390, 768, 1024, 1440, 1920]
-  const problems = { sideways: [], unnamed: new Set(), unlabeled: new Set(), noAlt: 0, contrast: new Set(), targets: [] }
+  const problems = { sideways: [], unnamed: new Set(), unlabeled: new Set(), noAlt: 0, contrast: new Set(), targets: [], clipped: new Set(), overlap: [] }
   for (const w of widths) {
     const c = await browser.newContext({ viewport: { width: w, height: w < 800 ? 800 : 900 }, isMobile: w < 768, hasTouch: w < 768, deviceScaleFactor: 1 })
     const pg = await c.newPage()
@@ -364,6 +373,27 @@ try {
       problems.noAlt += r.noAlt
       if (w === 1440 || w === 390) r.lowContrast.forEach((x) => problems.contrast.add(`${name}@${w}: ${x}`))
       if (r.smallTargets) problems.targets.push(`${name}@${w}`)
+      r.clipped.forEach((x) => problems.clipped.add(`${name}@${w}: ${x}`))
+      if (name === 'lesson' && w < 1024) {
+        // scrolled to the very end, the sticky lesson bar must not cover the previous/next links
+        const overlap = await pg.evaluate(async () => {
+          for (const e of [document.scrollingElement, ...document.querySelectorAll('*')]) if (e && /(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight) e.scrollTop = e.scrollHeight
+          await new Promise((r) => setTimeout(r, 200))
+          const bar = document.querySelector('[data-testid="lesson-mobile-bar"]')?.getBoundingClientRect()
+          const nav = document.querySelector('nav[aria-label="บทเรียนก่อนหน้าและถัดไป"]')?.getBoundingClientRect()
+          const bottomNav = document.querySelector('[data-testid="student-bottom-nav"]')?.getBoundingClientRect()
+          return { bar: bar && nav ? bar.top < nav.bottom - 1 && bar.bottom > nav.top + 1 : false, nav: nav && bottomNav ? nav.bottom > bottomNav.top + 1 : false }
+        })
+        if (overlap.bar || overlap.nav) problems.overlap.push(`lesson@${w}${overlap.bar ? ' bar over prev/next' : ''}${overlap.nav ? ' bottom nav over prev/next' : ''}`)
+      }
+      if (process.env.REVIEW_SHOTS && (w === 1440 || w === 390)) {
+        // the layout scrolls inside an inner container, so grow the viewport to the content first
+        const tall = await pg.evaluate(() => Math.max(document.documentElement.scrollHeight, ...[...document.querySelectorAll('*')].filter((e) => /(auto|scroll)/.test(getComputedStyle(e).overflowY)).map((e) => e.scrollHeight + e.getBoundingClientRect().top)))
+        await pg.setViewportSize({ width: w, height: Math.min(Math.ceil(tall) + 20, 6000) })
+        await pg.waitForTimeout(300)
+        await pg.screenshot({ path: `${SHOTS}/review-${w}-${name}.png` })
+        await pg.setViewportSize({ width: w, height: w < 800 ? 800 : 900 })
+      }
       if ([360, 768, 1920].includes(w) && ['dashboard', 'course-lessons', 'lesson', 'library'].includes(name)) await pg.screenshot({ path: `${SHOTS}/w${w}-${name}.png`, fullPage: w !== 1920 })
     }
     if (w < 1024) check(await pg.getByTestId('student-bottom-nav').isVisible().catch(() => false), `${w}px: bottom navigation is shown (phones and tablets)`)
@@ -375,6 +405,8 @@ try {
   check(problems.unlabeled.size === 0, 'every input / select has a label', [...problems.unlabeled].slice(0, 5).join(' | '))
   check(problems.noAlt === 0, 'every image has alt text')
   check(problems.targets.length === 0, 'bottom navigation targets are at least 44 × 44 px', problems.targets.join(', '))
+  check(problems.overlap.length === 0, 'lesson on phones: at the end of the page nothing covers the previous / next links', problems.overlap.join(', '))
+  check(problems.clipped.size === 0, 'no text is cut off without a way to read it (title / full text)', [...problems.clipped].slice(0, 60).join(' | '))
   check(problems.contrast.size === 0, 'text contrast ≥ 4.5:1 (3:1 for large text) in light mode', [...problems.contrast].slice(0, 8).join(' | '))
 
   head('keyboard')
