@@ -9,6 +9,7 @@ import {
   ClipboardList,
   FileCheck2,
   FilePen,
+  Gamepad2,
   Loader2,
   Megaphone,
   MessageSquare,
@@ -51,6 +52,7 @@ const ICONS: Record<NotificationIcon, LucideIcon> = {
   lesson: PlayCircle,
   material: Paperclip,
   announcement: Megaphone,
+  media: Gamepad2,
 }
 
 export interface NotificationPopoverProps {

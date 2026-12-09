@@ -268,3 +268,20 @@ describe('learning content notifications (0044)', () => {
     expect(notificationTarget(notification({ id: 'c', type: 'announcement_published', metadata: { subject_id: 'a/b' } }))).toBe('/student/subjects')
   })
 })
+
+describe('learning media notifications (0045)', () => {
+  const MEDIA = '44444444-5555-4666-8777-888888888888'
+
+  it('reads as a new learning media item and opens its page', () => {
+    expect(mapNotificationRow({ id: 'x', notification_type: 'media_published', title: 't', body: null, entity_type: 'learning_media', entity_id: MEDIA, metadata: {}, read_at: null, created_at: '2026-12-09T03:00:00.000Z' })?.type).toBe('media_published')
+    const view = describeNotification(notification({ id: 'm', type: 'media_published', metadata: { media_id: MEDIA, media_title: 'เกมทายคำศัพท์' } }))
+    expect(view.title).toBe('มีสื่อการเรียนรู้ใหม่')
+    expect(view.description).toBe('“เกมทายคำศัพท์”')
+    expect(view.icon).toBe('media')
+    expect(notificationTarget(notification({ id: 'm', type: 'media_published', metadata: { media_id: MEDIA } }))).toBe(`/student/media/${MEDIA}`)
+  })
+
+  it('never builds a path from an unsafe id', () => {
+    expect(notificationTarget(notification({ id: 'm', type: 'media_published', metadata: { media_id: '../../teacher' } }))).toBe('/student/media')
+  })
+})

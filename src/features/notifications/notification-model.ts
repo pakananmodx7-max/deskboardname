@@ -24,6 +24,8 @@ export type NotificationType =
   | 'lesson_published'
   | 'material_added'
   | 'announcement_published'
+  // student — learning media center (0045)
+  | 'media_published'
 
 /** Where a row lives: the notifications table, the 0012 messages table,
  * or the in-memory Demo Mode feed. Decides which "mark read" call runs. */
@@ -58,6 +60,7 @@ const KNOWN_TYPES: ReadonlySet<string> = new Set<NotificationType>([
   'lesson_published',
   'material_added',
   'announcement_published',
+  'media_published',
 ])
 
 export function isKnownNotificationType(value: unknown): value is NotificationType {
@@ -154,7 +157,7 @@ function formatScore(n: number): string {
 }
 
 export type NotificationTone = 'primary' | 'success' | 'warning' | 'danger' | 'info'
-export type NotificationIcon = 'submission' | 'resubmission' | 'request' | 'approved' | 'rejected' | 'assignment' | 'graded' | 'deadline' | 'message' | 'lesson' | 'material' | 'announcement'
+export type NotificationIcon = 'submission' | 'resubmission' | 'request' | 'approved' | 'rejected' | 'assignment' | 'graded' | 'deadline' | 'message' | 'lesson' | 'material' | 'announcement' | 'media'
 
 export interface NotificationView {
   title: string
@@ -272,6 +275,10 @@ export function describeNotification(n: AppNotification): NotificationView {
       const title = text(m, 'announcement_title')
       return { title: 'ประกาศใหม่จากครู', description: title ? `“${title}”` : fallback, details: [subject ?? ''].filter(Boolean), icon: 'announcement', tone: 'info', status: null }
     }
+    case 'media_published': {
+      const title = text(m, 'media_title')
+      return { title: 'มีสื่อการเรียนรู้ใหม่', description: title ? `“${title}”` : fallback, details: [], icon: 'media', tone: 'primary', status: null }
+    }
   }
 }
 
@@ -327,6 +334,11 @@ export function notificationTarget(n: AppNotification): string {
       const room = classroomId ? `classroom=${classroomId}` : ''
       if (lessonId) return `/student/subjects/${subjectId}/lessons/${lessonId}${room ? `?${room}` : ''}`
       return `/student/subjects/${subjectId}?${room ? `${room}&` : ''}tab=lessons`
+    }
+    case 'media_published': {
+      // the media page re-checks access: an item hidden since then shows "not found"
+      const mediaId = id(m, 'media_id') ?? id({ entity_id: n.entityId }, 'entity_id')
+      return mediaId ? `/student/media/${mediaId}` : '/student/media'
     }
     case 'announcement_published':
       return subjectId ? `/student/subjects/${subjectId}?${classroomId ? `classroom=${classroomId}&` : ''}tab=announcements` : '/student/subjects'
