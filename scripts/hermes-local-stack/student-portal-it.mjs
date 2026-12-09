@@ -175,6 +175,7 @@ try {
   const pending = await page.getByTestId('stat-pending').innerText()
   check(/^งานที่ยังไม่ส่ง\s*3/.test(pending) && pending.includes('เลยกำหนดแล้ว 2'), `pending: m4 (overdue), m5 (upcoming), t2 (missing, overdue) — excused not counted (${pending.replace(/\n/g, ' ')})`)
   check((await page.getByTestId('course-card').count()) === 2, 'two course cards')
+  await page.getByTestId('latest-material').first().waitFor({ timeout: 20000 })
   check((await page.getByTestId('latest-materials').innerText()).includes('คลิปอธิบายจำนวนเต็ม') && !(await page.getByTestId('latest-materials').innerText()).includes('ฉบับร่าง'), 'latest materials: the published clip, never the draft')
   check((await page.getByTestId('announcements').innerText()).includes('สอบย่อยวันศุกร์'), 'the teacher\'s message is shown')
   await page.screenshot({ path: `${SHOTS}/desktop-dashboard.png`, fullPage: true })
