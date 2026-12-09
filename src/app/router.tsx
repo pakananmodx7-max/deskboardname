@@ -23,6 +23,8 @@ import { StudentForgotPasswordPage } from '@/pages/student/forgot-password-page'
 import { StudentGradesPage } from '@/pages/student/grades/student-grades-page'
 import { StudentWorkPage } from '@/pages/student/assignments/student-work-page'
 import { StudentLibraryPage } from '@/pages/student/library/student-library-page'
+import { StudentMediaDetailPage } from '@/pages/student/media/student-media-detail-page'
+import { StudentMediaPage } from '@/pages/student/media/student-media-page'
 import { StudentNotificationsPage } from '@/pages/student/notifications/student-notifications-page'
 import { StudentProfilePage } from '@/pages/student/profile/student-profile-page'
 import { StudentLinkAccountPage } from '@/pages/student/link-account-page'
@@ -49,6 +51,9 @@ import { AttendanceReportPrintPage } from '@/pages/teacher/reports/attendance-re
 import { MissingReportPrintPage } from '@/pages/teacher/reports/missing-report-print-page'
 import { ReportsPage } from '@/pages/teacher/reports/reports-page'
 import { SettingsPage } from '@/pages/teacher/settings/settings-page'
+import { TeacherMediaEditorPage } from '@/pages/teacher/media/teacher-media-editor-page'
+import { TeacherMediaPage } from '@/pages/teacher/media/teacher-media-page'
+import { TeacherMediaPreviewPage } from '@/pages/teacher/media/teacher-media-preview-page'
 import { StudentLinkRequestsPage } from '@/pages/teacher/student-link-requests/student-link-requests-page'
 import { StudentsSectionLayout } from '@/pages/teacher/students/students-section-layout'
 import { StudentsPage } from '@/pages/teacher/students/students-page'
@@ -152,6 +157,8 @@ const router = createBrowserRouter([
       // each opening the same assignment page (and submission flow) as from its subject.
       { path: 'assignments', element: <StudentWorkPage /> },
       { path: 'library', element: <StudentLibraryPage /> },
+      { path: 'media', element: <StudentMediaPage /> },
+      { path: 'media/:mediaId', element: <StudentMediaDetailPage /> },
       { path: 'learning-history', element: <StudentLearningHistoryPage /> },
       { path: 'notifications', element: <StudentNotificationsPage /> },
       { path: 'profile', element: <StudentProfilePage /> },
@@ -230,6 +237,10 @@ const router = createBrowserRouter([
       // คำขอเชื่อมบัญชีนักเรียน moved under Students as an in-page tab
       // (Requirement 3) — this old URL/bookmark still goes somewhere real.
       { path: 'student-link-requests', element: <Navigate to="/teacher/students/requests" replace /> },
+      { path: 'media', element: <TeacherMediaPage /> },
+      { path: 'media/new', element: <TeacherMediaEditorPage /> },
+      { path: 'media/:mediaId', element: <TeacherMediaEditorPage /> },
+      { path: 'media/:mediaId/preview', element: <TeacherMediaPreviewPage /> },
       { path: 'reports', element: <ReportsPage /> },
       { path: 'hermes', element: <HermesAgentPage /> },
       // The old AI Assistant demo chat is no longer this app's "AI" story

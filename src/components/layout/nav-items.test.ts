@@ -16,12 +16,13 @@ import {
 const group = navItems[0] as NavGroup
 
 describe('navItems — teacher sidebar hierarchy', () => {
-  it('starts with the collapsible "ระบบจัดการชั้นเรียน" group holding the four classroom items, in order', () => {
+  it('starts with the collapsible "ระบบจัดการชั้นเรียน" group holding the five classroom items, in order', () => {
     expect(group).toMatchObject({ type: 'group', id: CLASSROOM_GROUP_ID, label: 'ระบบจัดการชั้นเรียน' })
     expect(group.children.map((c) => [c.label, c.to])).toEqual([
       ['ภาพรวม', '/teacher/dashboard'],
       ['รายวิชา', '/teacher/subjects'],
       ['งานและสื่อการสอน', '/teacher/assignments'],
+      ['จัดการสื่อการเรียนรู้', '/teacher/media'],
       ['รายงาน', '/teacher/reports'],
     ])
   })
