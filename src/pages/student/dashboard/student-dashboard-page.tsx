@@ -8,6 +8,7 @@ import { EmptyState, ErrorState, Pill, ProgressBar, Section, Skeleton, SkeletonR
 import { useLoad } from '@/features/student-portal-v2/use-load'
 import type { StudentShellContext } from '@/layouts/student-layout'
 import { useStudentNotificationsContext } from '@/lib/student-notifications-context'
+import { getMyRecentLessons } from '@/services/learning-content-service'
 import { getMyCourses, getMyMaterials, type MyMaterial } from '@/services/student-learning-service'
 import { getMyAssignments, getMyAttendance } from '@/services/student-portal-service'
 
@@ -34,6 +35,7 @@ export function StudentDashboardPage() {
   const assignments = useLoad(() => getMyAssignments())
   const attendance = useLoad(() => getMyAttendance())
   const materials = useLoad(() => getMyMaterials(6))
+  const recent = useLoad(() => getMyRecentLessons(3))
   const { notifications, loading: messagesLoading } = useStudentNotificationsContext()
 
   const work = assignments.data ? summarizeWork(assignments.data, today) : null
@@ -155,7 +157,21 @@ export function StudentDashboardPage() {
 
           {/* ── continue learning ── */}
           <Section title="เรียนต่อจากครั้งก่อน" icon={PlayCircle} testId="continue-learning">
-            <EmptyState icon={PlayCircle} title="ยังไม่มีบทเรียนที่เรียนค้างไว้">เมื่อเปิดเรียนบทเรียนและบันทึกความก้าวหน้า บทเรียนล่าสุดจะแสดงที่นี่ให้กลับมาเรียนต่อได้ทันที</EmptyState>
+            {recent.loading ? <SkeletonRows rows={1} /> : recent.error ? <ErrorState message={recent.error} onRetry={recent.reload} /> : !recent.data?.length ? (
+              <EmptyState icon={PlayCircle} title="ยังไม่มีบทเรียนที่เรียนค้างไว้">เมื่อเปิดเรียนบทเรียน บทเรียนล่าสุดจะแสดงที่นี่ให้กลับมาเรียนต่อได้ทันที</EmptyState>
+            ) : (
+              <ul className="space-y-2">
+                {recent.data.map((r) => (
+                  <li key={r.lesson.id}>
+                    <Link to={`/student/subjects/${r.lesson.subjectId}/lessons/${r.lesson.id}?classroom=${r.classroomId}`} className="flex items-center gap-3 rounded-xl border border-border p-3 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" data-testid="continue-item">
+                      <PlayCircle className="size-6 shrink-0 text-primary" aria-hidden />
+                      <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium leading-snug">{r.lesson.title}</span><span className="block text-xs text-muted-foreground">{r.unitTitle}</span></span>
+                      <Pill tone={r.status === 'completed' ? 'secondary' : 'blue'}>{r.status === 'completed' ? 'เรียนจบแล้ว' : 'กำลังเรียน'}</Pill>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Section>
         </div>
 

@@ -9,9 +9,9 @@ function readSourceRelativeToThisFile(relativePath: string): string {
 }
 
 describe('/student/subjects/:subjectId tabs', () => {
-  it('is exactly ภาพรวม/บทเรียน/งาน/คะแนน/การเข้าเรียน, in that order — no student roster/classmates tab', () => {
-    expect(STUDENT_SUBJECT_TABS.map((tab) => tab.key)).toEqual(['overview', 'lessons', 'assignments', 'grades', 'attendance'])
-    expect(STUDENT_SUBJECT_TABS.map((tab) => tab.label)).toEqual(['ภาพรวม', 'บทเรียน', 'งาน', 'คะแนน', 'การเข้าเรียน'])
+  it('is exactly ภาพรวม/บทเรียน/งาน/คะแนน/การเข้าเรียน/ประกาศ, in that order — no student roster/classmates tab (Portal V2 Phase 2)', () => {
+    expect(STUDENT_SUBJECT_TABS.map((tab) => tab.key)).toEqual(['overview', 'lessons', 'assignments', 'grades', 'attendance', 'announcements'])
+    expect(STUDENT_SUBJECT_TABS.map((tab) => tab.label)).toEqual(['ภาพรวม', 'บทเรียน', 'งาน', 'คะแนน', 'การเข้าเรียน', 'ประกาศ'])
   })
 
   it('has no "students"/roster tab of any kind', () => {
@@ -55,9 +55,9 @@ describe('StudentSubjectDetailPage — independent per-section loading, source-l
     expect(source).toMatch(/attendanceError\s*\?\s*'ผิดพลาด'/)
   })
 
-  it('never fetches or displays a teacher name — no RLS grant exists for that without 0012', () => {
+  it('never queries profiles itself — the teacher name comes from the course read (0012 grant), and is optional', () => {
     expect(source).not.toMatch(/from\(['"]profiles['"]\)/)
-    expect(source).not.toContain('teacherName')
+    expect(source).toContain('course.teacherName ?')
   })
 
   it('never imports demo data/context — real mode has no demo fallback', () => {
@@ -99,20 +99,20 @@ describe('งาน tab — the whole assignment row/card is clickable, not just
   const source = readSourceRelativeToThisFile('./student-subject-detail-page.tsx')
 
   it('wraps the entire title/due-date/score/badge block in one Link, not just the title', () => {
-    const tabBlock = source.slice(source.indexOf("activeTab === 'assignments'"), source.indexOf("activeTab === 'grades'"))
+    const tabBlock = source.slice(source.indexOf("tab === 'assignments'"), source.indexOf("tab === 'grades'"))
     expect(tabBlock).toMatch(/<Link\s+to=\{buildStudentAssignmentDetailPath\(a\.subjectId, a\.id\)\}[\s\S]*?<\/Link>/)
   })
 
   it('the resource disclosure toggle stays OUTSIDE the Link — clicking it must never trigger navigation', () => {
-    const tabBlock = source.slice(source.indexOf("activeTab === 'assignments'"), source.indexOf("activeTab === 'grades'"))
+    const tabBlock = source.slice(source.indexOf("tab === 'assignments'"), source.indexOf("tab === 'grades'"))
     const linkEnd = tabBlock.indexOf('</Link>')
     const afterLink = tabBlock.slice(linkEnd)
     expect(afterLink).toContain('<AssignmentResourcesDisclosure')
   })
 
-  it('the status badge is derived via the shared deriveStudentFacingStatus, never a locally re-implemented ternary', () => {
-    expect(source).toContain('deriveStudentFacingStatus(a)')
-    expect(source).toContain('STUDENT_SUBMISSION_STATUS_LABEL[status]')
+  it('the status badge is derived via the shared Portal V2 workState (0 points ≠ not marked), never a locally re-implemented ternary', () => {
+    expect(source).toContain('const state = workState(a)')
+    expect(source).toContain('WORK_STATE_LABEL[state]')
     expect(source).not.toContain("a.status === 'submitted' ? 'success'")
   })
 })
