@@ -10,7 +10,10 @@ import {
   FileCheck2,
   FilePen,
   Loader2,
+  Megaphone,
   MessageSquare,
+  PlayCircle,
+  Paperclip,
   RotateCw,
   UserCheck,
   UserPlus,
@@ -45,6 +48,9 @@ const ICONS: Record<NotificationIcon, LucideIcon> = {
   graded: BookOpenCheck,
   deadline: CalendarClock,
   message: MessageSquare,
+  lesson: PlayCircle,
+  material: Paperclip,
+  announcement: Megaphone,
 }
 
 export interface NotificationPopoverProps {

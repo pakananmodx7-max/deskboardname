@@ -20,6 +20,10 @@ export type NotificationType =
   | 'submission_graded'
   | 'deadline_student'
   | 'teacher_message'
+  // student — learning content (0044)
+  | 'lesson_published'
+  | 'material_added'
+  | 'announcement_published'
 
 /** Where a row lives: the notifications table, the 0012 messages table,
  * or the in-memory Demo Mode feed. Decides which "mark read" call runs. */
@@ -51,6 +55,9 @@ const KNOWN_TYPES: ReadonlySet<string> = new Set<NotificationType>([
   'submission_graded',
   'deadline_student',
   'teacher_message',
+  'lesson_published',
+  'material_added',
+  'announcement_published',
 ])
 
 export function isKnownNotificationType(value: unknown): value is NotificationType {
@@ -147,7 +154,7 @@ function formatScore(n: number): string {
 }
 
 export type NotificationTone = 'primary' | 'success' | 'warning' | 'danger' | 'info'
-export type NotificationIcon = 'submission' | 'resubmission' | 'request' | 'approved' | 'rejected' | 'assignment' | 'graded' | 'deadline' | 'message'
+export type NotificationIcon = 'submission' | 'resubmission' | 'request' | 'approved' | 'rejected' | 'assignment' | 'graded' | 'deadline' | 'message' | 'lesson' | 'material' | 'announcement'
 
 export interface NotificationView {
   title: string
@@ -247,6 +254,24 @@ export function describeNotification(n: AppNotification): NotificationView {
       const sender = text(m, 'sender_name')
       return { title: n.title || 'ข้อความจากครู', description: fallback, details: sender ? [`จาก ${sender}`] : [], icon: 'message', tone: 'info', status: null }
     }
+    case 'lesson_published':
+    case 'material_added': {
+      const lesson = text(m, 'lesson_title')
+      const unit = text(m, 'unit_title')
+      const material = n.type === 'material_added'
+      return {
+        title: material ? 'มีสื่อการเรียนรู้ใหม่' : 'มีบทเรียนใหม่',
+        description: lesson ? `“${lesson}”` : unit ? `“${unit}”` : fallback,
+        details: [lesson && unit ? unit : '', subject ?? ''].filter(Boolean),
+        icon: material ? 'material' : 'lesson',
+        tone: 'primary',
+        status: null,
+      }
+    }
+    case 'announcement_published': {
+      const title = text(m, 'announcement_title')
+      return { title: 'ประกาศใหม่จากครู', description: title ? `“${title}”` : fallback, details: [subject ?? ''].filter(Boolean), icon: 'announcement', tone: 'info', status: null }
+    }
   }
 }
 
@@ -294,6 +319,17 @@ export function notificationTarget(n: AppNotification): string {
     case 'submission_graded':
     case 'deadline_student':
       return subjectId && assignmentId ? buildStudentAssignmentDetailPath(subjectId, assignmentId) : '/student/subjects'
+    case 'lesson_published':
+    case 'material_added': {
+      // the lesson page itself re-checks access: a lesson unpublished since then shows "not available"
+      const lessonId = id(m, 'lesson_id')
+      if (!subjectId) return '/student/subjects'
+      const room = classroomId ? `classroom=${classroomId}` : ''
+      if (lessonId) return `/student/subjects/${subjectId}/lessons/${lessonId}${room ? `?${room}` : ''}`
+      return `/student/subjects/${subjectId}?${room ? `${room}&` : ''}tab=lessons`
+    }
+    case 'announcement_published':
+      return subjectId ? `/student/subjects/${subjectId}?${classroomId ? `classroom=${classroomId}&` : ''}tab=announcements` : '/student/subjects'
   }
 }
 

@@ -238,3 +238,33 @@ describe('student bell merge', () => {
     expect(mergeStudentFeeds(app, [...messages, ...messages])).toHaveLength(2)
   })
 })
+
+describe('learning content notifications (0044)', () => {
+  const LESSON = '22222222-3333-4444-8555-666666666666'
+  const ANN = '33333333-4444-4555-8666-777777777777'
+  const meta = { subject_id: SUBJECT, subject_name: 'คณิตศาสตร์', classroom_id: CLASSROOM, unit_title: 'หน่วยที่ 1', lesson_id: LESSON, lesson_title: 'บทที่ 1' }
+
+  it('new lesson / new material / announcement read as such and keep their row type', () => {
+    for (const type of ['lesson_published', 'material_added', 'announcement_published']) {
+      expect(mapNotificationRow({ id: 'x', notification_type: type, title: 't', body: null, entity_type: null, entity_id: null, metadata: {}, read_at: null, created_at: '2026-10-10T03:00:00.000Z' })?.type).toBe(type)
+    }
+    const lesson = describeNotification(notification({ id: 'l', type: 'lesson_published', metadata: meta }))
+    expect(lesson.title).toBe('มีบทเรียนใหม่')
+    expect(lesson.description).toBe('“บทที่ 1”')
+    expect(lesson.details).toEqual(['หน่วยที่ 1', 'คณิตศาสตร์'])
+    expect(describeNotification(notification({ id: 'm', type: 'material_added', metadata: meta })).title).toBe('มีสื่อการเรียนรู้ใหม่')
+    const unitOnly = describeNotification(notification({ id: 'u', type: 'lesson_published', metadata: { subject_name: 'คณิตศาสตร์', unit_title: 'หน่วยที่ 2' } }))
+    expect(unitOnly.description).toBe('“หน่วยที่ 2”')
+    const ann = describeNotification(notification({ id: 'a', type: 'announcement_published', metadata: { subject_name: 'คณิตศาสตร์', announcement_title: 'สอบย่อย' } }))
+    expect(ann.title).toBe('ประกาศใหม่จากครู')
+    expect(ann.description).toBe('“สอบย่อย”')
+  })
+
+  it('targets: the lesson page, the course lessons tab, the announcements tab', () => {
+    expect(notificationTarget(notification({ id: 'l', type: 'lesson_published', metadata: meta }))).toBe(`/student/subjects/${SUBJECT}/lessons/${LESSON}?classroom=${CLASSROOM}`)
+    expect(notificationTarget(notification({ id: 'u', type: 'lesson_published', metadata: { subject_id: SUBJECT, classroom_id: CLASSROOM } }))).toBe(`/student/subjects/${SUBJECT}?classroom=${CLASSROOM}&tab=lessons`)
+    expect(notificationTarget(notification({ id: 'a', type: 'announcement_published', metadata: { subject_id: SUBJECT, classroom_id: CLASSROOM, announcement_id: ANN } }))).toBe(`/student/subjects/${SUBJECT}?classroom=${CLASSROOM}&tab=announcements`)
+    expect(notificationTarget(notification({ id: 'b', type: 'material_added', metadata: { ...meta, lesson_id: '../x' } }))).toBe(`/student/subjects/${SUBJECT}?classroom=${CLASSROOM}&tab=lessons`)
+    expect(notificationTarget(notification({ id: 'c', type: 'announcement_published', metadata: { subject_id: 'a/b' } }))).toBe('/student/subjects')
+  })
+})
