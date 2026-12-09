@@ -28,6 +28,9 @@ export interface MyClassroom {
   name: string
   gradeLevel: string | null
   section: string | null
+  /** the classroom's own term (set by the teacher on the classroom) */
+  academicYear?: string | null
+  semester?: string | null
 }
 
 /** A subject taught in one of the signed-in student's classrooms. */

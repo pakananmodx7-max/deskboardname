@@ -1,123 +1,117 @@
-import { GraduationCap, LogOut, X } from 'lucide-react'
+import { useState } from 'react'
+import { GraduationCap, LogOut, MoreHorizontal, X } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
-import { studentNavItems } from '@/components/layout/student-nav-items'
+import { studentNavItems, type StudentNavItem } from '@/components/layout/student-nav-items'
 import { StudentAvatar } from '@/components/layout/student-avatar'
 import { cn } from '@/lib/utils'
 import type { MyClassroom, MyStudentProfile } from '@/types/student-portal'
 
-interface StudentSidebarProps {
+interface StudentNavProps {
   profile: MyStudentProfile | null
   classroom: MyClassroom | null
-  mobileOpen: boolean
-  onCloseMobile: () => void
+  /** unread items in the combined student feed (same count as the header bell) */
+  unread: number
   onSignOut: () => void
 }
 
-function StudentIdentity({ profile, classroom }: { profile: MyStudentProfile | null; classroom: MyClassroom | null }) {
-  const displayName = profile ? `${profile.firstName} ${profile.lastName}` : '-'
+function Badge({ count }: { count: number }) {
+  if (count <= 0) return null
+  return <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--sp-error)] px-1.5 text-[11px] font-semibold leading-5 text-white" aria-label={`ยังไม่ได้อ่าน ${count} รายการ`} data-testid="nav-unread">{count > 99 ? '99+' : count}</span>
+}
 
+function NavRow({ item, unread, onNavigate }: { item: StudentNavItem; unread: number; onNavigate?: () => void }) {
   return (
-    <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-      <StudentAvatar avatarPath={profile?.avatarPath ?? null} firstName={profile?.firstName ?? 'นร'} />
-      <div className="min-w-0 leading-tight">
-        <p className="truncate text-sm font-medium">{displayName}</p>
-        <p className="truncate text-xs text-muted-foreground">
-          {profile?.studentCode ? `รหัส ${profile.studentCode}` : '-'}
-          {classroom ? ` · ${classroom.name}` : ''}
-        </p>
-      </div>
-    </div>
+    <NavLink
+      to={item.to}
+      onClick={onNavigate}
+      className={({ isActive }) => cn(
+        'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+        isActive ? 'bg-sidebar-active text-sidebar-active-foreground shadow-sm' : 'text-sidebar-foreground hover:bg-accent',
+      )}
+    >
+      <item.icon className="size-[18px] shrink-0" aria-hidden="true" />
+      <span className="min-w-0 truncate">{item.label}</span>
+      {item.to === '/student/notifications' && <Badge count={unread} />}
+    </NavLink>
   )
 }
 
-function StudentSidebarContent({
-  profile,
-  classroom,
-  onSignOut,
-  onNavigate,
-}: {
-  profile: MyStudentProfile | null
-  classroom: MyClassroom | null
-  onSignOut: () => void
-  onNavigate?: () => void
-}) {
+/** the desktop sidebar (lg and up) */
+export function StudentSidebar({ profile, classroom, unread, onSignOut }: StudentNavProps) {
+  const name = profile ? `${profile.firstName} ${profile.lastName}` : '-'
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-2 border-b border-border px-5">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <GraduationCap className="size-5" />
-        </div>
+    <aside className="hidden w-[17rem] shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex" aria-label="เมนูนักเรียน" data-testid="student-sidebar">
+      <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-5">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground" aria-hidden="true"><GraduationCap className="size-5" /></span>
         <div className="min-w-0 leading-tight">
           <p className="truncate text-sm font-bold tracking-tight">Class N</p>
           <p className="truncate text-xs text-muted-foreground">ระบบจัดการห้องเรียน</p>
         </div>
       </div>
-
-      <StudentIdentity profile={profile} classroom={classroom} />
-
+      <div className="flex items-center gap-3 border-b border-sidebar-border px-5 py-4">
+        <StudentAvatar avatarPath={profile?.avatarPath ?? null} firstName={profile?.firstName ?? 'นร'} />
+        <div className="min-w-0 leading-snug">
+          <p className="truncate text-sm font-medium" title={name}>{name}</p>
+          <p className="truncate text-xs text-muted-foreground">{profile?.studentCode ? `รหัส ${profile.studentCode}` : '-'}{classroom ? ` · ${classroom.name}` : ''}</p>
+        </div>
+      </div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        {studentNavItems.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-              )
-            }
-          >
-            <item.icon className="size-4 shrink-0" />
-            <span className="truncate">{item.label}</span>
-          </NavLink>
-        ))}
+        {studentNavItems.map((item) => <NavRow key={item.to} item={item} unread={unread} />)}
       </nav>
-
-      <div className="border-t border-border p-3">
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-        >
-          <LogOut className="size-4 shrink-0" />
-          ออกจากระบบ
+      <div className="border-t border-sidebar-border p-3">
+        <button type="button" onClick={onSignOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+          <LogOut className="size-[18px] shrink-0" aria-hidden="true" />ออกจากระบบ
         </button>
       </div>
-    </div>
+    </aside>
   )
 }
 
-/**
- * The student portal's own sidebar — completely separate component from
- * Sidebar (the teacher one), rendering only studentNavItems and never
- * any /teacher/* link. Same responsive shape (full sidebar on desktop,
- * a slide-over on mobile) as the teacher Sidebar for visual consistency,
- * but nothing is shared between the two beyond that layout pattern.
- */
-export function StudentSidebar({ profile, classroom, mobileOpen, onCloseMobile, onSignOut }: StudentSidebarProps) {
+/** the phone/tablet bottom bar (below lg): the four main destinations and "เพิ่มเติม" */
+export function StudentBottomNav({ unread, onSignOut }: Pick<StudentNavProps, 'unread' | 'onSignOut'>) {
+  const [more, setMore] = useState(false)
+  const bar = studentNavItems.filter((i) => i.mobile === 'bar')
+  const rest = studentNavItems.filter((i) => i.mobile === 'more')
   return (
     <>
-      <aside className="hidden w-64 shrink-0 border-r border-border bg-card lg:block">
-        <StudentSidebarContent profile={profile} classroom={classroom} onSignOut={onSignOut} />
-      </aside>
-
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={onCloseMobile} aria-hidden="true" />
-          <div className="relative z-10 h-full w-64 bg-card pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)] shadow-xl">
-            <button
-              type="button"
-              onClick={onCloseMobile}
-              className="absolute right-3 top-3 rounded-md p-1.5 text-muted-foreground hover:bg-accent"
-              aria-label="ปิดเมนู"
-            >
-              <X className="size-4" />
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-sidebar-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="เมนูหลัก" data-testid="student-bottom-nav">
+        <ul className="mx-auto grid max-w-xl grid-cols-5">
+          {bar.map((item) => (
+            <li key={item.to}>
+              <NavLink to={item.to} className={({ isActive }) => cn('flex flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', isActive ? 'text-primary' : 'text-muted-foreground')}>
+                {({ isActive }) => (
+                  <>
+                    <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-primary-light')}><item.icon className="size-5" aria-hidden="true" /></span>
+                    <span className="max-w-full truncate">{item.label.replace('ของฉัน', '')}</span>
+                  </>
+                )}
+              </NavLink>
+            </li>
+          ))}
+          <li>
+            <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" aria-expanded={more} className="relative flex w-full flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium leading-4 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50" data-testid="student-more">
+              <span className="flex h-7 w-12 items-center justify-center rounded-full"><MoreHorizontal className="size-5" aria-hidden="true" /></span>
+              เพิ่มเติม
+              {unread > 0 && <span className="absolute right-[22%] top-1.5 size-2 rounded-full bg-[var(--sp-error)]" aria-label="มีการแจ้งเตือนใหม่" />}
             </button>
-            <StudentSidebarContent profile={profile} classroom={classroom} onSignOut={onSignOut} onNavigate={onCloseMobile} />
+          </li>
+        </ul>
+      </nav>
+      {more && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="เมนูเพิ่มเติม" onKeyDown={(e) => e.key === 'Escape' && setMore(false)}>
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMore(false)} aria-hidden="true" />
+          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-border bg-card p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-xl" data-testid="student-more-sheet">
+            <div className="mb-2 flex items-center justify-between px-2">
+              <p className="text-sm font-semibold">เมนูเพิ่มเติม</p>
+              <button type="button" onClick={() => setMore(false)} className="rounded-full p-2 text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" aria-label="ปิดเมนู" autoFocus><X className="size-4" /></button>
+            </div>
+            <nav className="space-y-1">
+              {rest.map((item) => <NavRow key={item.to} item={item} unread={unread} onNavigate={() => setMore(false)} />)}
+              <button type="button" onClick={onSignOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent">
+                <LogOut className="size-[18px]" aria-hidden="true" />ออกจากระบบ
+              </button>
+            </nav>
           </div>
         </div>
       )}

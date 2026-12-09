@@ -20,6 +20,10 @@ import { StudentAttendancePage } from '@/pages/student/attendance/student-attend
 import { StudentDashboardPage } from '@/pages/student/dashboard/student-dashboard-page'
 import { StudentForgotPasswordPage } from '@/pages/student/forgot-password-page'
 import { StudentGradesPage } from '@/pages/student/grades/student-grades-page'
+import { StudentWorkPage } from '@/pages/student/assignments/student-work-page'
+import { StudentLibraryPage } from '@/pages/student/library/student-library-page'
+import { StudentNotificationsPage } from '@/pages/student/notifications/student-notifications-page'
+import { StudentProfilePage } from '@/pages/student/profile/student-profile-page'
 import { StudentLinkAccountPage } from '@/pages/student/link-account-page'
 import { StudentLoginPage } from '@/pages/student/login-page'
 import { StudentPendingPage } from '@/pages/student/pending-page'
@@ -139,12 +143,12 @@ const router = createBrowserRouter([
       { path: 'subjects', element: <StudentSubjectsPage /> },
       { path: 'subjects/:subjectId', element: <StudentSubjectDetailPage /> },
       { path: 'subjects/:subjectId/assignments/:assignmentId', element: <StudentAssignmentDetailPage /> },
-      // งานของฉัน is no longer a standalone sidebar destination — every
-      // assignment is reached through its own subject's "งาน" tab now
-      // (see the Subject Workspace, student-subject-detail-page.tsx).
-      // This route stays only so an old bookmark/link still goes
-      // somewhere real instead of 404ing.
-      { path: 'assignments', element: <Navigate to="/student/subjects" replace /> },
+      // Student Portal V2: งานของฉัน is a destination again — every assignment of every subject,
+      // each opening the same assignment page (and submission flow) as from its subject.
+      { path: 'assignments', element: <StudentWorkPage /> },
+      { path: 'library', element: <StudentLibraryPage /> },
+      { path: 'notifications', element: <StudentNotificationsPage /> },
+      { path: 'profile', element: <StudentProfilePage /> },
       { path: 'attendance', element: <StudentAttendancePage /> },
       { path: 'grades', element: <StudentGradesPage /> },
     ],

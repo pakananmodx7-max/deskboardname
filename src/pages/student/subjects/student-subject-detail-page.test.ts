@@ -77,19 +77,21 @@ describe('AssignmentResourcesDisclosure button labels match the exact spec text'
   })
 })
 
-describe('No standalone flat assignment list survives — Part 4/5 sidebar simplification', () => {
-  it('student-nav-items.ts has no /student/assignments entry', () => {
+describe('งานของฉัน (Student Portal V2) — one list of every assignment, opening the same assignment page', () => {
+  it('student-nav-items.ts has the /student/assignments entry', () => {
     const source = readSourceRelativeToThisFile('../../../components/layout/student-nav-items.ts')
-    expect(source).not.toMatch(/to: '\/student\/assignments'/)
+    expect(source).toMatch(/to: '\/student\/assignments'/)
   })
 
-  it('the old flat assignments page file no longer exists', () => {
+  it('the old flat assignments page file no longer exists (the V2 list is a new page)', () => {
     expect(() => readSourceRelativeToThisFile('../assignments/student-assignments-page.tsx')).toThrow()
   })
 
-  it('router.tsx redirects /student/assignments into /student/subjects, never renders a removed page', () => {
+  it('router.tsx renders the V2 work list at /student/assignments, and each row opens the subject\'s assignment page', () => {
     const source = readSourceRelativeToThisFile('../../../app/router.tsx')
-    expect(source).toMatch(/path: 'assignments', element: <Navigate to="\/student\/subjects" replace \/> /)
+    expect(source).toMatch(/path: 'assignments', element: <StudentWorkPage \/> /)
+    const page = readSourceRelativeToThisFile('../assignments/student-work-page.tsx')
+    expect(page).toContain('to={`/student/subjects/${a.subjectId}/assignments/${a.id}`}')
   })
 })
 

@@ -1,28 +1,28 @@
-import { BookOpen, CalendarCheck, GraduationCap, LayoutDashboard, type LucideIcon } from 'lucide-react'
+import { Bell, BookOpen, CalendarCheck, ClipboardList, GraduationCap, LayoutDashboard, Library, UserRound, type LucideIcon } from 'lucide-react'
 
 export interface StudentNavItem {
   label: string
   to: string
   icon: LucideIcon
+  /** on a phone: in the bottom bar, or under "เพิ่มเติม" */
+  mobile: 'bar' | 'more'
 }
 
 /**
- * The student portal's own nav — completely separate from navItems.ts
- * (the teacher sidebar). A student account must never see any
- * /teacher/* destination; this list is the only navigation
- * StudentSidebar ever renders.
+ * The student portal's own navigation (Student Portal V2) — completely separate from navItems.ts
+ * (the teacher sidebar). A student account must never see any /teacher/* destination; this list
+ * is the only navigation the student sidebar and bottom bar ever render.
  *
- * No standalone "งานของฉัน" entry — "รายวิชาของฉัน" (/student/subjects) is
- * the one academic hub; every assignment is reached through its subject's
- * own "งาน" tab (see the Subject Workspace, student-subject-detail-page.tsx),
- * never a second, competing flat assignment list. The old
- * /student/assignments route still exists as a redirect into
- * /student/subjects for any bookmarked/old link, but it is deliberately
- * not in this nav list.
+ * Desktop: all eight in the sidebar. Phone: the four most used in the bottom bar, the other four
+ * (and sign-out) under "เพิ่มเติม".
  */
 export const studentNavItems: StudentNavItem[] = [
-  { label: 'หน้าหลัก', to: '/student/dashboard', icon: LayoutDashboard },
-  { label: 'รายวิชาของฉัน', to: '/student/subjects', icon: BookOpen },
-  { label: 'การเข้าเรียน', to: '/student/attendance', icon: CalendarCheck },
-  { label: 'คะแนน', to: '/student/grades', icon: GraduationCap },
+  { label: 'หน้าหลัก', to: '/student/dashboard', icon: LayoutDashboard, mobile: 'bar' },
+  { label: 'ห้องเรียนของฉัน', to: '/student/subjects', icon: BookOpen, mobile: 'bar' },
+  { label: 'คลังการเรียนรู้', to: '/student/library', icon: Library, mobile: 'more' },
+  { label: 'งานของฉัน', to: '/student/assignments', icon: ClipboardList, mobile: 'bar' },
+  { label: 'ผลการเรียน', to: '/student/grades', icon: GraduationCap, mobile: 'bar' },
+  { label: 'การเข้าเรียน', to: '/student/attendance', icon: CalendarCheck, mobile: 'more' },
+  { label: 'การแจ้งเตือน', to: '/student/notifications', icon: Bell, mobile: 'more' },
+  { label: 'โปรไฟล์', to: '/student/profile', icon: UserRound, mobile: 'more' },
 ]

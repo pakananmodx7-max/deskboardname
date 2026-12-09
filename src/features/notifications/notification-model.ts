@@ -285,8 +285,9 @@ export function notificationTarget(n: AppNotification): string {
       return requestId ? `${TEACHER_LINK_REQUESTS_PATH}?request=${requestId}` : TEACHER_LINK_REQUESTS_PATH
     }
     case 'link_approved':
-    case 'teacher_message':
       return '/student/dashboard'
+    case 'teacher_message':
+      return '/student/notifications'
     case 'link_rejected':
       return '/student/link-account'
     case 'assignment_published':

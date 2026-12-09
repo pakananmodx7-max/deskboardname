@@ -196,15 +196,17 @@ export async function getMyClassrooms(): Promise<MyClassroom[]> {
   const supabase = getSupabaseClient()
   const { data, error } = await supabase
     .from('classrooms')
-    .select('id, name, grade_level, section')
+    .select('id, name, grade_level, section, academic_year, semester')
     .order('name', { ascending: true })
 
   if (error) throw error
-  return (data as ClassroomRow[]).map((row) => ({
+  return (data as (ClassroomRow & { academic_year: string | null; semester: string | null })[]).map((row) => ({
     id: row.id,
     name: row.name,
     gradeLevel: row.grade_level,
     section: row.section,
+    academicYear: row.academic_year,
+    semester: row.semester,
   }))
 }
 

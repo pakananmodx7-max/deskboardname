@@ -135,7 +135,7 @@ describe('navigation targets', () => {
     expect(notificationTarget(notification({ id: 'b', type: 'submission_graded', metadata: meta }))).toBe(`/student/subjects/${SUBJECT}/assignments/${ASSIGNMENT}`)
     expect(notificationTarget(notification({ id: 'c', type: 'link_approved' }))).toBe('/student/dashboard')
     expect(notificationTarget(notification({ id: 'd', type: 'link_rejected' }))).toBe('/student/link-account')
-    expect(notificationTarget(notification({ id: 'e', type: 'teacher_message' }))).toBe('/student/dashboard')
+    expect(notificationTarget(notification({ id: 'e', type: 'teacher_message' }))).toBe('/student/notifications')
   })
 
   it('ids that are not plain ids never reach the URL', () => {

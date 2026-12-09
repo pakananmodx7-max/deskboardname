@@ -1,368 +1,208 @@
-import { CheckCircle2, Clock, ListTodo } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Bell, BookOpen, CalendarCheck, ClipboardList, FileText, GraduationCap, Library, PlayCircle, Presentation, Link2, Megaphone, Sparkles, Video } from 'lucide-react'
+import { Link, useOutletContext } from 'react-router-dom'
 
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { StatCard } from '@/components/dashboard/stat-card'
-import { StudentCalendarNotesCard } from '@/features/student-calendar/student-calendar-notes-card'
-import { toFriendlyErrorMessage } from '@/lib/errors'
+import { StudentAvatar } from '@/components/layout/student-avatar'
+import { CourseCover } from '@/features/student-portal-v2/course-cover'
+import { attendanceStats, dueLabel, formatPercent, formatScore, localToday, percent, scoreOverview, summarizeWork, thaiDate } from '@/features/student-portal-v2/derive'
+import { EmptyState, ErrorState, Pill, ProgressBar, Section, Skeleton, SkeletonRows, StatCard } from '@/features/student-portal-v2/ui'
+import { useLoad } from '@/features/student-portal-v2/use-load'
+import type { StudentShellContext } from '@/layouts/student-layout'
 import { useStudentNotificationsContext } from '@/lib/student-notifications-context'
-import {
-  getMyAssignments,
-  getMyAttendance,
-  getMyCalendarEntries,
-  getMySubjects,
-  getPendingAssignments,
-  summarizeMyTodo,
-} from '@/services/student-portal-service'
-import type { MyAssignment, MyAttendanceRecord, MyCalendarEntry, MySubject } from '@/types/student-portal'
-
-const SUBMISSION_STATUS_LABEL: Record<string, string> = {
-  not_submitted: 'ยังไม่ส่ง',
-  submitted: 'ส่งแล้ว',
-  late: 'ส่งช้า',
-  missing: 'ขาดส่ง',
-}
-
-function formatDueDate(dueDate: string | null): string {
-  if (!dueDate) return 'ไม่มีกำหนดส่ง'
-  return new Date(dueDate).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-function formatNotificationTime(iso: string): string {
-  return new Date(iso).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-}
+import { getMyCourses, getMyMaterials, type MyMaterial } from '@/services/student-learning-service'
+import { getMyAssignments, getMyAttendance } from '@/services/student-portal-service'
 
 /**
- * /student/dashboard — the student's daily home page.
+ * Student Portal V2 — หน้าหลัก. Every figure comes from what teachers recorded (classes, work,
+ * scores, attendance, lessons, messages) through the existing RLS; nothing is estimated.
  *
- * PAGE ERROR ISOLATION: subjects, assignments (which also drives the
- * "งานของฉัน" summary/to-do — there is no separate "grades" query at all;
- * grades are always a pure computation over this same assignments fetch,
- * see computeMyGrades, so isolating assignments already isolates grades
- * as a side effect), attendance, calendar entries, and notifications each
- * load and fail COMPLETELY INDEPENDENTLY — five separate pieces of state,
- * five separate try/catch boundaries. A failure in any ONE of them shows
- * a small inline error only in that section; every other section keeps
- * rendering normally. This page never returns a single "the whole page is
- * an error" early-return the way an earlier version of this page did
- * (see the PRODUCTION BUG note in student-portal-service.ts) — that
- * pattern is exactly what let one failing query blank the entire
- * dashboard instead of surfacing which specific section actually failed.
- * Real Supabase data only, no demo fallback.
+ * Each source loads on its own (courses, assignments, attendance, materials; messages come from the
+ * shell's notification provider) — one failed source shows its own error and retry, and never
+ * blanks the rest of the page. Nothing here imports demo data.
  */
-export function StudentDashboardPage() {
-  const [subjects, setSubjects] = useState<MySubject[]>([])
-  const [subjectsLoading, setSubjectsLoading] = useState(true)
-  const [subjectsError, setSubjectsError] = useState<string | null>(null)
 
-  const [assignments, setAssignments] = useState<MyAssignment[]>([])
-  const [assignmentsLoading, setAssignmentsLoading] = useState(true)
-  const [assignmentsError, setAssignmentsError] = useState<string | null>(null)
+const MATERIAL_ICON = { video: Video, document: FileText, slide: Presentation, link: Link2 } as const
 
-  const [attendance, setAttendance] = useState<MyAttendanceRecord[]>([])
-  const [attendanceLoading, setAttendanceLoading] = useState(true)
-  const [attendanceError, setAttendanceError] = useState<string | null>(null)
-
-  // Calendar entries — independent widget, independent failure.
-  const [calendarEntries, setCalendarEntries] = useState<MyCalendarEntry[]>([])
-  const [calendarLoading, setCalendarLoading] = useState(true)
-  const [calendarError, setCalendarError] = useState<string | null>(null)
-
-  // Notifications — shared with the header bell/toast via context, not
-  // re-fetched here.
-  const { notifications, loading: notificationsLoading, error: notificationsError, markRead } =
-    useStudentNotificationsContext()
-
-  useEffect(() => {
-    let active = true
-    setSubjectsLoading(true)
-    setSubjectsError(null)
-    getMySubjects()
-      .then((rows) => {
-        if (active) setSubjects(rows)
-      })
-      .catch((err: unknown) => {
-        if (active) setSubjectsError(toFriendlyErrorMessage(err))
-      })
-      .finally(() => {
-        if (active) setSubjectsLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    setAssignmentsLoading(true)
-    setAssignmentsError(null)
-    getMyAssignments()
-      .then((rows) => {
-        if (active) setAssignments(rows)
-      })
-      .catch((err: unknown) => {
-        if (active) setAssignmentsError(toFriendlyErrorMessage(err))
-      })
-      .finally(() => {
-        if (active) setAssignmentsLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    setAttendanceLoading(true)
-    setAttendanceError(null)
-    getMyAttendance()
-      .then((rows) => {
-        if (active) setAttendance(rows)
-      })
-      .catch((err: unknown) => {
-        if (active) setAttendanceError(toFriendlyErrorMessage(err))
-      })
-      .finally(() => {
-        if (active) setAttendanceLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    setCalendarLoading(true)
-    setCalendarError(null)
-
-    getMyCalendarEntries()
-      .then((rows) => {
-        if (active) setCalendarEntries(rows)
-      })
-      .catch((err: unknown) => {
-        if (active) setCalendarError(toFriendlyErrorMessage(err))
-      })
-      .finally(() => {
-        if (active) setCalendarLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [])
-
-  // Every metric below is derived ONLY from assignments — if assignments
-  // failed to load, these all stay at their empty defaults (0/[]) and the
-  // "งานที่ต้องทำ"/"รายวิชาของฉัน" sections show their own local error
-  // instead of a fabricated 0, per "only show metrics derivable
-  // truthfully from real data."
-  const todo = summarizeMyTodo(assignments)
-  const pendingAssignments = getPendingAssignments(assignments)
-  const recentNotifications = notifications.slice(0, 5)
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-foreground">หน้าหลัก</h1>
-        <p className="mt-1 text-sm text-muted-foreground">ภาพรวมการเรียนของฉัน</p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* LEFT / PRIMARY */}
-        <div className="space-y-6 lg:col-span-2">
-          <div>
-            <h2 className="mb-3 text-sm font-semibold text-muted-foreground">งานของฉัน</h2>
-            {assignmentsError ? (
-              <p className="text-sm text-destructive">{assignmentsError}</p>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <StatCard
-                  label="งานค้าง"
-                  value={assignmentsLoading ? '-' : `${todo.outstanding} งาน`}
-                  icon={ListTodo}
-                  tone={todo.outstanding > 0 ? 'warning' : 'default'}
-                />
-                <StatCard
-                  label="ใกล้กำหนด"
-                  value={assignmentsLoading ? '-' : `${todo.dueSoon} งาน`}
-                  icon={Clock}
-                  tone={todo.dueSoon > 0 ? 'warning' : 'default'}
-                />
-                <StatCard label="ส่งแล้ว" value={assignmentsLoading ? '-' : `${todo.submitted} งาน`} icon={CheckCircle2} tone="success" />
-              </div>
-            )}
-          </div>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">งานที่ต้องทำ</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {assignmentsLoading ? (
-                <p className="px-5 py-6 text-center text-sm text-muted-foreground">กำลังโหลด...</p>
-              ) : assignmentsError ? (
-                <p className="px-5 py-6 text-center text-sm text-destructive">{assignmentsError}</p>
-              ) : pendingAssignments.length === 0 ? (
-                <p className="px-5 py-6 text-center text-sm text-muted-foreground">ไม่มีงานที่ต้องทำ</p>
-              ) : (
-                <div className="divide-y divide-border">
-                  {pendingAssignments.map((a) => (
-                    <div key={a.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{a.title}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {a.subjectName} · กำหนดส่ง {formatDueDate(a.dueDate)}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        {a.score !== null && <span className="text-xs text-muted-foreground">{a.score}/{a.maxScore}</span>}
-                        <Badge variant={a.status === 'late' ? 'warning' : 'outline'}>
-                          {SUBMISSION_STATUS_LABEL[a.status] ?? a.status}
-                        </Badge>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">รายวิชาของฉัน</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {subjectsLoading ? (
-                <p className="px-5 py-6 text-center text-sm text-muted-foreground">กำลังโหลด...</p>
-              ) : subjectsError ? (
-                <p className="px-5 py-6 text-center text-sm text-destructive">{subjectsError}</p>
-              ) : subjects.length === 0 ? (
-                <p className="px-5 py-6 text-center text-sm text-muted-foreground">ยังไม่มีรายวิชา</p>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
-                  {subjects.map((subject) => {
-                    // Only shown once assignments actually loaded — a
-                    // failed assignments fetch must never imply "0
-                    // pending" for a subject that might genuinely have
-                    // pending work.
-                    const pendingCount = assignmentsError
-                      ? null
-                      : pendingAssignments.filter((a) => a.subjectId === subject.id).length
-                    return (
-                      <Link key={`${subject.id}:${subject.classroomId}`} to={`/student/subjects/${subject.id}`}>
-                        <Card className="h-full transition-colors hover:border-primary hover:bg-accent/40">
-                          <CardContent className="space-y-1.5 pt-5">
-                            <p className="text-sm font-medium">{subject.name}</p>
-                            <p className="text-xs text-muted-foreground">{subject.classroomName}</p>
-                            {pendingCount !== null && pendingCount > 0 && (
-                              <Badge variant="warning" className="mt-1">
-                                งานค้าง {pendingCount}
-                              </Badge>
-                            )}
-                          </CardContent>
-                        </Card>
-                      </Link>
-                    )
-                  })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* RIGHT */}
-        <div className="space-y-6">
-          <StudentCalendarNotesCard
-            loading={calendarLoading}
-            error={calendarError}
-            entries={calendarEntries}
-            assignments={assignments}
-            onEntriesChanged={setCalendarEntries}
-          />
-
-          <AttendanceGlanceCard loading={attendanceLoading} error={attendanceError} attendance={attendance} />
-        </div>
-      </div>
-
-      {/* BOTTOM */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">ข้อความจากครู</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {notificationsLoading ? (
-            <p className="px-5 py-6 text-center text-sm text-muted-foreground">กำลังโหลด...</p>
-          ) : notificationsError ? (
-            <p className="px-5 py-6 text-center text-sm text-destructive">{notificationsError}</p>
-          ) : recentNotifications.length === 0 ? (
-            <p className="px-5 py-6 text-center text-sm text-muted-foreground">ยังไม่มีข้อความจากครู</p>
-          ) : (
-            <div className="divide-y divide-border">
-              {recentNotifications.map((n) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => markRead(n.id)}
-                  className="block w-full px-5 py-3 text-left transition-colors hover:bg-accent"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-medium">{n.senderName}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{formatNotificationTime(n.createdAt)}</span>
-                  </div>
-                  {n.title && <p className="mt-0.5 text-xs font-medium text-muted-foreground">{n.title}</p>}
-                  <p className="mt-1 truncate text-sm text-foreground">{n.message}</p>
-                  {n.readAt === null && (
-                    <span className="mt-1.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
-                      ยังไม่ได้อ่าน
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
-  )
+function greeting(now = new Date()): string {
+  const h = now.getHours()
+  return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'
 }
 
-/** Small at-a-glance attendance card for the RIGHT column — keeps the
- * previous dashboard's attendance visibility without a fourth top-level
- * stat card competing with the new "งานของฉัน" row. Independent
- * loading/error state — an attendance failure never affects subjects or
- * assignments and vice versa. */
-function AttendanceGlanceCard({
-  loading,
-  error,
-  attendance,
-}: {
-  loading: boolean
-  error: string | null
-  attendance: MyAttendanceRecord[]
-}) {
-  const total = attendance.length
-  const present = attendance.filter((r) => r.status === 'present').length
-  const rate = total > 0 ? (present / total) * 100 : null
+export function StudentDashboardPage() {
+  const { profile, classroom } = useOutletContext<StudentShellContext>()
+  const today = localToday()
+  const courses = useLoad(getMyCourses)
+  const assignments = useLoad(() => getMyAssignments())
+  const attendance = useLoad(() => getMyAttendance())
+  const materials = useLoad(() => getMyMaterials(6))
+  const { notifications, loading: messagesLoading } = useStudentNotificationsContext()
+
+  const work = assignments.data ? summarizeWork(assignments.data, today) : null
+  const scores = assignments.data ? scoreOverview(assignments.data) : null
+  const att = attendance.data ? attendanceStats(attendance.data) : null
+  const activeCourses = courses.data?.filter((c) => c.active) ?? []
+  const term = [classroom?.semester ? `ภาคเรียนที่ ${classroom.semester}` : null, classroom?.academicYear ? `ปีการศึกษา ${classroom.academicYear}` : null].filter(Boolean).join(' · ')
+  const courseName = new Map((courses.data ?? []).map((c) => [`${c.subjectId}:${c.classroomId}`, c.name]))
+  const submittedFor = (subjectId: string, classroomId: string) => {
+    const mine = (assignments.data ?? []).filter((a) => a.subjectId === subjectId && a.classroomId === classroomId)
+    return { done: mine.filter((a) => a.status === 'submitted' || a.status === 'late' || a.score !== null || a.status === 'excused').length, total: mine.length }
+  }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">การเข้าเรียน</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <p className="text-sm text-muted-foreground">กำลังโหลด...</p>
-        ) : error ? (
-          <p className="text-sm text-destructive">{error}</p>
-        ) : (
-          <>
-            <p className="text-2xl font-semibold">{rate !== null ? `${rate.toFixed(0)}%` : '-'}</p>
-            <p className="mt-1 text-xs text-muted-foreground">มา {present} / {total} ครั้ง</p>
-          </>
+    <div className="space-y-6" data-testid="student-dashboard">
+      {/* ── welcome ── */}
+      <section className="relative overflow-hidden rounded-3xl bg-primary p-5 text-primary-foreground shadow-soft sm:p-6" aria-label="ยินดีต้อนรับ" data-testid="welcome">
+        <Sparkles className="absolute -right-6 -top-6 size-36 opacity-10" aria-hidden="true" />
+        <div className="relative flex flex-wrap items-center gap-4">
+          <StudentAvatar avatarPath={profile.avatarPath} firstName={profile.firstName} className="size-14 border-2 border-white/40 text-base" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm opacity-85">{greeting()}</p>
+            <h1 className="text-xl font-semibold leading-snug sm:text-2xl">{profile.firstName} {profile.lastName}{profile.nickname ? ` (${profile.nickname})` : ''}</h1>
+            <p className="mt-1 text-sm leading-relaxed opacity-90">
+              {[classroom ? `ชั้น ${classroom.gradeLevel ?? ''} ห้อง ${classroom.name}`.replace('ชั้น  ห้อง', 'ห้อง') : null, profile.studentCode ? `รหัส ${profile.studentCode}` : null, profile.number ? `เลขที่ ${profile.number}` : null].filter(Boolean).join(' · ')}
+            </p>
+            {term && <p className="mt-1 inline-flex rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium">{term}</p>}
+          </div>
+        </div>
+        <p className="relative mt-4 text-sm leading-relaxed opacity-90">
+          {work && work.overdue.length > 0 ? `มีงานเลยกำหนด ${work.overdue.length} ชิ้น ลองเริ่มจากงานนั้นก่อนนะ` : work && work.upcoming.length > 0 ? `วันนี้มีงานที่ต้องส่ง ${work.upcoming.length} ชิ้น ค่อย ๆ ทำทีละชิ้น` : 'ขอให้วันนี้เป็นวันที่ดีของการเรียนรู้'}
+        </p>
+      </section>
+
+      {/* ── overview ── */}
+      <section aria-label="ภาพรวม" className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="overview">
+        {assignments.loading ? <Skeleton className="h-40" /> : assignments.error ? <ErrorState message={assignments.error} onRetry={assignments.reload} /> : (
+          <StatCard icon={GraduationCap} label="คะแนนสะสม" tone="primary" to="/student/grades" testId="stat-score"
+            value={scores && scores.possibleAll > 0 ? <>{formatScore(scores.earned)}<span className="text-base font-normal text-muted-foreground"> / {formatScore(scores.possibleAll)}</span></> : '-'}
+            sub={scores && scores.scoredCount > 0 ? `จากงานที่ตรวจแล้ว ${formatPercent(percent(scores.earned, scores.possibleScored))}` : 'ยังไม่มีงานที่ได้คะแนน'}
+            basis="รวมคะแนนงานทุกวิชา ÷ คะแนนเต็มของงานที่ครูสั่งทั้งหมด (งานที่ยังไม่ตรวจยังไม่มีคะแนน)" />
         )}
-      </CardContent>
-    </Card>
+        {attendance.loading ? <Skeleton className="h-40" /> : attendance.error ? <ErrorState message={attendance.error} onRetry={attendance.reload} /> : (
+          <StatCard icon={CalendarCheck} label="อัตราการเข้าเรียน" tone="secondary" to="/student/attendance" testId="stat-attendance"
+            value={formatPercent(att?.rate ?? null)}
+            sub={att && att.total > 0 ? `มาเรียน ${att.present} จาก ${att.total} คาบ` : 'ครูยังไม่ได้บันทึกการเข้าเรียน'}
+            basis="มาเรียน ÷ คาบที่ครูบันทึกแล้ว (คาบที่ยังไม่บันทึกไม่นับเป็นขาด)" />
+        )}
+        {assignments.loading ? <Skeleton className="h-40" /> : assignments.error ? null : (
+          <StatCard icon={ClipboardList} label="งานที่ยังไม่ส่ง" tone={work && work.overdue.length > 0 ? 'error' : 'warning'} to="/student/assignments" testId="stat-pending"
+            value={work?.notTurnedIn.length ?? 0}
+            sub={work && work.overdue.length > 0 ? `เลยกำหนดแล้ว ${work.overdue.length} ชิ้น` : work && work.awaiting > 0 ? `ส่งแล้วรอตรวจ ${work.awaiting} ชิ้น` : 'ไม่มีงานค้าง'}
+            basis="งานที่ยังไม่ได้ส่ง ไม่นับงานที่ได้รับการยกเว้น" />
+        )}
+        {courses.loading ? <Skeleton className="h-40" /> : courses.error ? <ErrorState message={courses.error} onRetry={courses.reload} /> : (
+          <StatCard icon={BookOpen} label="รายวิชาที่กำลังเรียน" tone="blue" to="/student/subjects" testId="stat-courses"
+            value={activeCourses.length}
+            sub={courses.data && courses.data.length > activeCourses.length ? `รายวิชาที่จบแล้ว ${courses.data.length - activeCourses.length}` : 'รายวิชาในห้องเรียนของฉัน'}
+            basis="รายวิชาที่เปิดอยู่ในห้องเรียนที่ฉันเป็นสมาชิก" />
+        )}
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <div className="space-y-6 xl:col-span-2">
+          {/* ── my classrooms ── */}
+          <Section title="ห้องเรียนของฉัน" icon={BookOpen} action={{ label: 'ดูทั้งหมด', to: '/student/subjects' }} testId="my-classrooms">
+            {courses.loading ? <div className="grid gap-3 sm:grid-cols-2"><Skeleton className="h-52" /><Skeleton className="h-52" /></div>
+              : courses.error ? <ErrorState message={courses.error} onRetry={courses.reload} />
+                : activeCourses.length === 0 ? <EmptyState icon={BookOpen} title="ยังไม่มีรายวิชา">เมื่อครูเพิ่มรายวิชาให้ห้องเรียนของเธอ รายวิชาจะปรากฏที่นี่</EmptyState>
+                  : (
+                    <ul className="grid gap-3 sm:grid-cols-2">
+                      {activeCourses.slice(0, 4).map((c) => {
+                        const p = submittedFor(c.subjectId, c.classroomId)
+                        return (
+                          <li key={c.key}>
+                            <Link to={`/student/subjects/${c.subjectId}?classroom=${c.classroomId}`} className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" data-testid="course-card">
+                              <CourseCover name={c.name} code={c.subjectCode} className="h-20" />
+                              <div className="flex flex-1 flex-col gap-1.5 p-3">
+                                <p className="line-clamp-2 font-semibold leading-snug" title={c.name}>{c.name}</p>
+                                <p className="truncate text-xs text-muted-foreground">{c.teacherName ? `ครู${c.teacherName.replace(/^ครู/, '')}` : 'ครูผู้สอน'} · {c.lessonCount} บทเรียน</p>
+                                <div className="mt-auto space-y-1 pt-2">
+                                  <div className="flex justify-between text-xs text-muted-foreground"><span>งานที่ส่งแล้ว</span><span className="tabular-nums">{p.done}/{p.total}</span></div>
+                                  <ProgressBar value={percent(p.done, p.total)} tone="secondary" label={`งานที่ส่งแล้ว ${c.name}`} />
+                                </div>
+                                <span className="mt-2 inline-flex items-center justify-center rounded-xl bg-primary-light px-3 py-1.5 text-sm font-medium text-primary group-hover:bg-primary group-hover:text-primary-foreground">เข้าสู่ห้องเรียน</span>
+                              </div>
+                            </Link>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+          </Section>
+
+          {/* ── upcoming work ── */}
+          <Section title="งานที่ใกล้ครบกำหนด" icon={ClipboardList} action={{ label: 'งานทั้งหมด', to: '/student/assignments' }} testId="upcoming">
+            {assignments.loading ? <SkeletonRows /> : assignments.error ? <ErrorState message={assignments.error} onRetry={assignments.reload} />
+              : !work || (work.overdue.length === 0 && work.upcoming.length === 0) ? <EmptyState icon={ClipboardList} title="ไม่มีงานค้าง">งานที่ยังไม่ได้ส่งจะแสดงที่นี่ เรียงตามวันกำหนดส่ง</EmptyState>
+                : (
+                  <ul className="divide-y divide-border">
+                    {[...work.overdue, ...work.upcoming].slice(0, 6).map((a) => {
+                      const overdue = work.overdue.includes(a)
+                      return (
+                        <li key={a.id}>
+                          <Link to={`/student/subjects/${a.subjectId}/assignments/${a.id}`} className="flex items-center gap-3 rounded-lg px-1 py-2.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" data-testid="upcoming-row">
+                            <span className={`h-9 w-1 shrink-0 rounded-full ${overdue ? 'bg-[var(--sp-error)]' : 'bg-[var(--sp-warning)]'}`} aria-hidden="true" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium" title={a.title}>{a.title}</span>
+                              <span className="block truncate text-xs text-muted-foreground">{courseName.get(`${a.subjectId}:${a.classroomId}`) ?? a.subjectName} · คะแนนเต็ม {formatScore(a.maxScore)}</span>
+                            </span>
+                            <Pill tone={overdue ? 'error' : 'warning'}>{dueLabel(a.dueDate, today)}</Pill>
+                          </Link>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+          </Section>
+
+          {/* ── continue learning ── */}
+          <Section title="เรียนต่อจากครั้งก่อน" icon={PlayCircle} testId="continue-learning">
+            <EmptyState icon={PlayCircle} title="ยังไม่มีบทเรียนที่เรียนค้างไว้">เมื่อเปิดเรียนบทเรียนและบันทึกความก้าวหน้า บทเรียนล่าสุดจะแสดงที่นี่ให้กลับมาเรียนต่อได้ทันที</EmptyState>
+          </Section>
+        </div>
+
+        <div className="space-y-6">
+          {/* ── latest materials ── */}
+          <Section title="สื่อการเรียนรู้ล่าสุด" icon={Library} action={{ label: 'คลังการเรียนรู้', to: '/student/library' }} testId="latest-materials">
+            {materials.loading ? <SkeletonRows /> : materials.error ? <ErrorState message={materials.error} onRetry={materials.reload} />
+              : !materials.data?.length ? <EmptyState icon={Library} title="ยังไม่มีสื่อที่เผยแพร่">คลิป เอกสาร และสไลด์ที่ครูเผยแพร่ในบทเรียนจะแสดงที่นี่</EmptyState>
+                : (
+                  <ul className="space-y-1">
+                    {materials.data.map((m: MyMaterial) => {
+                      const Icon = MATERIAL_ICON[m.type]
+                      return (
+                        <li key={m.id}>
+                          <Link to={`/student/subjects/${m.subjectId}?classroom=${m.classroomId}&tab=lessons`} className="flex items-center gap-3 rounded-lg px-1 py-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary" aria-hidden="true"><Icon className="size-4" /></span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium" title={m.title}>{m.title}</span>
+                              <span className="block truncate text-xs text-muted-foreground">{courseName.get(`${m.subjectId}:${m.classroomId}`) ?? ''} · {m.lessonTitle}</span>
+                            </span>
+                          </Link>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+          </Section>
+
+          {/* ── announcements (messages from teachers) ── */}
+          <Section title="ประกาศจากครู" icon={Megaphone} action={{ label: 'ทั้งหมด', to: '/student/notifications' }} testId="announcements">
+            {messagesLoading ? <SkeletonRows rows={2} /> : notifications.length === 0 ? <EmptyState icon={Bell} title="ยังไม่มีประกาศ">ข้อความและประกาศจากครูประจำวิชาจะแสดงที่นี่</EmptyState> : (
+              <ul className="space-y-2">
+                {notifications.slice(0, 4).map((n) => (
+                  <li key={n.id} className="rounded-xl border border-border p-3">
+                    <div className="flex items-start gap-2">
+                      <p className="min-w-0 flex-1 text-sm font-medium leading-snug">{n.title ?? 'ข้อความจากครู'}</p>
+                      {!n.readAt && <Pill tone="error">ใหม่</Pill>}
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{n.message}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{n.senderName} · {thaiDate(n.createdAt)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+      </div>
+    </div>
   )
 }

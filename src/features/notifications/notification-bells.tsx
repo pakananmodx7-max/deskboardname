@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useToast } from '@/components/ui/toast'
@@ -125,18 +125,29 @@ export function DemoTeacherNotificationBell() {
 }
 
 /**
- * Real mode, student header: notifications from 0029 (account, new work,
- * grades, deadlines) merged with teacher messages from 0012 (the existing
- * StudentNotificationsProvider — its toast and dashboard widget are
- * unchanged). Works with either table missing.
+ * The student's whole notification feed — notifications from 0029 (account, new work, grades,
+ * deadlines) merged with teacher messages from 0012 (StudentNotificationsProvider) — held ONCE for
+ * the portal, so the header bell, the sidebar badge and the การแจ้งเตือน page always show the same
+ * items and the same unread count. Works with either table missing.
  */
-export function StudentNotificationBell() {
+interface StudentFeed {
+  items: AppNotification[]
+  unreadCount: number
+  status: 'loading' | 'ready' | 'error'
+  error: string | null
+  feed: NotificationFeed
+  hasSource: boolean
+  markOne: (n: AppNotification) => Promise<void>
+  markAll: () => Promise<void>
+}
+const StudentFeedContext = createContext<StudentFeed | null>(null)
+
+export function StudentFeedProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const source = useMemo(() => (userId ? createSupabaseNotificationSource(userId) : null), [userId])
   const feed = useNotificationFeed(source)
   const messages = useStudentNotificationsContext()
-  const { toast } = useToast()
 
   const appItems = feed.status === 'ready' ? feed.items : NO_ITEMS
   const items = useMemo(() => mergeStudentFeeds(appItems, messages.notifications), [appItems, messages.notifications])
@@ -144,11 +155,30 @@ export function StudentNotificationBell() {
   const loading = (feed.status === 'loading' && source !== null) || messages.loading
   const status = loading ? 'loading' : feed.status === 'error' && items.length === 0 ? 'error' : 'ready'
   const error = feed.status === 'error' ? feed.error : (feed.error ?? messages.error)
-
   const markOne = useCallback(
     (n: AppNotification) => (n.origin === 'message' ? messages.markRead(n.id) : feed.markRead([n.id])),
     [messages, feed],
   )
+  const markAll = useCallback(async () => {
+    const work: Promise<void>[] = []
+    if (appUnread > 0) work.push(feed.markAllRead())
+    if (messages.unreadCount > 0) work.push(messages.markAllRead())
+    await Promise.all(work)
+  }, [appUnread, feed, messages])
+  const value: StudentFeed = { items, unreadCount: appUnread + messages.unreadCount, status, error, feed, hasSource: source !== null, markOne, markAll }
+  return <StudentFeedContext.Provider value={value}>{children}</StudentFeedContext.Provider>
+}
+
+export function useStudentFeed(): StudentFeed {
+  const ctx = useContext(StudentFeedContext)
+  if (!ctx) throw new Error('useStudentFeed must be used inside StudentFeedProvider')
+  return ctx
+}
+
+/** Real mode, student header: the shared student feed (StudentFeedProvider) as a bell. */
+export function StudentNotificationBell() {
+  const { items, unreadCount, status, error, feed, markOne, markAll } = useStudentFeed()
+  const { toast } = useToast()
   const open = useOpenNotification(markOne)
   const fail = (err: unknown) => toast(toFriendlyErrorMessage(err, 'บันทึกสถานะการอ่านไม่สำเร็จ'))
 
@@ -157,7 +187,7 @@ export function StudentNotificationBell() {
       status={status}
       error={error}
       items={items}
-      unreadCount={appUnread + messages.unreadCount}
+      unreadCount={unreadCount}
       hasMore={feed.status === 'ready' && feed.hasMore}
       loadingMore={feed.loadingMore}
       connection={feed.connection}
@@ -165,12 +195,7 @@ export function StudentNotificationBell() {
       onLoadMore={feed.loadMore}
       onOpen={open}
       onMarkRead={(n) => markOne(n).catch(fail)}
-      onMarkAllRead={() => {
-        const work: Promise<void>[] = []
-        if (appUnread > 0) work.push(feed.markAllRead())
-        if (messages.unreadCount > 0) work.push(messages.markAllRead())
-        Promise.all(work).catch(fail)
-      }}
+      onMarkAllRead={() => markAll().catch(fail)}
     />
   )
 }

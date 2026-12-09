@@ -1,12 +1,12 @@
-import { LogOut, Menu } from 'lucide-react'
+import { GraduationCap, LogOut } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 
 import { AvatarUploadButton } from '@/components/layout/avatar-upload-button'
 import { NotificationToast } from '@/components/layout/notification-toast'
-import { StudentSidebar } from '@/components/layout/student-sidebar'
+import { StudentBottomNav, StudentSidebar } from '@/components/layout/student-sidebar'
 import { ThemeToggle } from '@/components/layout/theme-toggle'
-import { StudentNotificationBell } from '@/features/notifications/notification-bells'
+import { StudentFeedProvider, StudentNotificationBell, useStudentFeed } from '@/features/notifications/notification-bells'
 import { useAuth } from '@/lib/auth-context'
 import { toFriendlyErrorMessage } from '@/lib/errors'
 import { StudentNotificationsProvider, useStudentNotificationsContext } from '@/lib/student-notifications-context'
@@ -33,7 +33,6 @@ export function StudentLayout() {
   const { signOut } = useAuth()
   const navigate = useNavigate()
 
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profile, setProfile] = useState<MyStudentProfile | null>(null)
   const [classroom, setClassroom] = useState<MyClassroom | null>(null)
   const [loading, setLoading] = useState(true)
@@ -75,13 +74,13 @@ export function StudentLayout() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center text-sm text-muted-foreground">กำลังโหลด...</div>
+      <div className="student-portal flex h-screen items-center justify-center bg-background text-sm text-muted-foreground">กำลังโหลด...</div>
     )
   }
 
   if (error) {
     return (
-      <div className="flex h-screen items-center justify-center p-4 text-center text-sm text-destructive">
+      <div className="student-portal flex h-screen items-center justify-center bg-background p-4 text-center text-sm text-destructive">
         {error}
       </div>
     )
@@ -94,32 +93,48 @@ export function StudentLayout() {
 
   return (
     <StudentNotificationsProvider studentId={profile.id}>
-      <div className="kc-safe-area flex h-screen overflow-hidden bg-background">
-        <StudentSidebar
-          profile={profile}
-          classroom={classroom}
-          mobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
-          onSignOut={handleSignOut}
-        />
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <StudentTopBar
-            profile={profile}
-            classroom={classroom}
-            onAvatarChanged={(avatarPath) => setProfile((prev) => (prev ? { ...prev, avatarPath } : prev))}
-            onOpenMobileMenu={() => setMobileMenuOpen(true)}
-            onSignOut={handleSignOut}
-          />
-
-          <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-            <Outlet />
-          </main>
-        </div>
-      </div>
+      <StudentFeedProvider>
+      <StudentShell
+        profile={profile}
+        classroom={classroom}
+        onAvatarChanged={(avatarPath) => setProfile((prev) => (prev ? { ...prev, avatarPath } : prev))}
+        onSignOut={handleSignOut}
+      />
+      </StudentFeedProvider>
 
       <StudentNotificationToastLayer />
     </StudentNotificationsProvider>
+  )
+}
+
+/** what every portal page can read from the shell (useOutletContext) instead of loading it again */
+export interface StudentShellContext {
+  profile: MyStudentProfile
+  classroom: MyClassroom | null
+  onAvatarChanged: (avatarPath: string | null) => void
+}
+
+/**
+ * The Student Portal V2 shell: the portal palette (.student-portal), the desktop sidebar, the
+ * phone bottom bar, and the top bar. Pages render in the outlet and read the profile from it.
+ */
+function StudentShell({ profile, classroom, onAvatarChanged, onSignOut }: { profile: MyStudentProfile; classroom: MyClassroom | null; onAvatarChanged: (avatarPath: string | null) => void; onSignOut: () => void }) {
+  const { unreadCount } = useStudentFeed()
+  const context: StudentShellContext = { profile, classroom, onAvatarChanged }
+  return (
+    <div className="student-portal kc-safe-area flex h-screen overflow-hidden bg-background text-foreground">
+      <a href="#student-main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-card focus:px-3 focus:py-2 focus:text-sm">ข้ามไปยังเนื้อหา</a>
+      <StudentSidebar profile={profile} classroom={classroom} unread={unreadCount} onSignOut={onSignOut} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <StudentTopBar profile={profile} classroom={classroom} onAvatarChanged={onAvatarChanged} onSignOut={onSignOut} />
+        <main id="student-main" className="flex-1 overflow-y-auto px-4 pb-28 pt-4 sm:px-6 sm:pt-6 lg:pb-8">
+          <div className="mx-auto w-full max-w-6xl">
+            <Outlet context={context} />
+          </div>
+        </main>
+      </div>
+      <StudentBottomNav unread={unreadCount} onSignOut={onSignOut} />
+    </div>
   )
 }
 
@@ -134,25 +149,16 @@ function StudentTopBar({
   profile,
   classroom,
   onAvatarChanged,
-  onOpenMobileMenu,
   onSignOut,
 }: {
   profile: MyStudentProfile
   classroom: MyClassroom | null
   onAvatarChanged: (avatarPath: string | null) => void
-  onOpenMobileMenu: () => void
   onSignOut: () => void
 }) {
   return (
-    <header className="flex h-16 items-center gap-3 border-b border-border bg-card px-4 sm:px-6">
-      <button
-        type="button"
-        onClick={onOpenMobileMenu}
-        className="rounded-md p-2 text-muted-foreground hover:bg-accent lg:hidden"
-        aria-label="เปิดเมนู"
-      >
-        <Menu className="size-5" />
-      </button>
+    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card px-4 sm:px-6">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground lg:hidden" aria-hidden="true"><GraduationCap className="size-4" /></span>
 
       <AvatarUploadButton avatarPath={profile.avatarPath} firstName={profile.firstName} onChanged={onAvatarChanged} />
 

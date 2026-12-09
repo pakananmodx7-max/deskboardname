@@ -23,13 +23,14 @@ describe('StudentDashboardPage — independent per-source loading, never one sha
     expect(source).not.toMatch(/Promise\.all\(\[getMySubjects\(\), getMyAssignments\(\), getMyAttendance\(\)\]\)/)
   })
 
-  it('gives subjects, assignments, and attendance each their own independent loading + error state', () => {
-    expect(source).toContain('subjectsLoading')
-    expect(source).toContain('subjectsError')
-    expect(source).toContain('assignmentsLoading')
-    expect(source).toContain('assignmentsError')
-    expect(source).toContain('attendanceLoading')
-    expect(source).toContain('attendanceError')
+  it('gives courses, assignments, attendance and materials each their own independent load (Student Portal V2: one useLoad each)', () => {
+    for (const source_ of ['useLoad(getMyCourses)', 'useLoad(() => getMyAssignments())', 'useLoad(() => getMyAttendance())', 'useLoad(() => getMyMaterials(6))']) expect(source).toContain(source_)
+    // each source renders its own loading / error / retry
+    for (const name of ['courses', 'assignments', 'attendance', 'materials']) {
+      expect(source).toContain(`${name}.loading`)
+      expect(source).toContain(`${name}.error`)
+      expect(source).toContain(`onRetry={${name}.reload}`)
+    }
   })
 
   it('never has a single top-level early return that blanks the whole page on one error (the old "if (coreError) return <p>{coreError}</p>" pattern)', () => {
@@ -37,13 +38,8 @@ describe('StudentDashboardPage — independent per-source loading, never one sha
     expect(source).not.toContain('coreError')
   })
 
-  it('each of subjects/assignments/attendance has its own separate useEffect (three independent fetches, not one combined effect)', () => {
-    const matches = source.match(/useEffect\(\(\) => \{/g) ?? []
-    expect(matches.length).toBeGreaterThanOrEqual(4) // subjects, assignments, attendance, calendar
-  })
-
-  it('never fabricates a pending-work count for a subject when assignments failed to load', () => {
-    expect(source).toMatch(/assignmentsError\s*\?\s*null\s*:/)
+  it('never fabricates a pending-work count when assignments failed to load', () => {
+    expect(source).toMatch(/assignments\.loading \? <Skeleton className="h-40" \/> : assignments\.error \? null :/)
   })
 
   it('never imports demo data/context — real mode has no demo fallback', () => {
