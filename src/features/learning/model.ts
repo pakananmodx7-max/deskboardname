@@ -341,7 +341,3 @@ export const PROGRESS_LABEL: Record<ProgressStatus | 'not_started', string> = { 
  * How each status is known. "เปิดบทเรียน" is recorded by the system when the page opens;
  * "เรียนจบ" is ONLY ever the student's own mark — the system cannot verify watching or reading.
  */
-export const PROGRESS_SOURCE: Record<ProgressStatus, string> = {
-  in_progress: 'ระบบบันทึกเมื่อเปิดบทเรียน',
-  completed: 'นักเรียนทำเครื่องหมายเอง',
-}

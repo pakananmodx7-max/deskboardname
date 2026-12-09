@@ -107,12 +107,12 @@ export function StudentLessonPage() {
             {p?.status === 'completed' ? (
               <>
                 <CheckCircle2 className="size-6 text-[var(--sp-secondary-ink)]" aria-hidden />
-                <p className="min-w-0 flex-1 text-sm"><span className="block font-medium">เธอบันทึกว่าเรียนบทนี้จบแล้ว</span><span className="text-xs text-muted-foreground">นักเรียนทำเครื่องหมายเอง{p.completedAt ? ` · ${thaiDate(p.completedAt)}` : ''}</span></p>
+                <p className="min-w-[min(100%,15rem)] flex-1 text-sm"><span className="block font-medium">เธอบันทึกว่าเรียนบทนี้จบแล้ว</span><span className="text-xs text-muted-foreground">นักเรียนทำเครื่องหมายเอง{p.completedAt ? ` · ${thaiDate(p.completedAt)}` : ''}</span></p>
                 <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void set('reset')}><RotateCcw />ยังเรียนไม่จบ</Button>
               </>
             ) : (
               <>
-                <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted-foreground">เมื่อดูคลิปและอ่านเนื้อหาครบแล้ว กดปุ่มนี้เพื่อบันทึกว่าเรียนจบ (การเปิดหน้านี้อย่างเดียวไม่นับว่าเรียนจบ และไม่เกี่ยวกับการเช็กชื่อเข้าเรียน)</p>
+                <p className="min-w-[min(100%,15rem)] flex-1 text-sm leading-relaxed text-muted-foreground">เมื่อดูคลิปและอ่านเนื้อหาครบแล้ว กดปุ่มนี้เพื่อบันทึกว่าเรียนจบ (การเปิดหน้านี้อย่างเดียวไม่นับว่าเรียนจบ และไม่เกี่ยวกับการเช็กชื่อเข้าเรียน)</p>
                 <Button type="button" disabled={busy} onClick={() => void set('complete')} data-testid="mark-complete"><CheckCircle2 />ทำเครื่องหมายว่าเรียนจบแล้ว</Button>
               </>
             )}

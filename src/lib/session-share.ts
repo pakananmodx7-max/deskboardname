@@ -45,8 +45,3 @@ export async function shareForSession<T>(name: string, load: () => Promise<T>, t
   })
   return value
 }
-
-/** For tests and for screens that must re-read (a "ลองอีกครั้ง" retry). */
-export function clearSessionShare(): void {
-  store.clear()
-}

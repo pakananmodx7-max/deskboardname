@@ -130,31 +130,6 @@ export async function getMyLearningStats(): Promise<{ installed: boolean; bySubj
   return { installed: true, bySubject }
 }
 
-/** The lessons the student opened most recently (for "เรียนต่อจากล่าสุด"), newest first. */
-export async function getMyRecentLessons(limit = 4): Promise<{ lesson: LearningLesson; unitTitle: string; classroomId: string; status: LessonProgress['status']; at: string }[]> {
-  const supabase = getSupabaseClient()
-  const progress = await supabase.from('student_learning_progress').select('lesson_id, classroom_id, status, last_opened_at, completed_at').order('last_opened_at', { ascending: false }).limit(20)
-  if (progress.error) {
-    if (isOptionalTableMissingError(progress.error)) return []
-    throw progress.error
-  }
-  const rows = progress.data as ProgressRow[]
-  if (!rows.length) return []
-  const lessons = await supabase.from('learning_lessons').select(LESSON_COLS).in('id', rows.map((r) => r.lesson_id))
-  if (lessons.error) throw lessons.error
-  const lessonById = new Map((lessons.data as LessonRow[]).map((l) => [l.id, toLesson(l)]))
-  const units = await supabase.from('learning_units').select('id, title').in('id', [...new Set([...lessonById.values()].map((l) => l.unitId))])
-  const unitTitle = new Map(((units.data ?? []) as { id: string; title: string }[]).map((u) => [u.id, u.title]))
-  const out = []
-  for (const r of rows) {
-    const lesson = lessonById.get(r.lesson_id)
-    if (!lesson) continue
-    out.push({ lesson, unitTitle: unitTitle.get(lesson.unitId) ?? '', classroomId: r.classroom_id, status: r.status, at: r.last_opened_at })
-    if (out.length >= limit) break
-  }
-  return out
-}
-
 /**
  * Everything a student's learning pages need in ONE round of four queries (not one per course):
  * the units, lessons and material blocks RLS lets them read, and their own progress rows.

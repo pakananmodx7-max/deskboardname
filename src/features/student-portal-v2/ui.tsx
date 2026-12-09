@@ -20,7 +20,7 @@ export function PageHeader({ title, description, icon: Icon, actions }: { title:
           <Icon className="size-5" />
         </span>
       )}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[min(100%,14rem)] flex-1">
         <h1 className="text-xl font-semibold leading-snug text-foreground sm:text-2xl">{title}</h1>
         {description && <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{description}</p>}
       </div>

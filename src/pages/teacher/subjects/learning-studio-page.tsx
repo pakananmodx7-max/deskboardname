@@ -132,7 +132,7 @@ function LearningStudio() {
       </header>
 
       {tab === 'content' && (
-        <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_17rem]">
+        <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)_16rem]">
           {/* left: outline */}
           <aside className="space-y-3 rounded-2xl border border-border bg-card p-3 lg:self-start" aria-label="หน่วยและบทเรียน" data-testid="studio-outline">
             <p className="px-1 text-sm font-semibold">หน่วยการเรียนรู้</p>

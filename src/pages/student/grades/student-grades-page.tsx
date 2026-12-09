@@ -91,13 +91,13 @@ export function StudentGradesPage() {
             <Section key={s.key} title={s.subjectName} icon={ListChecks} testId="grade-subject-table">
               <p className="-mt-2 mb-3 text-xs text-muted-foreground">{s.classroomName} · ได้ {formatScore(s.earned)} จาก {formatScore(s.possibleAll)} คะแนน{s.lastScoredAt ? ` · อัปเดต ${thaiDate(s.lastScoredAt)}` : ''}</p>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[32rem] text-sm">
+                <table className="w-full text-sm sm:min-w-[32rem]">
                   <thead>
                     <tr className="border-b border-border text-left text-xs text-muted-foreground">
                       <th scope="col" className="py-2 pr-2 font-medium">งาน</th>
                       <th scope="col" className="px-2 py-2 font-medium">สถานะ</th>
                       <th scope="col" className="px-2 py-2 text-right font-medium">คะแนน</th>
-                      <th scope="col" className="py-2 pl-2 text-right font-medium">อัปเดต</th>
+                      <th scope="col" className="hidden py-2 pl-2 text-right font-medium sm:table-cell">อัปเดต</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -108,7 +108,7 @@ export function StudentGradesPage() {
                           <td className="py-2.5 pr-2"><Link to={`/student/subjects/${a.subjectId}/assignments/${a.id}`} className="font-medium hover:underline">{a.title}</Link></td>
                           <td className="px-2 py-2.5"><Pill tone={STATE_TONE[state]}>{WORK_STATE_LABEL[state]}</Pill></td>
                           <td className="px-2 py-2.5 text-right tabular-nums">{state === 'scored' ? <><span className="font-semibold">{formatScore(a.score!)}</span> / {formatScore(a.maxScore)}</> : <span className="text-muted-foreground">— / {formatScore(a.maxScore)}</span>}</td>
-                          <td className="py-2.5 pl-2 text-right text-xs text-muted-foreground">{state === 'scored' ? thaiDate(a.reviewedAt) : '-'}</td>
+                          <td className="hidden py-2.5 pl-2 text-right text-xs text-muted-foreground sm:table-cell">{state === 'scored' ? thaiDate(a.reviewedAt) : '-'}</td>
                         </tr>
                       )
                     })}

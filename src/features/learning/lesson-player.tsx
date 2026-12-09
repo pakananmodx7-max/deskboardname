@@ -102,7 +102,7 @@ export function LessonPlayer({ view, units, progress, go, resolveAssignment, act
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]" data-testid="lesson-player">
-      <article className="min-w-0 space-y-5">
+      <article className="min-w-0 space-y-5 pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0">
         {banner}
         {course && (
           <nav aria-label="ตำแหน่งของหน้า" className="text-xs text-muted-foreground" data-testid="lesson-breadcrumb">

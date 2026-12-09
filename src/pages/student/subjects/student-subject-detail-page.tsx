@@ -188,7 +188,7 @@ export function StudentSubjectDetailPage() {
                 )}
               </Section>
             </div>
-            <div className="space-y-4">
+            <div className="space-y-4 self-start">
               <StatCard icon={GraduationCap} label="คะแนนสะสม" testId="overview-score"
                 value={assignmentsError ? 'ผิดพลาด' : <>{formatScore(score.earned)}<span className="text-base text-muted-foreground"> / {formatScore(score.possibleAll)}</span></>}
                 sub={score.possibleScored ? `จากงานที่ตรวจแล้ว ${formatPercent(percent(score.earned, score.possibleScored))}` : undefined}
@@ -265,8 +265,8 @@ export function StudentSubjectDetailPage() {
                 <StatCard icon={ClipboardList} label="รอตรวจ / ยังไม่ส่ง" tone="warning" value={`${assignments.filter((a) => workState(a) === 'awaiting').length} / ${pending.length}`} />
               </div>
               <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-                <table className="w-full min-w-[32rem] text-sm">
-                  <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">งาน</th><th className="px-3 py-2 font-medium">สถานะ</th><th className="px-3 py-2 text-right font-medium">คะแนน</th><th className="px-3 py-2 font-medium">อัปเดต</th></tr></thead>
+                <table className="w-full text-sm sm:min-w-[32rem]">
+                  <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">งาน</th><th className="px-3 py-2 font-medium">สถานะ</th><th className="px-3 py-2 text-right font-medium">คะแนน</th><th className="hidden px-3 py-2 sm:table-cell font-medium">อัปเดต</th></tr></thead>
                   <tbody className="divide-y divide-border">
                     {assignments.map((a) => {
                       const state = workState(a)
@@ -275,7 +275,7 @@ export function StudentSubjectDetailPage() {
                           <td className="px-3 py-2 break-words">{a.title}</td>
                           <td className="px-3 py-2"><Pill tone={STATE_TONE[state]}>{WORK_STATE_LABEL[state]}</Pill></td>
                           <td className="px-3 py-2 text-right tabular-nums">{state === 'scored' ? `${formatScore(a.score ?? 0)} / ${formatScore(a.maxScore)}` : `- / ${formatScore(a.maxScore)}`}</td>
-                          <td className="px-3 py-2 text-xs text-muted-foreground">{a.reviewedAt ? thaiDate(a.reviewedAt) : '-'}</td>
+                          <td className="hidden px-3 py-2 text-xs text-muted-foreground sm:table-cell">{a.reviewedAt ? thaiDate(a.reviewedAt) : '-'}</td>
                         </tr>
                       )
                     })}
