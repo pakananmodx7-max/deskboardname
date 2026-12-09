@@ -57,11 +57,12 @@ students without a new, reviewed read policy (a migration — Phase 3, needs app
 ## 2. Architecture decisions
 
 - **No second copy of classes, scores or attendance.** Every portal screen reads the tables above.
-- **Units build on `lessons`**, they do not replace them: Phase 3 adds `learning_units` and a nullable
-  `lessons.unit_id`, plus cover/objectives columns, so the teacher's existing lessons keep working.
-- **Progress** (Phase 4) is a new `student_learning_progress` table written only by the student for
-  their own rows; videos use manual "เรียนจบแล้ว", never "watched" from a page view.
-- **Announcements** (Phase 4) per subject, readable via the same membership helpers as lessons.
+- **Units sit beside `lessons`** (changed in Phase 3, see `PHASE_2_3.md` §2): 0015 lessons belong to one
+  classroom, so content is written once per subject in new tables and published to rooms; the 0015
+  lessons are untouched and still shown.
+- **Progress** (shipped in Phase 3) is `student_learning_progress`, keyed by student + lesson + classroom
+  and written only through the `mark_learning_lesson` RPC; videos use manual "เรียนจบแล้ว", never "watched" from a page view.
+- **Announcements** (shipped in Phase 3) per subject (all rooms or one room), readable via the same membership helpers as lessons.
 - **Student theme** is a scoped token set (`.student-portal` in `src/index.css`) over the existing
   design system — same components, the requested palette, light and dark.
 
@@ -71,9 +72,9 @@ students without a new, reviewed read policy (a migration — Phase 3, needs app
 |---|---|---|
 | 0 | Audit, plan, risks | done (this file) |
 | 1 | Layout, 8-item navigation (sidebar + mobile bottom bar), dashboard, my work, grades, attendance, notifications, profile — real data, no migration | done — local stack + browser: `scripts/hermes-local-stack/student-portal-it.mjs` 38/38 |
-| 2 | My Classrooms, course cards, course detail with tabs (lessons, work, scores, attendance, announcements) | next |
-| 3 | Migration: units, lesson fields, progress, announcements, publications, SGS read policy (needs approval); teacher content studio | planned |
-| 4 | Lesson player, learning library, progress, continue learning, announcements | planned |
+| 2 | My Classrooms, course cards, course detail with 6 tabs (overview, lessons, work, scores, attendance, announcements) | done — see `PHASE_2_3.md` |
+| 3 | Migration 0043 (units, lessons, blocks, per-room publishing, progress, announcements, private bucket) + teacher Content Studio + student lesson player | done locally — `learning-it.mjs` 69/69; **0043 not applied to Production** (needs approval) |
+| 4 | Learning library on units, richer progress views, continue learning across subjects (lesson player, progress and announcements already shipped in 3) | planned |
 | 5 | QA: responsive, RLS/IDOR tests, regression, browser E2E | runs every phase |
 
 Out of scope (as requested): missions, XP, badges, leaderboards, games, rewards, AI tutor, payments.
