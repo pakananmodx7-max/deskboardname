@@ -1,3 +1,4 @@
+import { shareForSession } from '@/lib/session-share'
 import { getSupabaseClient } from '@/lib/supabase'
 import type { AttendanceStatus, AttendanceSummary } from '@/types/attendance'
 import type { SubmissionStatus } from '@/types/assignment'
@@ -192,7 +193,11 @@ export async function getMyStudentProfile(): Promise<MyStudentProfile | null> {
 
 /** Every classroom the signed-in student currently belongs to (almost
  * always exactly one, but not assumed to be). */
-export async function getMyClassrooms(): Promise<MyClassroom[]> {
+export function getMyClassrooms(): Promise<MyClassroom[]> {
+  return shareForSession('student:classrooms', loadMyClassrooms)
+}
+
+async function loadMyClassrooms(): Promise<MyClassroom[]> {
   const supabase = getSupabaseClient()
   const { data, error } = await supabase
     .from('classrooms')
@@ -217,7 +222,11 @@ export async function getMyClassrooms(): Promise<MyClassroom[]> {
  * documented in student-link-service.ts's getLinkRequestsForTeacher,
  * rather than a single embedded PostgREST join across three tables.
  */
-export async function getMySubjects(): Promise<MySubject[]> {
+export function getMySubjects(): Promise<MySubject[]> {
+  return shareForSession('student:subjects', loadMySubjects)
+}
+
+async function loadMySubjects(): Promise<MySubject[]> {
   const supabase = getSupabaseClient()
   const [subjectsResult, linksResult, classroomsResult] = await Promise.all([
     supabase.from('subjects').select('id, name, subject_code, description'),

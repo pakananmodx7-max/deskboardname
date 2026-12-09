@@ -15,6 +15,7 @@ import { ForgotPasswordPage } from '@/pages/auth/forgot-password-page'
 import { LoginPage } from '@/pages/auth/login-page'
 import { ResetPasswordPage } from '@/pages/auth/reset-password-page'
 import { SignupPage } from '@/pages/auth/signup-page'
+import { NotFoundPage } from '@/pages/not-found/not-found-page'
 import { RootPage } from '@/pages/root/root-page'
 import { StudentAttendancePage } from '@/pages/student/attendance/student-attendance-page'
 import { StudentDashboardPage } from '@/pages/student/dashboard/student-dashboard-page'
@@ -31,6 +32,7 @@ import { StudentResetPasswordPage } from '@/pages/student/reset-password-page'
 import { StudentSignupPage } from '@/pages/student/signup-page'
 import { StudentAssignmentDetailPage } from '@/pages/student/subjects/student-assignment-detail-page'
 import { StudentLessonPage } from '@/pages/student/subjects/student-lesson-page'
+import { StudentLearningHistoryPage } from '@/pages/student/learning/student-learning-history-page'
 import { StudentSubjectDetailPage } from '@/pages/student/subjects/student-subject-detail-page'
 import { StudentSubjectsPage } from '@/pages/student/subjects/student-subjects-page'
 import { AssignmentsRedirectPage } from '@/pages/teacher/assignments/assignments-redirect-page'
@@ -150,6 +152,7 @@ const router = createBrowserRouter([
       // each opening the same assignment page (and submission flow) as from its subject.
       { path: 'assignments', element: <StudentWorkPage /> },
       { path: 'library', element: <StudentLibraryPage /> },
+      { path: 'learning-history', element: <StudentLearningHistoryPage /> },
       { path: 'notifications', element: <StudentNotificationsPage /> },
       { path: 'profile', element: <StudentProfilePage /> },
       { path: 'attendance', element: <StudentAttendancePage /> },
@@ -256,7 +259,7 @@ const router = createBrowserRouter([
   },
   {
     path: '*',
-    element: <Navigate to="/teacher/dashboard" replace />,
+    element: <NotFoundPage />,
   },
 ])
 

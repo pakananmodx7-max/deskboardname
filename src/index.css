@@ -618,7 +618,8 @@
   --muted-foreground: #5b6e67;
   --accent: #edf3f0;
   --accent-foreground: #172b25;
-  --destructive: #dc5757;
+  /* palette error #dc5757 is 3.8:1 on white — too light for small text/badges; this is 5.2:1 */
+  --destructive: #c13f3f;
   --destructive-foreground: #ffffff;
   --success: #54866b;
   --success-foreground: #ffffff;
@@ -638,6 +639,26 @@
   --sp-error: #dc5757;
   /* Thai needs taller lines than Latin text: never let marks above/below the line collide */
   line-height: 1.6;
+}
+:root {
+  /* the portal's status colours, also used by portal components shown on teacher pages (Studio progress) */
+  --sp-secondary: #54866b;
+  --sp-blue: #487ab5;
+  --sp-warning: #d69e45;
+  --sp-error: #dc5757;
+  /* the same colours darkened for TEXT on light backgrounds (WCAG AA 4.5:1); fills keep the palette */
+  --sp-secondary-ink: #3d6b52;
+  --sp-blue-ink: #2f5f96;
+  --sp-error-ink: #b83a3a;
+}
+:root[data-theme='dark'] {
+  --sp-secondary: oklch(0.72 0.1 155);
+  --sp-blue: oklch(0.72 0.1 250);
+  --sp-warning: oklch(0.8 0.12 75);
+  --sp-error: oklch(0.72 0.14 21);
+  --sp-secondary-ink: oklch(0.72 0.1 155);
+  --sp-blue-ink: oklch(0.72 0.1 250);
+  --sp-error-ink: oklch(0.72 0.14 21);
 }
 :root[data-theme='dark'] .student-portal {
   --background: oklch(0.19 0.012 165);

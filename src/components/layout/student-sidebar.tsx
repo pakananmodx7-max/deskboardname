@@ -17,7 +17,7 @@ interface StudentNavProps {
 
 function Badge({ count }: { count: number }) {
   if (count <= 0) return null
-  return <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--sp-error)] px-1.5 text-[11px] font-semibold leading-5 text-white" aria-label={`ยังไม่ได้อ่าน ${count} รายการ`} data-testid="nav-unread">{count > 99 ? '99+' : count}</span>
+  return <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--sp-error-ink)] px-1.5 text-[11px] font-semibold leading-5 text-white" aria-label={`ยังไม่ได้อ่าน ${count} รายการ`} data-testid="nav-unread">{count > 99 ? '99+' : count}</span>
 }
 
 function NavRow({ item, unread, onNavigate }: { item: StudentNavItem; unread: number; onNavigate?: () => void }) {

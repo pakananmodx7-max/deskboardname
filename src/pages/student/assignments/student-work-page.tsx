@@ -76,7 +76,7 @@ export function StudentWorkPage() {
                     <span className="block font-medium leading-snug">{a.title}</span>
                     <span className="block truncate text-xs text-muted-foreground">{a.subjectName} · {a.classroomName}</span>
                   </span>
-                  <span className="text-xs text-muted-foreground">{state === 'not_turned_in' ? <span className={overdue ? 'font-medium text-[var(--sp-error)]' : ''}>{dueLabel(a.dueDate, today)}</span> : `คะแนนเต็ม ${formatScore(a.maxScore)}`}</span>
+                  <span className="text-xs text-muted-foreground">{state === 'not_turned_in' ? <span className={overdue ? 'font-medium text-[var(--sp-error-ink)]' : ''}>{dueLabel(a.dueDate, today)}</span> : `คะแนนเต็ม ${formatScore(a.maxScore)}`}</span>
                   {state === 'scored' && <span className="text-sm font-semibold tabular-nums">{formatScore(a.score!)} / {formatScore(a.maxScore)}</span>}
                   <Pill tone={overdue ? 'error' : STATE_TONE[state]}>{overdue ? 'เลยกำหนด' : WORK_STATE_LABEL[state]}</Pill>
                 </Link>

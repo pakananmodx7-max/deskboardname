@@ -32,10 +32,10 @@ export function PageHeader({ title, description, icon: Icon, actions }: { title:
 export type Tone = 'primary' | 'secondary' | 'blue' | 'warning' | 'error' | 'muted'
 const TONE: Record<Tone, string> = {
   primary: 'bg-primary-light text-primary',
-  secondary: 'bg-[color-mix(in_oklab,var(--sp-secondary)_14%,transparent)] text-[var(--sp-secondary)]',
-  blue: 'bg-[color-mix(in_oklab,var(--sp-blue)_14%,transparent)] text-[var(--sp-blue)]',
+  secondary: 'bg-[color-mix(in_oklab,var(--sp-secondary)_14%,transparent)] text-[var(--sp-secondary-ink)]',
+  blue: 'bg-[color-mix(in_oklab,var(--sp-blue)_14%,transparent)] text-[var(--sp-blue-ink)]',
   warning: 'bg-[color-mix(in_oklab,var(--sp-warning)_18%,transparent)] text-[color-mix(in_oklab,var(--sp-warning)_70%,black)] dark:text-[var(--sp-warning)]',
-  error: 'bg-[color-mix(in_oklab,var(--sp-error)_14%,transparent)] text-[var(--sp-error)]',
+  error: 'bg-[color-mix(in_oklab,var(--sp-error)_14%,transparent)] text-[var(--sp-error-ink)]',
   muted: 'bg-muted text-muted-foreground',
 }
 export const toneClass = (tone: Tone) => TONE[tone]
