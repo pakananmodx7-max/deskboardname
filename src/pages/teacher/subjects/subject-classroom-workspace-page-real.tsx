@@ -1,6 +1,6 @@
-import { Users } from 'lucide-react'
+import { Layers, Users } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -263,7 +263,7 @@ export function SubjectClassroomWorkspacePageReal() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {switchableLinks.length > 1 && (
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">ห้อง:</span>
@@ -282,6 +282,12 @@ export function SubjectClassroomWorkspacePageReal() {
                 </NativeSelect>
               </div>
             )}
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/teacher/subjects/${subjectId}/content`} data-testid="open-learning-studio">
+                <Layers className="size-4" />
+                จัดการเนื้อหาการเรียนรู้
+              </Link>
+            </Button>
             <Button
               type="button"
               variant={activeTab === 'students' ? 'default' : 'outline'}

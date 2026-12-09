@@ -1,6 +1,6 @@
-import { ChevronRight, Pencil, Users } from 'lucide-react'
+import { ChevronRight, Layers, Pencil, Users } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -93,10 +93,18 @@ export function SubjectDetailPageReal() {
             {subject.semester ? ` ภาคเรียนที่ ${subject.semester}` : ''}
           </p>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-          <Pencil className="size-4" />
-          แก้ไขรายวิชา
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/teacher/subjects/${subject.id}/content`} data-testid="open-learning-studio">
+              <Layers className="size-4" />
+              จัดการเนื้อหาการเรียนรู้
+            </Link>
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+            <Pencil className="size-4" />
+            แก้ไขรายวิชา
+          </Button>
+        </div>
       </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}

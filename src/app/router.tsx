@@ -30,6 +30,7 @@ import { StudentPendingPage } from '@/pages/student/pending-page'
 import { StudentResetPasswordPage } from '@/pages/student/reset-password-page'
 import { StudentSignupPage } from '@/pages/student/signup-page'
 import { StudentAssignmentDetailPage } from '@/pages/student/subjects/student-assignment-detail-page'
+import { StudentLessonPage } from '@/pages/student/subjects/student-lesson-page'
 import { StudentSubjectDetailPage } from '@/pages/student/subjects/student-subject-detail-page'
 import { StudentSubjectsPage } from '@/pages/student/subjects/student-subjects-page'
 import { AssignmentsRedirectPage } from '@/pages/teacher/assignments/assignments-redirect-page'
@@ -50,6 +51,7 @@ import { StudentLinkRequestsPage } from '@/pages/teacher/student-link-requests/s
 import { StudentsSectionLayout } from '@/pages/teacher/students/students-section-layout'
 import { StudentsPage } from '@/pages/teacher/students/students-page'
 import { WorkspacePage } from '@/pages/teacher/workspace/workspace-page'
+import { LearningStudioPage } from '@/pages/teacher/subjects/learning-studio-page'
 import { StudentAnalyticsPage } from '@/pages/teacher/subjects/student-analytics-page'
 import { SubjectClassroomAssignmentDetailPage } from '@/pages/teacher/subjects/subject-classroom-assignment-detail-page'
 import { SubjectClassroomWorkspacePage } from '@/pages/teacher/subjects/subject-classroom-workspace-page'
@@ -143,6 +145,7 @@ const router = createBrowserRouter([
       { path: 'subjects', element: <StudentSubjectsPage /> },
       { path: 'subjects/:subjectId', element: <StudentSubjectDetailPage /> },
       { path: 'subjects/:subjectId/assignments/:assignmentId', element: <StudentAssignmentDetailPage /> },
+      { path: 'subjects/:subjectId/lessons/:lessonId', element: <StudentLessonPage /> },
       // Student Portal V2: งานของฉัน is a destination again — every assignment of every subject,
       // each opening the same assignment page (and submission flow) as from its subject.
       { path: 'assignments', element: <StudentWorkPage /> },
@@ -202,6 +205,7 @@ const router = createBrowserRouter([
       },
       { path: 'subjects', element: <SubjectsPage /> },
       { path: 'subjects/:subjectId', element: <SubjectDetailPage /> },
+      { path: 'subjects/:subjectId/content', element: <LearningStudioPage /> },
       {
         path: 'subjects/:subjectId/classrooms/:classroomId',
         element: <SubjectClassroomWorkspacePage />,
