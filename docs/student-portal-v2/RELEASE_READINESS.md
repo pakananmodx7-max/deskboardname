@@ -7,10 +7,10 @@ Status at the time of writing:
 | Web build up to Phase 3 (`5318163`) | **Deployed** to Production (owner approved) |
 | Migration 0043 (learning content) | **Applied** on Production by the owner |
 | Phase 4 + 5 web build (this branch, `feature/student-portal-v2`) | Built and tested locally — **not deployed** |
-| Migration 0044 (learning notifications) | Written and tested locally — **NOT applied** to Production |
+| Migration 0044 (learning notifications) | **Applied** on Production by the owner (pre-check all true; post-check 5 triggers, 7 functions, new and old types allowed) |
 
-Nothing in this document has been run against Production. Every Production step below needs the
-owner's approval first.
+Migrations 0043 and 0044 were run on Production by the owner. Every other Production step below
+needs the owner's approval first.
 
 ---
 
@@ -118,7 +118,7 @@ Opening a lesson records `in_progress`; only the button "ทำเครื่�
 |---|---|---|---|
 | … | `0001` – `0042` | as before | unchanged by this project |
 | 0043 | `0043_learning_content.sql` | **applied** | 6 tables, 12 functions, 28 policies, bucket `learning-files` |
-| 0044 | `0044_learning_notifications.sql` | **not applied** | needs 0029 + 0043; adds 3 notification types and 5 triggers |
+| 0044 | `0044_learning_notifications.sql` | **applied** (owner) | needs 0029 + 0043; adds 3 notification types and 5 triggers |
 
 0044 checks its prerequisites itself and stops with a clear message if 0029 or 0043 is missing.
 
@@ -249,7 +249,7 @@ never appear). Recommended:
 - **Notifications for a room with a future start date** (`available_from`) are not sent when the date
   arrives — only at publish time for rooms already live.
 - **"งานใกล้ครบกำหนด" / "คะแนนได้รับการอัปเดต" / "มีงานใหม่"** come from the existing 0029 triggers;
-  whether 0029 is installed on Production is unknown from the repository (the pre-check tells).
+  0029 is installed on Production (confirmed by the owner's 0044 pre-check).
 - **Midterm/final scores and weights** are still not shown to students: the SGS tables are
   teacher-only by RLS (unchanged on purpose).
 - **Subject teacher's name** shows only when the student may read that profile (their classroom

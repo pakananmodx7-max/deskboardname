@@ -1,8 +1,8 @@
 # Student Learning Portal V2 — Phase 4 (Learning Experience) and Phase 5 (QA & Security)
 
 Branch `feature/student-portal-v2`. Production web is `5318163` (Phases 1–3) and migration 0043 is
-applied there. **Nothing in this document is deployed, and migration 0044 has not been run on
-Production.** Release steps, the ER diagram, migration order, RLS, storage, backup and rollback are
+applied there. Migration 0044 has since been applied on Production by the owner (pre-check all
+true, post-check 5 triggers / 7 functions). **The Phase 4/5 web build is not deployed yet.** Release steps, the ER diagram, migration order, RLS, storage, backup and rollback are
 covered in `RELEASE_READINESS.md`.
 
 Status words:
@@ -35,8 +35,8 @@ Status words:
 | 4.8 | "Marked by the student" label; not treated as achievement | Verified | text checked in `learning-it` |
 | 4.8 | XLSX export | Not Started | CSV only |
 | 4.9 | Announcements: create, edit, pin, choose a room, publish, unpublish, archive; students see only their subject and room | Verified | `learning-it` (edit and pin, pinned first, unpublish hides it, edit does not notify again); RLS in `learning-it` and `portal-qa-it` |
-| 4.10 | Notification centre reuses 0029 `notifications`; new lesson, new material and new announcement via migration 0044; one notice per day per unit, no duplicates; unread count, mark read, mark all, links, history | Verified (local) | `learning-it` notification checks; **0044 not on Production** |
-| 4.10 | New assignment, due soon, score updated | Implemented (existing 0029) | whether 0029 is installed on Production is unknown; `docs/student-portal-v2/sql/0044_precheck.sql` reports it |
+| 4.10 | Notification centre reuses 0029 `notifications`; new lesson, new material and new announcement via migration 0044; one notice per day per unit, no duplicates; unread count, mark read, mark all, links, history | Verified (local) | `learning-it` notification checks; 0044 applied on Production by the owner (post-check passed) |
+| 4.10 | New assignment, due soon, score updated | Implemented (existing 0029) | 0029 confirmed on Production by the owner's 0044 pre-check |
 | 4.10 | Email / push | Not Started | out of scope for this round, as requested |
 | 5.1 | Permission matrix (pending, approved, other room, owner teacher, other teacher, admin scope unchanged) | Verified | `portal-qa-it` API section (RLS) |
 | 5.2 | IDOR, cross-room, cross-teacher, linking bypass, draft exposure, private storage, stored XSS, malicious URLs, unsafe iframe, upload rules, progress tampering, session handling | Verified | see §3 |
@@ -162,6 +162,6 @@ database or Storage is still unconfirmed:
 
 ## 8. Release blockers / before release
 
-1. **0044:** the owner approves it, then runs `docs/student-portal-v2/sql/0044_precheck.sql` → the migration → `0044_postcheck.sql`. The web build works without 0044: the learning notices simply do not appear.
+1. **0044:** done — applied by the owner, post-check passed.
 2. **After the web deploy:** upload one real PDF in the Studio and open it as a student. This path is not verified anywhere yet.
 3. **Deploy approval:** fast-forward Production from `5318163`.
