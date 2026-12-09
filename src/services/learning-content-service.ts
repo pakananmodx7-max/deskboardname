@@ -155,6 +155,45 @@ export async function getMyRecentLessons(limit = 4): Promise<{ lesson: LearningL
   return out
 }
 
+/**
+ * Everything a student's learning pages need in ONE round of four queries (not one per course):
+ * the units, lessons and material blocks RLS lets them read, and their own progress rows.
+ * Used by the dashboard ("เรียนต่อ"), the library and the learning history. Bodies of text blocks
+ * are cut to a short excerpt; at most 2,000 blocks are read (newest first).
+ */
+export interface LearningOverview {
+  installed: boolean
+  units: LearningUnit[]
+  lessons: LearningLesson[]
+  blocks: LearningBlock[]
+  progress: (LessonProgress & { firstOpenedAt: string | null })[]
+}
+export const OVERVIEW_BLOCK_LIMIT = 2000
+
+export async function getMyLearningOverview(): Promise<LearningOverview> {
+  const supabase = getSupabaseClient()
+  const units = await supabase.from('learning_units').select(UNIT_COLS)
+  if (units.error) {
+    if (isOptionalTableMissingError(units.error)) return { installed: false, units: [], lessons: [], blocks: [], progress: [] }
+    throw units.error
+  }
+  const [lessons, blocks, progress] = await Promise.all([
+    supabase.from('learning_lessons').select(LESSON_COLS),
+    supabase.from('learning_blocks').select('id, lesson_id, kind, title, url, file_path, file_name, mime_type, file_size, assignment_id, sort_order, updated_at').neq('kind', 'assignment').order('updated_at', { ascending: false }).limit(OVERVIEW_BLOCK_LIMIT),
+    supabase.from('student_learning_progress').select('lesson_id, classroom_id, status, first_opened_at, last_opened_at, completed_at'),
+  ])
+  if (lessons.error) throw lessons.error
+  if (blocks.error) throw blocks.error
+  if (progress.error) throw progress.error
+  return {
+    installed: true,
+    units: (units.data as UnitRow[]).map(toUnit),
+    lessons: (lessons.data as LessonRow[]).map(toLesson),
+    blocks: (blocks.data as Omit<BlockRow, 'body'>[]).map((b) => toBlock({ ...b, body: null })),
+    progress: (progress.data as (ProgressRow & { first_opened_at: string | null })[]).map((p) => ({ ...toProgress(p), firstOpenedAt: p.first_opened_at })),
+  }
+}
+
 export interface LessonView {
   lesson: LearningLesson
   unit: LearningUnit
@@ -407,15 +446,17 @@ export async function copyLesson(lessonId: string, targetUnitId: string): Promis
 }
 
 /** Every student progress row on this subject's lessons (teacher RLS: own subjects only). */
-export async function getSubjectProgress(subjectId: string): Promise<{ studentId: string; lessonId: string; classroomId: string; status: LessonProgress['status']; at: string }[]> {
+export interface SubjectProgressRow { studentId: string; lessonId: string; classroomId: string; status: LessonProgress['status']; at: string; firstOpenedAt: string; lastOpenedAt: string; completedAt: string | null }
+
+export async function getSubjectProgress(subjectId: string): Promise<SubjectProgressRow[]> {
   const supabase = getSupabaseClient()
   const lessons = await supabase.from('learning_lessons').select('id').eq('subject_id', subjectId)
   if (lessons.error) throw lessons.error
   const ids = (lessons.data as { id: string }[]).map((l) => l.id)
   if (!ids.length) return []
-  const { data, error } = await supabase.from('student_learning_progress').select('student_id, lesson_id, classroom_id, status, last_opened_at, completed_at').in('lesson_id', ids)
+  const { data, error } = await supabase.from('student_learning_progress').select('student_id, lesson_id, classroom_id, status, first_opened_at, last_opened_at, completed_at').in('lesson_id', ids)
   if (error) throw error
-  return (data as Required<ProgressRow>[]).map((p) => ({ studentId: p.student_id, lessonId: p.lesson_id, classroomId: p.classroom_id, status: p.status, at: p.completed_at ?? p.last_opened_at }))
+  return (data as (Required<ProgressRow> & { first_opened_at: string })[]).map((p) => ({ studentId: p.student_id, lessonId: p.lesson_id, classroomId: p.classroom_id, status: p.status, at: p.completed_at ?? p.last_opened_at, firstOpenedAt: p.first_opened_at, lastOpenedAt: p.last_opened_at, completedAt: p.completed_at }))
 }
 
 export async function getSubjectAnnouncements(subjectId: string): Promise<CourseAnnouncement[]> {

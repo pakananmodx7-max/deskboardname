@@ -278,3 +278,70 @@ export function learningFilePath(teacherId: string, subjectId: string, fileName:
   const ext = fileName.toLowerCase().match(/\.([a-z0-9]{1,5})$/)?.[1]
   return `${teacherId}/${subjectId}/${random}${ext ? `.${ext}` : ''}`
 }
+
+// ==================================================
+// Phase 4 — playback, documents, library, progress wording
+// ==================================================
+
+/**
+ * The player address used only AFTER the student pressed play on the placeholder (so nothing loads
+ * or plays by itself). Built from a parsed embed, never from what the teacher typed.
+ */
+export function playSrc(embed: VideoEmbed): string {
+  if (embed.provider === 'drive') return embed.src
+  return `${embed.src}${embed.src.includes('?') ? '&' : '?'}autoplay=1`
+}
+
+export const VIDEO_PROVIDER_LABEL: Record<VideoEmbed['provider'], string> = { youtube: 'YouTube', drive: 'Google Drive', vimeo: 'Vimeo' }
+
+/** A Google Drive file link turned into Drive's own preview page (PDF/slides kept on Drive). */
+export function drivePreviewSrc(raw: string | null | undefined): string | null {
+  const s = safeHttpsUrl(raw)
+  if (!s) return null
+  const u = new URL(s)
+  if (u.hostname !== 'drive.google.com') return null
+  const m = u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})(?:\/|$)/)
+  return m ? `https://drive.google.com/file/d/${m[1]}/preview` : null
+}
+
+/** Library categories (what students filter by), mapped from block kinds. */
+export type LibraryType = 'video' | 'document' | 'summary' | 'slides' | 'image' | 'link'
+export const LIBRARY_TYPE_LABEL: Record<LibraryType, string> = {
+  video: 'วิดีโอ',
+  document: 'เอกสาร',
+  summary: 'ชีทสรุป / เนื้อหา',
+  slides: 'สไลด์',
+  image: 'รูปภาพ',
+  link: 'แหล่งเรียนรู้เพิ่มเติม',
+}
+/** null = not a material (an assignment link lives in งานของฉัน) */
+export function libraryType(kind: BlockKind): LibraryType | null {
+  switch (kind) {
+    case 'youtube':
+    case 'video_url':
+      return 'video'
+    case 'pdf':
+    case 'document':
+      return 'document'
+    case 'text':
+      return 'summary'
+    case 'presentation':
+      return 'slides'
+    case 'image':
+      return 'image'
+    case 'link':
+      return 'link'
+    case 'assignment':
+      return null
+  }
+}
+
+export const PROGRESS_LABEL: Record<ProgressStatus | 'not_started', string> = { not_started: 'ยังไม่เริ่ม', in_progress: 'กำลังเรียน', completed: 'เรียนจบแล้ว' }
+/**
+ * How each status is known. "เปิดบทเรียน" is recorded by the system when the page opens;
+ * "เรียนจบ" is ONLY ever the student's own mark — the system cannot verify watching or reading.
+ */
+export const PROGRESS_SOURCE: Record<ProgressStatus, string> = {
+  in_progress: 'ระบบบันทึกเมื่อเปิดบทเรียน',
+  completed: 'นักเรียนทำเครื่องหมายเอง',
+}

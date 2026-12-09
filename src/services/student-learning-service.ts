@@ -1,3 +1,4 @@
+import { shareForSession } from '@/lib/session-share'
 import { getSupabaseClient } from '@/lib/supabase'
 import type { LessonResourceType } from '@/types/lesson'
 
@@ -40,7 +41,12 @@ async function teacherNames(ids: string[]): Promise<Map<string, string>> {
   return out
 }
 
-export async function getMyCourses(): Promise<MyCourse[]> {
+/** shared per signed-in user for a few seconds (see session-share) — many widgets ask at once */
+export function getMyCourses(): Promise<MyCourse[]> {
+  return shareForSession('student:courses', loadMyCourses)
+}
+
+async function loadMyCourses(): Promise<MyCourse[]> {
   const supabase = getSupabaseClient()
   const [subjects, links, classrooms, lessons] = await Promise.all([
     supabase.from('subjects').select('id, name, subject_code, description, teacher_id, academic_year, semester, is_active'),

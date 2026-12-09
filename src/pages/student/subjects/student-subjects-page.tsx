@@ -133,7 +133,7 @@ function Stat({ icon: Icon, label, value, warn, testId }: { icon: typeof BookOpe
   return (
     <div className="rounded-xl bg-muted/50 px-1 py-2" data-testid={testId}>
       <dt className="flex items-center justify-center gap-1 text-[11px] text-muted-foreground"><Icon className="size-3" aria-hidden />{label}</dt>
-      <dd className={warn ? 'text-sm font-semibold tabular-nums text-[var(--sp-error)]' : 'text-sm font-semibold tabular-nums'}>{value}</dd>
+      <dd className={warn ? 'text-sm font-semibold tabular-nums text-[var(--sp-error-ink)]' : 'text-sm font-semibold tabular-nums'}>{value}</dd>
     </div>
   )
 }

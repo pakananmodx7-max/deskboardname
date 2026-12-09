@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import {
   BookOpen, CalendarCheck, ChevronLeft, ClipboardList, GraduationCap, Layers, Megaphone, PlayCircle, Sparkles, Target,
 } from 'lucide-react'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { AssignmentResourcesDisclosure } from '@/features/student-portal/assignment-resources-disclosure'
 import { LessonResourcesList } from '@/features/student-portal/lesson-resources-list'
@@ -92,7 +92,14 @@ export function StudentSubjectDetailPage() {
 
   if (subjectLoading) return <div className="space-y-4"><Skeleton className="h-40" /><SkeletonRows rows={4} /></div>
   if (subjectError) return <ErrorState message={subjectError} onRetry={courses.reload} />
-  if (!course) return <Navigate to="/student/subjects" replace />
+  if (!course) {
+    return (
+      <div className="space-y-4" data-testid="course-not-found">
+        <EmptyState icon={BookOpen} title="ไม่พบรายวิชานี้ในห้องเรียนของเธอ">ลิงก์อาจไม่ถูกต้อง หรือเธอไม่ได้เรียนวิชานี้ในภาคเรียนปัจจุบัน</EmptyState>
+        <div className="text-center"><Link to="/student/subjects" className="text-sm font-medium text-primary underline underline-offset-2">กลับไปห้องเรียนของฉัน</Link></div>
+      </div>
+    )
+  }
 
   const today = localToday()
   const assignments = work.data?.rows ?? []

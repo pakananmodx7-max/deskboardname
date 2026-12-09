@@ -26,11 +26,15 @@ describe('StudentDashboardPage — independent per-source loading, never one sha
   it('gives courses, assignments, attendance and materials each their own independent load (Student Portal V2: one useLoad each)', () => {
     for (const source_ of ['useLoad(getMyCourses)', 'useLoad(() => getMyAssignments())', 'useLoad(() => getMyAttendance())', 'useLoad(() => getMyMaterials(6))']) expect(source).toContain(source_)
     // each source renders its own loading / error / retry
-    for (const name of ['courses', 'assignments', 'attendance', 'materials']) {
+    for (const name of ['courses', 'assignments', 'attendance']) {
       expect(source).toContain(`${name}.loading`)
       expect(source).toContain(`${name}.error`)
       expect(source).toContain(`onRetry={${name}.reload}`)
     }
+    // latest materials merge the older lesson resources with the new learning units (Phase 4): both load on their own
+    expect(source).toContain('useLoad(getMyLearningOverview)')
+    expect(source).toMatch(/!latest\.length && \(materials\.loading \|\| learning\.loading\)/)
+    expect(source).toContain('materials.reload(); learning.reload()')
   })
 
   it('never has a single top-level early return that blanks the whole page on one error (the old "if (coreError) return <p>{coreError}</p>" pattern)', () => {

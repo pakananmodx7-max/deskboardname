@@ -15,10 +15,11 @@ import { useToast } from '@/components/ui/toast'
 import { dataMode } from '@/lib/data-mode'
 import { LessonPlayer } from '@/features/learning/lesson-player'
 import { BLOCK_LABEL, STATUS_LABEL, type BlockKind, type ContentStatus, type CourseAnnouncement, type LearningBlock, type UnitTarget } from '@/features/learning/model'
+import { ProgressPanel } from '@/features/learning/studio/progress-panel'
 import { AddBlockMenu, BlockEditor } from '@/features/learning/studio/block-editor'
 import { ReorderList } from '@/features/learning/studio/reorder-list'
 import { thaiDate } from '@/features/student-portal-v2/derive'
-import { EmptyState, ErrorState, Pill, ProgressBar, SkeletonRows, type Tone } from '@/features/student-portal-v2/ui'
+import { EmptyState, ErrorState, Pill, SkeletonRows, type Tone } from '@/features/student-portal-v2/ui'
 import { useLoad } from '@/features/student-portal-v2/use-load'
 import { learningErrorMessage } from '@/features/learning/errors'
 import { cn } from '@/lib/utils'
@@ -121,7 +122,7 @@ function LearningStudio() {
           <p className="text-sm text-muted-foreground">{live.length} หน่วย · {live.reduce((n, u) => n + u.lessons.filter((l) => l.status !== 'archived').length, 0)} บทเรียน · ห้องที่สอน {(links.data ?? []).map((l) => l.classroomName).join(', ') || '-'}</p>
         </div>
         <div role="tablist" aria-label="ส่วนของห้องจัดการเนื้อหา" className="flex gap-1 rounded-full bg-muted p-1">
-          {([['content', 'เนื้อหา', Layers], ['announcements', 'ประกาศ', Megaphone], ['progress', 'ความก้าวหน้า', Users]] as const).map(([k, label, Icon]) => (
+          {([['content', 'เนื้อหา', Layers], ['announcements', 'ประกาศ', Megaphone], ['progress', 'ความก้าวหน้าของนักเรียน', Users]] as const).map(([k, label, Icon]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`studio-tab-${k}`}
               className={cn('flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium', tab === k ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
               <Icon className="size-4" aria-hidden />{label}
@@ -539,12 +540,12 @@ function PreviewDialog({ units, startLessonId, assignments = [], onClose }: { un
 function AnnouncementsPanel({ subjectId, links }: { subjectId: string; links: { classroomId: string; classroomName: string | null }[] }) {
   const { toast } = useToast()
   const list = useLoad(() => getSubjectAnnouncements(subjectId), [subjectId])
-  const [form, setForm] = useState<{ id?: string; title: string; body: string; classroomId: string; pinned: boolean } | null>(null)
+  const [form, setForm] = useState<{ id?: string; title: string; body: string; classroomId: string; pinned: boolean; status?: CourseAnnouncement['status'] } | null>(null)
   const save = async (status: CourseAnnouncement['status']) => {
     if (!form?.title.trim()) return toast('ใส่หัวข้อประกาศก่อน')
     try {
       await saveAnnouncement(subjectId, { id: form.id, title: form.title, body: form.body.trim() || null, classroomId: form.classroomId || null, pinned: form.pinned, status })
-      toast(status === 'published' ? 'เผยแพร่ประกาศแล้ว' : status === 'archived' ? 'เก็บประกาศแล้ว' : 'บันทึกฉบับร่างแล้ว')
+      toast(status === 'published' ? 'เผยแพร่ประกาศแล้ว' : status === 'archived' ? 'เก็บประกาศแล้ว' : form.status === 'published' ? 'ยกเลิกเผยแพร่แล้ว นักเรียนจะไม่เห็นประกาศนี้' : 'บันทึกฉบับร่างแล้ว')
       setForm(null)
       list.reload()
     } catch (err) { toast(learningErrorMessage(err, 'บันทึกประกาศไม่สำเร็จ')) }
@@ -558,7 +559,7 @@ function AnnouncementsPanel({ subjectId, links }: { subjectId: string; links: { 
               <div className="flex flex-wrap items-center gap-2"><p className="min-w-0 flex-1 break-words font-medium">{a.title}</p>{a.pinned && <Pill tone="warning">ปักหมุด</Pill>}<Pill tone={a.status === 'published' ? 'secondary' : 'warning'}>{a.status === 'published' ? 'เผยแพร่แล้ว' : 'ฉบับร่าง'}</Pill></div>
               {a.body && <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{a.body}</p>}
               <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><span className="flex-1">{a.classroomId ? links.find((l) => l.classroomId === a.classroomId)?.classroomName ?? 'ห้องอื่น' : 'ทุกห้องของรายวิชา'} · {thaiDate(a.updatedAt, { full: true })}</span>
-                <Button type="button" size="sm" variant="ghost" onClick={() => setForm({ id: a.id, title: a.title, body: a.body ?? '', classroomId: a.classroomId ?? '', pinned: a.pinned })}><Pencil />แก้ไข</Button></div>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setForm({ id: a.id, title: a.title, body: a.body ?? '', classroomId: a.classroomId ?? '', pinned: a.pinned, status: a.status })} data-testid="edit-announcement"><Pencil />แก้ไข</Button></div>
             </article>
           ))
         )}
@@ -573,8 +574,8 @@ function AnnouncementsPanel({ subjectId, links }: { subjectId: string; links: { 
               <NativeSelect id="ann-room" value={form.classroomId} onChange={(e) => setForm({ ...form, classroomId: e.target.value })}><option value="">ทุกห้องของรายวิชา</option>{links.map((l) => <option key={l.classroomId} value={l.classroomId}>{l.classroomName}</option>)}</NativeSelect></div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.pinned} onChange={(e) => setForm({ ...form, pinned: e.target.checked })} />ปักหมุดไว้ด้านบน</label>
             <div className="grid gap-2">
-              <Button type="button" onClick={() => void save('published')} data-testid="publish-announcement"><Send />เผยแพร่</Button>
-              <Button type="button" variant="outline" onClick={() => void save('draft')}>บันทึกฉบับร่าง</Button>
+              <Button type="button" onClick={() => void save('published')} data-testid="publish-announcement"><Send />{form.status === 'published' ? 'บันทึกและเผยแพร่ต่อ' : 'เผยแพร่'}</Button>
+              <Button type="button" variant="outline" onClick={() => void save('draft')} data-testid={form.status === 'published' ? 'unpublish-announcement' : 'draft-announcement'}>{form.status === 'published' ? 'ยกเลิกเผยแพร่ (เก็บเป็นฉบับร่าง)' : 'บันทึกฉบับร่าง'}</Button>
               {form.id && <Button type="button" variant="ghost" className="text-destructive" onClick={() => void save('archived')}><Archive />เก็บประกาศ</Button>}
               <Button type="button" variant="ghost" onClick={() => setForm(null)}>ยกเลิก</Button>
             </div>
@@ -582,51 +583,5 @@ function AnnouncementsPanel({ subjectId, links }: { subjectId: string; links: { 
         )}
       </aside>
     </div>
-  )
-}
-
-// ==================================================
-// Progress — counts per lesson and classroom (no score, no ranking)
-// ==================================================
-
-function ProgressPanel({ subjectId, units, targets, links }: { subjectId: string; units: UnitWithLessons[]; targets: { unitId: string; classroomId: string }[]; links: { classroomId: string; classroomName: string | null; studentCount: number }[] }) {
-  const rows = useLoad(() => getSubjectProgress(subjectId), [subjectId])
-  const [room, setRoom] = useState(links[0]?.classroomId ?? '')
-  const link = links.find((l) => l.classroomId === room)
-  const shown = units.filter((u) => targets.some((t) => t.unitId === u.id && t.classroomId === room))
-  return (
-    <section className="space-y-3" data-testid="studio-progress">
-      <div className="flex flex-wrap items-center gap-2">
-        <Label htmlFor="progress-room">ห้องเรียน</Label>
-        <NativeSelect id="progress-room" value={room} onChange={(e) => setRoom(e.target.value)} className="w-auto">{links.map((l) => <option key={l.classroomId} value={l.classroomId}>{l.classroomName}</option>)}</NativeSelect>
-        <span className="text-sm text-muted-foreground">{link?.studentCount ?? 0} คน</span>
-      </div>
-      {rows.loading ? <SkeletonRows rows={3} /> : rows.error ? <ErrorState message={rows.error} onRetry={rows.reload} /> : shown.length === 0 ? <EmptyState icon={Users} title="ยังไม่ได้เผยแพร่หน่วยให้ห้องนี้" /> : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className="w-full min-w-[34rem] text-sm">
-            <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">บทเรียน</th><th className="px-3 py-2 font-medium">เปิดเรียนแล้ว</th><th className="px-3 py-2 font-medium">เรียนจบ</th><th className="w-40 px-3 py-2 font-medium" /></tr></thead>
-            <tbody className="divide-y divide-border">
-              {shown.flatMap((u) => [
-                <tr key={u.id} className="bg-muted/20"><td colSpan={4} className="px-3 py-1.5 text-xs font-semibold">{u.title}</td></tr>,
-                ...u.lessons.filter((l) => l.status !== 'archived').map((l) => {
-                  const mine = (rows.data ?? []).filter((p) => p.lessonId === l.id && p.classroomId === room)
-                  const done = mine.filter((p) => p.status === 'completed').length
-                  const total = link?.studentCount ?? 0
-                  return (
-                    <tr key={l.id}>
-                      <td className="px-3 py-2 break-words">{l.title}{l.status !== 'published' && <span className="ml-1 text-xs text-muted-foreground">({STATUS_LABEL[l.status]})</span>}</td>
-                      <td className="px-3 py-2 tabular-nums">{mine.length} / {total}</td>
-                      <td className="px-3 py-2 tabular-nums">{done} / {total}</td>
-                      <td className="px-3 py-2"><ProgressBar value={total ? (done / total) * 100 : null} tone="secondary" label={`เรียนจบ ${l.title}`} /></td>
-                    </tr>
-                  )
-                }),
-              ])}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <p className="text-xs text-muted-foreground">"เรียนจบ" คือนักเรียนกดบันทึกว่าเรียนจบเอง ระบบไม่ได้ตรวจว่าดูวิดีโอครบ</p>
-    </section>
   )
 }

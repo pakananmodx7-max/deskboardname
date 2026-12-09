@@ -1,4 +1,4 @@
-import { Bell, BookOpen, CalendarCheck, ClipboardList, FileText, GraduationCap, Library, PlayCircle, Presentation, Link2, Megaphone, Sparkles, Video } from 'lucide-react'
+import { Bell, BookOpen, CalendarCheck, ClipboardList, FileText, GraduationCap, Image as ImageIcon, Library, PlayCircle, Presentation, Link2, Megaphone, Pin, Sparkles, Video } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 
 import { StudentAvatar } from '@/components/layout/student-avatar'
@@ -8,7 +8,9 @@ import { EmptyState, ErrorState, Pill, ProgressBar, Section, Skeleton, SkeletonR
 import { useLoad } from '@/features/student-portal-v2/use-load'
 import type { StudentShellContext } from '@/layouts/student-layout'
 import { useStudentNotificationsContext } from '@/lib/student-notifications-context'
-import { getMyRecentLessons } from '@/services/learning-content-service'
+import { LIBRARY_TYPE_LABEL, type LibraryType } from '@/features/learning/model'
+import { continueLearning, libraryItems, orderedLessons, sortLibrary } from '@/features/learning/overview'
+import { getCourseAnnouncements, getMyLearningOverview } from '@/services/learning-content-service'
 import { getMyCourses, getMyMaterials, type MyMaterial } from '@/services/student-learning-service'
 import { getMyAssignments, getMyAttendance } from '@/services/student-portal-service'
 
@@ -22,6 +24,14 @@ import { getMyAssignments, getMyAttendance } from '@/services/student-portal-ser
  */
 
 const MATERIAL_ICON = { video: Video, document: FileText, slide: Presentation, link: Link2 } as const
+function activeCoursesOf<T extends { active: boolean }>(list: T[]): T[] {
+  return list.filter((c) => c.active)
+}
+
+const LIBRARY_ICON: Record<LibraryType, typeof Video> = { video: Video, document: FileText, summary: FileText, slides: Presentation, image: ImageIcon, link: Link2 }
+const LEGACY_LABEL = { video: 'วิดีโอ', document: 'เอกสาร', slide: 'สไลด์', link: 'แหล่งเรียนรู้เพิ่มเติม' } as const
+
+interface LatestItem { key: string; title: string; sub: string; href: string; at: string; icon: typeof Video; typeLabel: string }
 
 function greeting(now = new Date()): string {
   const h = now.getHours()
@@ -35,7 +45,8 @@ export function StudentDashboardPage() {
   const assignments = useLoad(() => getMyAssignments())
   const attendance = useLoad(() => getMyAttendance())
   const materials = useLoad(() => getMyMaterials(6))
-  const recent = useLoad(() => getMyRecentLessons(3))
+  const learning = useLoad(getMyLearningOverview)
+  const courseAnnouncements = useLoad(() => getCourseAnnouncements())
   const { notifications, loading: messagesLoading } = useStudentNotificationsContext()
 
   const work = assignments.data ? summarizeWork(assignments.data, today) : null
@@ -44,6 +55,24 @@ export function StudentDashboardPage() {
   const activeCourses = courses.data?.filter((c) => c.active) ?? []
   const term = [classroom?.semester ? `ภาคเรียนที่ ${classroom.semester}` : null, classroom?.academicYear ? `ปีการศึกษา ${classroom.academicYear}` : null].filter(Boolean).join(' · ')
   const courseName = new Map((courses.data ?? []).map((c) => [`${c.subjectId}:${c.classroomId}`, c.name]))
+  const subjectName = new Map((courses.data ?? []).map((c) => [c.subjectId, c.name]))
+  // lessons of the new learning units (0043) next to the older lesson pages (0015) — both are real content
+  const unitLessons = learning.data ? orderedLessons(learning.data) : new Map<string, { unit: { id: string } }[]>()
+  const learningCount = (subjectId: string) => {
+    const list = unitLessons.get(subjectId) ?? []
+    return { units: new Set(list.map((x) => x.unit.id)).size, lessons: list.length }
+  }
+  // latest materials: blocks of published units + older lesson resources, newest first
+  const latest: LatestItem[] = [
+    ...(learning.data && courses.data ? sortLibrary(libraryItems(learning.data, activeCoursesOf(courses.data)), 'latest').slice(0, 6) : []).map((m) => ({
+      key: `u:${m.id}`, title: m.title, sub: `${m.course.name} · ${m.lessonTitle}`, href: m.href, at: m.updatedAt, icon: LIBRARY_ICON[m.type], typeLabel: LIBRARY_TYPE_LABEL[m.type],
+    })),
+    ...(materials.data ?? []).map((m: MyMaterial) => ({
+      key: `l:${m.id}`, title: m.title, sub: `${courseName.get(`${m.subjectId}:${m.classroomId}`) ?? ''} · ${m.lessonTitle}`, href: `/student/subjects/${m.subjectId}?classroom=${m.classroomId}&tab=lessons`, at: m.createdAt, icon: MATERIAL_ICON[m.type], typeLabel: LEGACY_LABEL[m.type],
+    })),
+  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6)
+  // show whichever source arrived first; a skeleton only while there is nothing yet to show
+  const materialsLoading = !latest.length && (materials.loading || learning.loading)
   const submittedFor = (subjectId: string, classroomId: string) => {
     const mine = (assignments.data ?? []).filter((a) => a.subjectId === subjectId && a.classroomId === classroomId)
     return { done: mine.filter((a) => a.status === 'submitted' || a.status === 'late' || a.score !== null || a.status === 'excused').length, total: mine.length }
@@ -115,7 +144,7 @@ export function StudentDashboardPage() {
                               <CourseCover name={c.name} code={c.subjectCode} className="h-20" />
                               <div className="flex flex-1 flex-col gap-1.5 p-3">
                                 <p className="line-clamp-2 font-semibold leading-snug" title={c.name}>{c.name}</p>
-                                <p className="truncate text-xs text-muted-foreground">{c.teacherName ? `ครู${c.teacherName.replace(/^ครู/, '')}` : 'ครูผู้สอน'} · {c.lessonCount} บทเรียน</p>
+                                <p className="truncate text-xs text-muted-foreground">{c.teacherName ? `ครู${c.teacherName.replace(/^ครู/, '')}` : 'ครูผู้สอน'} · {(() => { const n = learningCount(c.subjectId); return `${n.units ? `${n.units} หน่วย · ` : ''}${n.lessons + c.lessonCount} บทเรียน` })()}</p>
                                 <div className="mt-auto space-y-1 pt-2">
                                   <div className="flex justify-between text-xs text-muted-foreground"><span>งานที่ส่งแล้ว</span><span className="tabular-nums">{p.done}/{p.total}</span></div>
                                   <ProgressBar value={percent(p.done, p.total)} tone="secondary" label={`งานที่ส่งแล้ว ${c.name}`} />
@@ -156,41 +185,56 @@ export function StudentDashboardPage() {
           </Section>
 
           {/* ── continue learning ── */}
-          <Section title="เรียนต่อจากครั้งก่อน" icon={PlayCircle} testId="continue-learning">
-            {recent.loading ? <SkeletonRows rows={1} /> : recent.error ? <ErrorState message={recent.error} onRetry={recent.reload} /> : !recent.data?.length ? (
-              <EmptyState icon={PlayCircle} title="ยังไม่มีบทเรียนที่เรียนค้างไว้">เมื่อเปิดเรียนบทเรียน บทเรียนล่าสุดจะแสดงที่นี่ให้กลับมาเรียนต่อได้ทันที</EmptyState>
-            ) : (
-              <ul className="space-y-2">
-                {recent.data.map((r) => (
-                  <li key={r.lesson.id}>
-                    <Link to={`/student/subjects/${r.lesson.subjectId}/lessons/${r.lesson.id}?classroom=${r.classroomId}`} className="flex items-center gap-3 rounded-xl border border-border p-3 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" data-testid="continue-item">
-                      <PlayCircle className="size-6 shrink-0 text-primary" aria-hidden />
-                      <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium leading-snug">{r.lesson.title}</span><span className="block text-xs text-muted-foreground">{r.unitTitle}</span></span>
-                      <Pill tone={r.status === 'completed' ? 'secondary' : 'blue'}>{r.status === 'completed' ? 'เรียนจบแล้ว' : 'กำลังเรียน'}</Pill>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <Section title="เรียนต่อจากครั้งล่าสุด" icon={PlayCircle} action={{ label: 'ประวัติการเรียนรู้', to: '/student/learning-history' }} testId="continue-learning">
+            {learning.loading || courses.loading ? <SkeletonRows rows={2} /> : learning.error ? <ErrorState message={learning.error} onRetry={learning.reload} /> : (() => {
+              const items = continueLearning(learning.data!, courses.data ?? [])
+              if (!items.length) return <EmptyState icon={PlayCircle} title="ยังไม่มีบทเรียนให้เรียนต่อ">เมื่อครูเผยแพร่บทเรียนในรายวิชาของเธอ บทเรียนจะแสดงที่นี่ให้เริ่มเรียนได้ทันที</EmptyState>
+              return (
+                <>
+                  {items[0].kind === 'suggested' && <p className="mb-2 text-xs text-muted-foreground">ยังไม่มีประวัติการเรียน — แนะนำบทเรียนแรกที่ยังไม่ได้เรียนของแต่ละวิชา</p>}
+                  <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+                    {items.map((r) => {
+                      const pct = r.total ? Math.round((r.done / r.total) * 100) : 0
+                      return (
+                        <li key={`${r.course.subjectId}:${r.course.classroomId}`} className="flex overflow-hidden rounded-2xl border border-border bg-card" data-testid="continue-item">
+                          <CourseCover name={r.course.name} code={r.course.subjectCode} className="w-20 shrink-0 sm:w-24" />
+                          <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
+                            <div className="min-w-0">
+                              <p className="break-words text-xs text-muted-foreground">{r.course.name} · หน่วยที่ {r.unitNo} {r.unit.title}</p>
+                              <p className="break-words text-sm font-semibold leading-snug">{r.lesson.title}</p>
+                              <p className="text-xs text-muted-foreground">{r.lastOpenedAt ? `เปิดล่าสุด ${thaiDate(r.lastOpenedAt)}` : 'ยังไม่ได้เริ่ม'}</p>
+                            </div>
+                            <div className="space-y-1"><p className="text-xs text-muted-foreground">เรียนจบ {r.done}/{r.total} บทเรียน</p><ProgressBar value={pct} tone="secondary" label={`เรียนจบ ${r.done}/${r.total} บทเรียน`} /></div>
+                            <Link to={r.href} className="inline-flex min-h-10 items-center justify-center gap-1.5 self-start rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" data-testid="continue-button">
+                              <PlayCircle className="size-4" aria-hidden />{r.kind === 'suggested' ? 'เริ่มเรียน' : 'เรียนต่อ'}
+                            </Link>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </>
+              )
+            })()}
           </Section>
         </div>
 
         <div className="space-y-6">
           {/* ── latest materials ── */}
           <Section title="สื่อการเรียนรู้ล่าสุด" icon={Library} action={{ label: 'คลังการเรียนรู้', to: '/student/library' }} testId="latest-materials">
-            {materials.loading ? <SkeletonRows /> : materials.error ? <ErrorState message={materials.error} onRetry={materials.reload} />
-              : !materials.data?.length ? <EmptyState icon={Library} title="ยังไม่มีสื่อที่เผยแพร่">คลิป เอกสาร และสไลด์ที่ครูเผยแพร่ในบทเรียนจะแสดงที่นี่</EmptyState>
+            {materialsLoading ? <SkeletonRows /> : materials.error && learning.error ? <ErrorState message={materials.error} onRetry={() => { materials.reload(); learning.reload() }} />
+              : !latest.length ? <EmptyState icon={Library} title="ยังไม่มีสื่อที่เผยแพร่">คลิป เอกสาร และสไลด์ที่ครูเผยแพร่ในบทเรียนจะแสดงที่นี่</EmptyState>
                 : (
                   <ul className="space-y-1">
-                    {materials.data.map((m: MyMaterial) => {
-                      const Icon = MATERIAL_ICON[m.type]
+                    {latest.map((m) => {
+                      const Icon = m.icon
                       return (
-                        <li key={m.id}>
-                          <Link to={`/student/subjects/${m.subjectId}?classroom=${m.classroomId}&tab=lessons`} className="flex items-center gap-3 rounded-lg px-1 py-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                        <li key={m.key}>
+                          <Link to={m.href} className="flex items-center gap-3 rounded-lg px-1 py-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" data-testid="latest-material">
                             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary" aria-hidden="true"><Icon className="size-4" /></span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-sm font-medium" title={m.title}>{m.title}</span>
-                              <span className="block truncate text-xs text-muted-foreground">{courseName.get(`${m.subjectId}:${m.classroomId}`) ?? ''} · {m.lessonTitle}</span>
+                              <span className="block truncate text-xs text-muted-foreground" title={m.sub}>{m.typeLabel} · {m.sub}</span>
                             </span>
                           </Link>
                         </li>
@@ -202,20 +246,31 @@ export function StudentDashboardPage() {
 
           {/* ── announcements (messages from teachers) ── */}
           <Section title="ประกาศจากครู" icon={Megaphone} action={{ label: 'ทั้งหมด', to: '/student/notifications' }} testId="announcements">
-            {messagesLoading ? <SkeletonRows rows={2} /> : notifications.length === 0 ? <EmptyState icon={Bell} title="ยังไม่มีประกาศ">ข้อความและประกาศจากครูประจำวิชาจะแสดงที่นี่</EmptyState> : (
-              <ul className="space-y-2">
-                {notifications.slice(0, 4).map((n) => (
-                  <li key={n.id} className="rounded-xl border border-border p-3">
-                    <div className="flex items-start gap-2">
-                      <p className="min-w-0 flex-1 text-sm font-medium leading-snug">{n.title ?? 'ข้อความจากครู'}</p>
-                      {!n.readAt && <Pill tone="error">ใหม่</Pill>}
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{n.message}</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">{n.senderName} · {thaiDate(n.createdAt)}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {(() => {
+              if (messagesLoading || courseAnnouncements.loading) return <SkeletonRows rows={2} />
+              const items = [
+                ...(courseAnnouncements.data?.items ?? []).map((a) => ({ key: `a:${a.id}`, title: a.title, body: a.body ?? '', from: subjectName.get(a.subjectId) ?? 'ประกาศรายวิชา', at: a.publishedAt ?? a.updatedAt, pinned: a.pinned, unread: false, href: `/student/subjects/${a.subjectId}?tab=announcements` })),
+                ...notifications.map((n) => ({ key: `m:${n.id}`, title: n.title ?? 'ข้อความจากครู', body: n.message, from: n.senderName, at: n.createdAt, pinned: false, unread: !n.readAt, href: '/student/notifications' })),
+              ].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at.localeCompare(a.at)).slice(0, 4)
+              if (!items.length) return <EmptyState icon={Bell} title="ยังไม่มีประกาศ">ประกาศจากครูประจำวิชาจะแสดงที่นี่</EmptyState>
+              return (
+                <ul className="space-y-2">
+                  {items.map((n) => (
+                    <li key={n.key}>
+                      <Link to={n.href} className="block rounded-xl border border-border p-3 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" data-testid="dashboard-announcement">
+                        <div className="flex items-start gap-2">
+                          {n.pinned && <Pin className="mt-0.5 size-3.5 shrink-0 text-primary" aria-label="ปักหมุด" />}
+                          <p className="min-w-0 flex-1 break-words text-sm font-medium leading-snug">{n.title}</p>
+                          {n.unread && <Pill tone="error">ใหม่</Pill>}
+                        </div>
+                        {n.body && <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-muted-foreground">{n.body}</p>}
+                        <p className="mt-1 text-[11px] text-muted-foreground">{n.from} · {thaiDate(n.at)}</p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )
+            })()}
           </Section>
         </div>
       </div>

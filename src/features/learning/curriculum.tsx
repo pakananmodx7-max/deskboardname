@@ -70,7 +70,7 @@ export function Curriculum({ units, progress, blockCounts, lessonHref, openFirst
                       return (
                         <li key={l.id}>
                           <Link to={lessonHref(l.id)} className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50" data-testid="curriculum-lesson">
-                            <Icon className={cn('size-5 shrink-0', p?.status === 'completed' ? 'text-[var(--sp-secondary)]' : p ? 'text-[var(--sp-blue)]' : 'text-muted-foreground/60')} aria-label={p?.status === 'completed' ? 'เรียนจบแล้ว' : p ? 'กำลังเรียน' : 'ยังไม่เริ่ม'} />
+                            <Icon className={cn('size-5 shrink-0', p?.status === 'completed' ? 'text-[var(--sp-secondary-ink)]' : p ? 'text-[var(--sp-blue-ink)]' : 'text-muted-foreground/60')} aria-label={p?.status === 'completed' ? 'เรียนจบแล้ว' : p ? 'กำลังเรียน' : 'ยังไม่เริ่ม'} />
                             <span className="min-w-0 flex-1">
                               <span className="block break-words text-sm font-medium leading-snug">บทที่ {j + 1} {l.title}</span>
                               <span className="block text-xs text-muted-foreground">{blockCounts.get(l.id) ?? 0} สื่อ</span>
