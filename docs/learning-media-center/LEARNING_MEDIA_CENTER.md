@@ -6,7 +6,7 @@ learning resources, and publish them to students — by URL, without a code chan
 | Item | State |
 |---|---|
 | Web build (`feature/learning-media-center`) | Built and tested locally — **not deployed** |
-| Migration `0045_learning_media_center.sql` | Rehearsed on a fresh database (0001–0044) — **not applied on Production** |
+| Migration `0045_learning_media_center.sql` | **Applied** on Production by the owner (2026-12-10, owner reported the pre-check, install and post-check passed) |
 | `vercel.json` security headers | Tested against the production build served with these headers — **not yet live on Vercel** |
 
 Every Production step needs the owner's approval first.
