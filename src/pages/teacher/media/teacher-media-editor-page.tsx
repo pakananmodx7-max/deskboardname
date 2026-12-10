@@ -167,7 +167,7 @@ function MediaForm({ mediaId, item, initialTargets, scope: s, hosts, isAdmin, re
   return (
     <div className="space-y-4" data-testid="teacher-media-editor">
       <Link to="/teacher/media" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ChevronLeft className="size-4" aria-hidden="true" />จัดการสื่อการเรียนรู้</Link>
-      <h1 className="text-xl font-bold tracking-tight">{mediaId ? 'แก้ไขสื่อการเรียนรู้' : 'เพิ่มสื่อใหม่'}</h1>
+      <h1 className="text-xl font-bold tracking-tight">{mediaId ? 'แก้ไขสื่อการเรียนรู้' : 'เพิ่มสื่อการเรียนรู้'}</h1>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-4">
