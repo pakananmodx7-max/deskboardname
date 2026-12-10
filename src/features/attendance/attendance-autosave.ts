@@ -1,6 +1,6 @@
 import type { AttendanceRecord } from '@/types/attendance'
 
-import { encodeEntry, entriesEqual, type BoardEntries, type BoardEntry } from './attendance-board-model'
+import { encodeEntry, entriesEqual, UNCHECKED_ENTRY, type BoardEntries, type BoardEntry } from './attendance-board-model'
 
 /**
  * Auto-save engine for one attendance session (classroom + date + subject
@@ -26,6 +26,10 @@ import { encodeEntry, entriesEqual, type BoardEntries, type BoardEntry } from '.
  *     the next edit) sends them again.
  *   - `reset()` starts a new session (date/คาบ/classroom switch);
  *     responses from the previous session are ignored.
+ *   - ยกเลิกการเช็คชื่อ: a student the server has as checked whose
+ *     on-screen entry is back to 'unchecked' is sent in `clearIds` (the
+ *     record is removed, 0046); the same ordering and confirmation rules
+ *     apply. A student unchecked on both sides is never sent.
  */
 
 export type AutoSaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error'
@@ -44,11 +48,12 @@ export interface AutoSaveSnapshot {
 }
 
 export interface AutoSaverOptions {
-  save: (records: AttendanceRecord[]) => Promise<void>
+  /** `clearIds`: students whose record must be removed (back to ยังไม่เช็ค). */
+  save: (records: AttendanceRecord[], clearIds: string[]) => Promise<void>
   /** Called after every state change with a fresh snapshot. */
   onChange?: (snapshot: AutoSaveSnapshot) => void
-  /** Called with the records the server confirmed. */
-  onSaved?: (records: AttendanceRecord[]) => void
+  /** Called with the records the server confirmed and the students it cleared. */
+  onSaved?: (records: AttendanceRecord[], clearedIds: string[]) => void
   errorMessage?: (error: unknown) => string
   debounceMs?: number
   setTimer?: (fn: () => void, ms: number) => unknown
@@ -144,11 +149,11 @@ export class AttendanceAutoSaver {
     this.cancelTimer()
     // Latest value of every unconfirmed student (including any in flight),
     // sent after the running request so the order is still preserved.
-    const pending = this.pendingRecords()
+    const pending = this.pendingWork()
     const running = this.inFlightPromise ?? Promise.resolve()
     this.generation += 1
-    if (pending.length > 0) {
-      void running.then(() => this.opts.save(pending)).catch(() => undefined)
+    if (pending.records.length > 0 || pending.clearIds.length > 0) {
+      void running.then(() => this.opts.save(pending.records, pending.clearIds)).catch(() => undefined)
     }
     this.settleWaiters(false)
   }
@@ -178,17 +183,27 @@ export class AttendanceAutoSaver {
 
   // ------------------------------------------------------------------
 
+  /** Unconfirmed students that need a request: a checked entry to save, or
+   * a saved mark to clear. Unchecked on both sides (e.g. a note on a student
+   * who was never checked) needs nothing. */
   private pendingIdList(): string[] {
-    return this.ids.filter((id) => !entriesEqual(this.desired[id], this.confirmed[id]) && encodeEntry(id, this.desired[id] ?? { status: 'unchecked', note: '' }) !== null)
+    return this.ids.filter((id) => {
+      const desired = this.desired[id] ?? UNCHECKED_ENTRY
+      const confirmed = this.confirmed[id] ?? UNCHECKED_ENTRY
+      if (entriesEqual(desired, confirmed)) return false
+      return desired.status !== 'unchecked' || confirmed.status !== 'unchecked'
+    })
   }
 
-  private pendingRecords(): AttendanceRecord[] {
+  private pendingWork(): { records: AttendanceRecord[]; clearIds: string[] } {
     const records: AttendanceRecord[] = []
+    const clearIds: string[] = []
     for (const id of this.pendingIdList()) {
-      const record = encodeEntry(id, this.desired[id])
+      const record = encodeEntry(id, this.desired[id] ?? UNCHECKED_ENTRY)
       if (record) records.push(record)
+      else clearIds.push(id)
     }
-    return records
+    return { records, clearIds }
   }
 
   private schedule(): void {
@@ -209,23 +224,25 @@ export class AttendanceAutoSaver {
   private flush(): Promise<void> {
     // One request at a time; the running one re-flushes when it settles.
     if (this.inFlightPromise) return this.inFlightPromise
-    const records = this.pendingRecords()
-    if (records.length === 0) {
+    const { records, clearIds } = this.pendingWork()
+    if (records.length === 0 && clearIds.length === 0) {
       this.settleWaiters(true)
       return Promise.resolve()
     }
     const generation = this.generation
-    const sent = new Map(records.map((r) => [r.studentId, { ...this.desired[r.studentId] }]))
+    const sent = new Map<string, BoardEntry>(records.map((r) => [r.studentId, { ...this.desired[r.studentId] }]))
+    // A cleared student has no record any more: the server now holds "unchecked".
+    for (const id of clearIds) sent.set(id, UNCHECKED_ENTRY)
     this.inFlight = sent
     this.emit()
 
-    const run = this.opts.save(records).then(
+    const run = this.opts.save(records, clearIds).then(
       () => {
         if (generation !== this.generation) return
         for (const [id, entry] of sent) this.confirmed = { ...this.confirmed, [id]: entry }
         this.everSaved = true
         this.finishRequest()
-        this.opts.onSaved?.(records)
+        this.opts.onSaved?.(records, clearIds)
         if (this.pendingIdList().length > 0 && !this.error) {
           // Edits made while this request was in flight: send them now.
           void this.flush()

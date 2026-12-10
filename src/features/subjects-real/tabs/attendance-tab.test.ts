@@ -17,7 +17,7 @@ describe('AttendanceTab — no fake local-only success, no demo fallback (Produc
   it('success is only shown after the server confirms: the auto-save engine marks a change saved in the RPC promise\'s success handler', () => {
     const engine = readFileSync(new URL('../../attendance/attendance-autosave.ts', import.meta.url), 'utf-8')
     const flush = engine.slice(engine.indexOf('private flush()'), engine.indexOf('private finishRequest()'))
-    expect(flush).toMatch(/this\.opts\.save\(records\)\.then\(\s*\(\) => \{[\s\S]*this\.everSaved = true/)
+    expect(flush).toMatch(/this\.opts\.save\(records, clearIds\)\.then\(\s*\(\) => \{[\s\S]*this\.everSaved = true/)
     const failure = flush.slice(flush.indexOf('(err: unknown) =>'))
     expect(failure).not.toMatch(/this\.desired =|this\.confirmed =/)
   })

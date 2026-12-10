@@ -138,6 +138,12 @@ export function withStatus(entries: BoardEntries, studentId: string, status: Boa
   return { ...entries, [studentId]: { ...(entries[studentId] ?? UNCHECKED_ENTRY), status } }
 }
 
+/** ยกเลิกการเช็คชื่อ — back to "ยังไม่เช็ค". The note goes too: it lives on
+ * the record, which is removed. */
+export function withCleared(entries: BoardEntries, studentId: string): BoardEntries {
+  return { ...entries, [studentId]: UNCHECKED_ENTRY }
+}
+
 export function withNote(entries: BoardEntries, studentId: string, note: string): BoardEntries {
   return { ...entries, [studentId]: { ...(entries[studentId] ?? UNCHECKED_ENTRY), note } }
 }

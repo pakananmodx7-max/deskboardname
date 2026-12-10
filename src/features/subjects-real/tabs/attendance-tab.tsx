@@ -13,7 +13,15 @@ import { useAttendanceAutoSave } from '@/features/attendance/use-attendance-auto
 import { buildClassroomAttendanceExportTable } from '@/features/subjects-real/classroom-export-builders'
 import { downloadCsv } from '@/lib/export/csv-export'
 import { toFriendlyErrorMessage } from '@/lib/errors'
-import { deriveAttendanceRoster, getAllAttendanceForClassroom, getAttendance, parsePeriodNumber, saveAttendance } from '@/services/attendance-service'
+import {
+  AttendanceClearUnavailableError,
+  clearAttendanceRecords,
+  deriveAttendanceRoster,
+  getAllAttendanceForClassroom,
+  getAttendance,
+  parsePeriodNumber,
+  saveAttendance,
+} from '@/services/attendance-service'
 import { getStudentsByClassroom } from '@/services/student-service'
 import type { AttendanceRecord } from '@/types/attendance'
 import type { ClassroomStudent } from '@/types/student'
@@ -83,16 +91,22 @@ export function AttendanceTab({ subject, classroomId, classroomName, onDirtyChan
 
   const autosave = useAttendanceAutoSave(
     sessionKey,
-    (records) => saveAttendance(classroomId, date, records, subject.id, periodNumber).then(() => undefined),
+    async (records, clearIds) => {
+      if (records.length > 0) await saveAttendance(classroomId, date, records, subject.id, periodNumber)
+      // ยกเลิกการเช็คชื่อ: ownership-checked RPC (0046), only this session's listed students.
+      if (clearIds.length > 0) await clearAttendanceRecords(classroomId, date, clearIds, subject.id, periodNumber)
+    },
     {
-      onSaved: (records) => {
+      onSaved: (records, clearedIds) => {
         setSavedRecords((prev) => {
           const next = { ...prev }
           for (const record of records) next[record.studentId] = record
+          for (const id of clearedIds) delete next[id]
           return next
         })
       },
-      errorMessage: (err) => toFriendlyErrorMessage(err, 'ไม่สามารถบันทึกการเช็คชื่อได้'),
+      errorMessage: (err) =>
+        err instanceof AttendanceClearUnavailableError ? err.message : toFriendlyErrorMessage(err, 'ไม่สามารถบันทึกการเช็คชื่อได้'),
     },
   )
   const { reset: resetAutosave } = autosave

@@ -280,6 +280,13 @@ SQL
   out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0042_hermes_usage_unknown.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
   printf '%s\n' "$out" | grep -q 'ALL 0042 USAGE TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
   echo "  ok 0042: precheck, apply (stored 0 becomes NULL), postcheck, rollback restores the 0038 function, re-apply, second run refused; $(printf '%s\n' "$out" | grep -c 'ok - ') SQL assertions"
+
+  # 0046: ยกเลิกการเช็คชื่อ รายบุคคล — applied by the loop above; re-applied here (re-runnable), then the
+  # behaviour test now that 0038's agent write block is installed too.
+  psql_db -f supabase/migrations/0046_attendance_clear_records.sql >/dev/null
+  out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0046_attendance_clear_records.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
+  [ "$(printf '%s\n' "$out" | grep -c 'PASS ')" = "10" ] || { printf '%s\n' "$out" | tail -20; exit 1; }
+  echo "  ok 0046: re-apply, owner clears one student only, refusals (other teacher, other room, unlinked subject, agent, anon), no DELETE policy; 10 SQL assertions"
 }
 
 run_scenario full ""

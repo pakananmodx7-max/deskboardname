@@ -35,8 +35,8 @@ export interface UseAttendanceAutoSave extends AutoSaveSnapshot {
  */
 export function useAttendanceAutoSave(
   sessionKey: string,
-  save: (records: AttendanceRecord[]) => Promise<void>,
-  options: { onSaved?: (records: AttendanceRecord[]) => void; errorMessage?: (error: unknown) => string } = {},
+  save: (records: AttendanceRecord[], clearIds: string[]) => Promise<void>,
+  options: { onSaved?: (records: AttendanceRecord[], clearedIds: string[]) => void; errorMessage?: (error: unknown) => string } = {},
 ): UseAttendanceAutoSave {
   const [snapshot, setSnapshot] = useState<AutoSaveSnapshot>(EMPTY_SNAPSHOT)
   const saverRef = useRef<AttendanceAutoSaver | null>(null)

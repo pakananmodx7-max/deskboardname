@@ -137,7 +137,7 @@ describe('board wiring (source checks)', () => {
   })
 
   it('demo save writes statuses and notes in one store update; Demo Mode never touches Supabase', () => {
-    expect(demoTab).toContain('saveSubjectAttendanceEntries(subject.id, classroomId, date, records)')
+    expect(demoTab).toContain('saveSubjectAttendanceEntries(subject.id, classroomId, date, records, clearIds)')
     expect(demoTab).not.toMatch(/supabase|attendance-service/)
   })
 
