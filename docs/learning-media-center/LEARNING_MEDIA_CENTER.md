@@ -19,12 +19,27 @@ Every Production step needs the owner's approval first.
 |---|---|---|
 | Student | `/student/media` | Gallery: hero with search, featured item, recently opened, recommended (featured), newest, all; category chips, subject filter |
 | Student | `/student/media/:mediaId` | Media page: stage (embed or new tab), how to use, objectives, related units, related media |
-| Teacher | `/teacher/media` | Own items: status filter, order (drag or up/down buttons), publish / hide / restore, per-room statistics |
+| Teacher | `/teacher/media` | Own items: "+ เพิ่มสื่อการเรียนรู้", search (title, description, subject), type and subject filters, status filter, order (drag or up/down buttons, only with no filter), publish / hide / archive (asks first) / restore, per-room statistics |
 | Teacher | `/teacher/media/new`, `/teacher/media/:mediaId` | Editor: URL, display mode, category, texts, cover, audience, rooms, subjects, units; save draft / preview / publish / hide / archive |
 | Teacher | `/teacher/media/:mediaId/preview` | The student page as the student will see it; records nothing |
 
 Menus: student "สื่อการเรียนรู้" (sidebar; under "เพิ่มเติม" on phones), teacher "จัดการสื่อการเรียนรู้"
-under ระบบจัดการชั้นเรียน.
+as a top-level sidebar entry (gamepad icon), right after the ระบบจัดการชั้นเรียน group; on phones it is
+in the "เปิดเมนู" drawer.
+
+### Release blocker "no teacher page to add media" (2026-12-10)
+
+Reported from real use: teachers had no page or menu to add games or websites.
+
+- **Root cause:** Production runs `d03ca5d`, which predates the whole Learning Media Center. The teacher
+  pages were built on `feature/learning-media-center` (`c8143ab`) but that deploy was held, pending the
+  read-only check of migration 0045. The live bundle has no "จัดการสื่อการเรียนรู้" and no `teacher/media`.
+  No feature flag or role guard hid it; the page only hides the add button while 0045 is missing.
+- **Also fixed on the branch:** the entry sat inside the ระบบจัดการชั้นเรียน group, so it disappeared
+  whenever the group was closed (on any other section). It is now a top-level entry. The list page gained
+  search, type and subject filters, an archive button with confirmation, and a clearly labelled
+  "+ เพิ่มสื่อการเรียนรู้" button.
+- **Still required:** the deploy, which makes all of this reach Production.
 
 ## 2. Data model (migration 0045)
 
@@ -107,7 +122,7 @@ passing, and that it does not affect scores or attendance.
 
 ## 7. Teacher guide (ภาษาไทย)
 
-1. เมนู **ระบบจัดการชั้นเรียน → จัดการสื่อการเรียนรู้** → กด **เพิ่มสื่อใหม่**
+1. เมนู **จัดการสื่อการเรียนรู้** (แถบด้านซ้าย ไอคอนจอยเกม; บนมือถือกด "เปิดเมนู") → กด **+ เพิ่มสื่อการเรียนรู้**
 2. ใส่ **ชื่อสื่อ** และ **ลิงก์** (ต้องขึ้นต้นด้วย `https://`)
 3. เลือก **วิธีแสดง**
    - **เปิดในแท็บใหม่** (ค่าเริ่มต้น) ใช้ได้กับทุกเว็บไซต์
@@ -187,10 +202,18 @@ unchanged; browser flows for teacher and student on desktop, tablet and phone.
 `MEDIA_IT_DIST=1` runs the same against the production build with the `vercel.json` headers and fails
 on any CSP violation.
 
+`scripts/hermes-local-stack/media-teacher-accept-it.mjs` is the acceptance test of the teacher flow,
+with a **real cover upload**: start the stack with `STACK_STORAGE=1 scripts/hermes-local-stack/up.sh hs256`
+(adds the real `supabase/storage-api`, routed at `/storage/v1`). Desktop and phone: sidebar entry (with
+the classroom group closed) → media page → "+ เพิ่มสื่อการเรียนรู้" → upload a PNG cover → game URL →
+test room → preview → publish → list search/type/subject filters and archive → student of that room is
+notified, sees the cover and plays the game in the page → student of another room gets nothing and
+"ไม่พบสื่อนี้" by direct URL.
+
 ## 13. Known limitations
 
-- **Cover upload not tested against real Storage.** The local stack has no Storage API; the policies
-  are tested in SQL as each user. Test one upload during the pilot.
+- **Cover upload tested against the real Storage API locally** (`STACK_STORAGE=1`), not yet on
+  Production Storage. Test one upload during the pilot.
 - **A refused frame cannot be detected reliably** by the page (browsers do not report
   `X-Frame-Options` refusals to the parent). The page shows a hint and keeps the new-tab button visible.
 - **No "finished" or score from games** by design — openings only.
