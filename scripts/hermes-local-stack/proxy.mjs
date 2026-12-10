@@ -8,6 +8,8 @@ const routes = [
   ['/functions/v1/teacher-agent-tools', Number(env.PORT_TOOLS), '/'],
   ['/functions/v1/hermes-gateway', Number(env.PORT_GATEWAY), '/'],
   ['/functions/v1/hermes-agent', Number(env.PORT_AGENT), '/'],
+  // optional (STACK_STORAGE=1): the real Supabase Storage API, for upload tests
+  ...(env.PORT_STORAGE ? [['/storage/v1', Number(env.PORT_STORAGE), '']] : []),
 ]
 createServer((req, res) => {
   const route = routes.find(([prefix]) => req.url.startsWith(prefix))
@@ -15,7 +17,8 @@ createServer((req, res) => {
   const [prefix, port, fixed] = route
   // Supabase's own gateway answers CORS for Auth; GoTrue alone does not, so the browser could not
   // call /auth/v1/user from the app here (it can on Supabase). Same answer as Supabase: any origin.
-  const cors = prefix === '/auth/v1' && req.headers.origin
+  // Storage likewise: Supabase's gateway answers its CORS (the app uploads covers from the browser).
+  const cors = (prefix === '/auth/v1' || prefix === '/storage/v1') && req.headers.origin
     ? { 'access-control-allow-origin': req.headers.origin, 'access-control-allow-headers': req.headers['access-control-request-headers'] ?? '*', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS', vary: 'Origin' }
     : null
   if (cors && req.method === 'OPTIONS') return res.writeHead(204, cors).end()

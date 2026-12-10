@@ -16,29 +16,31 @@ import {
 const group = navItems[0] as NavGroup
 
 describe('navItems — teacher sidebar hierarchy', () => {
-  it('starts with the collapsible "ระบบจัดการชั้นเรียน" group holding the five classroom items, in order', () => {
+  it('starts with the collapsible "ระบบจัดการชั้นเรียน" group holding the four classroom items, in order', () => {
     expect(group).toMatchObject({ type: 'group', id: CLASSROOM_GROUP_ID, label: 'ระบบจัดการชั้นเรียน' })
     expect(group.children.map((c) => [c.label, c.to])).toEqual([
       ['ภาพรวม', '/teacher/dashboard'],
       ['รายวิชา', '/teacher/subjects'],
       ['งานและสื่อการสอน', '/teacher/assignments'],
-      ['จัดการสื่อการเรียนรู้', '/teacher/media'],
       ['รายงาน', '/teacher/reports'],
     ])
   })
 
-  it('ระบบเอกสาร, พื้นที่ทำงาน and ตั้งค่า stay outside the group, in this order; Hermes Agent is under ตั้งค่า', () => {
+  it('จัดการสื่อการเรียนรู้ is a top-level entry; ระบบเอกสาร, พื้นที่ทำงาน and ตั้งค่า follow; Hermes Agent is under ตั้งค่า', () => {
     const rest = navItems.slice(1)
     expect(rest.every((e) => e.type === 'link')).toBe(true)
     expect(rest.map((e) => (e.type === 'link' ? [e.label, e.to] : null))).toEqual([
+      ['จัดการสื่อการเรียนรู้', '/teacher/media'],
       ['ระบบเอกสาร', '/teacher/documents'],
       ['พื้นที่ทำงาน', '/teacher/workspace'],
       ['ตั้งค่า', '/teacher/settings'],
     ])
     // the Hermes page keeps its route; on it, the sidebar shows ตั้งค่า as the active item
-    expect(isLinkActive(rest[2] as NavLink, '/teacher/hermes')).toBe(true)
+    expect(isLinkActive(rest[3] as NavLink, '/teacher/hermes')).toBe(true)
     // ระบบเอกสาร is a real page now — no "เร็ว ๆ นี้" tag.
-    expect((rest[0] as NavLink).badge).toBeUndefined()
+    expect((rest[1] as NavLink).badge).toBeUndefined()
+    // the media page and its add/edit/preview pages all highlight the entry
+    for (const path of ['/teacher/media', '/teacher/media/new', '/teacher/media/abc/preview']) expect(isLinkActive(rest[0] as NavLink, path)).toBe(true)
   })
 
   it('is exactly one group and nothing nested deeper', () => {

@@ -6,6 +6,7 @@
 #   PostgREST (real image)                       ← real RLS, as on Supabase
 #   Deno                                         ← the real Edge Functions of this repo
 #   proxy.mjs                                    ← one URL with /auth/v1 /rest/v1 /functions/v1
+#   Supabase Storage (real image, opt-in)        ← STACK_STORAGE=1: real uploads + storage RLS
 #
 # It never contacts a Supabase project, needs no project key and reads no
 # real data. It exists so that the Edge Functions are EXECUTED (not unit-
@@ -37,6 +38,8 @@ PORT_TOOLS=54993
 PORT_GATEWAY=54994
 PORT_AGENT=54995
 PORT_API=54990
+PORT_STORAGE=54980
+STACK_STORAGE="${STACK_STORAGE:-0}"
 psql_su() { psql -v ON_ERROR_STOP=1 -q -X "$@"; }
 
 "$HERE/down.sh" >/dev/null 2>&1 || true
@@ -84,6 +87,31 @@ curl -fsS "http://127.0.0.1:$PORT_AUTH/health" >/dev/null || {
   echo "Auth did not start" >&2
   exit 1
 }
+
+if [ "$STACK_STORAGE" = "1" ]; then
+  # Storage creates its own `storage` schema; it must run before the shim, whose storage
+  # stand-ins then find the real tables in place (create-if-not-exists) and only add helpers.
+  echo "== Supabase Storage on :$PORT_STORAGE (opt-in)"
+  psql_su -d postgres -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname = 'supabase_storage_admin') then create role supabase_storage_admin login superuser; end if; end \$\$" \
+    -c "alter role supabase_storage_admin password '$STACK_DB_PASSWORD'"
+  mkdir -p "$STATE/storage-files"
+  docker run -d --name classn-hermes-storage --network host \
+    -e SERVER_PORT=$PORT_STORAGE -e PORT=$PORT_STORAGE -e SERVER_HOST=127.0.0.1 \
+    -e ANON_KEY="$STACK_ANON_KEY" -e SERVICE_KEY="$STACK_SERVICE_KEY" -e AUTH_JWT_SECRET="$STACK_PGRST_JWT" -e PGRST_JWT_SECRET="$STACK_PGRST_JWT" \
+    -e DATABASE_URL="postgres://supabase_storage_admin:$STACK_DB_PASSWORD@127.0.0.1:5432/$DB" \
+    -e FILE_SIZE_LIMIT=52428800 -e STORAGE_BACKEND=file -e FILE_STORAGE_BACKEND_PATH="$STATE/storage-files" \
+    -e TENANT_ID=stub -e REGION=local -e GLOBAL_S3_BUCKET=stub -e ENABLE_IMAGE_TRANSFORMATION=false \
+    -v "$STATE/storage-files:$STATE/storage-files" supabase/storage-api:v1.11.13 >/dev/null
+  for _ in $(seq 1 60); do
+    curl -fsS "http://127.0.0.1:$PORT_STORAGE/status" >/dev/null 2>&1 && break
+    sleep 1
+  done
+  curl -fsS "http://127.0.0.1:$PORT_STORAGE/status" >/dev/null || {
+    docker logs classn-hermes-storage 2>&1 | tail -20
+    echo "Storage did not start" >&2
+    exit 1
+  }
+fi
 
 echo "== schema: shim (storage, helpers) + every migration in supabase/migrations"
 export PGOPTIONS="-c client_min_messages=warning"
@@ -142,7 +170,7 @@ echo $! >"$STATE/fn-gateway.pid"
 # hermes-agent (the function the VPS runtime calls), configured as in Production: on, its own HS256 agent JWT
 env "${fn_env[@]}" HERMES_AGENT_ENABLED=true HERMES_AGENT_DOCUMENT_TOOLS="${STACK_DOCUMENT_TOOLS-all}" "HERMES_AGENT_JWT_SECRET=$STACK_JWT_SECRET" DENO_SERVE_ADDRESS="tcp:127.0.0.1:$PORT_AGENT" nohup "${DENO[@]}" run --allow-net --allow-env supabase/functions/hermes-agent/index.ts >"$STATE/fn-agent.log" 2>&1 &
 echo $! >"$STATE/fn-agent.pid"
-PORT_API=$PORT_API PORT_AUTH=$PORT_AUTH PORT_REST=$PORT_REST PORT_TOOLS=$PORT_TOOLS PORT_GATEWAY=$PORT_GATEWAY PORT_AGENT=$PORT_AGENT nohup node "$HERE/proxy.mjs" >"$STATE/proxy.log" 2>&1 &
+PORT_STORAGE=$([ "$STACK_STORAGE" = "1" ] && echo $PORT_STORAGE) PORT_API=$PORT_API PORT_AUTH=$PORT_AUTH PORT_REST=$PORT_REST PORT_TOOLS=$PORT_TOOLS PORT_GATEWAY=$PORT_GATEWAY PORT_AGENT=$PORT_AGENT nohup node "$HERE/proxy.mjs" >"$STATE/proxy.log" 2>&1 &
 echo $! >"$STATE/proxy.pid"
 for _ in $(seq 1 120); do
   a=$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT_API/functions/v1/teacher-agent-tools" -d '{}' || true)
