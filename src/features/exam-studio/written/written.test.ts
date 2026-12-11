@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 
+import { PDFDocument } from '@cantoo/pdf-lib'
 import * as fontkitModule from 'fontkit'
 import jsQR from 'jsqr'
 import QRCode from 'qrcode'
@@ -299,10 +300,19 @@ describe('written exam PDF file', () => {
   it('has the right page size and one set of pages per student', async () => {
     for (const [size, orientation, w, h] of [['a4', 'portrait', 595.276, 841.89], ['a4', 'landscape', 841.89, 595.276], ['a5', 'portrait', 419.528, 595.276], ['a5', 'landscape', 595.276, 419.528]] as const) {
       const out = await render(doc(three().blocks, { page: { ...defaultPage(), size, orientation } }), [student(1), student(2)])
-      const info = pdfInfo(out.bytes)
-      expect(info.pages).toBe(out.layout.pages.length * 2)
-      expect(Math.abs(info.size[0] - w)).toBeLessThan(0.01)
-      expect(Math.abs(info.size[1] - h)).toBeLessThan(0.01)
+      // Read back with the PDF library itself, so this runs where poppler is not installed.
+      const pages = (await PDFDocument.load(out.bytes)).getPages()
+      expect(pages).toHaveLength(out.layout.pages.length * 2)
+      for (const page of pages) {
+        expect(Math.abs(page.getWidth() - w)).toBeLessThan(0.01)
+        expect(Math.abs(page.getHeight() - h)).toBeLessThan(0.01)
+      }
+      if (has('pdfinfo')) {
+        const info = pdfInfo(out.bytes)
+        expect(info.pages).toBe(pages.length)
+        expect(Math.abs(info.size[0] - w)).toBeLessThan(0.01)
+        expect(Math.abs(info.size[1] - h)).toBeLessThan(0.01)
+      }
     }
   })
 
