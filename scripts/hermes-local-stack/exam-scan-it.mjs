@@ -406,14 +406,17 @@ const tinyJpeg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////
   // database, as each account, with the flag a current Storage API sets.
   const delAs = (uid) => sql(`begin; set local role authenticated; select set_config('request.jwt.claims', json_build_object('sub', :'u', 'role', 'authenticated')::text, true); select set_config('storage.allow_delete_query', 'true', true);
     with d as (delete from storage.objects where bucket_id = 'exam-scans' and name = :'p' returning 1) select 'deleted=' || count(*) from d; commit`, { u: uid, p: path }).split('\n').at(-1)
-  // Since Phase 11.6 (migration 0052) a picture that a result in use still points to cannot be
-  // deleted, not even by its owner: it is the evidence behind that result. It becomes deletable
-  // once the result is set aside. (Before 0052 the owner could delete it at any time.)
+  // Since Phase 11.6 (migration 0052) a picture that a result still points to cannot be deleted,
+  // not even by its owner: it is the evidence behind that result. Setting the result aside is not
+  // enough either — the owner must also release the pictures, with a reason, which is recorded.
+  // (Before 0052 the owner could delete it at any time.)
   const byOther = delAs(T2); const byStudent = delAs(U1); const byOwnerInUse = delAs(T1)
   const aside = await t1.rpc('set_aside_exam_scan_results', { p_result_ids: [withPic.data.id], p_reason: 'ไม่ใช่กระดาษคำตอบ' })
-  const byOtherFree = delAs(T2); const byOwnerFree = aside.error ? `set aside failed: ${aside.error.message}` : delAs(T1)
-  check(byOther === 'deleted=0' && byStudent === 'deleted=0' && byOwnerInUse === 'deleted=0' && byOtherFree === 'deleted=0' && byOwnerFree === 'deleted=1',
-    'delete policy: nobody deletes a picture a result still needs; once the owner sets that result aside, the owner — and only the owner — can delete it', `${byOther}/${byStudent}/${byOwnerInUse}/${byOtherFree}/${byOwnerFree}`)
+  const byOwnerAside = aside.error ? `set aside failed: ${aside.error.message}` : delAs(T1)
+  const released = await t1.rpc('release_exam_scan_images', { p_exam_id: E1, p_reason: 'ผลนี้ไม่ใช้แล้ว', p_release: true })
+  const byOtherFree = delAs(T2); const byOwnerFree = released.error ? `release failed: ${released.error.message}` : delAs(T1)
+  check(byOther === 'deleted=0' && byStudent === 'deleted=0' && byOwnerInUse === 'deleted=0' && byOwnerAside === 'deleted=0' && byOtherFree === 'deleted=0' && byOwnerFree === 'deleted=1',
+    'delete policy: nobody deletes a picture a result still needs; only after the owner sets the result aside AND releases its picture can the owner — and only the owner — delete it', `${byOther}/${byStudent}/${byOwnerInUse}/${byOwnerAside}/${byOtherFree}/${byOwnerFree}`)
 }
 
 head('database: closing a batch, audit trail, no side effects')
@@ -422,7 +425,9 @@ head('database: closing a batch, audit trail, no side effects')
   const st = sql(`select status || '/' || (finished_at is not null) from public.exam_scan_batches where id = :'b'`, { b: BATCH })
   check(!fin.error && st === 'finished/true', 'the owner closes the batch', st)
   await refused('saving into a closed batch', save(t1, BATCH, { code: generic1.code, answers: answersOf(KEY40) }), 'ปิดแล้ว')
-  const audit = sql(`select string_agg(action, ',' order by created_at) from public.exam_audit_log where exam_id = :'e' and action like 'scan_%'`, { e: E1 })
+  // only the two batch actions are looked at here: the delete-policy check above now also sets a
+  // result aside and releases its picture, which (since 0052) are audit entries of their own
+  const audit = sql(`select string_agg(action, ',' order by created_at) from public.exam_audit_log where exam_id = :'e' and action in ('scan_batch_started', 'scan_batch_finished')`, { e: E1 })
   check(audit === 'scan_batch_started,scan_batch_finished', 'starting and closing a batch are in the audit log', audit)
   const stored = sql(`select ink || '/' || source || '/' || engine || '/' || (profile ->> 'id') || '/' || created_by from public.exam_scan_batches where id = :'b'`, { b: BATCH })
   check(stored === `pencil/scanner/classn-omr-reader/1/${PROFILE.id}/${T1}`, 'the batch records ink mode, source, reader version, thresholds used and who scanned', stored)

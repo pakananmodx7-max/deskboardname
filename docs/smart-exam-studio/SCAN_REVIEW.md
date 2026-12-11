@@ -155,6 +155,15 @@ pictures and deletion rules, six widths (360–1920 px) without sideways scrolli
 - **Marking parity:** 120 random sheets marked by `exam_scan_mark` without corrections give the same score as
   the 11.5 marking function.
 - Unit tests: review model 12, reader 44 (3 new for the re-read).
+- Whole repository: typecheck clean, lint 108 warnings / 0 errors (unchanged baseline), 3996 unit tests
+  passed (60 skipped), build passed.
+- Regression suites of the earlier phases, same local stack: exam studio 57/57, answer sheets 104/104,
+  written designer 142/142, answer keys 148/148, student portal 38/38, portal QA 89/89, scanner 105/105.
+  The scanner suite needed two corrections to its own expectations, both because of 0052: a picture is
+  deletable only after its result is set aside **and** released (not after setting aside alone), and that
+  check now adds audit entries of its own. One scanner check ("paused: nothing more is read") failed in
+  the first run (4 sheets, then 6) and passed in the rerun; the pause code was not changed in this
+  phase, and the check depends on how long one page takes on the test machine.
 
 Not tested: real paper, real scanners and phones, Safari / iOS, Production. Deleting files through the
 Storage API could not be exercised end to end here (see limits).
