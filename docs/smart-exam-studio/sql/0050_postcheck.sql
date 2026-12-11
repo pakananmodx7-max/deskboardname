@@ -1,0 +1,13 @@
+-- Read-only. Run AFTER 0050. Every row must be true; the last two are information only.
+select * from (values
+  (1, 'tables (3)', (select count(*) = 3 from pg_class where oid = any (array[to_regclass('public.exam_answer_keys'), to_regclass('public.exam_answer_key_versions'), to_regclass('public.exam_answer_key_items')]))),
+  (2, 'row level security on all three', (select coalesce(bool_and(relrowsecurity), false) from pg_class where relname in ('exam_answer_keys', 'exam_answer_key_versions', 'exam_answer_key_items') and relnamespace = 'public'::regnamespace)),
+  (3, 'policies are read-only (3 SELECT, nothing else)', (select count(*) filter (where cmd = 'SELECT') = 3 and count(*) filter (where cmd <> 'SELECT') = 0 from pg_policies where schemaname = 'public' and tablename in ('exam_answer_keys', 'exam_answer_key_versions', 'exam_answer_key_items'))),
+  (4, 'functions (4 callable + 1 internal + 1 trigger)', (select count(*) = 6 from pg_proc where pronamespace = 'public'::regnamespace and proname in ('save_exam_answer_key_draft', 'publish_exam_answer_key', 'set_exam_answer_key_active_version', 'resolve_exam_sheet_answer_key', 'exam_answer_key_clean_draft', 'exam_answer_key_history_is_fixed'))),
+  (5, 'published versions and items cannot be rewritten (2 triggers)', (select count(*) = 2 from pg_trigger t join pg_proc p on p.oid = t.tgfoid where p.proname = 'exam_answer_key_history_is_fixed' and not t.tgisinternal)),
+  (6, 'signed-out callers cannot call any key function', not (select coalesce(bool_or(has_function_privilege('anon', p.oid, 'execute')), false) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('save_exam_answer_key_draft', 'publish_exam_answer_key', 'set_exam_answer_key_active_version', 'resolve_exam_sheet_answer_key', 'exam_answer_key_clean_draft'))),
+  (7, 'signed-in callers cannot call the internal checker', not (select coalesce(bool_or(has_function_privilege('authenticated', p.oid, 'execute')), false) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'exam_answer_key_clean_draft')),
+  (8, 'no direct write privilege for signed-in users', not (select coalesce(bool_or(has_table_privilege('authenticated', c.oid, 'insert') or has_table_privilege('authenticated', c.oid, 'update') or has_table_privilege('authenticated', c.oid, 'delete')), false) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('exam_answer_keys', 'exam_answer_key_versions', 'exam_answer_key_items'))),
+  (9, 'info: no key exists yet', (select count(*) = 0 from public.exam_answer_keys)),
+  (10, 'info: no version exists yet', (select count(*) = 0 from public.exam_answer_key_versions))
+) as t(n, item, ok) order by n;

@@ -17,7 +17,7 @@ export const studioNav: StudioNavItem[] = [
   { key: 'list', label: 'รายการสอบ', to: `${STUDIO_BASE}/list`, icon: ListChecks, ready: true, phase: '11.1', summary: 'รายการสอบทั้งหมดของคุณครู' },
   { key: 'new', label: 'สร้างรายการสอบ', to: `${STUDIO_BASE}/new`, icon: FilePlus2, ready: true, phase: '11.1', summary: 'กำหนดรายวิชา ห้องเรียน จำนวนข้อ และคะแนน' },
   { key: 'sheets', label: 'ออกแบบกระดาษคำตอบ', to: `${STUDIO_BASE}/sheets`, icon: LayoutTemplate, ready: true, phase: '11.2', summary: 'กระดาษคำตอบปรนัยครึ่ง A4 (สองชุดต่อแผ่น) พร้อม QR รายบุคคล และพิมพ์เป็น PDF' },
-  { key: 'key', label: 'กำหนดเฉลย', to: `${STUDIO_BASE}/key`, icon: KeyRound, ready: false, phase: '11.4', summary: 'กรอกหรือวางเฉลยได้โดยไม่ต้องกรอกโจทย์ รองรับหลายชุดข้อสอบ' },
+  { key: 'key', label: 'กำหนดเฉลย', to: `${STUDIO_BASE}/key`, icon: KeyRound, ready: true, phase: '11.4', summary: 'กรอกหรือวางเฉลยได้โดยไม่ต้องกรอกโจทย์ รองรับหลายชุดข้อสอบ' },
   { key: 'scan', label: 'สแกนข้อสอบ', to: `${STUDIO_BASE}/scan`, icon: ScanLine, ready: false, phase: '11.5', summary: 'อ่านรอยฝนจากกล้องมือถือ รูปภาพ หรือ PDF' },
   { key: 'written', label: 'ตรวจข้อเขียน', to: `${STUDIO_BASE}/written`, icon: PenLine, ready: false, phase: '11.7', summary: 'ครูให้คะแนนข้อเขียนรายข้อด้วยตนเอง' },
   { key: 'review', label: 'ตรวจทานผล', to: `${STUDIO_BASE}/review`, icon: SearchCheck, ready: false, phase: '11.6', summary: 'ตรวจข้อที่อ่านไม่ชัดเทียบกับภาพกระดาษจริง แล้วยืนยันผล' },
