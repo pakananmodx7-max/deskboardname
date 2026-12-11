@@ -1,0 +1,179 @@
+# Smart Exam Studio (Phase 11) — audit, architecture, roadmap
+
+Status of this document: written with Phase 11.0–11.1 on `feature/smart-exam-studio`.
+**Nothing is deployed and migration 0047 has not been run on Production.**
+
+| Part | Status |
+|---|---|
+| 11.0 Repository audit and architecture | Verified (this document; findings checked against the schema and the code) |
+| 11.1 Exam configuration (menu, Studio overview, list, create/edit, archive) | Verified locally (`exam-studio-it.mjs` 57/57) |
+| 11.2–11.12 | Not started. Their menu entries open a page that says "not available yet" |
+
+## 1. Architecture audit (what exists today)
+
+- **Stack:** React 19 + Vite + TypeScript + Tailwind v4, react-router, Supabase (Postgres with RLS,
+  Auth, Storage, PostgREST). npm. Hosted on Vercel; Production branch
+  `claude/classroom-management-ui-prototype-m8jk44` (at `5270b79` when this was written).
+- **Roles:** `profiles.role` teacher / admin / student. Teacher pages sit under `TeacherLayout` and a
+  `ProtectedRoute`; student pages under `StudentLayout`. Real protection is RLS in the database.
+- **Ownership:** `classrooms.teacher_id`, `subjects.teacher_id`; a subject is taught in rooms
+  through `subject_classrooms`; students are in rooms through `classroom_students`. A student's
+  identity for RLS is `my_student_id()` (set only after a teacher approves the account link).
+- **Migrations:** `supabase/migrations/0001…0045` are on Production (0043–0045 confirmed by the
+  owner's check tables). `0046` exists only on the attendance un-mark branch and is not applied.
+  This phase adds **`0047`**.
+- **Tests:** Vitest unit tests, oxlint, `tsc -b`, and browser suites on a disposable local stack
+  (`scripts/hermes-local-stack/`: Postgres + GoTrue + PostgREST + optional Storage) with invented data.
+- **Design system:** global tokens in `src/index.css` for teacher pages; student pages are blue
+  through `.student-portal` scoped tokens. Exam Studio uses the teacher tokens and existing components.
+
+## 2. Existing gradebook flow — and what a student can see
+
+There are **two** places a score lives today:
+
+| Store | Written by | Student can read? | Counted in the student's totals? | Notifies? |
+|---|---|---|---|---|
+| `assignment_submissions.score` (งาน) | Teacher in the assignment / score pages | **Yes, immediately** — policy `assignment_submissions_select_own_student` (`student_id = my_student_id()`) | **Yes** — "คะแนนสะสม" on the student dashboard, grades page and course page is computed from these rows | **Yes** — trigger `notify_on_submission_change` (0029) tells the student when a score is entered |
+| `sgs_score_columns` / `sgs_scores` (สมุดคะแนน per subject + room, e.g. "คะแนนกลางภาค") | Teacher in the subject's score tab, via `set_sgs_score_cell()` | **No** — only teacher policies exist; no student policy, no student view or RPC reads them | No | No |
+
+Answer to the audit question: **a score typed into an assignment is visible to the student at once
+and triggers a notification; a score typed into a gradebook column is not visible to students at all.**
+Neither store has a "published / unpublished" switch.
+
+Consequences for the exam system:
+- Exam scores must **never** be written to `assignment_submissions` before publication: that table
+  has no gate (visible + counted + notified on write).
+- The gradebook column (`sgs_scores`) is a safe private destination: writing there does not expose
+  anything to students. It is the "ช่องคะแนนของแต่ละห้อง" an exam maps to.
+- Because students cannot read gradebook columns, "publish" cannot simply flip something that
+  already exists. Publication needs its own student-readable record (section 3).
+
+## 3. Proposed exam architecture
+
+```
+exam_sessions ─< exam_sections            (11.1, migration 0047)
+      ├─< exam_classrooms >── sgs_score_columns (destination per room)
+      ├─< exam_audit_log
+      ├─< answer sheet templates / instances   (11.2–11.3)
+      ├─< answer key versions                  (11.4)
+      ├─< scan batches / results / answers     (11.5–11.6, private Storage bucket)
+      ├─< written scores                       (11.7)
+      ├─< exam score drafts  (teacher-only staging: objective + written + total)   (11.8)
+      └─< score publications (one row per exam + room, set only by the teacher)    (11.10)
+```
+
+**Publication gate (database level, not UI):**
+1. Scanning, review and written grading write only to exam tables whose RLS has **no student
+   policy**. A student, another teacher or a signed-out caller gets zero rows through the API.
+2. "บันทึกเข้าระบบคะแนนแบบไม่เผยแพร่" writes the confirmed total into the chosen gradebook column
+   with the existing `set_sgs_score_cell()` (atomic per cell, already audited) — still invisible to
+   students, and the teacher sees it in the gradebook without typing it again.
+3. "เผยแพร่" is a separate function the teacher calls per room. It inserts a `score_publications`
+   row; a student reads their **own** published result only through a function that checks
+   `my_student_id()` **and** the publication row. The notification is sent by that function, after
+   the insert, deduplicated per exam + student.
+4. Unpublished results are not in any table, view or RPC a student can reach, so they cannot leak
+   through the dashboard, grades page, course page, cached responses or exports.
+
+Open decision for the owner (needed before 11.10, not now): should a **published** exam score also
+count in the student's "คะแนนสะสม"? Today that figure is built only from assignments, and the
+standing rule is not to change the score formula. The default plan is to show published exam
+results as their own list on the student's grades page and leave the accumulated figure unchanged.
+
+**OMR geometry (11.2 / 11.5):** one template description (page size, registration marks, bubble
+centres and radius, QR region, question map, template version) is the single input of both the PDF
+generator and the reader, so what is printed is by construction what is read. Teachers change
+counts and options, never raw positions.
+
+## 4. Permission matrix
+
+| Action | Owner teacher | Other teacher | Admin | Approved student | Signed out |
+|---|---|---|---|---|---|
+| Read an exam, its parts, rooms, audit log | Yes | No | No (same as other teacher) | No | No |
+| Create / edit an exam (`save_exam_session`) | Only in a subject they teach | No | Only in a subject they teach | No | No |
+| Change status / archive | Yes | No | No | No | No |
+| Write exam tables directly | **No (nobody)** | No | No | No | No |
+| Delete an exam | No one (archive only) | | | | |
+| Read own published result (11.10) | – | – | – | Own, published only | No |
+
+Admin rights are not widened: an admin is treated like any teacher here, as elsewhere in the app.
+
+## 5. Data flow (target)
+
+`configure exam` → `design sheet + PDF` → `answer key` → `scan (in the browser, images to a private
+bucket)` → `review low-confidence items` → `objective draft (private)` → `written scores (private)`
+→ `total (private)` → `save to gradebook column (private)` → **teacher presses publish** →
+`student sees own result + one notification`.
+
+## 6. What 11.1 delivers
+
+- Sidebar entry **ตรวจข้อสอบ** (`/teacher/exams`), top level, also in the phone menu.
+- Studio shell with the twelve tools. Ready: ภาพรวม, รายการสอบ, สร้างรายการสอบ. The other nine are
+  listed with "เร็ว ๆ นี้" and open an honest "not available yet" page.
+- Exam configuration: name, type (กลางภาค / ปลายภาค / แบบทดสอบ / อื่น ๆ), subject, term, year, date,
+  full marks, format (objective / written / both), items and marks per part, 2–5 choices
+  (ก ข ค ง จ or A B C D E), optional marks per question, sets A–D, one or many rooms, and each
+  room's destination gradebook column. No question text anywhere.
+- Checks, in the form and again in the database: parts add up to the exam's full marks; marks per
+  question add up to the part; rooms belong to the subject; a column belongs to that subject and
+  room. A column whose full marks differ from the exam's is a warning, not a block.
+- Status: ฉบับร่าง → พร้อมใช้งาน → เก็บถาวร (restorable). No deletion.
+
+Routes: `/teacher/exams`, `/teacher/exams/list`, `/teacher/exams/new`, `/teacher/exams/:examId/edit`,
+and `/teacher/exams/{sheets,key,scan,written,review,scores,analytics,templates,history}` (pending page).
+
+Files: `supabase/migrations/0047_smart_exam_studio.sql`, `src/features/exam-studio/*`,
+`src/services/exam-studio-service.ts`, `src/pages/teacher/exams/*`, `src/app/router.tsx`,
+`src/components/layout/nav-items.ts` (+ test), `scripts/hermes-local-stack/exam-studio-it.mjs`.
+
+## 7. Migration 0047
+
+Additive only: tables `exam_sessions`, `exam_sections`, `exam_classrooms`, `exam_audit_log`;
+functions `owns_exam_session`, `save_exam_session`, `set_exam_session_status`; four SELECT policies.
+No existing object is changed. It writes no score and no notification.
+
+Order on Production (owner only, after a backup): `sql/0047_precheck.sql` → the migration →
+`sql/0047_postcheck.sql`. If the web is deployed first, the Studio shows "not installed" and every
+other page works as before. Rollback of the web: redeploy the previous commit. The tables can stay;
+to remove them: `drop table exam_audit_log, exam_classrooms, exam_sections, exam_sessions cascade;`
+plus the three functions (only while no exam data matters).
+
+## 8. Tests run for 11.1 (local stack, invented data)
+
+`exam-studio-it.mjs` — 57 checks: saving through the function, eight kinds of refused input leaving
+nothing behind, no score/notification written, audit rows, no read for another teacher / student /
+signed-out, no direct writes even for the owner, status rules; then in a browser on desktop and
+phone: menu entry, twelve tools, the 40/20 + 2/10 = 30 example, total mismatch flagged, per-question
+marks, sets, rooms and columns, list, edit, pending page, search, archive/restore, unknown id,
+another teacher, a student sent away, six widths without overflow, no console errors.
+The run started from a freshly built database (migrations 0001–0047 applied in order).
+
+Regression on the same stack: unit tests 3836 passed; student-portal-it 38/38; learning-it 104/104;
+media-it 96/96; media-teacher-accept-it 31/31; portal-qa-it 88/89 — the one failing check (student
+password-reset request) fails identically on the deployed commit `5270b79` without this work, on this
+freshly restarted test stack, so it is not caused by Exam Studio; it passed 89/89 before the restart.
+
+Not tested: Production; Safari and real phones; a subject with hundreds of rooms.
+
+## 9. Roadmap
+
+| Phase | Content | Needs |
+|---|---|---|
+| 11.2 | OMR sheet designer, half-A4, two per A4, personalised + generic, PDF with embedded Thai font | geometry module shared with the reader; a migration for templates and sheet instances |
+| 11.3 | Written-paper designer and template library | same template store |
+| 11.4 | Answer key editor (grid, paste, sets, versions, cancelled items) | migration |
+| 11.5–11.6 | Reader (OpenCV.js in a Web Worker), batches, review workspace | private bucket, printed-paper trials |
+| 11.7 | Written grading (table entry first, then on-image annotation) | |
+| 11.8–11.10 | Score centre, gradebook save, publication gate, student view | owner decision in section 3 |
+| 11.11–11.12 | Analytics, accuracy trials with printed sheets, full acceptance run | printer, scanner, phone |
+
+## 10. Risks and blockers
+
+- **Physical accuracy cannot be proven in this environment.** Reading real printed, photographed
+  sheets needs a printer and a camera; until a classroom trial is compared with hand marking, no
+  accuracy figure will be claimed.
+- **Migration number:** 0046 is on an unmerged branch. If that branch is dropped, the gap is harmless.
+- **Scale:** 500 sheets in a browser depends on the device; it will be reported from measurements.
+- **Thai font licence for PDFs:** only fonts already shipped with the app will be embedded unless
+  the owner supplies others.
+- **Owner decision pending:** whether published exam scores join "คะแนนสะสม".
