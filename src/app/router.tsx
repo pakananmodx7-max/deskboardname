@@ -5,6 +5,7 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { ProtectedRoute } from '@/components/auth/protected-route'
 import { StudentProtectedRoute } from '@/components/auth/student-protected-route'
 import { StudentLayout } from '@/layouts/student-layout'
+import { PENDING_KEYS } from '@/features/exam-studio/studio-nav'
 import { TeacherLayout } from '@/layouts/teacher-layout'
 import { SemesterProvider } from '@/features/semester/semester-context'
 import { StartupGate } from '@/features/startup/startup-gate'
@@ -51,6 +52,11 @@ import { AttendanceReportPrintPage } from '@/pages/teacher/reports/attendance-re
 import { MissingReportPrintPage } from '@/pages/teacher/reports/missing-report-print-page'
 import { ReportsPage } from '@/pages/teacher/reports/reports-page'
 import { SettingsPage } from '@/pages/teacher/settings/settings-page'
+import { ExamEditorPage } from '@/pages/teacher/exams/exam-editor-page'
+import { ExamListPage } from '@/pages/teacher/exams/exam-list-page'
+import { ExamOverviewPage } from '@/pages/teacher/exams/exam-overview-page'
+import { ExamPendingPage } from '@/pages/teacher/exams/exam-pending-page'
+import { ExamStudioLayout } from '@/pages/teacher/exams/exam-studio-layout'
 import { TeacherMediaEditorPage } from '@/pages/teacher/media/teacher-media-editor-page'
 import { TeacherMediaPage } from '@/pages/teacher/media/teacher-media-page'
 import { TeacherMediaPreviewPage } from '@/pages/teacher/media/teacher-media-preview-page'
@@ -241,6 +247,20 @@ const router = createBrowserRouter([
       { path: 'media/new', element: <TeacherMediaEditorPage /> },
       { path: 'media/:mediaId', element: <TeacherMediaEditorPage /> },
       { path: 'media/:mediaId/preview', element: <TeacherMediaPreviewPage /> },
+      // Smart Exam Studio (Phase 11, migration 0047). Tools of later phases share one honest
+      // "not available yet" page; unknown paths fall back to the list.
+      {
+        path: 'exams',
+        element: <ExamStudioLayout />,
+        children: [
+          { index: true, element: <ExamOverviewPage /> },
+          { path: 'list', element: <ExamListPage /> },
+          { path: 'new', element: <ExamEditorPage /> },
+          { path: ':examId/edit', element: <ExamEditorPage /> },
+          ...PENDING_KEYS.map((key) => ({ path: key, element: <ExamPendingPage /> })),
+          { path: ':other', element: <Navigate to="/teacher/exams/list" replace /> },
+        ],
+      },
       { path: 'reports', element: <ReportsPage /> },
       { path: 'hermes', element: <HermesAgentPage /> },
       // The old AI Assistant demo chat is no longer this app's "AI" story

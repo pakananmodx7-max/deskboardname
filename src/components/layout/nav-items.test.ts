@@ -31,12 +31,13 @@ describe('navItems — teacher sidebar hierarchy', () => {
     expect(rest.every((e) => e.type === 'link')).toBe(true)
     expect(rest.map((e) => (e.type === 'link' ? [e.label, e.to] : null))).toEqual([
       ['จัดการสื่อการเรียนรู้', '/teacher/media'],
+      ['ตรวจข้อสอบ', '/teacher/exams'],
       ['ระบบเอกสาร', '/teacher/documents'],
       ['พื้นที่ทำงาน', '/teacher/workspace'],
       ['ตั้งค่า', '/teacher/settings'],
     ])
     // the Hermes page keeps its route; on it, the sidebar shows ตั้งค่า as the active item
-    expect(isLinkActive(rest[3] as NavLink, '/teacher/hermes')).toBe(true)
+    expect(isLinkActive(rest[4] as NavLink, '/teacher/hermes')).toBe(true)
     // ระบบเอกสาร is a real page now — no "เร็ว ๆ นี้" tag.
     expect((rest[1] as NavLink).badge).toBeUndefined()
     // the media page and its add/edit/preview pages all highlight the entry

@@ -1,0 +1,39 @@
+import {
+  BarChart3, ClipboardCheck, FilePlus2, FileSpreadsheet, History, KeyRound, LayoutDashboard, LayoutTemplate, ListChecks, PenLine, ScanLine, SearchCheck,
+  type LucideIcon,
+} from 'lucide-react'
+
+/**
+ * The twelve entries of Smart Exam Studio. `ready: false` marks a tool that belongs to a later
+ * phase: it is listed so teachers see the whole workflow, and its page says plainly that it is not
+ * available yet — nothing pretends to work.
+ */
+export interface StudioNavItem { key: string; label: string; to: string; icon: LucideIcon; ready: boolean; phase: string; summary: string }
+
+export const STUDIO_BASE = '/teacher/exams'
+
+export const studioNav: StudioNavItem[] = [
+  { key: 'overview', label: 'ภาพรวม', to: STUDIO_BASE, icon: LayoutDashboard, ready: true, phase: '11.1', summary: 'สรุปรายการสอบและขั้นตอนการทำงาน' },
+  { key: 'list', label: 'รายการสอบ', to: `${STUDIO_BASE}/list`, icon: ListChecks, ready: true, phase: '11.1', summary: 'รายการสอบทั้งหมดของคุณครู' },
+  { key: 'new', label: 'สร้างรายการสอบ', to: `${STUDIO_BASE}/new`, icon: FilePlus2, ready: true, phase: '11.1', summary: 'กำหนดรายวิชา ห้องเรียน จำนวนข้อ และคะแนน' },
+  { key: 'sheets', label: 'ออกแบบกระดาษคำตอบ', to: `${STUDIO_BASE}/sheets`, icon: LayoutTemplate, ready: false, phase: '11.2–11.3', summary: 'กระดาษคำตอบปรนัยครึ่ง A4 (สองชุดต่อแผ่น) และกระดาษข้อเขียน พร้อมพิมพ์เป็น PDF' },
+  { key: 'key', label: 'กำหนดเฉลย', to: `${STUDIO_BASE}/key`, icon: KeyRound, ready: false, phase: '11.4', summary: 'กรอกหรือวางเฉลยได้โดยไม่ต้องกรอกโจทย์ รองรับหลายชุดข้อสอบ' },
+  { key: 'scan', label: 'สแกนข้อสอบ', to: `${STUDIO_BASE}/scan`, icon: ScanLine, ready: false, phase: '11.5', summary: 'อ่านรอยฝนจากกล้องมือถือ รูปภาพ หรือ PDF' },
+  { key: 'written', label: 'ตรวจข้อเขียน', to: `${STUDIO_BASE}/written`, icon: PenLine, ready: false, phase: '11.7', summary: 'ครูให้คะแนนข้อเขียนรายข้อด้วยตนเอง' },
+  { key: 'review', label: 'ตรวจทานผล', to: `${STUDIO_BASE}/review`, icon: SearchCheck, ready: false, phase: '11.6', summary: 'ตรวจข้อที่อ่านไม่ชัดเทียบกับภาพกระดาษจริง แล้วยืนยันผล' },
+  { key: 'scores', label: 'จัดการคะแนน', to: `${STUDIO_BASE}/scores`, icon: FileSpreadsheet, ready: false, phase: '11.8–11.10', summary: 'รวมคะแนน บันทึกเข้าช่องคะแนนของห้อง และเผยแพร่เมื่อครูกดเท่านั้น' },
+  { key: 'analytics', label: 'วิเคราะห์ผลสอบ', to: `${STUDIO_BASE}/analytics`, icon: BarChart3, ready: false, phase: '11.11', summary: 'ค่าเฉลี่ย การกระจายคะแนน และสถิติรายข้อ' },
+  { key: 'templates', label: 'คลังแม่แบบ', to: `${STUDIO_BASE}/templates`, icon: ClipboardCheck, ready: false, phase: '11.2–11.3', summary: 'แม่แบบกระดาษคำตอบที่บันทึกไว้ใช้ซ้ำ' },
+  { key: 'history', label: 'ประวัติการตรวจ', to: `${STUDIO_BASE}/history`, icon: History, ready: false, phase: '11.6', summary: 'บันทึกว่าใครแก้ไขอะไร เมื่อใด' },
+]
+
+export const PENDING_KEYS = studioNav.filter((i) => !i.ready).map((i) => i.key)
+
+/** which entry a path belongs to (the edit page counts as รายการสอบ) */
+export function activeStudioKey(pathname: string): string {
+  const rest = pathname.replace(/\/+$/, '').slice(STUDIO_BASE.length).replace(/^\//, '')
+  if (rest === '') return 'overview'
+  const first = rest.split('/')[0]
+  if (studioNav.some((i) => i.key === first)) return first
+  return 'list'
+}

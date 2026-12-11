@@ -3,7 +3,7 @@ import {
   BookOpen,
   ClipboardList,
   FileText,
-  Gamepad2,
+  Gamepad2, ScanLine,
   LayoutDashboard,
   NotebookPen,
   School,
@@ -63,6 +63,7 @@ export type NavEntry = NavLink | NavGroup | NavSection
  *     รายวิชา, งานและสื่อการสอน, รายงาน
  *   จัดการสื่อการเรียนรู้ (Learning Media Center, 0045) — its own top-level entry so a teacher
  *     finds "add a game / website" without opening the classroom group
+ *   ตรวจข้อสอบ (Smart Exam Studio, 0047) — top-level; its twelve tools are inside the Studio
  *   ระบบเอกสาร, พื้นที่ทำงาน (notes/links/tasks), ตั้งค่า
  *   (Hermes Agent — approvals, connections, usage — lives under ตั้งค่า: /teacher/hermes keeps its
  *   route and is opened from ตั้งค่า, the home page card and เมนเนม; the sidebar shows ตั้งค่า active there)
@@ -90,6 +91,7 @@ export const navItems: NavEntry[] = [
     ],
   },
   { type: 'link', label: 'จัดการสื่อการเรียนรู้', to: '/teacher/media', icon: Gamepad2 },
+  { type: 'link', label: 'ตรวจข้อสอบ', to: '/teacher/exams', icon: ScanLine },
   { type: 'link', label: 'ระบบเอกสาร', to: '/teacher/documents', icon: FileText },
   { type: 'link', label: 'พื้นที่ทำงาน', to: '/teacher/workspace', icon: NotebookPen },
   { type: 'link', label: 'ตั้งค่า', to: '/teacher/settings', icon: Settings, activePrefixes: ['/teacher/hermes'] },
