@@ -30,15 +30,15 @@ const CATEGORY_ICON: Record<MediaCategory, LucideIcon> = {
 }
 
 const CATEGORY_BAND: Record<MediaCategory, string> = {
-  educational_game: 'from-[#244b42] via-[#2f6a57] to-[#54866b]',
-  interactive_media: 'from-[#2f5d7c] via-[#3c6c9b] to-[#487ab5]',
-  simulation: 'from-[#1f4d4a] via-[#2c6a64] to-[#3f8580]',
-  virtual_museum: 'from-[#6b5a2e] via-[#9a7a38] to-[#d69e45]',
-  web_app: 'from-[#3d4f6b] via-[#52688d] to-[#6f87ad]',
-  quiz_game: 'from-[#54866b] via-[#6c9c80] to-[#8bb39a]',
-  interactive_presentation: 'from-[#4a3f6b] via-[#5f5590] to-[#7d72b0]',
-  learning_website: 'from-[#244b42] via-[#2f5d7c] to-[#487ab5]',
-  other: 'from-[#3a4a45] via-[#4f635c] to-[#6b7f78]',
+  educational_game: 'from-[#244b42] via-[#2f6a57] to-[#54866b] [.student-portal_&]:from-[#1d4ed8] [.student-portal_&]:via-[#2563eb] [.student-portal_&]:to-[#60a5fa]',
+  interactive_media: 'from-[#2f5d7c] via-[#3c6c9b] to-[#487ab5] [.student-portal_&]:from-[#0369a1] [.student-portal_&]:via-[#0ea5e9] [.student-portal_&]:to-[#38bdf8]',
+  simulation: 'from-[#1f4d4a] via-[#2c6a64] to-[#3f8580] [.student-portal_&]:from-[#0f766e] [.student-portal_&]:via-[#14b8a6] [.student-portal_&]:to-[#5eead4]',
+  virtual_museum: 'from-[#6b5a2e] via-[#9a7a38] to-[#d69e45] [.student-portal_&]:from-[#b45309] [.student-portal_&]:via-[#d97706] [.student-portal_&]:to-[#fbbf24]',
+  web_app: 'from-[#3d4f6b] via-[#52688d] to-[#6f87ad] [.student-portal_&]:from-[#1e3a8a] [.student-portal_&]:via-[#1d4ed8] [.student-portal_&]:to-[#3b82f6]',
+  quiz_game: 'from-[#54866b] via-[#6c9c80] to-[#8bb39a] [.student-portal_&]:from-[#4338ca] [.student-portal_&]:via-[#6366f1] [.student-portal_&]:to-[#818cf8]',
+  interactive_presentation: 'from-[#4a3f6b] via-[#5f5590] to-[#7d72b0] [.student-portal_&]:from-[#6d28d9] [.student-portal_&]:via-[#8b5cf6] [.student-portal_&]:to-[#a78bfa]',
+  learning_website: 'from-[#244b42] via-[#2f5d7c] to-[#487ab5] [.student-portal_&]:from-[#1e40af] [.student-portal_&]:via-[#2563eb] [.student-portal_&]:to-[#38bdf8]',
+  other: 'from-[#3a4a45] via-[#4f635c] to-[#6b7f78] [.student-portal_&]:from-[#334155] [.student-portal_&]:via-[#475569] [.student-portal_&]:to-[#64748b]',
 }
 
 /** 16:9 cover — the uploaded image (lazy) or a calm band with the category's icon */
@@ -74,7 +74,7 @@ export function CategoryPill({ category }: { category: MediaCategory }) {
 export function MediaCard({ item, coverUrl, to, actionLabel, testId }: { item: LearningMedia; coverUrl: string | null; to: string; actionLabel?: string; testId?: string }) {
   const play = item.category === 'educational_game' || item.category === 'quiz_game'
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-md" data-testid={testId ?? 'media-card'}>
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-md [.student-portal_&]:hover:shadow-soft" data-testid={testId ?? 'media-card'}>
       <Link to={to} tabIndex={-1} aria-hidden="true" className="block">
         <MediaCover item={item} url={coverUrl} className="transition-transform duration-300 group-hover:scale-[1.02]" />
       </Link>

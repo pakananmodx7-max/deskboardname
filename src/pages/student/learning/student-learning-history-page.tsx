@@ -44,7 +44,7 @@ export function StudentLearningHistoryPage() {
                   <h2 className="break-words font-semibold leading-snug">{h.course.name}</h2>
                   <p className="text-xs text-muted-foreground">เปิดแล้ว {h.opened}/{h.total} · เรียนจบ {h.completed}/{h.total}{h.lastOpenedAt ? ` · เข้าเรียนเนื้อหาล่าสุด ${thaiDate(h.lastOpenedAt)}` : ''}</p>
                 </div>
-                <div className="w-full sm:w-48"><ProgressBar value={h.total ? (h.completed / h.total) * 100 : 0} tone="secondary" label={`เรียนจบ ${h.completed} จาก ${h.total} บทเรียน`} /></div>
+                <div className="w-full sm:w-48"><ProgressBar value={h.total ? (h.completed / h.total) * 100 : 0} tone="primary" label={`เรียนจบ ${h.completed} จาก ${h.total} บทเรียน`} /></div>
               </div>
               <ol className="divide-y divide-border border-t border-border">
                 {h.lessons.map((l) => {
@@ -61,7 +61,7 @@ export function StudentLearningHistoryPage() {
                         </p>
                       </div>
                       <Pill tone={l.status === 'completed' ? 'secondary' : l.status === 'in_progress' ? 'blue' : 'muted'}>{PROGRESS_LABEL[l.status]}</Pill>
-                      <Link to={l.href} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border px-3 text-xs font-medium hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                      <Link to={l.href} className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border px-3 text-xs font-medium hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                         {l.status === 'not_started' ? 'เริ่มเรียน' : <><RotateCcw className="size-3.5" aria-hidden />ทบทวน</>}
                       </Link>
                     </li>

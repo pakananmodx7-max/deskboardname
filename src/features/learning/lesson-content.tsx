@@ -186,7 +186,7 @@ function VideoBlock({ block }: { block: LearningBlock }) {
           วิดีโอนี้เปิดในหน้านี้ไม่ได้ (รองรับ YouTube, Google Drive และ Vimeo){external && <> — <a className="font-medium text-primary underline underline-offset-2" href={external} target="_blank" rel="noopener noreferrer">เปิดลิงก์ในแท็บใหม่</a></>}
         </div>
       ) : !playing ? (
-        <button type="button" onClick={() => setPlaying(true)} className="group relative flex aspect-video w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-border bg-[#172b25] text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/50" aria-label={`เล่นวิดีโอ ${title}`} data-testid="video-play">
+        <button type="button" onClick={() => setPlaying(true)} className="group relative flex aspect-video w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-border bg-[#172b25] text-white [.student-portal_&]:bg-[#0f2547] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/50" aria-label={`เล่นวิดีโอ ${title}`} data-testid="video-play">
           <span className="flex size-16 items-center justify-center rounded-full bg-white/15 transition group-hover:scale-105 group-hover:bg-white/25"><Play className="size-8 translate-x-0.5" aria-hidden /></span>
           <span className="max-w-[85%] break-words px-4 text-center text-sm font-medium leading-snug">{title}</span>
           <span className="text-xs text-white/70">{VIDEO_PROVIDER_LABEL[embed.provider]} · กดเพื่อเล่น</span>

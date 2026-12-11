@@ -50,14 +50,14 @@ export function StudentMediaPage() {
   return (
     <div className="space-y-6" data-testid="student-media-page">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1d3d35] via-[#244b42] to-[#2f6a57] p-5 text-white shadow-soft sm:p-7" aria-label="สื่อการเรียนรู้">
+      <section className="relative overflow-hidden rounded-2xl bg-[#1d4ed8] bg-gradient-to-br from-[#1e40af] via-[#1d4ed8] to-[#2563eb] p-5 text-white shadow-soft sm:p-7" aria-label="สื่อการเรียนรู้">
         <span className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-white/[0.06]" aria-hidden="true" />
-        <span className="pointer-events-none absolute -bottom-24 left-1/3 size-72 rounded-full bg-[#54866b]/30" aria-hidden="true" />
+        <span className="pointer-events-none absolute -bottom-24 left-1/3 size-72 rounded-full bg-white/10" aria-hidden="true" />
         <div className="relative grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
           <div className="min-w-0 space-y-3">
             <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium"><Sparkles className="size-3.5" aria-hidden="true" />Learning Media Center</p>
-            <h1 className="text-2xl font-semibold leading-snug sm:text-3xl">สื่อการเรียนรู้</h1>
-            <p className="max-w-xl text-sm leading-relaxed text-white/85">เกมการศึกษา สถานการณ์จำลอง พิพิธภัณฑ์เสมือน และสื่ออินเทอร์แอกทีฟที่คุณครูคัดเลือกไว้ให้</p>
+            <h1 className="text-2xl font-semibold leading-snug text-white sm:text-3xl">สื่อการเรียนรู้</h1>
+            <p className="max-w-xl text-sm leading-relaxed text-white/90">เกมการศึกษา สถานการณ์จำลอง พิพิธภัณฑ์เสมือน และสื่ออินเทอร์แอกทีฟที่คุณครูคัดเลือกไว้ให้</p>
             <label className="relative block max-w-xl">
               <span className="sr-only">ค้นหาสื่อ</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -68,12 +68,12 @@ export function StudentMediaPage() {
             <Link to={`/student/media/${hero.id}`} className="group block overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/20 outline-none backdrop-blur-sm transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white" data-testid="media-hero">
               <div className="relative">
                 <MediaCover item={hero} url={hero.coverUrl} eager />
-                <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#d69e45] px-2 py-0.5 text-xs font-semibold text-[#2b1f05]"><Star className="size-3.5" aria-hidden="true" />แนะนำ</span>
+                <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#fbbf24] px-2 py-0.5 text-xs font-semibold text-[#422006]"><Star className="size-3.5" aria-hidden="true" />แนะนำ</span>
               </div>
               <div className="flex items-center gap-3 p-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold" title={hero.title}>{hero.title}</p>
-                  <p className="truncate text-xs text-white/80">{CATEGORY_LABEL[hero.category]}{hero.publisherName ? ` · ${hero.publisherName}` : ''}</p>
+                  <p className="truncate text-xs text-white/90">{CATEGORY_LABEL[hero.category]}{hero.publisherName ? ` · ${hero.publisherName}` : ''}</p>
                 </div>
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-primary transition-transform group-hover:scale-105"><Play className="ml-0.5 size-5" aria-hidden="true" /></span>
               </div>

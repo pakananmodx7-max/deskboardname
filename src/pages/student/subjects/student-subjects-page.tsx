@@ -119,7 +119,7 @@ export function CourseCard({ course: c, stats, learningReady, statsError }: { co
             </span>
             {learningReady && stats && stats.lessons > 0 && <span className="tabular-nums">เรียนจบ {stats.completed}/{stats.lessons}</span>}
           </div>
-          <ProgressBar value={stats?.progress ?? null} tone="secondary" label={`ความก้าวหน้า ${c.name}`} />
+          <ProgressBar value={stats?.progress ?? null} tone="primary" label={`ความก้าวหน้า ${c.name}`} />
         </div>
         <Link to={href} className="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" data-testid="enter-course">
           เข้าสู่ห้องเรียน

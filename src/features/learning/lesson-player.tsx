@@ -120,7 +120,7 @@ export function LessonPlayer({ view, units, progress, go, resolveAssignment, act
               <p className="text-xs text-muted-foreground">เรียนจบ {sum.done} จาก {sum.total} บทเรียน (นักเรียนทำเครื่องหมายเอง)</p>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted sm:w-40" role="progressbar" aria-label="ความก้าวหน้ารายวิชา" aria-valuemin={0} aria-valuemax={100} aria-valuenow={sum.percent ?? 0}>
-              <div className="h-full rounded-full bg-[var(--sp-secondary,var(--primary))]" style={{ width: `${sum.percent ?? 0}%` }} />
+              <div className="h-full rounded-full bg-[var(--sp-secondary,var(--primary))] [.student-portal_&]:bg-primary" style={{ width: `${sum.percent ?? 0}%` }} />
             </div>
           </div>
         )}

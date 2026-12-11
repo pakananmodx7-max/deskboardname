@@ -46,7 +46,7 @@ export function Curriculum({ units, progress, blockCounts, lessonHref, openFirst
                   <span>{materials} สื่อ</span>
                   <span className="tabular-nums">เรียนจบ {sum.done}/{sum.total}</span>
                 </span>
-                <ProgressBar className="mt-2 max-w-xs" value={sum.percent} tone="secondary" label={`ความก้าวหน้าหน่วยที่ ${i + 1}`} />
+                <ProgressBar className="mt-2 max-w-xs [.student-portal_&]:[&>div]:bg-primary" value={sum.percent} tone="secondary" label={`ความก้าวหน้าหน่วยที่ ${i + 1}`} />
               </span>
               <Pill tone={STATE_TONE[sum.state]}>{UNIT_STATE_LABEL[sum.state]}</Pill>
               <ChevronDown className={cn('mt-1 size-5 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-180')} aria-hidden />

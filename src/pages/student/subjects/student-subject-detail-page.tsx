@@ -116,7 +116,7 @@ export function StudentSubjectDetailPage() {
     <div className="space-y-5" data-testid="course-detail">
       <Link to="/student/subjects" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" aria-hidden />ห้องเรียนของฉัน</Link>
 
-      <header className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
+      <header className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
         <CourseCover name={course.name} code={course.subjectCode} className="h-24 sm:h-28" />
         <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[1fr_auto] lg:items-end">
           <div className="min-w-0">
@@ -132,14 +132,14 @@ export function StudentSubjectDetailPage() {
           </dl>
         </div>
         <div className="px-4 pb-4 sm:px-5">
-          <ProgressBar value={learn.percent} tone="secondary" label="ความก้าวหน้าในการเรียนรู้" />
+          <ProgressBar value={learn.percent} tone="primary" label="ความก้าวหน้าในการเรียนรู้" />
         </div>
       </header>
 
       <div role="tablist" aria-label="ส่วนของรายวิชา" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" data-testid="course-tabs">
         {STUDENT_SUBJECT_TABS.map((t) => (
           <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} id={`tab-${t.key}`} aria-controls={`panel-${t.key}`} onClick={() => setTab(t.key)}
-            className={cn('shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+            className={cn('shrink-0 rounded-xl px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
               tab === t.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}>
             {t.label}
           </button>
