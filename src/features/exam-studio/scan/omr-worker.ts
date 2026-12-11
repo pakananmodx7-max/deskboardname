@@ -4,15 +4,18 @@
  * answer sheet is not sent anywhere to be read.
  */
 import { parseGeometry, type SheetGeometry } from '../omr/geometry'
-import { loadCv, readPage, type PageRead, type RgbaImage } from './engine'
+import { loadCv, readPage, rereadSheet, type PageRead, type RgbaImage, type SheetReread } from './engine'
 import type { ScanProfile } from './profiles'
 
 export type WorkerRequest =
   | { type: 'init'; codes: Record<string, string>; geometries: Record<string, string> }
   | { type: 'page'; id: number; image: RgbaImage; profile: ScanProfile }
+  /** a stored straightened sheet read again with a template the teacher named (QR unreadable) */
+  | { type: 'reread'; id: number; image: RgbaImage; geometry: string; page: number; profile: ScanProfile }
 export type WorkerReply =
   | { type: 'ready' }
   | { type: 'page'; id: number; read: PageRead; ms: number }
+  | { type: 'reread'; id: number; read: SheetReread; ms: number }
   | { type: 'error'; id: number | null; message: string }
 
 let codes: Record<string, string> = {}
@@ -31,9 +34,14 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     }
     const cv = await loadCv()
     const t0 = performance.now()
+    if (m.type === 'reread') {
+      const read = rereadSheet(cv, m.image, parseGeometry(m.geometry), m.page, m.profile)
+      post({ type: 'reread', id: m.id, read, ms: Math.round(performance.now() - t0) })
+      return
+    }
     const read = readPage(cv, m.image, (code) => geometries.get(codes[code] ?? '') ?? null, m.profile)
     post({ type: 'page', id: m.id, read, ms: Math.round(performance.now() - t0) }, read.sheets.map((s) => s.image.data.buffer))
   } catch (err) {
-    post({ type: 'error', id: m.type === 'page' ? m.id : null, message: err instanceof Error ? err.message : String(err) })
+    post({ type: 'error', id: m.type === 'init' ? null : m.id, message: err instanceof Error ? err.message : String(err) })
   }
 }

@@ -3,8 +3,9 @@
 Status of this document: written with Phase 11.0–11.1 on `feature/smart-exam-studio`.
 **Production state (as far as this repository can know):** the Production branch is at `39b97cc` (Phases
 11.1–11.4, deployed with the owner's approval). The owner reported running migrations 0047, 0048 and 0050;
-their post-check tables were not shown to the developer. **0049 (written designer) and 0051 (scanner) have
-not been run, and Phase 11.5 is not deployed.**
+their post-check tables were not shown to the developer. **0049 (written designer) is not known to have
+been run. The SQL files of 0051 (scanner) were handed to the owner; whether they were run is not known to the
+developer. 0052 (scan review) has not been run. Phases 11.5 and 11.6 are not deployed.**
 
 | Part | Status |
 |---|---|
@@ -14,7 +15,9 @@ not been run, and Phase 11.5 is not deployed.**
 | 11.3 Written exam designer (documents, versions, personalised PDF, templates) | Verified locally (`exam-written-it.mjs` 142/142); printing on paper NOT TESTED — see `WRITTEN_DESIGNER.md` |
 | 11.4 Answer key editor (draft, paste, paper sets, marks, cancelled questions, versions, sheet-to-key resolution) | Verified locally (`exam-key-it.mjs` 148/148); no scan results exist yet, so the regrade preview is exercised by unit tests only — see `ANSWER_KEYS.md` |
 | 11.5 OMR scanning engine (OpenCV.js in a Web Worker, pdf.js, camera, queue, private results, server-side key comparison) | Verified in the test environment only (`exam-scan-it.mjs`, unit tests on SIMULATED sheets). Physically tested: NO — see `OMR_SCANNER.md` |
-| 11.6–11.12 | Not started. Their menu entries open a page that says "not available yet" |
+| 11.6 Scan review workspace (dashboard, split-screen review, manual correction, manual identification with re-read, duplicates, confirmation, history, stored-picture rules) | Verified in the test environment only (`exam-review-it.mjs`, unit tests; generated sheets). Physically tested: NO. Joining the pages of a multi-page sheet is NOT implemented — see `SCAN_REVIEW.md` |
+| 11.7 Written score entry | Not started. Scope changed by the owner on 11 Dec 2026: a score-entry table only (section 9a) |
+| 11.8–11.12 | Not started. Their menu entries open a page that says "not available yet" |
 
 ## 1. Architecture audit (what exists today)
 
@@ -63,8 +66,9 @@ exam_sessions ─< exam_sections            (11.1, migration 0047)
       ├─< exam_audit_log
       ├─< answer sheet templates / instances   (11.2–11.3)
       ├─< answer key versions                  (11.4)
-      ├─< scan batches / results / answers     (11.5–11.6, private Storage bucket)
-      ├─< written scores                       (11.7)
+      ├─< scan batches / results               (11.5, private Storage bucket)
+      │     └─< review decisions + history     (11.6: beside the machine record, never over it)
+      ├─< written scores (typed in by the teacher, per student and question; private draft)   (11.7)
       ├─< exam score drafts  (teacher-only staging: objective + written + total)   (11.8)
       └─< score publications (one row per exam + room, set only by the teacher)    (11.10)
 ```
@@ -170,10 +174,53 @@ Not tested: Production; Safari and real phones; a subject with hundreds of rooms
 | 11.3 | Written-paper designer and template library | same template store |
 | 11.4 | Answer key editor (grid, paste, sets, versions, cancelled items) | migration |
 | 11.5 | Reader (OpenCV.js in a Web Worker), batches, private results — done, see `OMR_SCANNER.md` | migration 0051, printed-paper trials |
-| 11.6 | Scan review workspace (correct a reading, join pages, identify a sheet by hand, delete pictures) | |
-| 11.7 | Written grading (table entry first, then on-image annotation) | |
-| 11.8–11.10 | Score centre, gradebook save, publication gate, student view | owner decision in section 3 |
+| 11.6 | Scan review workspace (correct a reading, identify a sheet by hand, duplicates, confirm, history, delete unneeded pictures) — done, see `SCAN_REVIEW.md`. Not done: joining the pages of a multi-page sheet | migration 0052, printed-paper trials, the school's retention period |
+| 11.7 | Written score entry: the teacher marks the paper by hand and types the scores into a table (section 9a). No scanning of written papers, no handwriting OCR, no AI marking, no PDF annotation, no pen or highlight tools, no digital grading workspace | a migration for written scores and their edit history |
+| 11.8–11.10 | Score centre (objective + written total, still private), gradebook save, publication gate, student view | owner decision in section 3 |
 | 11.11–11.12 | Analytics, accuracy trials with printed sheets, full acceptance run | printer, scanner, phone |
+
+## 9a. Phase 11.7 — written score entry (requirement update, 11 Dec 2026)
+
+The school marks written answers on the real paper. The system only records the scores. This replaces the
+earlier plan ("table entry first, then on-image annotation"); the annotation part is dropped, not postponed.
+
+**In scope**
+
+1. The roster comes from the rooms of the exam (`exam_classrooms` → `classroom_students`), nothing is typed twice.
+2. One table per room: a row per student, a column per written question, a total column.
+3. The columns come from the exam's written part: the questions of the written document chosen for the exam
+   (Written Exam Designer, 11.3) when there is one, otherwise the number of written questions and the
+   section's maximum from Exam Configuration (11.1). The maximum of each question is shown in the header.
+4. The total per student is computed, never typed. Decimals: the precision the exam's own scores already
+   use (two decimal places). Whether a coarser step such as 0.5 should be enforced per exam is to be
+   confirmed with the owner at the start of 11.7; it is not assumed here.
+5. Keyboard first: Tab / Shift+Tab and arrow keys move between cells, Enter goes down; many students can be
+   filled in one sitting.
+6. Autosave, and an explicit "save draft"; a refresh loses nothing.
+7. **An empty cell is "not marked yet", never zero.** A student is "marked" only when every written question
+   has a score; the total of a partly marked student is shown as incomplete. Zero must be typed.
+8. A score above the question's maximum, below zero, or with more decimals than allowed is refused — by the database,
+   not only by the form.
+9. Every change keeps who changed it, when, the previous and the new value (append-only history), as for
+   scan review.
+10. The teacher can change scores until the scores are confirmed in the score centre (11.8).
+
+**Out of scope (will not be built):** scanning written papers, handwriting OCR, AI marking, PDF annotation,
+pen / highlight / drawing tools, a digital grading workspace.
+
+**Data and privacy (same rules as 11.5–11.6)**
+
+- New private tables for written scores and their history; owner-only read by `owns_exam_session`, writes
+  only through `security definer` functions; no direct write privilege; nothing readable by students.
+- Written scores are a private draft. They are joined with the reviewed objective score of the same student
+  (`exam_scan_results.reviewed_score` of the confirmed result) in the score centre (11.8), still private.
+- Nothing is written to `assignment_submissions`. Nothing is written to `sgs_scores` before the gradebook
+  step (11.9). No notification is sent. Nothing is published automatically (11.10 is the only door).
+
+**Acceptance (from the owner):** scores can be entered per question; the total is right; a score above the
+maximum is impossible; an unfilled cell shows "not marked"; a refresh keeps the data; each score belongs to
+the right student and room; students cannot see anything; the teacher can come back and change scores
+before confirming.
 
 ## 10. Risks and blockers
 

@@ -378,7 +378,7 @@ try {
   await tid(page, 'exam-studio-nav').waitFor({ timeout: 20000 })
   {
     const nav = await page.locator('[data-testid="exam-studio-nav"] a').allInnerTexts()
-    check(!nav.find((t) => t.includes('กำหนดเฉลย')).includes('เร็ว ๆ นี้') && nav.find((t) => t.includes('ตรวจทานผล')).includes('เร็ว ๆ นี้'), 'กำหนดเฉลย is open in the Studio menu; ตรวจทานผล is still marked as coming later (the scanner opened in Phase 11.5)')
+    check(!nav.find((t) => t.includes('กำหนดเฉลย')).includes('เร็ว ๆ นี้') && nav.find((t) => t.includes('จัดการคะแนน')).includes('เร็ว ๆ นี้'), 'กำหนดเฉลย is open in the Studio menu; จัดการคะแนน is still marked as coming later (ตรวจทานผล opened in Phase 11.6)')
   }
   await page.locator('[data-testid="exam-studio-nav"] a', { hasText: 'กำหนดเฉลย' }).click()
   await tid(page, 'key-exam-picker').waitFor({ timeout: 20000 })

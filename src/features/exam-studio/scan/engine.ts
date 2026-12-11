@@ -249,6 +249,76 @@ function readQr(cv: CV, rgba: Mat, keep: <M extends { delete(): void }>(m: M) =>
   return null
 }
 
+/** quality of ONE straightened sheet: how light its paper is, how black its printed corner marks are, how crisp it is */
+function sheetQuality(cv: CV, gray: Mat, norm: Mat, profile: ScanProfile, keep: <M extends { delete(): void }>(m: M) => M): Pick<Quality, 'brightness' | 'contrast' | 'sharpness' | 'warnings'> {
+  const m = FRAME.marks
+  const paperMask = keep(new cv.Mat()); cv.threshold(norm, paperMask, 200, 255, cv.THRESH_BINARY)
+  const paper = cv.mean(gray, paperMask)[0] / 255
+  let ink = 0
+  for (const c of [m.tl, m.tr, m.br, m.bl]) { const roi = gray.roi(new cv.Rect(Math.round(mm(c.x - m.size * 0.3)), Math.round(mm(c.y - m.size * 0.3)), Math.round(mm(m.size * 0.6)), Math.round(mm(m.size * 0.6)))); ink += cv.mean(roi)[0] / 255 / 4; roi.delete() }
+  const lap = keep(new cv.Mat()); cv.Laplacian(gray, lap, cv.CV_64F)
+  const mean = keep(new cv.Mat()); const sd = keep(new cv.Mat()); cv.meanStdDev(lap, mean, sd)
+  const contrast = Math.round((paper - ink) * 1000) / 1000; const sharpness = Math.round(sd.data64F[0] ** 2 * 10) / 10
+  const warnings: string[] = []
+  if (paper < profile.minBrightness) warnings.push('dark')
+  else if (contrast < profile.minContrast) warnings.push(paper > 0.75 ? 'bright' : 'dark')
+  if (sharpness < profile.minSharpness) warnings.push('blurred')
+  return { brightness: Math.round(paper * 1000) / 1000, contrast, sharpness, warnings }
+}
+
+/** every answer row (and the set bubbles) of one page of a template, measured on a straightened sheet */
+function readMarks(cv: CV, rgba: Mat, norm: Mat, g: SheetGeometry, gp: SheetGeometry['pages'][number], profile: ScanProfile, keep: <M extends { delete(): void }>(m: M) => M): Pick<SheetRead, 'questions' | 'set'> {
+  let hsv: Mat | null = null
+  if (profile.blue) { const rgb = keep(new cv.Mat()); cv.cvtColor(rgba, rgb, cv.COLOR_RGBA2RGB); hsv = keep(new cv.Mat()); cv.cvtColor(rgb, hsv, cv.COLOR_RGB2HSV) }
+  const r = mm(g.bubbleRadius) * profile.innerRadius
+  const questions: QuestionRead[] = []
+  for (let q = gp.firstQuestion; q <= gp.lastQuestion; q++) {
+    const row = gp.bubbles.filter((b) => b.q === q).sort((a, b) => a.c - b.c)
+    if (!row.length) continue
+    const bubbles = row.map((b) => measure(norm, hsv, mm(b.x), mm(b.y), r, profile))
+    const pad = g.bubbleRadius + 1
+    const x0 = mm(row[0].x - pad - 7); const y0 = mm(row[0].y - pad)
+    questions.push({ q, bubbles, ...classify(bubbles, profile), region: { x: Math.max(0, Math.round(x0)), y: Math.max(0, Math.round(y0)), w: Math.round(mm(row[row.length - 1].x + pad) - x0), h: Math.round(mm(pad * 2)) } })
+  }
+  let set: SheetRead['set'] = null
+  if (g.variant && gp.page === 1) {
+    const bs = g.variant.bubbles.map((b) => measure(norm, hsv, mm(b.x), mm(b.y), r, profile))
+    const c = classify(bs, profile)
+    set = { label: c.cls === 'single' && c.level === 'high' && c.detected ? g.variant.bubbles[c.detected - 1].label : null, cls: c.cls, level: c.level, fills: bs.map((b) => Math.round(b.fill * 1000) / 1000) }
+  }
+  return { questions, set }
+}
+
+export type RereadProblem = 'frame' | 'page'
+export interface SheetReread { quality: Quality; problem: RereadProblem | null; set: SheetRead['set']; questions: QuestionRead[] }
+
+/**
+ * Reads a picture that already IS a straightened sheet (the one a scan stored) with the geometry
+ * of a template the teacher named — for a sheet whose QR could not be read. Nothing is guessed
+ * about whose sheet it is: that is the teacher's statement, checked by the server.
+ */
+export function rereadSheet(cv: CV, image: RgbaImage, g: SheetGeometry, pageNo: number, profile: ScanProfile): SheetReread {
+  return scope((keep) => {
+    const src = keep(cv.matFromImageData(image as unknown as ImageData))
+    let rgba = src
+    if (src.cols !== W || src.rows !== H) { rgba = keep(new cv.Mat()); cv.resize(src, rgba, new cv.Size(W, H), 0, 0, cv.INTER_LINEAR) }
+    const gray = keep(new cv.Mat()); cv.cvtColor(rgba, gray, cv.COLOR_RGBA2GRAY)
+    const norm = normalise(cv, gray, keep)
+    const quality: Quality = { pxPerMm: Math.round((image.width / SHEET_W) * 100) / 100, skewDeg: 0, ...sheetQuality(cv, gray, norm, profile, keep) }
+    const m = FRAME.marks
+    const bar = m.orientation
+    const marksOk = [m.tl, m.tr, m.br, m.bl].every((c) => darkShare(norm, mm(c.x - m.size * 0.3), mm(c.y - m.size * 0.3), mm(m.size * 0.6), mm(m.size * 0.6)) > 0.7)
+      && darkShare(norm, mm(bar.x + bar.w * 0.15), mm(bar.y + bar.h * 0.15), mm(bar.w * 0.7), mm(bar.h * 0.7)) > 0.6
+    const same = (a: Pt, b: Pt) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01
+    // the picture must be a sheet of this frame, the right way up, and the template must share that frame
+    if (!marksOk || Math.abs(image.width / image.height - SHEET_W / SHEET_H) > 0.02 || !same(g.marks.tl, m.tl) || !same(g.marks.br, m.br)) return { quality, problem: 'frame', set: null, questions: [] }
+    if (quality.pxPerMm < MIN_PX_PER_MM) return { quality, problem: 'frame', set: null, questions: [] }
+    const gp = g.pages.find((x) => x.page === pageNo)
+    if (!gp) return { quality, problem: 'page', set: null, questions: [] }
+    return { quality, problem: null, ...readMarks(cv, rgba, norm, g, gp, profile, keep) }
+  })
+}
+
 /** Reads every answer sheet found in one image (a photo, a scan, or a page of a PDF). */
 export function readPage(cv: CV, image: RgbaImage, lookup: SheetLookup, profile: ScanProfile): PageRead {
   return scope((keep) => {
@@ -306,20 +376,7 @@ function readSheet(cv: CV, src: Mat, cyc: Pt[], lookup: SheetLookup, profile: Sc
     const m = FRAME.marks
     const marksOk = [m.tl, m.tr, m.br, m.bl].every((c) => darkShare(norm, mm(c.x - m.size * 0.3), mm(c.y - m.size * 0.3), mm(m.size * 0.6), mm(m.size * 0.6)) > 0.7)
     if (!marksOk) return empty('frame')
-    // quality of THIS sheet: how light its paper is, how black its printed corner marks are, how crisp it is
-    {
-      const paperMask = keep(new cv.Mat()); cv.threshold(norm, paperMask, 200, 255, cv.THRESH_BINARY)
-      const paper = cv.mean(gray, paperMask)[0] / 255
-      let ink = 0
-      for (const c of [m.tl, m.tr, m.br, m.bl]) { const roi = gray.roi(new cv.Rect(Math.round(mm(c.x - m.size * 0.3)), Math.round(mm(c.y - m.size * 0.3)), Math.round(mm(m.size * 0.6)), Math.round(mm(m.size * 0.6)))); ink += cv.mean(roi)[0] / 255 / 4; roi.delete() }
-      const lap = keep(new cv.Mat()); cv.Laplacian(gray, lap, cv.CV_64F)
-      const mean = keep(new cv.Mat()); const sd = keep(new cv.Mat()); cv.meanStdDev(lap, mean, sd)
-      quality.brightness = Math.round(paper * 1000) / 1000; quality.contrast = Math.round((paper - ink) * 1000) / 1000; quality.sharpness = Math.round(sd.data64F[0] ** 2 * 10) / 10
-      quality.warnings = []
-      if (paper < profile.minBrightness) quality.warnings.push('dark')
-      else if (quality.contrast < profile.minContrast) quality.warnings.push(paper > 0.75 ? 'bright' : 'dark')
-      if (quality.sharpness < profile.minSharpness) quality.warnings.push('blurred')
-    }
+    Object.assign(quality, sheetQuality(cv, gray, norm, profile, keep))
     if (pxPerMm < MIN_PX_PER_MM) return empty('low_resolution')
 
     const text = readQr(cv, rgba, keep)
@@ -333,24 +390,7 @@ function readSheet(cv: CV, src: Mat, cyc: Pt[], lookup: SheetLookup, profile: Sc
     const gp = g.pages.find((x) => x.page === ref.page)
     if (!gp) return empty('page', ref.code, ref.page)
 
-    let hsv: Mat | null = null
-    if (profile.blue) { const rgb = keep(new cv.Mat()); cv.cvtColor(rgba, rgb, cv.COLOR_RGBA2RGB); hsv = keep(new cv.Mat()); cv.cvtColor(rgb, hsv, cv.COLOR_RGB2HSV) }
-    const r = mm(g.bubbleRadius) * profile.innerRadius
-    const questions: QuestionRead[] = []
-    for (let q = gp.firstQuestion; q <= gp.lastQuestion; q++) {
-      const row = gp.bubbles.filter((b) => b.q === q).sort((a, b) => a.c - b.c)
-      if (!row.length) continue
-      const bubbles = row.map((b) => measure(norm, hsv, mm(b.x), mm(b.y), r, profile))
-      const pad = g.bubbleRadius + 1
-      const x0 = mm(row[0].x - pad - 7); const y0 = mm(row[0].y - pad)
-      questions.push({ q, bubbles, ...classify(bubbles, profile), region: { x: Math.max(0, Math.round(x0)), y: Math.max(0, Math.round(y0)), w: Math.round(mm(row[row.length - 1].x + pad) - x0), h: Math.round(mm(pad * 2)) } })
-    }
-    let set: SheetRead['set'] = null
-    if (g.variant && ref.page === 1) {
-      const bs = g.variant.bubbles.map((b) => measure(norm, hsv, mm(b.x), mm(b.y), r, profile))
-      const c = classify(bs, profile)
-      set = { label: c.cls === 'single' && c.level === 'high' && c.detected ? g.variant.bubbles[c.detected - 1].label : null, cls: c.cls, level: c.level, fills: bs.map((b) => Math.round(b.fill * 1000) / 1000) }
-    }
+    const { questions, set } = readMarks(cv, rgba, norm, g, gp, profile, keep)
     return { corners, quality, code: ref.code, page: ref.page, preview: false, problem: null, set, questions, image: toRgba(rgba) }
   })
 }

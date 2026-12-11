@@ -406,8 +406,14 @@ const tinyJpeg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////
   // database, as each account, with the flag a current Storage API sets.
   const delAs = (uid) => sql(`begin; set local role authenticated; select set_config('request.jwt.claims', json_build_object('sub', :'u', 'role', 'authenticated')::text, true); select set_config('storage.allow_delete_query', 'true', true);
     with d as (delete from storage.objects where bucket_id = 'exam-scans' and name = :'p' returning 1) select 'deleted=' || count(*) from d; commit`, { u: uid, p: path }).split('\n').at(-1)
-  const byOther = delAs(T2); const byStudent = delAs(U1); const byOwner = delAs(T1)
-  check(byOther === 'deleted=0' && byStudent === 'deleted=0' && byOwner === 'deleted=1', 'delete policy: another teacher and a student delete nothing; the owner deletes their picture (retention is in the teacher\'s hands)', `${byOther}/${byStudent}/${byOwner}`)
+  // Since Phase 11.6 (migration 0052) a picture that a result in use still points to cannot be
+  // deleted, not even by its owner: it is the evidence behind that result. It becomes deletable
+  // once the result is set aside. (Before 0052 the owner could delete it at any time.)
+  const byOther = delAs(T2); const byStudent = delAs(U1); const byOwnerInUse = delAs(T1)
+  const aside = await t1.rpc('set_aside_exam_scan_results', { p_result_ids: [withPic.data.id], p_reason: 'ไม่ใช่กระดาษคำตอบ' })
+  const byOtherFree = delAs(T2); const byOwnerFree = aside.error ? `set aside failed: ${aside.error.message}` : delAs(T1)
+  check(byOther === 'deleted=0' && byStudent === 'deleted=0' && byOwnerInUse === 'deleted=0' && byOtherFree === 'deleted=0' && byOwnerFree === 'deleted=1',
+    'delete policy: nobody deletes a picture a result still needs; once the owner sets that result aside, the owner — and only the owner — can delete it', `${byOther}/${byStudent}/${byOwnerInUse}/${byOtherFree}/${byOwnerFree}`)
 }
 
 head('database: closing a batch, audit trail, no side effects')
@@ -531,7 +537,7 @@ try {
   await page.goto(`${WEB}/teacher/exams/scan`)
   await tid(page, 'scan-exam-picker').waitFor({ timeout: 30000 })
   const nav = await page.locator('[data-testid="exam-studio-nav"] a').allInnerTexts()
-  check(!nav.find((t) => t.includes('สแกนข้อสอบ')).includes('เร็ว ๆ นี้') && nav.find((t) => t.includes('ตรวจทานผล')).includes('เร็ว ๆ นี้'), 'สแกนข้อสอบ is open in the Studio menu; ตรวจทานผล is still marked as coming later')
+  check(!nav.find((t) => t.includes('สแกนข้อสอบ')).includes('เร็ว ๆ นี้') && nav.find((t) => t.includes('จัดการคะแนน')).includes('เร็ว ๆ นี้'), 'สแกนข้อสอบ is open in the Studio menu; จัดการคะแนน is still marked as coming later (ตรวจทานผล opened in Phase 11.6)')
   const options = await tid(page, 'scan-exam-option').allInnerTexts()
   check(options.some((t) => t.includes('หน้าจอสแกน')) && !options.join().includes('เก็บเข้าคลัง') && !options.join().includes('ของครูอีกคน'), 'the picker lists the teacher\'s own exams; the archived one and another teacher\'s are not offered', String(options.length))
   await page.screenshot({ path: join(SHOTS, '01-desktop-choose-exam.png') })

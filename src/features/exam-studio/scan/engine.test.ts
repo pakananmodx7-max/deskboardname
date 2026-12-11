@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { classify, markOf, readPage, type BubbleRead, type CV } from './engine'
+import { classify, markOf, readPage, rereadSheet, type BubbleRead, type CV } from './engine'
 import { buildDataset, codeOf, emptyTally, geometryOf, renderCase, runCase, score, truthSheet, type Case } from './dataset'
 import { nodeCv } from './node-cv'
 import { calibrate, profileFor, PROFILES } from './profiles'
@@ -111,4 +111,32 @@ describe('what the reader refuses', () => {
     expect(score(c, runCase(cv, c, profileFor('pencil', 'scanner')).read).falsePositive).toBe(0)
   })
   it('totals', () => { expect(emptyTally().questions).toBe(0) })
+})
+
+// Phase 11.6: a sheet whose QR could not be read is read again from its stored, straightened
+// picture once the teacher has named the student (and with that, the template).
+describe('reading a stored sheet again', () => {
+  const g = geometryOf(40, 4)
+  const first = () => {
+    const c: Case = { name: 'x', group: 'x', ink: 'pencil', source: 'scanner', sheets: [truthSheet(g, codeOf(910), 'pencil', 21)], fx: { layout: 'a5', pxPerMm: 11.8, skewDeg: 2 } }
+    return runCase(cv, c).read.sheets[0]
+  }
+  it('gives the same marks as the first read, from the picture alone', () => {
+    const sheet = first()
+    expect(sheet.problem).toBeNull()
+    const again = rereadSheet(cv, sheet.image, g, 1, p)
+    expect(again.problem).toBeNull()
+    expect(again.questions).toHaveLength(40)
+    expect(again.questions.map(markOf)).toEqual(sheet.questions.map(markOf))
+  })
+  it('refuses a picture that is not a whole sheet of this frame', () => {
+    const blank = { data: new Uint8ClampedArray(1680 * 1188 * 4).fill(255), width: 1680, height: 1188 }
+    expect(rereadSheet(cv, blank, g, 1, p)).toMatchObject({ problem: 'frame', questions: [] })
+    const sheet = first()
+    const half = { data: sheet.image.data.slice(0, sheet.image.width * 600 * 4), width: sheet.image.width, height: 600 }
+    expect(rereadSheet(cv, half, g, 1, p)).toMatchObject({ problem: 'frame', questions: [] })
+  })
+  it('refuses a page the template does not have', () => {
+    expect(rereadSheet(cv, first().image, g, 2, p)).toMatchObject({ problem: 'page', questions: [] })
+  })
 })

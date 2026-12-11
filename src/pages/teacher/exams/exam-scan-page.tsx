@@ -246,7 +246,10 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
                     </tbody>
                   </table>
                 </div>
-                <p className="text-xs text-muted-foreground">การแก้ผลที่อ่านไม่ชัดและยืนยันคะแนนจะอยู่ในเมนู "ตรวจทานผล" (ระยะถัดไป) ผลอ่านดิบของเครื่องถูกเก็บไว้และแก้ไขไม่ได้</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">แก้ผลที่อ่านไม่ชัด ระบุกระดาษที่อ่าน QR ไม่ได้ และยืนยันผลได้ในเมนู "ตรวจทานผล" ผลอ่านดิบของเครื่องถูกเก็บไว้และแก้ไขไม่ได้</p>
+                  <Button asChild size="sm" variant="outline"><Link to={`${STUDIO_BASE}/review?exam=${exam.id}`} data-testid="scan-to-review"><SearchCheck className="size-4" />ไปตรวจทานผล</Link></Button>
+                </div>
               </>
             )}
           </>

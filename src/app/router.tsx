@@ -53,11 +53,14 @@ import { MissingReportPrintPage } from '@/pages/teacher/reports/missing-report-p
 import { ReportsPage } from '@/pages/teacher/reports/reports-page'
 import { SettingsPage } from '@/pages/teacher/settings/settings-page'
 import { ExamEditorPage } from '@/pages/teacher/exams/exam-editor-page'
+import { ExamHistoryPage } from '@/pages/teacher/exams/exam-history-page'
 import { ExamKeyPage } from '@/pages/teacher/exams/exam-key-page'
 import { ExamListPage } from '@/pages/teacher/exams/exam-list-page'
 import { ExamOverviewPage } from '@/pages/teacher/exams/exam-overview-page'
+import { ExamReviewPage } from '@/pages/teacher/exams/exam-review-page'
 import { ExamPendingPage } from '@/pages/teacher/exams/exam-pending-page'
 import { ExamScanPage } from '@/pages/teacher/exams/exam-scan-page'
+import { ExamScanReviewPage } from '@/pages/teacher/exams/exam-scan-review-page'
 import { ExamSheetsPage } from '@/pages/teacher/exams/exam-sheets-page'
 import { ExamTemplatesPage } from '@/pages/teacher/exams/exam-templates-page'
 import { ExamWrittenPage } from '@/pages/teacher/exams/exam-written-page'
@@ -266,6 +269,9 @@ const router = createBrowserRouter([
           { path: 'paper', element: <ExamWrittenPage /> },
           { path: 'key', element: <ExamKeyPage /> },
           { path: 'scan', element: <ExamScanPage /> },
+          { path: 'scan/:batchId/review', element: <ExamScanReviewPage /> },
+          { path: 'review', element: <ExamReviewPage /> },
+          { path: 'history', element: <ExamHistoryPage /> },
           { path: 'templates', element: <ExamTemplatesPage /> },
           ...PENDING_KEYS.map((key) => ({ path: key, element: <ExamPendingPage /> })),
           { path: ':other', element: <Navigate to="/teacher/exams/list" replace /> },

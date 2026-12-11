@@ -19,7 +19,8 @@ files (JPG, PNG, PDF — several files, PDFs of any number of pages) or open the
   "ดูภาพ" opens the straightened sheet through a 5-minute signed link.
 - A fixed notice: scores here are preliminary, private to the exam's owner, not in the gradebook, not sent
   to students. There is no publish button in this phase.
-- Correcting a reading is Phase 11.6. The column for it (`corrected`) exists; the page does not edit yet.
+- Correcting a reading, naming the student of a sheet whose QR is unreadable, and choosing between two scans
+  of one student are done in the review workspace (Phase 11.6, `SCAN_REVIEW.md`); this page links to it.
 
 ## Architecture
 
@@ -117,9 +118,10 @@ Order on Production (owner only, after a backup): `sql/0051_precheck.sql` → th
 
 Kept: the straightened JPEG of each sheet (about 100–250 KB) and of each page where no sheet was found. The
 original upload (PDF, photo) is **not** stored. Only the owner's account can read or delete the files.
-Deleting an exam deletes its scan rows but not its files. There is no automatic expiry and no delete button
-yet; the proposal for 11.6 is a "delete the pictures of this exam" action plus a stated retention period —
-a decision for the school.
+Deleting an exam deletes its scan rows but not its files. There is no automatic expiry. Since Phase 11.6
+(migration 0052) a picture that a result in use points to can no longer be deleted or overwritten, and the
+review hub has a "delete unneeded pictures" action — see `SCAN_REVIEW.md`. The retention period is still a
+decision for the school.
 
 ## Security review
 
@@ -195,8 +197,9 @@ Not measured: any real phone, tablet or school laptop; a real network to Supabas
 - Safari / iOS and real Android phones: not tested. The camera dialog needs `getUserMedia`; without it the
   file picker still works.
 - A sheet template that spans more than one page gets no score in this phase (each page is stored as its
-  own result with the questions it carries; joining pages is 11.6).
-- A sheet with a QR that cannot be read is unreadable; typing the student by hand is 11.6.
+  own result with the questions it carries; joining pages was planned for 11.6 and is still not implemented).
+- A sheet with a QR that cannot be read is unreadable to the scanner; the teacher names the student in the
+  review workspace (11.6), which then reads the stored picture again.
 - Blue-pen answers on a sheet scanned in pencil mode are usually still read (dark blue is dark); light blue
   ink needs blue-pen mode. Other ink colours are not supported.
 - The first use downloads about 11 MB (OpenCV) and takes a few seconds to start.
