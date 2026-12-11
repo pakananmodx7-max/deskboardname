@@ -34,6 +34,8 @@ export function activeStudioKey(pathname: string): string {
   const rest = pathname.replace(/\/+$/, '').slice(STUDIO_BASE.length).replace(/^\//, '')
   if (rest === '') return 'overview'
   const first = rest.split('/')[0]
+  // the written-document designer is the second kind of paper under ออกแบบกระดาษคำตอบ
+  if (first === 'paper') return 'sheets'
   if (studioNav.some((i) => i.key === first)) return first
   return 'list'
 }

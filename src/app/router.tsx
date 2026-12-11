@@ -58,6 +58,7 @@ import { ExamOverviewPage } from '@/pages/teacher/exams/exam-overview-page'
 import { ExamPendingPage } from '@/pages/teacher/exams/exam-pending-page'
 import { ExamSheetsPage } from '@/pages/teacher/exams/exam-sheets-page'
 import { ExamTemplatesPage } from '@/pages/teacher/exams/exam-templates-page'
+import { ExamWrittenPage } from '@/pages/teacher/exams/exam-written-page'
 import { ExamStudioLayout } from '@/pages/teacher/exams/exam-studio-layout'
 import { TeacherMediaEditorPage } from '@/pages/teacher/media/teacher-media-editor-page'
 import { TeacherMediaPage } from '@/pages/teacher/media/teacher-media-page'
@@ -260,6 +261,7 @@ const router = createBrowserRouter([
           { path: 'new', element: <ExamEditorPage /> },
           { path: ':examId/edit', element: <ExamEditorPage /> },
           { path: 'sheets', element: <ExamSheetsPage /> },
+          { path: 'paper', element: <ExamWrittenPage /> },
           { path: 'templates', element: <ExamTemplatesPage /> },
           ...PENDING_KEYS.map((key) => ({ path: key, element: <ExamPendingPage /> })),
           { path: ':other', element: <Navigate to="/teacher/exams/list" replace /> },

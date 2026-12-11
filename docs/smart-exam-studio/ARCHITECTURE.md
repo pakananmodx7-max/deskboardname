@@ -1,14 +1,15 @@
 # Smart Exam Studio (Phase 11) — audit, architecture, roadmap
 
 Status of this document: written with Phase 11.0–11.1 on `feature/smart-exam-studio`.
-**Nothing is deployed and migrations 0047 and 0048 have not been run on Production.**
+**Nothing is deployed and migrations 0047, 0048 and 0049 have not been run on Production.**
 
 | Part | Status |
 |---|---|
 | 11.0 Repository audit and architecture | Verified (this document; findings checked against the schema and the code) |
 | 11.1 Exam configuration (menu, Studio overview, list, create/edit, archive) | Verified locally (`exam-studio-it.mjs` 57/57) |
 | 11.2 Objective answer-sheet designer, PDF, template library | Verified locally (`exam-sheets-it.mjs` 104/104); printing on paper NOT TESTED — see `ANSWER_SHEETS.md` |
-| 11.3–11.12 | Not started. Their menu entries open a page that says "not available yet" |
+| 11.3 Written exam designer (documents, versions, personalised PDF, templates) | Verified locally (`exam-written-it.mjs` 142/142); printing on paper NOT TESTED — see `WRITTEN_DESIGNER.md` |
+| 11.4–11.12 | Not started. Their menu entries open a page that says "not available yet" |
 
 ## 1. Architecture audit (what exists today)
 

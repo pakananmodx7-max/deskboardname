@@ -18,6 +18,7 @@ import { defaultSpec, layoutInputOf, sheetTextFor, type OmrSpec, type SheetInsta
 import { PAPERS, type PaperKind } from '@/features/exam-studio/omr/units'
 import { objectiveOf, setsOf, templateFits } from '@/features/exam-studio/omr/template-fit'
 import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
+import { PaperTabs } from '@/features/exam-studio/written/paper-tabs'
 import { learningErrorMessage } from '@/features/learning/errors'
 import { EmptyState, ErrorState, SkeletonRows } from '@/features/student-portal-v2/ui'
 import { useLoad } from '@/features/student-portal-v2/use-load'
@@ -45,6 +46,7 @@ export function ExamSheetsPage() {
   if (!exam) {
     return (
       <div className="space-y-4" data-testid="sheet-exam-picker">
+        <PaperTabs active="omr" />
         <div>
           <h1 className="text-lg font-semibold">ออกแบบกระดาษคำตอบ</h1>
           <p className="mt-1 text-sm text-muted-foreground">เลือกรายการสอบที่มีส่วนปรนัย ระบบจะนำจำนวนข้อ ตัวเลือก ชุดข้อสอบ และคะแนนมาจากรายการสอบ ไม่ต้องกรอกซ้ำ</p>
