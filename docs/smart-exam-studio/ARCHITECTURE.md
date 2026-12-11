@@ -1,7 +1,10 @@
 # Smart Exam Studio (Phase 11) — audit, architecture, roadmap
 
 Status of this document: written with Phase 11.0–11.1 on `feature/smart-exam-studio`.
-**Nothing is deployed and migrations 0047, 0048, 0049 and 0050 have not been run on Production.**
+**Production state (as far as this repository can know):** the Production branch is at `39b97cc` (Phases
+11.1–11.4, deployed with the owner's approval). The owner reported running migrations 0047, 0048 and 0050;
+their post-check tables were not shown to the developer. **0049 (written designer) and 0051 (scanner) have
+not been run, and Phase 11.5 is not deployed.**
 
 | Part | Status |
 |---|---|
@@ -10,7 +13,8 @@ Status of this document: written with Phase 11.0–11.1 on `feature/smart-exam-s
 | 11.2 Objective answer-sheet designer, PDF, template library | Verified locally (`exam-sheets-it.mjs` 104/104); printing on paper NOT TESTED — see `ANSWER_SHEETS.md` |
 | 11.3 Written exam designer (documents, versions, personalised PDF, templates) | Verified locally (`exam-written-it.mjs` 142/142); printing on paper NOT TESTED — see `WRITTEN_DESIGNER.md` |
 | 11.4 Answer key editor (draft, paste, paper sets, marks, cancelled questions, versions, sheet-to-key resolution) | Verified locally (`exam-key-it.mjs` 148/148); no scan results exist yet, so the regrade preview is exercised by unit tests only — see `ANSWER_KEYS.md` |
-| 11.5–11.12 | Not started. Their menu entries open a page that says "not available yet" |
+| 11.5 OMR scanning engine (OpenCV.js in a Web Worker, pdf.js, camera, queue, private results, server-side key comparison) | Verified in the test environment only (`exam-scan-it.mjs`, unit tests on SIMULATED sheets). Physically tested: NO — see `OMR_SCANNER.md` |
+| 11.6–11.12 | Not started. Their menu entries open a page that says "not available yet" |
 
 ## 1. Architecture audit (what exists today)
 
@@ -165,7 +169,8 @@ Not tested: Production; Safari and real phones; a subject with hundreds of rooms
 | 11.2 | OMR sheet designer, half-A4, two per A4, personalised + generic, PDF with embedded Thai font | geometry module shared with the reader; a migration for templates and sheet instances |
 | 11.3 | Written-paper designer and template library | same template store |
 | 11.4 | Answer key editor (grid, paste, sets, versions, cancelled items) | migration |
-| 11.5–11.6 | Reader (OpenCV.js in a Web Worker), batches, review workspace | private bucket, printed-paper trials |
+| 11.5 | Reader (OpenCV.js in a Web Worker), batches, private results — done, see `OMR_SCANNER.md` | migration 0051, printed-paper trials |
+| 11.6 | Scan review workspace (correct a reading, join pages, identify a sheet by hand, delete pictures) | |
 | 11.7 | Written grading (table entry first, then on-image annotation) | |
 | 11.8–11.10 | Score centre, gradebook save, publication gate, student view | owner decision in section 3 |
 | 11.11–11.12 | Analytics, accuracy trials with printed sheets, full acceptance run | printer, scanner, phone |

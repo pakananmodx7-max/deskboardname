@@ -47,6 +47,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,ttf,woff2}'],
+        // The answer-sheet reader (OpenCV, ~11 MB) and the PDF reader are fetched only when a
+        // teacher opens the scanner; they are not downloaded by every phone that installs the app.
+        globIgnores: ['**/omr-worker-*.js', '**/pdf.worker*.mjs', '**/pdf-*.js'],
         // The main bundle is ~2.3 MB; precache it like every other chunk.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // SPA routes (incl. /reset-password#… and OAuth return URLs) get

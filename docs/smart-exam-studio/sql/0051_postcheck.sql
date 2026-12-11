@@ -1,0 +1,17 @@
+-- Read-only. Run AFTER 0051. Every row must be true; the last two are information only.
+select * from (values
+  (1, 'tables (2)', to_regclass('public.exam_scan_batches') is not null and to_regclass('public.exam_scan_results') is not null),
+  (2, 'row level security on both', (select coalesce(bool_and(relrowsecurity), false) from pg_class where relnamespace = 'public'::regnamespace and relname in ('exam_scan_batches', 'exam_scan_results'))),
+  (3, 'policies are read-only (2 SELECT, nothing else)', (select count(*) filter (where cmd = 'SELECT') = 2 and count(*) filter (where cmd <> 'SELECT') = 0 from pg_policies where schemaname = 'public' and tablename in ('exam_scan_batches', 'exam_scan_results'))),
+  (4, 'no direct write privilege for signed-in users', not (select coalesce(bool_or(has_table_privilege('authenticated', c.oid, 'insert') or has_table_privilege('authenticated', c.oid, 'update') or has_table_privilege('authenticated', c.oid, 'delete')), false) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('exam_scan_batches', 'exam_scan_results'))),
+  (5, 'signed-out visitors have no privilege on the tables', not (select coalesce(bool_or(has_table_privilege('anon', c.oid, 'select')), false) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('exam_scan_batches', 'exam_scan_results'))),
+  (6, 'functions (3 callable + 1 storage check + 1 internal + 1 trigger)', (select count(*) = 6 from pg_proc where pronamespace = 'public'::regnamespace and proname in ('start_exam_scan_batch', 'finish_exam_scan_batch', 'save_exam_scan_result', 'exam_scan_folder_is_mine', 'exam_answer_key_mark', 'exam_scan_reading_is_fixed'))),
+  (7, 'the machine reading cannot be rewritten (trigger)', (select count(*) >= 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid where p.proname = 'exam_scan_reading_is_fixed' and not t.tgisinternal)),
+  (8, 'signed-out callers cannot call any scan function', not (select coalesce(bool_or(has_function_privilege('anon', p.oid, 'execute')), false) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('start_exam_scan_batch', 'finish_exam_scan_batch', 'save_exam_scan_result', 'exam_scan_folder_is_mine', 'exam_answer_key_mark'))),
+  (9, 'signed-in callers cannot call the internal marking function', not (select coalesce(bool_or(has_function_privilege('authenticated', p.oid, 'execute')), false) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'exam_answer_key_mark')),
+  (10, 'bucket exam-scans is private, 3 MB, images only', (select not public and file_size_limit = 3145728 and allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'] from storage.buckets where id = 'exam-scans')),
+  (11, 'storage policies (4: select, insert, update, delete — signed-in owner folder only)', (select count(*) = 4 and bool_and(roles = '{authenticated}') from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'exam_scans_%')),
+  (12, 'no "published" column exists on scan tables', not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name in ('exam_scan_batches', 'exam_scan_results') and column_name ~ 'publish')),
+  (13, 'info: no scan batch exists yet', (select count(*) = 0 from public.exam_scan_batches)),
+  (14, 'info: no scan result exists yet', (select count(*) = 0 from public.exam_scan_results))
+) as t(n, item, ok) order by n;
