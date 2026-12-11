@@ -18,8 +18,9 @@ describe('studentNavItems — the student portal navigation (V2)', () => {
   })
 
   it('a phone shows four in the bottom bar, the rest under "เพิ่มเติม"', () => {
-    expect(studentNavItems.filter((i) => i.mobile === 'bar').map((i) => i.label)).toEqual(['หน้าหลัก', 'ห้องเรียนของฉัน', 'งานของฉัน', 'ผลการเรียน'])
-    expect(studentNavItems.filter((i) => i.mobile === 'more')).toHaveLength(5)
+    // Blue Edition: หน้าหลัก · ห้องเรียน · สื่อการเรียนรู้ · คะแนน (+ เพิ่มเติม)
+    expect(studentNavItems.filter((i) => i.mobile === 'bar').map((i) => i.short ?? i.label)).toEqual(['หน้าหลัก', 'ห้องเรียน', 'สื่อการเรียนรู้', 'คะแนน'])
+    expect(studentNavItems.filter((i) => i.mobile === 'more').map((i) => i.label)).toEqual(['คลังการเรียนรู้', 'งานของฉัน', 'การเข้าเรียน', 'การแจ้งเตือน', 'โปรไฟล์'])
   })
 
   it('never links to any /teacher/* destination', () => {

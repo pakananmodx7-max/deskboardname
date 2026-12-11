@@ -13,16 +13,19 @@ interface AuthShellProps {
    * page (teacher and student login). Space is reserved below the content so the
    * form never sits on top of it. Omitted → the shell is unchanged. */
   background?: ReactNode
+  /** extra class on the page root — the student pages pass `student-portal` for the portal palette */
+  className?: string
 }
 
 /** Shared centered-card shell for /login, /signup, /forgot-password, /reset-password. */
-export function AuthShell({ title, description, children, footer, background }: AuthShellProps) {
+export function AuthShell({ title, description, children, footer, background, className }: AuthShellProps) {
   return (
     <div
       className={cn(
         'flex min-h-screen items-center justify-center bg-background p-4',
         background &&
           'relative isolate overflow-x-clip pb-[clamp(112px,24vh,272px)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] supports-[height:1svh]:min-h-[100svh] supports-[height:1svh]:pb-[clamp(112px,24svh,272px)]',
+        className,
       )}
     >
       {background}

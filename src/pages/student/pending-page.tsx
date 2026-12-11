@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useStudentTheme } from '@/features/student-portal-v2/use-student-theme'
 import { useNavigate } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
@@ -23,6 +24,7 @@ import type { StudentLinkRequestStatus } from '@/types/student-link-request'
  * in case navigation itself ever fails.
  */
 export function StudentPendingPage() {
+  useStudentTheme()
   const { signOut, user } = useAuth()
   const navigate = useNavigate()
 
@@ -77,14 +79,14 @@ export function StudentPendingPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
+      <div className="student-portal flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
         กำลังโหลด...
       </div>
     )
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="student-portal flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm space-y-4">
         <Card>
           <CardHeader>

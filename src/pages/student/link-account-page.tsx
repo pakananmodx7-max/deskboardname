@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useStudentTheme } from '@/features/student-portal-v2/use-student-theme'
 import { useNavigate } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
@@ -43,6 +44,7 @@ type Step = 'code' | 'classroom' | 'confirm'
  * teacher approving that request elsewhere.
  */
 export function StudentLinkAccountPage() {
+  useStudentTheme()
   const { signOut } = useAuth()
   const navigate = useNavigate()
 
@@ -154,14 +156,14 @@ export function StudentLinkAccountPage() {
 
   if (checkingExisting) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
+      <div className="student-portal flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
         กำลังโหลด...
       </div>
     )
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="student-portal flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm space-y-4">
         <Card>
           <CardHeader>

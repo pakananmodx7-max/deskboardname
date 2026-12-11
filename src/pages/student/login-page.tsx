@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useStudentTheme } from '@/features/student-portal-v2/use-student-theme'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { AuthShell } from '@/components/auth/auth-shell'
@@ -20,6 +21,7 @@ import { deriveMyLinkStatus, getMyLinkRequests, getMyRole } from '@/services/stu
  * back out immediately, before ever reaching a student-only page.
  */
 export function StudentLoginPage() {
+  useStudentTheme()
   const { signIn, signOut } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -52,7 +54,7 @@ export function StudentLoginPage() {
   }
 
   return (
-    <AuthShell
+    <AuthShell className="student-portal"
       title="เข้าสู่ระบบ"
       description="สำหรับนักเรียน"
       background={<LoginBackground />}

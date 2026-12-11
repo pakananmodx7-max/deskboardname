@@ -27,12 +27,14 @@ function NavRow({ item, unread, onNavigate }: { item: StudentNavItem; unread: nu
       onClick={onNavigate}
       className={({ isActive }) => cn(
         'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-        isActive ? 'bg-sidebar-active text-sidebar-active-foreground shadow-sm' : 'text-sidebar-foreground hover:bg-accent',
+        isActive ? 'bg-sidebar-active font-semibold text-sidebar-active-foreground' : 'text-sidebar-foreground hover:bg-accent',
       )}
     >
-      <item.icon className="size-[18px] shrink-0" aria-hidden="true" />
+      {({ isActive }) => (<>
+      <item.icon className={cn('size-[18px] shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
       <span className="min-w-0 truncate">{item.label}</span>
       {item.to === '/student/notifications' && <Badge count={unread} />}
+      </>)}
     </NavLink>
   )
 }
@@ -79,11 +81,11 @@ export function StudentBottomNav({ unread, onSignOut }: Pick<StudentNavProps, 'u
         <ul className="mx-auto grid max-w-xl grid-cols-5">
           {bar.map((item) => (
             <li key={item.to}>
-              <NavLink to={item.to} className={({ isActive }) => cn('flex flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', isActive ? 'text-primary' : 'text-muted-foreground')}>
+              <NavLink to={item.to} className={({ isActive }) => cn('flex flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', isActive ? 'font-semibold text-sidebar-active-foreground' : 'text-muted-foreground')}>
                 {({ isActive }) => (
                   <>
-                    <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-primary-light')}><item.icon className="size-5" aria-hidden="true" /></span>
-                    <span className="max-w-full truncate">{item.label.replace('ของฉัน', '')}</span>
+                    <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-sidebar-active')}><item.icon className="size-5" aria-hidden="true" /></span>
+                    <span className="max-w-full truncate">{item.short ?? item.label}</span>
                   </>
                 )}
               </NavLink>
@@ -101,7 +103,7 @@ export function StudentBottomNav({ unread, onSignOut }: Pick<StudentNavProps, 'u
       {more && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="เมนูเพิ่มเติม" onKeyDown={(e) => e.key === 'Escape' && setMore(false)}>
           <div className="absolute inset-0 bg-black/40" onClick={() => setMore(false)} aria-hidden="true" />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-border bg-card p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-xl" data-testid="student-more-sheet">
+          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-border bg-card p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-xl" data-testid="student-more-sheet">
             <div className="mb-2 flex items-center justify-between px-2">
               <p className="text-sm font-semibold">เมนูเพิ่มเติม</p>
               <button type="button" onClick={() => setMore(false)} className="rounded-full p-2 text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" aria-label="ปิดเมนู" autoFocus><X className="size-4" /></button>

@@ -1,4 +1,5 @@
 import { GraduationCap, LogOut } from 'lucide-react'
+import { useStudentTheme } from '@/features/student-portal-v2/use-student-theme'
 import { useEffect, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 
@@ -30,6 +31,7 @@ import type { MyClassroom, MyStudentProfile } from '@/types/student-portal'
  * pending/rejected/no-request-yet state.
  */
 export function StudentLayout() {
+  useStudentTheme()
   const { signOut } = useAuth()
   const navigate = useNavigate()
 

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useStudentTheme } from '@/features/student-portal-v2/use-student-theme'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { AuthShell } from '@/components/auth/auth-shell'
@@ -18,6 +19,7 @@ const EMPTY_FORM = { displayName: '', email: '', password: '', confirmPassword: 
  * supabase/migrations/0008_student_account_links.sql.
  */
 export function StudentSignupPage() {
+  useStudentTheme()
   const { signUp } = useAuth()
   const navigate = useNavigate()
   const [form, setForm] = useState(EMPTY_FORM)
@@ -68,7 +70,7 @@ export function StudentSignupPage() {
 
   if (confirmationSent) {
     return (
-      <AuthShell title="ยืนยันอีเมลของคุณ" description="เกือบเสร็จแล้ว">
+      <AuthShell className="student-portal" title="ยืนยันอีเมลของคุณ" description="เกือบเสร็จแล้ว">
         <p className="text-sm text-muted-foreground">
           เราได้ส่งลิงก์ยืนยันไปที่ <span className="font-medium text-foreground">{form.email.trim()}</span> แล้ว
           กรุณาตรวจสอบอีเมลและคลิกลิงก์เพื่อยืนยันบัญชีก่อนเข้าสู่ระบบ
@@ -81,7 +83,7 @@ export function StudentSignupPage() {
   }
 
   return (
-    <AuthShell
+    <AuthShell className="student-portal"
       title="สมัครใช้งาน"
       description="สำหรับนักเรียน"
       footer={
