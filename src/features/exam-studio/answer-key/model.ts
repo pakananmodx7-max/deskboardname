@@ -182,7 +182,7 @@ export function parseAnswerPaste(text: string, f: KeyFacts, startAt = 1): PasteR
   const errors: string[] = []
   const warnings: string[] = []
   const entries: PasteEntry[] = []
-  const clean = text.normalize('NFC').replace(/[​﻿]/g, '').trim()
+  const clean = text.normalize('NFC').replace(/[\u200b\ufeff]/g, '').trim()
   if (!clean) return { mode: 'sequence', entries, errors: ['ยังไม่ได้วางเฉลย'], warnings, missing: [] }
   const letters = lettersOf(f).join(' ')
 
