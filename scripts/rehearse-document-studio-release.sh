@@ -45,7 +45,7 @@ echo "== Production shape"
 createdb "$db"
 q -f supabase/tests/00_shim.sql >/dev/null 2>&1
 for f in supabase/migrations/*.sql; do
-  case "$(basename "$f")" in 003[4-9]_*|004[0-9]_*) continue ;; esac
+  case "$(basename "$f")" in 003[4-9]_*|004[0-9]_*|005[0-9]_*) continue ;; esac
   q -f "$f" >/dev/null
 done
 q -f supabase/tests/fixtures/production_shape_2026_11_28.sql >/dev/null
