@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Archive, ArchiveRestore, CalendarDays, CheckCircle2, FilePlus2, Pencil, Search, Undo2 } from 'lucide-react'
+import { Archive, ArchiveRestore, CalendarDays, CheckCircle2, FilePlus2, LayoutTemplate, Pencil, Search, Undo2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
@@ -110,6 +110,7 @@ export function ExamListPage() {
                   <CalendarDays className="size-3.5" aria-hidden="true" />{e.examDate ? `สอบ ${thaiDate(e.examDate)}` : 'ยังไม่กำหนดวันสอบ'}
                 </span>
                 {e.status !== 'archived' && <Button asChild size="sm" variant="outline"><Link to={`${STUDIO_BASE}/${e.id}/edit`} data-testid="exam-edit"><Pencil />แก้ไข</Link></Button>}
+                {e.status !== 'archived' && e.sections.some((x) => x.kind === 'objective') && <Button asChild size="sm" variant="outline"><Link to={`${STUDIO_BASE}/sheets?exam=${e.id}`} data-testid="exam-sheets"><LayoutTemplate />กระดาษคำตอบ</Link></Button>}
                 {e.status === 'draft' && <Button type="button" size="sm" variant="ghost" onClick={() => change(e, 'ready', 'ตั้งเป็นพร้อมใช้งานแล้ว')} data-testid="exam-mark-ready"><CheckCircle2 />พร้อมใช้งาน</Button>}
                 {e.status === 'ready' && <Button type="button" size="sm" variant="ghost" onClick={() => change(e, 'draft', 'กลับเป็นฉบับร่างแล้ว')}><Undo2 />กลับเป็นฉบับร่าง</Button>}
                 {e.status !== 'archived'
