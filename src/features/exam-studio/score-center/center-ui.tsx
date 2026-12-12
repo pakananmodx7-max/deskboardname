@@ -2,6 +2,7 @@ import { CheckCircle2, ExternalLink, History, Lock, ScanLine, PenLine } from 'lu
 import { Link } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
+import { TableFrame } from '@/components/ui/table-frame'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatCents } from '@/features/exam-studio/written-scores/model'
 import { ErrorState, Pill, SkeletonRows } from '@/features/student-portal-v2/ui'
@@ -46,28 +47,29 @@ export function CenterTable({ rows, center, onOpen }: { rows: CenterStudent[]; c
   const hasObj = center.objectiveMax !== null
   const hasWri = center.writtenMax !== null
   return (
-    <div className="max-h-[70vh] overflow-auto rounded-2xl border border-border bg-card shadow-soft" data-testid="center-table">
-      <table className="w-full min-w-[56rem] text-sm">
-        <thead className="sticky top-0 z-10 bg-muted text-left text-xs text-muted-foreground">
-          <tr>
-            <th className="px-3 py-2 font-medium">เลขที่</th>
-            <th className="px-3 py-2 font-medium">รหัส</th>
-            <th className="px-3 py-2 font-medium">ชื่อ-นามสกุล</th>
-            <th className="px-3 py-2 font-medium">ห้อง</th>
-            {hasObj && <th className="px-3 py-2 text-right font-medium">ปรนัย<span className="block font-normal">เต็ม {formatCents(center.objectiveMax)}</span></th>}
-            {hasWri && <th className="px-3 py-2 text-right font-medium">อัตนัย<span className="block font-normal">เต็ม {formatCents(center.writtenMax)}</span></th>}
-            <th className="px-3 py-2 text-right font-medium">คะแนนรวม<span className="block font-normal">เต็ม {formatCents(center.maxScore)}</span></th>
-            <th className="px-3 py-2 font-medium">สถานะ</th>
+    <TableFrame scrollClassName="max-h-[70vh] overflow-auto" label="ตารางคะแนนรวม" testId="center-table">
+      <table className="w-full min-w-[48rem] border-separate border-spacing-0 text-sm">
+        <thead className="text-left text-xs text-muted-foreground">
+          <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:border-b [&>th]:border-border [&>th]:bg-muted">
+            <th className="left-0 z-20 w-14 px-3 py-2 font-semibold">เลขที่</th>
+            <th className="left-14 z-20 min-w-48 border-r px-3 py-2 font-semibold">ชื่อ-นามสกุล · รหัส</th>
+            <th className="px-3 py-2 font-semibold">ห้อง</th>
+            {hasObj && <th className="px-3 py-2 text-right font-semibold">ปรนัย<span className="block font-normal">เต็ม {formatCents(center.objectiveMax)}</span></th>}
+            {hasWri && <th className="px-3 py-2 text-right font-semibold">อัตนัย<span className="block font-normal">เต็ม {formatCents(center.writtenMax)}</span></th>}
+            <th className="px-3 py-2 text-right font-semibold">คะแนนรวม<span className="block font-normal">เต็ม {formatCents(center.maxScore)}</span></th>
+            <th className="px-3 py-2 font-semibold">สถานะ</th>
             <th className="px-3 py-2"><span className="sr-only">รายละเอียด</span></th>
           </tr>
         </thead>
         <tbody>
           {rows.map((s) => (
-            <tr key={s.studentId} className="border-t border-border align-top" data-testid="center-row" data-status={s.status}>
-              <td className="px-3 py-2 tabular-nums">{s.number ?? '–'}</td>
-              <td className="px-3 py-2 tabular-nums text-muted-foreground">{s.studentCode ?? '–'}</td>
-              <td className="px-3 py-2 font-medium">{fullName(s)}</td>
-              <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{s.classroomName}</td>
+            <tr key={s.studentId} className="group align-top [&>td]:border-b [&>td]:border-border" data-testid="center-row" data-status={s.status}>
+              <td className="sticky left-0 z-[1] bg-card px-3 py-2 tabular-nums group-hover:bg-accent">{s.number ?? '–'}</td>
+              <td className="sticky left-14 z-[1] border-r bg-card px-3 py-2 group-hover:bg-accent">
+                <span className="block font-medium leading-snug">{fullName(s)}</span>
+                <span className="block text-xs tabular-nums text-muted-foreground">{s.studentCode ?? '–'}</span>
+              </td>
+              <td className="max-w-36 truncate whitespace-nowrap px-3 py-2 text-muted-foreground" title={s.classroomName}>{s.classroomName}</td>
               {hasObj && <td className={cn('px-3 py-2 text-right', objectiveClass(s))} data-testid="center-objective">{objectiveText(s)}</td>}
               {hasWri && <td className={cn('px-3 py-2 text-right', writtenClass(s))} data-testid="center-written">{writtenText(s)}</td>}
               <td className="whitespace-nowrap px-3 py-2 text-right"><TotalCell s={s} max={center.maxScore} /></td>
@@ -77,7 +79,7 @@ export function CenterTable({ rows, center, onOpen }: { rows: CenterStudent[]; c
           ))}
         </tbody>
       </table>
-    </div>
+    </TableFrame>
   )
 }
 

@@ -15,8 +15,8 @@ const TONE: Record<NoticeTone, { box: string; icon: string; Icon: LucideIcon }> 
 
 /**
  * One notice block: a tinted panel with a strong left edge in the status colour, an icon and the
- * text. `compact` keeps long explanatory text to two lines on phones with an "อ่านเพิ่ม" toggle;
- * the full text is always in the page (screen readers and wide screens get all of it). Notices that
+ * text. `compact` keeps long explanatory text to two lines below 1024 px with an "อ่านเพิ่ม" toggle;
+ * the full text is always in the page (screen readers and screens from 1024 px get all of it). Notices that
  * block an action should not be compact.
  */
 export function Notice({ tone = 'info', icon, title, children, compact = false, testId, alert = false, className }: {
@@ -31,10 +31,10 @@ export function Notice({ tone = 'info', icon, title, children, compact = false, 
       <Icon className={cn('mt-0.5 size-4 shrink-0', t.icon)} aria-hidden="true" />
       <div className="min-w-0 flex-1">
         {title && <p className="font-medium text-foreground">{title}</p>}
-        {children && <div className={cn(compact && !open && 'line-clamp-2 sm:line-clamp-none')}>{children}</div>}
+        {children && <div className={cn(compact && !open && 'line-clamp-2 lg:line-clamp-none')}>{children}</div>}
         {compact && (
           <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-            className="mt-1 rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 sm:hidden">
+            className="mt-1 rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 lg:hidden">
             {open ? 'ย่อ' : 'อ่านเพิ่ม'}
           </button>
         )}

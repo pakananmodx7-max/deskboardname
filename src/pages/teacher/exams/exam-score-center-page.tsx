@@ -1,8 +1,10 @@
-import { AlertTriangle, ArrowLeft, BookCheck, Download, FileSpreadsheet, Lock, RefreshCw, Search } from 'lucide-react'
+import { ArrowLeft, BookCheck, Download, FileSpreadsheet, RefreshCw, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
+import { FilterChip } from '@/components/ui/filter-chip'
+import { Notice } from '@/components/ui/notice'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/select'
@@ -18,7 +20,7 @@ import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
 import { formatCents } from '@/features/exam-studio/written-scores/model'
 import { useNarrow } from '@/features/exam-studio/written-scores/use-narrow'
 import { learningErrorMessage } from '@/features/learning/errors'
-import { EmptyState, ErrorState, Pill, SkeletonRows } from '@/features/student-portal-v2/ui'
+import { EmptyState, ErrorState, SkeletonRows } from '@/features/student-portal-v2/ui'
 import { useLoad } from '@/features/student-portal-v2/use-load'
 import { downloadBlob } from '@/lib/export/download-blob'
 import { cn } from '@/lib/utils'
@@ -147,14 +149,13 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={reload} disabled={loading} data-testid="center-reload"><RefreshCw className={cn('size-4', loading && 'animate-spin')} />โหลดล่าสุด</Button>
-          <Button asChild size="sm" data-testid="center-to-gradebook"><Link to={`${STUDIO_BASE}/${center.examId}/gradebook`}><BookCheck className="size-4" />บันทึกลงสมุดคะแนน</Link></Button>
+          <Button asChild size="sm" variant={!readOnly && ready.length > 0 ? 'outline' : 'default'} data-testid="center-to-gradebook"><Link to={`${STUDIO_BASE}/${center.examId}/gradebook`}><BookCheck className="size-4" />บันทึกลงสมุดคะแนน</Link></Button>
         </div>
       </div>
 
-      <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="center-private">
-        <Lock className="mt-0.5 size-4 shrink-0 text-primary" />
+      <Notice tone="private" compact testId="center-private">
         คะแนนในหน้านี้เป็นข้อมูลส่วนตัวของคุณครู ยังไม่บันทึกลงสมุดคะแนน ไม่เผยแพร่ ไม่ส่งการแจ้งเตือน และนักเรียนมองไม่เห็น คะแนนปรนัยมาจากผลสแกนที่ยืนยันแล้วเท่านั้น คะแนนที่ยืนยันแล้วบันทึกลงสมุดคะแนนได้ที่ปุ่ม "บันทึกลงสมุดคะแนน"
-      </p>
+      </Notice>
 
       {!center.sectionsSupported && <Alert testId="center-sections">รายการสอบนี้มีส่วนปรนัยหรือส่วนอัตนัยมากกว่าหนึ่งส่วน ระบบยังรวมคะแนนแบบนี้ไม่ได้ จึงไม่แสดงคะแนนรวม</Alert>}
       {multipage > 0 && <Alert testId="center-multipage">มีกระดาษคำตอบปรนัยหลายหน้า {multipage} คน ระบบยังรวมคะแนนจากหลายหน้าไม่ได้ นักเรียนกลุ่มนี้จะยังไม่มีคะแนนรวมและยืนยันไม่ได้ จนกว่าจะสแกนด้วยกระดาษหน้าเดียว</Alert>}
@@ -237,18 +238,9 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
 }
 
 function Alert({ children, testId, tone = 'error' }: { children: React.ReactNode; testId: string; tone?: 'error' | 'warning' }) {
-  return (
-    <p className={cn('flex items-start gap-2 rounded-xl border p-3 text-sm', tone === 'error' ? 'border-destructive/40 bg-destructive/5 text-destructive' : 'border-warning/40 bg-warning/10')} role="alert" data-testid={testId}>
-      <AlertTriangle className="mt-0.5 size-4 shrink-0" /><span>{children}</span>
-    </p>
-  )
+  return <Notice tone={tone === 'error' ? 'danger' : 'warning'} alert testId={testId}>{children}</Notice>
 }
 
 function CountChip({ active, onClick, label, n, testId }: { active: boolean; onClick: () => void; label: string; n: number; testId?: string }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={active} data-testid={testId}
-      className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition', active ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-card hover:border-primary/40')}>
-      {label}<Pill tone={active ? 'primary' : 'muted'}>{n}</Pill>
-    </button>
-  )
+  return <FilterChip active={active} onClick={onClick} label={label} count={n} testId={testId} />
 }
