@@ -712,7 +712,11 @@ try {
     await p3.waitForURL(/student\//, { timeout: 30000 })
     await p3.goto(`${WEB}/teacher/exams/scan?exam=${UI}`)
     await p3.waitForTimeout(2500)
-    check(!/\/teacher\/exams/.test(p3.url()) && (await tid(p3, 'scan-page').count()) === 0 && !(await p3.content()).includes('สแกนหนึ่ง'), 'a student who types the scanner address is sent away', p3.url())
+    // s1 is linked to A[0] ("ทดลอง1 สแกนหนึ่ง"), so the student's own page rightly shows that name.
+    // What must not appear is anyone else: a classmate (ทดลอง2) or a student from another room.
+    // The student must also really be signed in (not left on the login page), or the check proves nothing.
+    const html3 = await p3.content()
+    check(!/\/teacher\/exams/.test(p3.url()) && !/\/login/.test(p3.url()) && (await tid(p3, 'scan-page').count()) === 0 && !html3.includes('ทดลอง2 สแกนหนึ่ง') && !html3.includes('สแกนสอง') && !html3.includes('สแกนสาม'), 'a student who types the scanner address is sent away and sees no other student', p3.url())
     await c3.close()
   }
 
