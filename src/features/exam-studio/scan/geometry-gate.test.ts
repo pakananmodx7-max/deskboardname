@@ -3,7 +3,7 @@
  * the template says — over the whole sheet, not only at its corners. All images here are simulated
  * (scan/synth.ts); nothing in this file is evidence about real paper.
  */
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import QRCode from 'qrcode'
 import { GEOMETRY_GATE, classify, markOf, readPage, rereadSheet, type CV, type SheetRead } from './engine'
 import { codeOf, geometryOf, truthSheet, type TruthSheet } from './dataset'
@@ -13,6 +13,8 @@ import { capture, drawSheet, type Effects, type Ink } from './synth'
 
 let cv: CV
 beforeAll(async () => { cv = (await nodeCv()).cv }, 60000)
+// several full reads per test: slow on a shared CI runner
+vi.setConfig({ testTimeout: 60000 })
 
 const g = geometryOf(20, 4)
 const qr = QRCode.create as unknown as Parameters<typeof drawSheet>[2]

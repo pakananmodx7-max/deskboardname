@@ -408,25 +408,34 @@ const RING_ANGLES = Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * 
 /** where the printed outline of one bubble is, searched around (cx, cy); null when no outline stands out there */
 function locateRing(norm: Mat, cx: number, cy: number, R: number, reach: number): { dx: number; dy: number } | null {
   const d = norm.data; const cols = norm.cols; const rows = norm.rows
-  const outer = R + mm(0.9)
-  const at = (x: number, y: number) => { const xi = Math.round(x); const yi = Math.round(y); return xi < 0 || yi < 0 || xi >= cols || yi >= rows ? 255 : d[yi * cols + xi] }
+  const outer = R + mm(0.9); const need = 255 * GEOMETRY_GATE.minRingContrast
+  // sample offsets, whole pixels, worked out once per bubble: on the outline (three radii) and just outside it
+  const n = RING_ANGLES.length
+  const ox = new Int16Array(n * 4); const oy = new Int16Array(n * 4)
+  RING_ANGLES.forEach((a, i) => [R - 1, R, R + 1, outer].forEach((rad, k) => { ox[i * 4 + k] = Math.round(a.c * rad); oy[i * 4 + k] = Math.round(a.s * rad) }))
+  const x0 = Math.round(cx); const y0 = Math.round(cy); const pad = Math.ceil(outer) + 1
   // share of the directions in which the outline is clearly darker than the paper just outside it.
   // A printed outline is closed, so it scores near 1 whether the bubble is filled or empty; the
   // edge of a smear, a tick or a neighbouring mark is only an arc and scores low.
-  const score = (x: number, y: number) => {
+  const score = (sx: number, sy: number) => {
+    const x = x0 + sx; const y = y0 + sy
+    if (x - pad < 0 || y - pad < 0 || x + pad >= cols || y + pad >= rows) return -1
     let closed = 0; let depth = 0
-    for (const a of RING_ANGLES) {
-      const ring = Math.min(at(x + a.c * (R - 1), y + a.s * (R - 1)), at(x + a.c * R, y + a.s * R), at(x + a.c * (R + 1), y + a.s * (R + 1)))
-      const step = at(x + a.c * outer, y + a.s * outer) - ring
-      if (step > 255 * GEOMETRY_GATE.minRingContrast) closed++
+    for (let i = 0; i < n; i++) {
+      const j = i * 4
+      let ring = d[(y + oy[j]) * cols + x + ox[j]]
+      const b = d[(y + oy[j + 1]) * cols + x + ox[j + 1]]; if (b < ring) ring = b
+      const c = d[(y + oy[j + 2]) * cols + x + ox[j + 2]]; if (c < ring) ring = c
+      const step = d[(y + oy[j + 3]) * cols + x + ox[j + 3]] - ring
+      if (step > need) closed++
       depth += step
     }
-    return closed / RING_ANGLES.length + depth / RING_ANGLES.length / 255 / 100
+    return closed / n + depth / n / 25500
   }
   let best = { dx: 0, dy: 0, v: -1 }
-  for (let dy = -reach; dy <= reach; dy += 2) for (let dx = -reach; dx <= reach; dx += 2) { const v = score(cx + dx, cy + dy); if (v > best.v) best = { dx, dy, v } }
+  for (let dy = -reach; dy <= reach; dy += 2) for (let dx = -reach; dx <= reach; dx += 2) { const v = score(dx, dy); if (v > best.v) best = { dx, dy, v } }
   const coarse = best
-  for (let dy = coarse.dy - 1; dy <= coarse.dy + 1; dy++) for (let dx = coarse.dx - 1; dx <= coarse.dx + 1; dx++) { const v = score(cx + dx, cy + dy); if (v > best.v) best = { dx, dy, v } }
+  for (let dy = coarse.dy - 1; dy <= coarse.dy + 1; dy++) for (let dx = coarse.dx - 1; dx <= coarse.dx + 1; dx++) { const v = score(dx, dy); if (v > best.v) best = { dx, dy, v } }
   return best.v >= GEOMETRY_GATE.minClosed ? { dx: best.dx, dy: best.dy } : null
 }
 
