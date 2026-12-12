@@ -48,7 +48,7 @@ export function StatCard({ icon: Icon, label, value, sub, basis, tone = 'primary
     <div className="flex h-full flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-soft transition-colors" data-testid={testId}>
       <div className="flex items-center gap-2">
         <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', TONE[tone])} aria-hidden="true"><Icon className="size-[18px]" /></span>
-        <span className="min-w-0 text-sm font-medium leading-snug text-muted-foreground">{label}</span>
+        <span className="kc-label min-w-0 text-sm font-medium leading-snug text-muted-foreground">{label}</span>
       </div>
       <div className="text-2xl font-semibold leading-tight tabular-nums text-foreground">{value}</div>
       {sub && <div className="text-xs leading-relaxed text-muted-foreground">{sub}</div>}

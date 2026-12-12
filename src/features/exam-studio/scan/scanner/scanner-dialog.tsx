@@ -58,10 +58,10 @@ export function ScannerDialog({ open, onOpenChange, onShot, context, profile }: 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[94dvh] overflow-y-auto sm:max-w-2xl" data-testid="scan-camera">
+      <DialogContent className="max-h-[94dvh] overflow-y-auto sm:max-w-2xl max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:rounded-none max-sm:border-0 max-sm:p-3 max-sm:pt-4" data-testid="scan-camera">
         <DialogHeader>
           <DialogTitle>ถ่ายภาพกระดาษคำตอบ</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="max-sm:sr-only">
             {manual ? 'ระบบจะยืดภาพตามกรอบที่เลือก แล้วตรวจสี่เหลี่ยมมุมกระดาษและ QR ตามปกติอีกครั้ง' : 'เล็งให้เห็นทั้งแผ่น ระบบจะจับขอบกระดาษ แนะนำการจัดวาง และถ่ายให้เองเมื่อภาพพร้อม'}
           </DialogDescription>
         </DialogHeader>
@@ -72,7 +72,7 @@ export function ScannerDialog({ open, onOpenChange, onShot, context, profile }: 
           <CornerEditor still={manual} onUse={(f) => { setManual(null); onShot(f) }} onBack={() => setManual(null)} />
         ) : (
           <div ref={box} className="relative overflow-hidden rounded-xl bg-black">
-            <video ref={video} playsInline muted className="block max-h-[60dvh] w-full object-contain" />
+            <video ref={video} playsInline muted className="block max-h-[60dvh] w-full object-contain max-sm:max-h-[58dvh]" />
             {v && drawn.w > 0 ? (
               <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${drawn.w} ${drawn.h}`} data-testid="sds-overlay" data-status={v.status}>
                 {v.outlines.map((o, i) => (
@@ -91,32 +91,32 @@ export function ScannerDialog({ open, onOpenChange, onShot, context, profile }: 
         )}
 
         {!state.cameraError && !manual ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant={state.auto ? 'default' : 'outline'} size="sm" onClick={() => setAuto(!state.auto)} aria-pressed={state.auto} data-testid="sds-auto">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" role="toolbar" aria-label="ตัวเลือกกล้อง">
+            <Button variant={state.auto ? 'default' : 'outline'} size="sm" className="max-sm:h-10" onClick={() => setAuto(!state.auto)} aria-pressed={state.auto} data-testid="sds-auto">
               ถ่ายอัตโนมัติ{state.auto ? ': เปิด' : ': ปิด'}
             </Button>
             {state.torch !== 'unsupported' ? (
-              <Button variant="outline" size="sm" onClick={() => void toggleTorch()} data-testid="sds-torch">
+              <Button variant="outline" size="sm" className="max-sm:h-10" onClick={() => void toggleTorch()} data-testid="sds-torch">
                 {state.torch === 'on' ? <ZapOff className="size-4" /> : <Zap className="size-4" />}ไฟฉาย
               </Button>
             ) : null}
             {state.cameras > 1 ? (
-              <Button variant="outline" size="sm" onClick={switchCamera} data-testid="sds-switch"><SwitchCamera className="size-4" />สลับกล้อง</Button>
+              <Button variant="outline" size="sm" className="max-sm:h-10" onClick={switchCamera} data-testid="sds-switch"><SwitchCamera className="size-4" />สลับกล้อง</Button>
             ) : null}
-            <Button variant="outline" size="sm" onClick={() => void toManual()} disabled={!state.ready} data-testid="sds-manual-frame">
+            <Button variant="outline" size="sm" className="max-sm:h-10" onClick={() => void toManual()} disabled={!state.ready} data-testid="sds-manual-frame">
               <Crop className="size-4" />ถ่ายแล้วปรับกรอบเอง
             </Button>
           </div>
         ) : null}
 
-        <DialogFooter className="items-center gap-2 sm:justify-between">
-          <span className="text-sm text-muted-foreground" aria-live="polite">
+        <DialogFooter className="gap-2 max-sm:sticky max-sm:bottom-0 max-sm:-mx-3 max-sm:mt-auto max-sm:flex-col max-sm:border-t max-sm:border-border max-sm:bg-card max-sm:px-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pt-2 sm:items-center sm:justify-between">
+          <span className="text-sm text-muted-foreground max-sm:text-center max-sm:text-xs" aria-live="polite">
             {state.shots > 0 ? `ถ่ายแล้ว ${state.shots} ภาพ ระบบกำลังอ่านอยู่เบื้องหลัง` : 'ถ่ายได้ต่อเนื่องหลายใบ'}
           </span>
-          <span className="flex gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>เสร็จ</Button>
+          <span className="flex gap-2 max-sm:w-full">
+            <Button variant="outline" className="max-sm:h-12 max-sm:flex-1" onClick={() => onOpenChange(false)}>เสร็จ</Button>
             {!manual ? (
-              <Button onClick={() => void shoot()} disabled={!state.ready || !!state.cameraError} data-testid="scan-camera-shoot"><Camera className="size-4" />ถ่ายภาพ</Button>
+              <Button className="max-sm:h-12 max-sm:flex-[2] max-sm:text-base" onClick={() => void shoot()} disabled={!state.ready || !!state.cameraError} data-testid="scan-camera-shoot"><Camera className="size-4" />ถ่ายภาพ</Button>
             ) : null}
           </span>
         </DialogFooter>

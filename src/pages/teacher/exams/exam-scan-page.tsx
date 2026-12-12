@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Camera, CheckCircle2, Copy, FileWarning, Image as ImageIcon, Lock, Pause, Play, QrCode, RotateCcw, ScanLine, SearchCheck, Square, Upload, Users } from 'lucide-react'
+import { AlertTriangle, Camera, CheckCircle2, Copy, FileWarning, Image as ImageIcon, Pause, Play, QrCode, RotateCcw, ScanLine, SearchCheck, Square, Upload, Users } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
+import { Notice } from '@/components/ui/notice'
+import { StatGrid } from '@/components/ui/stat-grid'
+import { stickyCell, TableFrame, tableHeadClass } from '@/components/ui/table-frame'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/toast'
 import { ExamStatusPill } from '@/features/exam-studio/exam-ui'
@@ -119,30 +122,29 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
   if (ctx.error) return <ErrorState message={ctx.error} onRetry={ctx.reload} />
 
   return (
-    <div className="space-y-5" data-testid="scan-page">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-4 sm:space-y-5" data-testid="scan-page">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold leading-snug">สแกนข้อสอบ · {exam.title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{exam.subjectName}{exam.subjectCode ? ` (${exam.subjectCode})` : ''} · ปรนัย {sec.questionCount} ข้อ · {formatScore(sec.maxScore)} คะแนน · กระดาษที่ออกแล้ว {ctx.data?.activeSheets ?? 0} ใบ</p>
+          <h1 className="text-base font-semibold leading-snug sm:text-lg">สแกนข้อสอบ · {exam.title}</h1>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">{exam.subjectName}{exam.subjectCode ? ` (${exam.subjectCode})` : ''} · ปรนัย {sec.questionCount} ข้อ · {formatScore(sec.maxScore)} คะแนน · กระดาษที่ออกแล้ว {ctx.data?.activeSheets ?? 0} ใบ</p>
         </div>
-        <Button variant="outline" size="sm" onClick={onBack} disabled={busy} data-testid="scan-change-exam">เปลี่ยนรายการสอบ</Button>
+        <Button variant="outline" size="sm" className="shrink-0" onClick={onBack} disabled={busy} data-testid="scan-change-exam">เปลี่ยนรายการสอบ</Button>
       </div>
 
-      <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="scan-private-note">
-        <Lock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-        <span>คะแนนในหน้านี้เป็น<strong>ผลเบื้องต้น</strong> เห็นเฉพาะคุณครูเจ้าของรายการสอบ ยังไม่ถูกบันทึกลงสมุดคะแนน ไม่แจ้งเตือนนักเรียน และนักเรียนมองไม่เห็น ข้อที่ระบบไม่มั่นใจจะไม่ถูกเดา แต่ส่งให้คุณครูตรวจทาน</span>
-      </p>
+      <Notice tone="private" compact testId="scan-private-note">
+        คะแนนในหน้านี้เป็น<strong>ผลเบื้องต้น</strong> เห็นเฉพาะคุณครูเจ้าของรายการสอบ ยังไม่ถูกบันทึกลงสมุดคะแนน ไม่แจ้งเตือนนักเรียน และนักเรียนมองไม่เห็น ข้อที่ระบบไม่มั่นใจจะไม่ถูกเดา แต่ส่งให้คุณครูตรวจทาน
+      </Notice>
 
-      {archived && <p className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="alert" data-testid="scan-archived">รายการสอบนี้เก็บเข้าคลังแล้ว ดูผลสแกนเดิมได้ แต่สแกนเพิ่มไม่ได้</p>}
+      {archived && <Notice tone="warning" alert testId="scan-archived">รายการสอบนี้เก็บเข้าคลังแล้ว ดูผลสแกนเดิมได้ แต่สแกนเพิ่มไม่ได้</Notice>}
       {noSheets && !archived && (
-        <p className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="alert" data-testid="scan-no-sheets">
+        <Notice tone="warning" alert testId="scan-no-sheets">
           รายการสอบนี้ยังไม่ได้ออกกระดาษคำตอบ ระบบจึงไม่รู้จัก QR ใด ๆ <Link className="font-medium text-primary underline" to={`${STUDIO_BASE}/sheets?exam=${exam.id}`}>ไปออกแบบและพิมพ์กระดาษคำตอบ</Link>
-        </p>
+        </Notice>
       )}
 
       {!archived && (
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-soft" aria-label="ตั้งค่าและส่งไฟล์">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <section className="space-y-4 rounded-2xl border border-border bg-card p-3 shadow-soft sm:p-4" aria-label="ตั้งค่าและส่งไฟล์">
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
             <fieldset disabled={busy}>
               <legend className="mb-1.5 text-sm font-medium">นักเรียนฝนด้วย</legend>
               <Chips label="ชนิดหมึก" value={ink} onChange={setInk} options={[{ key: 'pencil', label: 'ดินสอ 2B' }, { key: 'blue_pen', label: 'ปากกาน้ำเงิน' }]} />
@@ -155,12 +157,13 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
           <div
             onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); setOver(false); addFiles(e.dataTransfer.files) }}
-            className={`flex flex-col items-center gap-3 rounded-xl border-2 border-dashed p-5 text-center transition ${over ? 'border-primary bg-primary/5' : 'border-border'}`} data-testid="scan-drop">
-            <Upload className="size-7 text-muted-foreground" aria-hidden />
-            <p className="text-sm">ลากไฟล์มาวาง หรือเลือกไฟล์ JPG, PNG, PDF (หลายไฟล์และ PDF หลายหน้าได้)</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button onClick={() => picker.current?.click()} data-testid="scan-pick"><Upload className="size-4" />เลือกไฟล์</Button>
-              <Button variant="outline" onClick={() => { setSource('camera'); setCamera(true) }} disabled={queue.state === 'paused'} data-testid="scan-open-camera"><Camera className="size-4" />ถ่ายด้วยกล้อง</Button>
+            className={`flex flex-col items-center gap-3 rounded-xl border-2 border-dashed p-3 text-center transition sm:p-5 ${over ? 'border-primary bg-primary/5' : 'border-border'}`} data-testid="scan-drop">
+            <Upload className="hidden size-7 text-muted-foreground sm:block" aria-hidden />
+            <p className="text-xs text-muted-foreground sm:text-sm sm:text-foreground">ลากไฟล์มาวาง หรือเลือกไฟล์ JPG, PNG, PDF (หลายไฟล์และ PDF หลายหน้าได้)</p>
+            {/* the main action follows the chosen source: camera photos → ถ่ายด้วยกล้อง, scanner / PDF → เลือกไฟล์ */}
+            <div className={`grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-center ${source === 'camera' ? '[&>*:first-child]:order-2' : ''}`}>
+              <Button variant={source === 'camera' ? 'outline' : 'default'} className="max-sm:h-11" onClick={() => picker.current?.click()} data-testid="scan-pick"><Upload className="size-4" />เลือกไฟล์</Button>
+              <Button variant={source === 'camera' ? 'default' : 'outline'} className="max-sm:h-11" onClick={() => { setSource('camera'); setCamera(true) }} disabled={queue.state === 'paused'} data-testid="scan-open-camera"><Camera className="size-4" />ถ่ายด้วยกล้อง</Button>
             </div>
             <input ref={picker} type="file" accept={ACCEPT} multiple hidden data-testid="scan-file-input" onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
           </div>
@@ -209,7 +212,7 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
         <h2 className="font-semibold">สรุปผลสแกนเบื้องต้น</h2>
         {results.error ? <ErrorState message={results.error} onRetry={results.reload} /> : (
           <>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="scan-summary">
+            <StatGrid testId="scan-summary">
               <StatCard icon={Users} label="นักเรียนที่ตรวจพบ" value={String(sum.students)} sub={`จากกระดาษ ${sum.total - sum.noSheet} ใบ`} testId="scan-stat-students" />
               <StatCard icon={CheckCircle2} label="อ่านสำเร็จ" value={String(sum.read)} sub={`มีคะแนนเบื้องต้น ${sum.scored} ใบ`} tone="secondary" testId="scan-stat-read" />
               <StatCard icon={SearchCheck} label="ต้องตรวจทาน" value={String(sum.needsReview)} sub={`รวม ${sum.reviewQuestions} ข้อ`} tone="warning" testId="scan-stat-review" />
@@ -218,21 +221,21 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
               <StatCard icon={Copy} label="กระดาษซ้ำ" value={String(sum.duplicates)} tone="warning" testId="scan-stat-duplicates" />
               <StatCard icon={AlertTriangle} label="ข้อผิดพลาดการประมวลผล" value={String(failed.length)} sub="ของคิวปัจจุบัน" tone="error" testId="scan-stat-errors" />
               <StatCard icon={ScanLine} label="ผลสแกนทั้งหมด" value={String(sum.total)} testId="scan-stat-total" />
-            </div>
+            </StatGrid>
             {rows.length === 0 ? (
               <EmptyState icon={ScanLine} title="ยังไม่มีผลสแกนของรายการสอบนี้" testId="scan-empty"><p>ส่งไฟล์หรือถ่ายภาพกระดาษคำตอบเพื่อเริ่มต้น</p></EmptyState>
             ) : (
               <>
                 <Chips label="กรองผลสแกน" value={filter} onChange={setFilter} options={[{ key: 'all', label: 'ทั้งหมด', count: rows.length }, { key: 'read', label: 'อ่านสำเร็จ', count: sum.read }, { key: 'needs_review', label: 'ต้องตรวจทาน', count: sum.needsReview }, { key: 'unreadable', label: 'อ่านไม่ได้', count: sum.unreadable }]} />
-                <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-soft">
+                <TableFrame label="ผลสแกน">
                   <table className="w-full min-w-[640px] text-sm" data-testid="scan-results">
-                    <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-                      <tr><th className="px-3 py-2 font-medium">นักเรียน</th><th className="px-3 py-2 font-medium">ห้อง</th><th className="px-3 py-2 font-medium">สถานะ</th><th className="px-3 py-2 text-right font-medium">คะแนนเบื้องต้น</th><th className="px-3 py-2 font-medium">ไฟล์</th><th className="px-3 py-2"><span className="sr-only">ภาพ</span></th></tr>
+                    <thead className={tableHeadClass}>
+                      <tr><th className={`${stickyCell} px-3 py-2 font-medium`}>นักเรียน</th><th className="px-3 py-2 font-medium">ห้อง</th><th className="px-3 py-2 font-medium">สถานะ</th><th className="px-3 py-2 text-right font-medium">คะแนนเบื้องต้น</th><th className="px-3 py-2 font-medium">ไฟล์</th><th className="px-3 py-2"><span className="sr-only">ภาพ</span></th></tr>
                     </thead>
                     <tbody className="divide-y divide-border">
                       {shown.map((r) => (
                         <tr key={r.id} data-testid="scan-row" data-status={r.status} data-problem={r.problem ?? ''}>
-                          <td className="px-3 py-2">{r.studentName ? <>{r.studentNumber !== null && <span className="text-muted-foreground">เลขที่ {r.studentNumber} · </span>}{r.studentName}</> : <span className="text-muted-foreground">{r.sheetCode ? 'กระดาษไม่ระบุชื่อ' : 'ไม่ทราบ'}</span>}{r.setLabel ? <span className="text-muted-foreground"> · ชุด {r.setLabel}</span> : null}</td>
+                          <td className={`${stickyCell} max-w-[11rem] px-3 py-2 sm:max-w-none`}>{r.studentName ? <>{r.studentNumber !== null && <span className="text-muted-foreground">เลขที่ {r.studentNumber} · </span>}{r.studentName}</> : <span className="text-muted-foreground">{r.sheetCode ? 'กระดาษไม่ระบุชื่อ' : 'ไม่ทราบ'}</span>}{r.setLabel ? <span className="text-muted-foreground"> · ชุด {r.setLabel}</span> : null}</td>
                           <td className="px-3 py-2">{r.classroomName ?? '–'}</td>
                           <td className="px-3 py-2">
                             <Pill tone={r.status === 'read' ? 'secondary' : r.status === 'needs_review' ? 'warning' : 'error'}>{r.status === 'read' ? 'อ่านสำเร็จ' : r.status === 'needs_review' ? 'ต้องตรวจทาน' : 'อ่านไม่ได้'}</Pill>
@@ -245,7 +248,7 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </TableFrame>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-muted-foreground">แก้ผลที่อ่านไม่ชัด ระบุกระดาษที่อ่าน QR ไม่ได้ และยืนยันผลได้ในเมนู "ตรวจทานผล" ผลอ่านดิบของเครื่องถูกเก็บไว้และแก้ไขไม่ได้</p>
                   <Button asChild size="sm" variant="outline"><Link to={`${STUDIO_BASE}/review?exam=${exam.id}`} data-testid="scan-to-review"><SearchCheck className="size-4" />ไปตรวจทานผล</Link></Button>
