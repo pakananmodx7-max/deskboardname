@@ -46,8 +46,12 @@ Production (Supabase ของจริง — ผู้ใช้เป็นค
   vitest scan 44 + notifications/publication 81 ผ่าน
 - Regression หลังแก้ OMR (รอบ 12 ธ.ค.): `exam-scan-it` exit 0, `exam-review-it` 197/197,
   camera sweep (`SCAN_SWEEP=1`) ผ่าน — รวมการแก้เพิ่ม: แผ่นจริงที่ QR ถูกบังรายงานเป็น `no_qr` ไม่ใช่ "ไม่พบกระดาษ"
-- `exam-publication-it.mjs` (ชุดใหม่ 11.10, ~102 เช็ค): รอบแรก 94/102 — 8 FAIL มาจากสคริปต์เทสเอง
-  (เลขคาดหวัง set-up ผิด + helper sync ข้าม state CONFLICT) แก้แล้ว กำลังรันซ้ำ; ผลสุดท้ายดูรายงานท้าย session
+- `exam-publication-it.mjs` (ชุดใหม่ 11.10): **102/102 ผ่าน** (รอบแรก 94/102 และรอบสอง 95/102 — FAIL ทั้งหมด
+  มาจากสคริปต์เทสเอง: เลขคาดหวัง set-up, helper sync ข้าม CONFLICT, ข้อมูลค้างจากรอบก่อนเพราะตาราง
+  publication ลบไม่ได้โดยดีไซน์ → fixture ล้างใน replica mode, และ baseline sgs ต้องเก็บใหม่หลัง re-sync ที่ตั้งใจ)
+- Regression หลัง wiring 11.10 (chain reg1110e): exam-studio 57/57, exam-gradebook, portal-qa ผ่าน (exit 0);
+  student-portal ตก 1 เช็คเพราะโน้ตหน้าคะแนนไม่มีคำว่า "กลางภาค" แล้ว → แก้ข้อความแล้ว รันซ้ำรอบ sds1
+- commit `12fc39d` push แล้ว (งาน 11.10 + แก้ OMR no_qr)
 
 ## 5. Phase 11.10 — ทำแล้ว / เหลือ
 
@@ -66,8 +70,19 @@ Production (Supabase ของจริง — ผู้ใช้เป็นค
 notification-model type `exam_scores_published` (ไอคอน graded, target `/student/grades/exams`, ไม่มีคะแนนใน payload),
 ลิงก์จากหน้า gradebook, `exam-publication-it.mjs` (~102 เช็ค DB+browser), `PUBLICATION.md`, ชุด SQL 0056
 
-เหลือ (งาน #105): รอผลรันซ้ำ `exam-publication-it`, รัน regression ชุดอื่นที่โดน wiring
-(exam-studio, student-portal, portal-qa, exam-gradebook เป็นอย่างน้อย), commit, push, CI, รายงานภาษาไทย
+เหลือ (งาน #105): รอผล chain sds1 (exam-scan + student-portal หลังแก้โน้ต), commit งาน Smart Document Scanner,
+push, CI, รายงานภาษาไทย
+
+## 5ข. Smart Document Scanner (งานต่อจาก 11.10 — spec "OMR CAMERA ENHANCEMENT")
+
+ทำแล้ว (ยังไม่ commit ณ จุดที่เขียน): โมดูลใหม่ `src/features/exam-studio/scan/scanner/` —
+`probe-worker.ts` (live probe ด้วย `readPage` เดิม ~2 เฟรม/วิ), `verdict.ts` (สถานะ+คำแนะนำไทยจาก trace/warnings
+ของ engine เอง + reducer auto-capture), `stability.ts` (จับกล้องนิ่ง), `enhance.ts` (ปรับแสงเฉพาะการแสดงผล,
+gain เท่ากันทุก channel — OMR ไม่อ่านภาพนี้), `manual.ts` (ลาก 4 มุม → warp → เข้าการตรวจปกติ),
+`use-doc-scanner.ts` (กล้อง/torch/สลับกล้อง/countdown), `scanner-dialog.tsx` แทน `camera-dialog.tsx` (ลบแล้ว);
+wire ที่ `exam-scan-page.tsx`; เทส `scanner/scanner.test.ts` 22 เช็ค (รวม probe บน engine จริง: A5 ready,
+A4 สองชุด 2 outlines, โต๊ะเปล่า searching); exam-scan-it เพิ่ม assert sds-status/sds-auto; เอกสารท้าย OMR_SCANNER.md
+ของจริงบนกระดาษ/มือถือจริง: **NOT TESTED**
 
 กติกาที่ล็อกไว้: นักเรียนเห็นคะแนนเฉพาะผ่าน snapshot ที่ครูกดเผยแพร่; ห้ามเปิด student SELECT บน `sgs_scores`;
 ห้ามแตะ `assignment_submissions`; แจ้งเตือนเฉพาะหลัง transaction สำเร็จ และห้ามมีคะแนนใน payload;

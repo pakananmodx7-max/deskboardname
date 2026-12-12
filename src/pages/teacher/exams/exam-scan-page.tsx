@@ -8,7 +8,7 @@ import { useToast } from '@/components/ui/toast'
 import { ExamStatusPill } from '@/features/exam-studio/exam-ui'
 import { EXAM_TYPE_LABEL, formatScore } from '@/features/exam-studio/model'
 import { objectiveOf } from '@/features/exam-studio/omr/template-fit'
-import { CameraDialog } from '@/features/exam-studio/scan/camera-dialog'
+import { ScannerDialog } from '@/features/exam-studio/scan/scanner/scanner-dialog'
 import { ACCEPT } from '@/features/exam-studio/scan/input'
 import { profileFor, type InkMode, type SourceKind } from '@/features/exam-studio/scan/profiles'
 import { problemDetail, summarise } from '@/features/exam-studio/scan/scan-labels'
@@ -256,7 +256,7 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
         )}
       </section>
 
-      <CameraDialog key={camera ? 'camera-open' : 'camera-closed'} open={camera} onOpenChange={setCamera} onShot={(f) => addFiles([f])} />
+      <ScannerDialog key={camera ? 'camera-open' : 'camera-closed'} open={camera} onOpenChange={setCamera} onShot={(f) => addFiles([f])} context={ctx.data ?? null} profile={profile} />
       <ImageDialog row={view} onClose={() => setView(null)} onError={(m) => toast(m, 'error')} />
     </div>
   )

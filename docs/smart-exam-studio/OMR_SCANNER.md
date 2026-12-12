@@ -244,3 +244,39 @@ is NOT accepted in those cases — the teacher gets the stage reason and retakes
 **Physical testing: NOT TESTED.** The failing photo was never uploaded to the session, so camera/scanner
 tests on real paper (pencil 2B, blue pen, tilted, shadowed, scanner) remain open; the simulation numbers
 above must not be quoted as real-paper accuracy.
+
+## Smart Document Scanner (camera enhancement, Dec 2026)
+
+The camera dialog on `/teacher/exams/scan` is now a live document scanner
+(`src/features/exam-studio/scan/scanner/`). What it adds, and what it deliberately does not do:
+
+- **Live probe with the real engine.** About twice a second a ~1100 px preview frame goes to a
+  dedicated worker (`probe-worker.ts`) that runs the SAME `readPage` (same shared template
+  geometry from 11.2, same profiles) and returns a verdict: sheet outlines, how many sheets
+  (an A4 two-up outlines both — never a fixed half-split), and Thai advice built from the
+  engine's own trace stages and warnings (`verdict.ts`). No second set of detection thresholds.
+- **Auto capture, gated.** The shutter fires by itself only after the sheet probes READY on
+  consecutive frames with the camera still (`stability.ts`), and after a visible countdown
+  (~1.2 s). Any frame that goes bad resets the countdown; a below-quality frame is never
+  auto-captured. The manual shutter always works and never waits for the probe engine.
+- **Torch / camera switch / focus** are capability-checked (`getCapabilities`) with graceful
+  fallbacks; a browser without a camera keeps the file-picker path unchanged.
+- **Manual framing** ("ถ่ายแล้วปรับกรอบเอง"): the teacher drags four corners on a captured
+  still; `manual.ts` straightens that quadrilateral (OpenCV perspective warp) and the result
+  still goes through every reader validation — corner marks, QR, geometry. Manual framing
+  cannot bypass a single check, and nothing is guessed on an unreadable image.
+- **Display-only lighting correction** (`enhance.ts`): shadows are evened by a bounded,
+  equal-per-channel gain from a paper-background map (max-of-blocks + blur). Equal gains keep
+  blue ink blue. **The OMR reader never reads this output** — it reads the original pixels
+  through its own calibrated pencil/blue-pen pipelines, so enhancement can neither create nor
+  erase a mark and bubble positions never move off the template geometry. Unit tests pin this
+  (shadowed pencil and blue marks stay marks; clean paper stays far above every ink threshold).
+- **Storage unchanged:** original page JPEG + straightened per-sheet JPEG in the private
+  bucket, as before; the enhanced view is computed on demand and never uploaded (no duplicate
+  uploads, no public URLs).
+
+Tests: `scanner/scanner.test.ts` (22 cases — stability, verdict mapping, auto-capture reducer,
+enhancement safety, manual warp, and live-probe runs of the real engine on synthetic A5 /
+A4-two-up / empty-desk frames at preview size). Browser flow covered in `exam-scan-it.mjs`
+(fake-camera capture, status line, auto toggle). **Real-phone and real-paper behaviour remains
+NOT TESTED** — the simulation envelope above applies to the probe as well.

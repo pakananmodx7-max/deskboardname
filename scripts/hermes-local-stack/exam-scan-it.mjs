@@ -618,6 +618,10 @@ try {
     await tid(page, 'scan-open-camera').click()
     await tid(page, 'scan-camera').waitFor({ timeout: 10000 })
     await page.waitForFunction(() => { const v = document.querySelector('[data-testid="scan-camera"] video'); return v && v.videoWidth > 0 }, null, { timeout: 20000 })
+    // Smart Document Scanner: the live status line and the auto-capture toggle are there, and the
+    // manual shutter never waits for the live probe engine
+    check(await tid(page, 'sds-status').count() === 1 && (await tid(page, 'sds-auto').innerText()).includes('ถ่ายอัตโนมัติ'), 'the scanner shows its live status line and the auto-capture toggle')
+    await tid(page, 'sds-auto').click() // auto off, so this suite's timing stays its own
     await sleep(600)
     await page.screenshot({ path: join(SHOTS, '06-desktop-camera.png') })
     await tid(page, 'scan-camera-shoot').click()
