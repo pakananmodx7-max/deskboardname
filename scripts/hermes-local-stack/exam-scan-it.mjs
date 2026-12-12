@@ -624,12 +624,48 @@ try {
     await tid(page, 'sds-auto').click() // auto off, so this suite's timing stays its own
     await sleep(600)
     await page.screenshot({ path: join(SHOTS, '06-desktop-camera.png') })
+    // Scanner 2.0 · state A: the frame state and the three indicators are shown, and nothing is called ready without a sheet
+    check(await tid(page, 'sds-frame-state').count() === 1 && (await tid(page, 'sds-indicators').innerText()).length > 0 && await tid(page, 'sds-gallery').count() === 1 && await tid(page, 'sds-exit').count() === 1, 'live view: frame state, stability / light / focus indicators, gallery import and exit are there')
+    const before = dbRows(UI).length
     await tid(page, 'scan-camera-shoot').click()
-    await sleep(300)
+    // state B: the capture is NOT read into the results until the teacher confirms
+    await tid(page, 'sds-review').waitFor({ timeout: 10000 })
+    await page.waitForFunction(() => { const s = document.querySelector('[data-testid="sds-review"]')?.getAttribute('data-status'); return s && s !== 'checking' }, null, { timeout: 60000 })
+    const gate = await tid(page, 'sds-review').getAttribute('data-status')
+    check(['ready', 'review'].includes(gate), 'review: the capture was read in full by the real reader and passed the gate', gate)
+    check(dbRows(UI).length === before && await tid(page, 'scan-queue').count() === 0, 'nothing is stored or queued before the teacher confirms')
+    check(await tid(page, 'sds-gate-lines').locator('li').count() >= 5 && (await tid(page, 'sds-gate-status').innerText()).length > 0, 'the gate shows its status and its checks (paper, resolution, sharpness, light, QR, bubbles)')
+    await page.screenshot({ path: join(SHOTS, '06b-desktop-review-omr-safe.png') })
+    for (const m of ['original', 'document', 'high_contrast', 'blue_pen', 'omr_safe']) {
+      await tid(page, `sds-mode-${m}`).click(); await sleep(250)
+      check(await tid(page, 'sds-preview').getAttribute('data-mode') === m, `picture mode ${m} is shown`)
+      if (m === 'document' || m === 'original') await page.screenshot({ path: join(SHOTS, `06c-desktop-review-${m}.png`) })
+    }
+    await tid(page, 'sds-compare').click(); await sleep(250)
+    check(await tid(page, 'sds-preview').getAttribute('data-mode') === 'compare', 'compare shows the picture as captured, with the detected sheet outlined')
+    await page.screenshot({ path: join(SHOTS, '06d-desktop-review-compare.png') })
+    await tid(page, 'sds-compare').click()
+    // manual corner adjustment: the suggested frame is applied and the picture is read again
+    await tid(page, 'sds-crop').click()
+    await tid(page, 'sds-corner-editor').waitFor({ timeout: 5000 })
+    await page.screenshot({ path: join(SHOTS, '06e-desktop-review-corners.png') })
+    await tid(page, 'sds-use-crop').click()
+    await page.waitForFunction(() => { const s = document.querySelector('[data-testid="sds-review"]')?.getAttribute('data-status'); return s && s !== 'checking' }, null, { timeout: 60000 })
+    const framedGate = await tid(page, 'sds-review').getAttribute('data-status')
+    check(['ready', 'review'].includes(framedGate) && await tid(page, 'sds-differs').count() === 0, 'after re-framing by hand the picture still passes (corner marks, QR and template found again) and reads the same answers', framedGate)
+    await tid(page, 'sds-reset').click()
+    await page.waitForFunction(() => { const s = document.querySelector('[data-testid="sds-review"]')?.getAttribute('data-status'); return s && s !== 'checking' }, null, { timeout: 60000 })
+    // confirm — twice in a row: only one picture may go in
+    await tid(page, 'sds-confirm').dblclick()
+    await tid(page, 'sds-sent').waitFor({ timeout: 10000 })
+    check(await tid(page, 'sds-count-shots').innerText() === '1', 'state C: the picture is in the queue; one sheet captured')
+    await page.screenshot({ path: join(SHOTS, '06f-desktop-sent.png') })
     await page.getByRole('button', { name: 'เสร็จ' }).click()
     await queueDone(page, 1)
     const rows = dbRows(UI).filter((r) => r.source.startsWith('ภาพถ่าย'))
     check(rows.length === 1 && rows[0].student === A[0] && Number(rows[0].score) === 20, 'a still taken from the (fake) camera stream is read: right student, 20 of 20 — flagged duplicate because that sheet is already in', JSON.stringify(rows))
+    const cap = sql(`select raw->'capture'->>'via' || '/' || (raw->'capture'->>'gate') || '/' || (raw->'capture'->>'framed') || '/' || jsonb_array_length(raw->'capture'->'differs') from public.exam_scan_results where exam_id = :'e' and source_name like 'ภาพถ่าย%'`, { e: UI })
+    check(/^camera\/(ready|review)\/false\/0$/.test(cap), 'the reading records how its picture was captured (camera, gate status, not re-framed, no disagreement) — a double tap on confirm stored ONE result', cap)
     const kind = sql(`select b.source from public.exam_scan_batches b join public.exam_scan_results r on r.batch_id = b.id where r.exam_id = :'e' and r.source_name like 'ภาพถ่าย%'`, { e: UI })
     check(kind === 'camera', 'the batch is recorded as a camera batch (camera thresholds)', kind)
     await tid(page, 'scan-clear').click()
@@ -644,10 +680,14 @@ try {
     await page.waitForFunction(() => /หน้า [2-9]\//.test(document.querySelector('[data-testid="scan-queue-item"]')?.textContent ?? ''), null, { timeout: 120000 })
     await tid(page, 'scan-pause').click()
     // pause acts between pages: the page in flight is finished first, then nothing more is stored
-    let a = count()
-    for (let i = 0; i < 10; i++) { await sleep(3000); const n = count(); if (n === a) break; a = n }
+    // (one unchanged 3-second sample is not proof the page in flight is done — reading an A4 page with two
+    // sheets and storing both can take longer than that; so the count has to hold for three samples, and
+    // what was added after the click may be at most that one page: two sheets)
+    const atPause = count()
+    let a = atPause; let same = 0
+    for (let i = 0; i < 20 && same < 3; i++) { await sleep(3000); const n = count(); if (n === a) same++; else { same = 0; a = n } }
     await sleep(6000); const b = count()
-    check(a > 0 && a === b && a < 24 && (await tid(page, 'scan-progress').innerText()).includes('หยุดชั่วคราว'), `paused: once the page in flight is done nothing more is read (${a} sheets stored, unchanged after 6 more seconds)`, `${a}/${b}`)
+    check(a > 0 && a === b && a < 24 && a - atPause <= 2 && (await tid(page, 'scan-progress').innerText()).includes('หยุดชั่วคราว'), `paused: once the page in flight is done nothing more is read (${a} sheets stored, unchanged after 6 more seconds)`, `${a}/${b}`)
     await page.screenshot({ path: join(SHOTS, '07-desktop-paused.png') })
     await tid(page, 'scan-resume').click()
     await page.waitForFunction((n) => { const m = (document.querySelector('[data-testid="scan-queue-item"]')?.textContent ?? '').match(/หน้า (\d+)\//); return m && Number(m[1]) > n }, Math.ceil(b / 2), { timeout: 60000 })
@@ -746,6 +786,34 @@ try {
       await p.evaluate(() => document.querySelector('[data-testid="scan-queue"]')?.scrollIntoView({ block: 'start' }))
       await sleep(300)
       await p.screenshot({ path: join(SHOTS, '10-mobile-queue.png') })
+    }
+    // Scanner 2.0 on a phone, a tablet and a desktop: live view and review fit the screen; nothing is confirmed here
+    if (y4mFile && (w === 390 || w === 768 || w === 1440)) {
+      await c.grantPermissions(['camera'])
+      const kind = w === 390 ? 'mobile' : w === 768 ? 'tablet' : 'desktop'
+      const rowsBefore = dbRows(UI).length
+      await tid(p, 'scan-open-camera').click()
+      await p.waitForFunction(() => { const v = document.querySelector('[data-testid="scan-camera"] video'); return v && v.videoWidth > 0 }, null, { timeout: 20000 })
+      await tid(p, 'sds-auto').click()
+      // wait for the live reader's verdict so the frame colour in the screenshot is the real one
+      await p.waitForFunction(() => document.querySelector('[data-testid="sds-overlay"]')?.getAttribute('data-status') === 'ready', null, { timeout: 60000 }).catch(() => undefined)
+      const live = await tid(p, 'sds-overlay').getAttribute('data-status').catch(() => null)
+      check(live === 'ready', `${kind}: the live reader frames the sheet green (ready) on the simulated camera`, String(live))
+      const shutter = await tid(p, 'scan-camera-shoot').boundingBox()
+      check(!(await sideways(p)) && shutter && shutter.y + shutter.height <= (w < 800 ? 800 : 900) && shutter.y > 0, `${kind}: live view fits — no sideways scroll, shutter on screen`)
+      await p.screenshot({ path: join(SHOTS, `11-${kind}-live.png`) })
+      await tid(p, 'scan-camera-shoot').click()
+      await tid(p, 'sds-review').waitFor({ timeout: 10000 })
+      await p.waitForFunction(() => { const s = document.querySelector('[data-testid="sds-review"]')?.getAttribute('data-status'); return s && s !== 'checking' }, null, { timeout: 90000 })
+      const confirmBox = await tid(p, 'sds-confirm').boundingBox()
+      check(!(await sideways(p)) && confirmBox && confirmBox.y + confirmBox.height <= (w < 800 ? 800 : 900), `${kind}: review fits — no sideways scroll, the confirm button is on screen and not covered`)
+      await p.screenshot({ path: join(SHOTS, `12-${kind}-review.png`) })
+      await tid(p, 'sds-mode-document').click(); await sleep(300)
+      await p.screenshot({ path: join(SHOTS, `13-${kind}-review-document.png`) })
+      await tid(p, 'sds-retake').click()
+      await p.waitForFunction(() => { const v = document.querySelector('[data-testid="scan-camera"] video'); return v && v.videoWidth > 0 }, null, { timeout: 20000 })
+      await tid(p, 'sds-exit').click()
+      check(dbRows(UI).length === rowsBefore, `${kind}: a capture that was looked at and retaken stored nothing`)
     }
     await c.close()
   }
