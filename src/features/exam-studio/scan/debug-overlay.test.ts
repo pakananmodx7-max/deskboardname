@@ -36,7 +36,7 @@ function geometry(): SheetGeometry {
   return geometryOf(q, c)
 }
 
-function savePng(cv: CV, mat: InstanceType<CV['Mat']>, path: string) {
+function savePng(mat: InstanceType<CV['Mat']>, path: string) {
   const png = new PNG({ width: mat.cols, height: mat.rows }); png.data = Buffer.from(mat.data); writeFileSync(path, PNG.sync.write(png))
 }
 
@@ -83,9 +83,9 @@ describe.skipIf(!on)('OMR debug overlay (diagnostic tool)', () => {
       cv.warpPerspective(src, sheet, t, new cv.Size(W, H), cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(255, 255, 255, 255))
       a.delete(); b.delete(); t.delete()
       const mark = src.clone(); s.corners.forEach((p, i) => { cv.circle(mark, new cv.Point(p.x, p.y), Math.max(6, image.width / 150), new cv.Scalar(255, 0, 0, 255), 3); cv.putText(mark, ['TL', 'TR', 'BR', 'BL'][i], new cv.Point(p.x + 10, p.y - 10), cv.FONT_HERSHEY_SIMPLEX, Math.max(0.8, image.width / 1200), new cv.Scalar(255, 0, 0, 255), 2) })
-      savePng(cv, mark, join(out, 'original-corners.png')); mark.delete()
+      savePng(mark, join(out, 'original-corners.png')); mark.delete()
     }
-    savePng(cv, sheet, join(out, 'straightened.png'))
+    savePng(sheet, join(out, 'straightened.png'))
     const flat: RgbaImage = { data: new Uint8ClampedArray(sheet.data), width: W, height: H }
 
     // 2. the unchanged engine, under the batch's ink mode and under the other one (comparison only)
@@ -145,7 +145,7 @@ describe.skipIf(!on)('OMR debug overlay (diagnostic tool)', () => {
     const so = [...offs].sort((x, y) => x - y)
     say(`ring offset from template position: median ${r3(so[Math.floor(so.length / 2)] ?? 0)} mm · max ${r3(so[so.length - 1] ?? 0)} mm · bubble radius ${g.bubbleRadius} mm (an offset near the radius means the measuring circle misses the bubble)`)
     say('overlay: blue ring = template bubble · inner ring = measured area (red marked, orange partial, green blank) · number = fill × 100')
-    savePng(cv, over, join(out, 'overlay.png'))
+    savePng(over, join(out, 'overlay.png'))
     writeFileSync(join(out, 'table.md'), lines.join('\n') + '\n')
     for (const m of [src, sheet, gray, rgb, hsv, over]) m.delete()
   }, 120000)
