@@ -129,7 +129,27 @@ Nothing in 0055 changes an existing table, so rolling back the feature does not 
 - Database + browser (`exam-gradebook-it.mjs`, invented data: three rooms of 40 students plus probe rooms):
   the 23 cases of the owner and the audit, terms, archived exams, history, transaction and concurrency
   checks; browser mapping, conflict, confirmation, result, history, 1024 px and 390 px, other teacher and
-  student kept out, no console error. Results are in the Phase 11.9 report.
+  student kept out, no console error.
+
+Results on `c17b4d5` / `77faa9e` (local test stack, invented data):
+
+| Suite | Result |
+|---|---|
+| exam-gradebook (new) | 124/124 |
+| exam-score-center | 99/99 |
+| exam-written-scores | 129/129 |
+| exam-scan | 105/105 |
+| exam-studio | 57/57 |
+| exam-sheets | 104/104 |
+| exam-written | 142/142 |
+| exam-key | 148/148 |
+| student-portal | 38/38 |
+| exam-review | 123/124 in the chain (a teacher's browser sign-in timed out); the sign-in helper of the test was made to wait and retry (`77faa9e`); re-run alone 197/197 |
+| portal-qa | did not run in the chain (the dev server did not start within its wait); re-run alone 89/89, password reset included |
+
+Unit tests 4034 passed (60 skipped), typecheck and build pass, lint 108 warnings / 0 errors (unchanged).
+CI passed on `c17b4d5` and `77faa9e` (6 jobs each, including the migration replay on a fresh Postgres).
+Not tested: Safari, real phones, the Production database.
 
 ## 8. Limits (not hidden)
 
