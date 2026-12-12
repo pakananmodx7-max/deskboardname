@@ -4,8 +4,10 @@
  * answer sheet is not sent anywhere to be read.
  */
 import { parseGeometry, type SheetGeometry } from '../omr/geometry'
-import { loadCv, newPageTrace, readPage, rereadSheet, type PageRead, type RgbaImage, type SheetReread } from './engine'
+import { loadCv, newPageTrace, readPage, rereadSheet, type PageRead, type Pt, type RgbaImage, type SheetReread } from './engine'
 import type { ScanProfile } from './profiles'
+import { captureCheck, type CaptureCheck } from './scanner/capture-check'
+import { warpQuad } from './scanner/manual'
 import { frameVerdict, type FrameVerdict } from './scanner/verdict'
 
 export type WorkerRequest =
@@ -15,11 +17,14 @@ export type WorkerRequest =
   | { type: 'reread'; id: number; image: RgbaImage; geometry: string; page: number; profile: ScanProfile }
   /** a downscaled live-preview frame: same read, but only a verdict comes back (Smart Document Scanner) */
   | { type: 'probe'; id: number; image: RgbaImage; profile: ScanProfile }
+  /** a captured still, read in full before the teacher confirms it (Scanner 2.0 review): the gate verdict and the straightened sheets come back */
+  | { type: 'inspect'; id: number; image: RgbaImage; profile: ScanProfile; /** the teacher's own frame (source pixels): the picture is straightened to it first */ corners?: Pt[] }
 export type WorkerReply =
   | { type: 'ready' }
   | { type: 'page'; id: number; read: PageRead; ms: number }
   | { type: 'reread'; id: number; read: SheetReread; ms: number }
   | { type: 'verdict'; id: number; verdict: FrameVerdict; ms: number }
+  | { type: 'inspect'; id: number; check: CaptureCheck; sheets: RgbaImage[]; /** the picture straightened to the teacher's frame, when one was given */ framed: RgbaImage | null; ms: number }
   | { type: 'error'; id: number | null; message: string }
 
 let codes: Record<string, string> = {}
@@ -46,7 +51,16 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     if (m.type === 'probe') {
       const trace = newPageTrace()
       const read = readPage(cv, m.image, (code) => geometries.get(codes[code] ?? '') ?? null, m.profile, trace)
-      post({ type: 'verdict', id: m.id, verdict: frameVerdict(read, trace), ms: Math.round(performance.now() - t0) })
+      post({ type: 'verdict', id: m.id, verdict: frameVerdict(read, trace, m.image), ms: Math.round(performance.now() - t0) })
+      return
+    }
+    if (m.type === 'inspect') {
+      // a hand-framed picture is straightened ONCE from the captured pixels, then read like any other
+      // picture: the reader still has to find the corner marks, the QR and the template on it
+      const framed = m.corners ? warpQuad(cv, m.image, m.corners) : null
+      const read = readPage(cv, framed ? { data: new Uint8ClampedArray(framed.data), width: framed.width, height: framed.height } : m.image, (code) => geometries.get(codes[code] ?? '') ?? null, m.profile)
+      const sheets = read.sheets.map((s) => s.image)
+      post({ type: 'inspect', id: m.id, check: captureCheck(read), sheets, framed, ms: Math.round(performance.now() - t0) }, [...sheets.map((s) => s.data.buffer), ...(framed ? [framed.data.buffer] : [])])
       return
     }
     const read = readPage(cv, m.image, (code) => geometries.get(codes[code] ?? '') ?? null, m.profile)

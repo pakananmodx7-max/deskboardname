@@ -25,6 +25,10 @@ export interface FrameVerdict {
   sheets: number
   /** the first advice is the one the UI shows big; the rest go in a list */
   tips: string[]
+  /** the small indicators of the live view, from the same read */
+  light: 'ok' | 'dark' | 'bright'
+  /** null while no sheet is read (sharpness is judged on the sheet itself) */
+  sharp: boolean | null
 }
 
 /** page brightness (0–1) below this: ask for light even before a sheet is found */
@@ -43,8 +47,14 @@ const warningTip: Record<string, string> = {
   blurred: 'ภาพไม่ชัด ถือกล้องให้นิ่ง',
 }
 
-export function frameVerdict(read: PageRead, trace: PageTrace | null): FrameVerdict {
+/** share of the frame's shorter side: an outline closer to the edge than this is probably cut off */
+const EDGE_SHARE = 0.012
+
+export function frameVerdict(read: PageRead, trace: PageTrace | null, frame?: { width: number; height: number }): FrameVerdict {
   const tips: string[] = []
+  const has = (token: string) => read.sheets.some((s) => s.quality.warnings.includes(token))
+  const light: FrameVerdict['light'] = has('dark') || (read.sheets.length === 0 && read.quality.brightness < DIM_BELOW) ? 'dark' : has('bright') ? 'bright' : 'ok'
+  const sharp = read.sheets.length === 0 ? null : !has('blurred')
   const outlines = read.sheets.map((s) => s.corners)
   // while nothing was read, the trace's passed quads are still worth outlining faintly
   const nearly = outlines.length === 0 && trace ? trace.quads.slice(0, 2).map((q) => q.pts) : []
@@ -53,7 +63,8 @@ export function frameVerdict(read: PageRead, trace: PageTrace | null): FrameVerd
   if (read.sheets.length === 0) {
     if (read.quality.brightness < DIM_BELOW) tips.push(warningTip.dark)
     tips.push(stageTip[read.noSheet ?? 'no_marks'] ?? stageTip.no_marks)
-    return { status: 'searching', outlines: nearly, marks, sheets: 0, tips }
+    if ((read.noSheet ?? 'no_marks') === 'no_marks') tips.push('วางกระดาษบนพื้นหลังที่ตัดกับสีของกระดาษ')
+    return { status: 'searching', outlines: nearly, marks, sheets: 0, tips, light, sharp }
   }
 
   // a sheet (or two) was read on the preview frame — judge whether a capture now would be good,
@@ -66,9 +77,15 @@ export function frameVerdict(read: PageRead, trace: PageTrace | null): FrameVerd
   // the corners are found but the bubbles inside are not where the template puts them: the paper is not flat
   if (read.sheets.some((s) => s.geometry?.verdict === 'retake' && s.geometry.reason === 'offset')) tips.unshift('กระดาษไม่เรียบ วางกระดาษบนโต๊ะให้แบน ไม่โค้งหรืองอ')
 
-  if (tips.length > 0) return { status: 'adjust', outlines, marks: [], sheets: read.sheets.length, tips }
+  if (frame) {
+    const edge = Math.min(frame.width, frame.height) * EDGE_SHARE
+    const cut = outlines.some((o) => o.some((p) => p.x < edge || p.y < edge || p.x > frame.width - edge || p.y > frame.height - edge))
+    if (cut) tips.push('มองเห็นกระดาษไม่ครบ ถอยกล้องออกเล็กน้อยให้เห็นขอบกระดาษทั้งสี่ด้าน')
+  }
+
+  if (tips.length > 0) return { status: 'adjust', outlines, marks: [], sheets: read.sheets.length, tips, light, sharp }
   return {
-    status: 'ready', outlines, marks: [], sheets: read.sheets.length,
+    status: 'ready', outlines, marks: [], sheets: read.sheets.length, light, sharp,
     tips: [read.sheets.length > 1 ? `พบกระดาษ ${read.sheets.length} ชุดในภาพ ถือนิ่ง ๆ` : 'พบกระดาษแล้ว ถือนิ่ง ๆ'],
   }
 }
@@ -89,8 +106,10 @@ export interface AutoState {
 export const AUTO_START: AutoState = { streak: 0, readyAt: null }
 /** ready probes needed before the countdown starts */
 export const STREAK_NEEDED = 2
-/** visible countdown before the shutter, ms */
-export const COUNTDOWN_MS = 1200
+/** visible countdown before the shutter, ms — shown as 3 · 2 · 1 */
+export const COUNTDOWN_MS = 1800
+/** the number the countdown shows for the time left */
+export const countdownNumber = (leftMs: number) => Math.max(1, Math.min(3, Math.ceil(leftMs / (COUNTDOWN_MS / 3))))
 
 export function nextAuto(prev: AutoState, status: FrameStatus, still: boolean, now: number): { state: AutoState; fire: boolean; countdownLeft: number | null } {
   if (status !== 'ready' || !still) return { state: AUTO_START, fire: false, countdownLeft: null }

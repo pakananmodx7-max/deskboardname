@@ -5,9 +5,10 @@ import { markOf, type GeometryCheck, type PageRead, type QuestionRead, type Rgba
 import { checkFile, pagesOf, toJpeg } from './input'
 import type { ScanProfile } from './profiles'
 import type { WorkerReply, WorkerRequest } from './omr-worker'
+import type { CaptureNote } from './scanner/capture-check'
 
 export type ItemState = 'waiting' | 'working' | 'done' | 'error' | 'cancelled'
-export interface QueueItem { id: number; file: File; name: string; state: ItemState; page: number; pages: number; sheets: number; error: string | null; ms: number }
+export interface QueueItem { id: number; file: File; /** how the picture was captured and checked (Scanner 2.0); absent for chosen files */ note?: CaptureNote; name: string; state: ItemState; page: number; pages: number; sheets: number; error: string | null; ms: number }
 export type QueueState = 'idle' | 'running' | 'paused'
 
 const MARK: Record<string, number> = { blank: 0, multiple: -1, unclear: -2 }
@@ -23,8 +24,9 @@ const answersOf = (questions: QuestionRead[]) => {
 }
 
 /** what is kept of a reading: every measurement, small enough to store for each sheet */
-function rawOf(sheet: SheetRead, profile: ScanProfile, ms: number) {
+function rawOf(sheet: SheetRead, profile: ScanProfile, ms: number, note?: CaptureNote) {
   return {
+    ...(note ? { capture: { via: note.via, auto: note.auto, rotated: note.rotated, framed: note.framed, gate: note.gate, differs: note.differs.find((d) => d.code === sheet.code)?.questions ?? [] } } : {}),
     schema: 'classn-scan/1', profile: profile.id, ms, quality: sheet.quality, corners: sheet.corners.map((p) => [Math.round(p.x), Math.round(p.y)]), set: sheet.set,
     geometry: rawGeometry(sheet.geometry),
     questions: rawQuestions(sheet.questions),
@@ -39,12 +41,15 @@ export function rereadPayloadOf(read: SheetReread, profile: ScanProfile, ms: num
   }
 }
 
-export function payloadOf(sheet: SheetRead, profile: ScanProfile, source: { name: string; page: number }, imagePath: string | null, ms: number): ScanPayload {
+export function payloadOf(sheet: SheetRead, profile: ScanProfile, source: { name: string; page: number }, imagePath: string | null, ms: number, note?: CaptureNote): ScanPayload {
   const answers = answersOf(sheet.questions)
-  const quality = sheet.quality.warnings.length > 0
+  // the picture as captured and the picture as the teacher re-framed it were read differently:
+  // neither reading is trusted, so the sheet goes to manual review like any quality problem
+  const differs = !!note?.differs.some((d) => d.code === sheet.code && d.questions.length > 0)
+  const quality = sheet.quality.warnings.length > 0 || differs
   return {
     source_name: source.name, source_page: source.page, image_path: imagePath, code: sheet.code, page: sheet.page, read_set: sheet.set?.label ?? null,
-    problem: sheet.problem ?? (quality ? 'quality' : null), raw: rawOf(sheet, profile, ms), answers,
+    problem: sheet.problem ?? (quality ? 'quality' : null), raw: rawOf(sheet, profile, ms, note), answers,
   }
 }
 
@@ -78,7 +83,7 @@ export function useScanQueue(examId: string, context: ScanContext | null, profil
         const m = e.data
         if (m.type === 'ready') done()
         else if (m.type === 'page') { r.waiting.get(m.id)?.done({ read: m.read, ms: m.ms }); r.waiting.delete(m.id) }
-        else if (m.type === 'reread' || m.type === 'verdict') return // not used by the scan queue
+        else if (m.type === 'reread' || m.type === 'verdict' || m.type === 'inspect') return // not used by the scan queue
         else if (m.id === null) fail(new Error(m.message))
         else { r.waiting.get(m.id)?.fail(new Error(m.message)); r.waiting.delete(m.id) }
       }
@@ -124,7 +129,7 @@ export function useScanQueue(examId: string, context: ScanContext | null, profil
             }
             for (const [n, sheet] of got.read.sheets.entries()) {
               const path = await uploadScanImage(examId, r.batch, `${stamp}-${n + 1}.jpg`, await toJpeg(sheet.image))
-              await saveScanResult(r.batch, payloadOf(sheet, live.current.profile, source, path, got.ms))
+              await saveScanResult(r.batch, payloadOf(sheet, live.current.profile, source, path, got.ms, item.note))
               sheets++
             }
             patch(item.id, { page: page.page, pages: page.pages, sheets, ms })
@@ -142,9 +147,9 @@ export function useScanQueue(examId: string, context: ScanContext | null, profil
     }
   }, [examId, patch, read])
 
-  const add = useCallback((files: File[]) => {
+  const add = useCallback((files: File[], note?: CaptureNote) => {
     const r = ref.current
-    const fresh = files.map((file): QueueItem => { const bad = checkFile(file); return { id: r.next++, file, name: file.name || `ภาพถ่าย ${r.next - 1}`, state: bad ? 'error' : 'waiting', page: 0, pages: 0, sheets: 0, error: bad, ms: 0 } })
+    const fresh = files.map((file): QueueItem => { const bad = checkFile(file); return { id: r.next++, file, note, name: file.name || `ภาพถ่าย ${r.next - 1}`, state: bad ? 'error' : 'waiting', page: 0, pages: 0, sheets: 0, error: bad, ms: 0 } })
     r.items = [...r.items, ...fresh]; setItems(r.items)
     void pump()
   }, [pump])
