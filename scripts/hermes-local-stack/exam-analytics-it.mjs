@@ -32,7 +32,7 @@ const SHOTS = process.argv[2] ?? `${STATE}/exam-analytics-shots`
 mkdirSync(SHOTS, { recursive: true })
 const env = Object.fromEntries(readFileSync(`${STATE}/stack.env`, 'utf8').trim().split('\n').map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 2, -1)]))
 const API = env.STACK_API_URL
-const PORT = 54980
+const PORT = 54970
 const WEB = `http://127.0.0.1:${PORT}`
 const root = new URL('../../', import.meta.url).pathname
 const sql = (statement, vars = {}) => {
