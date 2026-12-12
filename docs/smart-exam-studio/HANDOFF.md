@@ -22,7 +22,8 @@
 | **11.10 เผยแพร่คะแนน (Score Publication)** | เสร็จ + ผ่าน Quality Gate ใน test environment + **deploy แล้ว (`665181b`) + 0056 ติดตั้งบน Production แล้ว** — ยังไม่ได้ smoke test บนเว็บจริง |
 | **Smart Document Scanner** | เสร็จ + ผ่านเทสใน test environment + deploy แล้ว (`665181b`); มือถือจริง/กระดาษจริง NOT TESTED |
 | **OMR BUG จากกระดาษจริง** | แก้ใน simulation เสร็จ + regression ผ่าน (ดูข้อ 6); **Physical = NOT TESTED, รอภาพถ่ายจริงจากผู้ใช้** |
-| 11.11 | ยังไม่เริ่ม ห้ามเริ่มจนกว่า 11.10 ผ่าน Quality Gate |
+| **11.11 วิเคราะห์ผลสอบ (Exam Analytics)** | เสร็จบน branch (ไม่มี migration) + ผ่านเทสใน test environment (unit 44, `exam-analytics-it` 70/70) — ยังไม่ deploy; ดู `ANALYTICS.md` |
+| 11.12 | ยังไม่เริ่ม (ทดสอบความแม่นยำกับกระดาษจริง + acceptance ครบวงจร) |
 
 ## 3. Migrations
 
@@ -113,6 +114,9 @@ rectified second pass สำหรับ A4 สองชุด และ `readPa
 
 ## 7. Known issues คงค้าง (ก่อน handoff)
 
+- Backlog คิวสแกนที่ล้มเหลวค้าง (ลบ/ลองใหม่/ยกเลิก ฯลฯ): บันทึกใน `BACKLOG.md` — ตรวจแล้วไม่กระทบคะแนนหรือความปลอดภัย จึงยังไม่แก้ใน 11.11
+- 11.11: เกณฑ์ผ่านเป็นค่าบนหน้าเท่านั้น (ไม่บันทึก), ส่งออกเป็น CSV อย่างเดียว
+
 - จับคู่ช่องคะแนน 1:1 เท่านั้น (คะแนนเต็มช่องต้องเท่าคะแนนเต็มสอบ, ช่องสูตรคำนวณใช้ไม่ได้)
 - `sgs_scores` ไม่มีคอลัมน์ผู้แก้ไข (ประวัติอยู่ฝั่ง 11.9 log)
 - กระดาษปรนัยหลายหน้า: ยังไม่รวมคะแนน — 11.8/11.9 บล็อกไว้ไม่ให้สรุปผิด
@@ -126,6 +130,6 @@ rectified second pass สำหรับ A4 สองชุด และ `readPa
   รันเว้นช่วง ~150 วินาทีต่อชุด (GoTrue rate limit) — ดูตัวอย่าง chain ใน scratchpad `reg119/chain.sh`
 - ก่อน commit ทุกครั้ง: `git diff --cached | python3 -I <scratchpad>/scan.py` ต้องขึ้น "HITS in the change set: none"
   (สแกนชื่อนักเรียนจริง/ความลับ/อักขระล่องหน)
-- ท้าย commit message: `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>` + บรรทัด `Claude-Session: …` ตามที่ระบบกำหนดในเซสชัน
+- ท้าย commit message: ใส่บรรทัด `Co-Authored-By:` และ `Claude-Session:` ตามที่ระบบกำหนดในเซสชันนั้น (ห้ามใส่ชื่อรุ่นโมเดลในไฟล์ของ repo)
 - Push: `git push -u origin feature/smart-exam-studio` (retry + backoff); CI = GitHub Actions 6 jobs
 - ห้ามรายงานว่าทดสอบผ่านโดยไม่ได้รัน; แยกผล simulation ออกจากกระดาษจริงเสมอ; ห้ามใช้ข้อมูลนักเรียนจริงใน fixture

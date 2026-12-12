@@ -274,9 +274,9 @@ try {
   await tid(page, 'exam-list-page').waitFor({ timeout: 20000 })
   check((await tid(page, 'exam-card').first().innerText()).includes('(ฉบับแก้ไข)'), 'the edit is saved')
   await page.locator('[data-testid="exam-studio-nav"] a', { hasText: 'วิเคราะห์ผลสอบ' }).click()
-  await tid(page, 'exam-pending').waitFor({ timeout: 10000 })
-  check((await tid(page, 'exam-pending').innerText()).includes('ยังไม่เปิดใช้งาน'), 'a later tool (วิเคราะห์ผลสอบ; the scanner opened in 11.5, ตรวจข้อเขียน in 11.7, จัดการคะแนน in 11.8) says plainly that it is not available yet')
-  await page.screenshot({ path: `${SHOTS}/04-pending-desktop.png`, fullPage: true })
+  await tid(page, 'analytics-exam-picker').waitFor({ timeout: 10000 })
+  check((await tid(page, 'exam-pending').count()) === 0, 'วิเคราะห์ผลสอบ opens its exam picker (Phase 11.11); no Studio tool shows the "not available yet" page any more')
+  await page.screenshot({ path: `${SHOTS}/04-analytics-picker-desktop.png`, fullPage: true })
   await page.goto(`${WEB}/teacher/exams/list`)
   await tid(page, 'exam-search').fill('ไม่มีคำนี้')
   await tid(page, 'exam-empty').waitFor({ timeout: 10000 })
@@ -332,7 +332,7 @@ try {
     const p = watch(await c.newPage(), `w${w}`)
     await loginAt(p, '/login', 't1')
     await p.waitForURL(/teacher\/dashboard/, { timeout: 30000 })
-    for (const [name, path, ready] of [['overview', '/teacher/exams', 'exam-recent'], ['list', '/teacher/exams/list', 'exam-card'], ['new', '/teacher/exams/new', 'exam-editor'], ['edit', `/teacher/exams/${uiExam}/edit`, 'exam-rooms'], ['pending', '/teacher/exams/analytics', 'exam-pending']]) {
+    for (const [name, path, ready] of [['overview', '/teacher/exams', 'exam-recent'], ['list', '/teacher/exams/list', 'exam-card'], ['new', '/teacher/exams/new', 'exam-editor'], ['edit', `/teacher/exams/${uiExam}/edit`, 'exam-rooms'], ['analytics', '/teacher/exams/analytics', 'analytics-exam-picker']]) {
       await p.goto(`${WEB}${path}`)
       await tid(p, ready).first().waitFor({ timeout: 20000 })
       await p.waitForTimeout(300)

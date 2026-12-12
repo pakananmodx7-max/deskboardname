@@ -670,7 +670,7 @@ if (process.env.DB_ONLY === '1') {
     head('browser: the review dashboard')
     {
       const nav = await page.locator('[data-testid="exam-studio-nav"] a').allInnerTexts()
-      check(!nav.find((t) => t.includes('ตรวจทานผล')).includes('เร็ว ๆ นี้') && nav.find((t) => t.includes('วิเคราะห์ผลสอบ')).includes('เร็ว ๆ นี้'), 'ตรวจทานผล is open in the Studio menu; วิเคราะห์ผลสอบ is still marked as coming later (จัดการคะแนน opened in Phase 11.8)')
+      check(!nav.find((t) => t.includes('ตรวจทานผล')).includes('เร็ว ๆ นี้') && !nav.find((t) => t.includes('วิเคราะห์ผลสอบ')).includes('เร็ว ๆ นี้'), 'ตรวจทานผล is open in the Studio menu (วิเคราะห์ผลสอบ opened in Phase 11.11, จัดการคะแนน in 11.8)')
       check(new URL(page.url()).pathname === `/teacher/exams/scan/${BATCH}/review`, 'the dashboard is at /teacher/exams/scan/:batchId/review', page.url())
       const s = { total: await stat(page, 'total'), qr: await stat(page, 'qr'), dup: await stat(page, 'duplicates'), unreadable: await stat(page, 'unreadable'), todo: await stat(page, 'todo') }
       check(s.total === 7 && s.qr === 1 && s.dup === 2 && s.unreadable === 2, 'the cards count 7 sheets, 1 with a QR problem, 2 duplicates, 2 unreadable', JSON.stringify(s))

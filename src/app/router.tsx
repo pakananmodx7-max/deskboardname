@@ -64,6 +64,7 @@ import { ExamPublicationPage } from '@/pages/teacher/exams/exam-publication-page
 import { ExamPublicationListPage } from '@/pages/teacher/exams/exam-publication-list-page'
 import { ExamPublicationHistoryPage } from '@/pages/teacher/exams/exam-publication-history-page'
 import { StudentExamResultsPage } from '@/pages/student/grades/student-exam-results-page'
+import { ExamAnalyticsPage, ExamAnalyticsPickerPage } from '@/pages/teacher/exams/exam-analytics-page'
 import { ExamPendingPage } from '@/pages/teacher/exams/exam-pending-page'
 import { ExamScanPage } from '@/pages/teacher/exams/exam-scan-page'
 import { ExamScanReviewPage } from '@/pages/teacher/exams/exam-scan-review-page'
@@ -287,6 +288,8 @@ const router = createBrowserRouter([
           { path: 'publication', element: <ExamPublicationListPage /> },
           { path: ':examId/publication', element: <ExamPublicationPage /> },
           { path: ':examId/publication/history', element: <ExamPublicationHistoryPage /> },
+          { path: 'analytics', element: <ExamAnalyticsPickerPage /> },
+          { path: ':examId/analytics', element: <ExamAnalyticsPage /> },
           { path: 'templates', element: <ExamTemplatesPage /> },
           ...PENDING_KEYS.map((key) => ({ path: key, element: <ExamPendingPage /> })),
           { path: ':other', element: <Navigate to="/teacher/exams/list" replace /> },

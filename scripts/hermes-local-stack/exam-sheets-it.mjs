@@ -337,7 +337,7 @@ try {
   await tid(page, 'sheet-designer').waitFor({ timeout: 20000 })
   check(/\/teacher\/exams\/sheets\?exam=/.test(page.url()), 'an exam card opens "ออกแบบกระดาษคำตอบ" for that exam')
   const nav = await tid(page, 'exam-studio-nav').locator('a').allInnerTexts()
-  check(!nav.find((t) => t.includes('ออกแบบกระดาษคำตอบ')).includes('เร็ว ๆ นี้') && !nav.find((t) => t.includes('คลังแม่แบบ')).includes('เร็ว ๆ นี้') && nav.find((t) => t.includes('วิเคราะห์ผลสอบ')).includes('เร็ว ๆ นี้'), 'the two tools of this phase are open; later tools still say "เร็ว ๆ นี้"')
+  check(!nav.find((t) => t.includes('ออกแบบกระดาษคำตอบ')).includes('เร็ว ๆ นี้') && !nav.find((t) => t.includes('คลังแม่แบบ')).includes('เร็ว ๆ นี้') && nav.every((t) => !t.includes('เร็ว ๆ นี้')), 'the two tools of this phase are open; since Phase 11.11 no Studio tool says "เร็ว ๆ นี้"')
   const facts = await tid(page, 'sheet-exam-facts').innerText()
   check(facts.includes('40 ข้อ') && facts.includes('4 ตัวเลือก') && facts.includes('20 คะแนน') && facts.includes('ชุด A, B'), 'counts, choices, marks and sets come from the exam — nothing to type again', facts.replace(/\n/g, ' '))
   check((await page.locator('[data-testid="sheet-settings"] input[inputmode="numeric"]').count()) === 0, 'the settings panel has no box for the number of questions or marks')

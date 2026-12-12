@@ -23,7 +23,7 @@ export const studioNav: StudioNavItem[] = [
   { key: 'review', label: 'ตรวจทานผล', to: `${STUDIO_BASE}/review`, icon: SearchCheck, ready: true, phase: '11.6', summary: 'ตรวจข้อที่อ่านไม่ชัดเทียบกับภาพกระดาษจริง แล้วยืนยันผล' },
   { key: 'scores', label: 'จัดการคะแนน', to: `${STUDIO_BASE}/scores`, icon: FileSpreadsheet, ready: true, phase: '11.8', summary: 'รวมคะแนนปรนัยที่ยืนยันแล้วกับคะแนนข้อเขียนให้ครูตรวจและยืนยัน แล้วบันทึกลงสมุดคะแนนของแต่ละห้อง (ยังไม่เผยแพร่)' },
   { key: 'publication', label: 'เผยแพร่คะแนนสอบ', to: `${STUDIO_BASE}/publication`, icon: Megaphone, ready: true, phase: '11.10', summary: 'ครูเลือกเองว่าจะเปิดเผยคะแนนรายการใดให้นักเรียนเห็นเมื่อใด ถอนหรือเผยแพร่เวอร์ชันใหม่ได้' },
-  { key: 'analytics', label: 'วิเคราะห์ผลสอบ', to: `${STUDIO_BASE}/analytics`, icon: BarChart3, ready: false, phase: '11.11', summary: 'ค่าเฉลี่ย การกระจายคะแนน และสถิติรายข้อ' },
+  { key: 'analytics', label: 'วิเคราะห์ผลสอบ', to: `${STUDIO_BASE}/analytics`, icon: BarChart3, ready: true, phase: '11.11', summary: 'ค่าเฉลี่ย S.D. การกระจายคะแนน แยกห้อง ค่าความยาก อำนาจจำแนก ตัวลวง และความเชื่อมั่นของข้อสอบ' },
   { key: 'templates', label: 'คลังแม่แบบ', to: `${STUDIO_BASE}/templates`, icon: ClipboardCheck, ready: true, phase: '11.2', summary: 'แม่แบบกระดาษคำตอบที่บันทึกไว้ใช้ซ้ำ' },
   { key: 'history', label: 'ประวัติการตรวจ', to: `${STUDIO_BASE}/history`, icon: History, ready: true, phase: '11.6', summary: 'บันทึกว่าใครแก้ไขหรือยืนยันผลสแกนอะไร เมื่อใด ด้วยเหตุผลใด' },
 ]
@@ -43,6 +43,8 @@ export function activeStudioKey(pathname: string): string {
   if (/^[^/]+\/(scores|gradebook)$/.test(rest)) return 'scores'
   // publishing one exam's scores (and its history) is the เผยแพร่คะแนนสอบ tool
   if (/^[^/]+\/publication(\/history)?$/.test(rest)) return 'publication'
+  // the analysis of one exam
+  if (/^[^/]+\/analytics$/.test(rest)) return 'analytics'
   if (studioNav.some((i) => i.key === first)) return first
   return 'list'
 }

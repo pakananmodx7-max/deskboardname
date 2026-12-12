@@ -23,7 +23,8 @@ The SQL files of 0054 (score centre) were handed to the owner; whether they were
 | 11.8 Score centre (objective from confirmed scans + written marks, total only when complete, statuses, exceptions, multi-room, confirm with stale protection, history, CSV export; still private) | Verified in the test environment only (`exam-score-center-it.mjs`, unit tests; scan results generated, not scanned). Not tested on Safari or real phones — see `SCORE_CENTER.md` |
 | 11.9 Gradebook save (column per room checked by id, preview, conflicts, confirmation, idempotent save into the existing `sgs_scores`, retry, history; still private) | Verified in the test environment only (`exam-gradebook-it.mjs`, unit tests; scan results generated, not scanned). Not tested on Safari or real phones — see `GRADEBOOK_SYNC.md` |
 | 11.10 Score publication (snapshot per publish, versions, partial publication with its own confirmation, revoke with reason, notice outbox delivered after commit, student page reads only live snapshots) | Verified in the test environment only (`exam-publication-it.mjs`, unit tests). Not tested on Safari or real phones — see `PUBLICATION.md` |
-| 11.11–11.12 | Not started. Their menu entries open a page that says "not available yet" |
+| 11.11 Exam analytics (summary, S.D., distribution, pass/fail, rooms, P / D / r, distractors, KR-20, alpha, draft vs published basis, CSV) — no migration | Verified in the test environment only (`exam-analytics-it.mjs` 70/70, 44 unit tests with independent reference values). Not tested on Safari or real phones — see `ANALYTICS.md` |
+| 11.12 | Not started (accuracy trials with printed sheets, full acceptance run) |
 
 ## 1. Architecture audit (what exists today)
 
@@ -137,7 +138,7 @@ bucket)` → `review low-confidence items` → `objective draft (private)` → `
 - Status: ฉบับร่าง → พร้อมใช้งาน → เก็บถาวร (restorable). No deletion.
 
 Routes: `/teacher/exams`, `/teacher/exams/list`, `/teacher/exams/new`, `/teacher/exams/:examId/edit`,
-and `/teacher/exams/{sheets,key,scan,written,review,scores,analytics,templates,history}` (pending page).
+and `/teacher/exams/{sheets,key,scan,written,review,scores,publication,analytics,templates,history}` (all open since 11.11; the pending page file is kept but no route uses it).
 
 Files: `supabase/migrations/0047_smart_exam_studio.sql`, `src/features/exam-studio/*`,
 `src/services/exam-studio-service.ts`, `src/pages/teacher/exams/*`, `src/app/router.tsx`,
@@ -185,7 +186,8 @@ Not tested: Production; Safari and real phones; a subject with hundreds of rooms
 | 11.8 | Score centre: objective (confirmed scans only) + written total per student, statuses, exceptions, confirm, history, export — still private — done, see `SCORE_CENTER.md` | migration 0054 (needs 0047, 0050, 0052, 0053) |
 | 11.9 | Save confirmed totals into the existing gradebook column of each room, preview, conflicts, retry, history — still private — done, see `GRADEBOOK_SYNC.md` | migration 0055 (needs 0047, 0054 and the gradebook 0023–0027) |
 | 11.10 | Publication gate, student view | owner decision in section 3 |
-| 11.11–11.12 | Analytics, accuracy trials with printed sheets, full acceptance run | printer, scanner, phone |
+| 11.11 | Analytics from existing owner-only sources — done, see `ANALYTICS.md`. Scan-queue clean-up recorded in `BACKLOG.md` | none (no migration) |
+| 11.12 | Accuracy trials with printed sheets, full acceptance run | printer, scanner, phone |
 
 ## 9a. Phase 11.7 — written score entry (requirement update, 11 Dec 2026)
 
