@@ -4,12 +4,13 @@ import type { Pt, RgbaImage } from '../engine'
 import type { ScanProfile } from '../profiles'
 import type { ScanContext } from '@/services/exam-scan-service'
 import type { WorkerReply, WorkerRequest } from '../omr-worker'
+import type { CaptureCheck } from './capture-check'
 import { motionBetween, STILL_BELOW, thumbnailOf } from './stability'
 import { AUTO_START, nextAuto, type AutoState, type FrameVerdict } from './verdict'
 
 /** width the preview frame is probed at — enough for the engine's marks, cheap enough for ~2 probes/s */
 const PROBE_W = 1100
-/** longest side of the captured still handed to the reading queue */
+/** longest side of the captured still */
 const SHOT_MAX = 3600
 
 export interface ScannerState {
@@ -21,21 +22,33 @@ export interface ScannerState {
   frame: { w: number; h: number } | null
   /** ms left of the auto-capture countdown; null = no countdown */
   countdownLeft: number | null
+  /** why a running countdown was just cancelled (shown briefly); null otherwise */
+  cancelled: string | null
+  /** is the camera being held still (null before the second probe) */
+  still: boolean | null
   auto: boolean
   torch: 'on' | 'off' | 'unsupported'
-  cameras: number
-  shots: number
+  /** can the camera be switched (two or more cameras, or a phone that only tells front/back) */
+  canSwitch: boolean
   engine: 'loading' | 'ready' | 'failed'
 }
+export interface Shot { image: RgbaImage; auto: boolean }
+export interface Inspection { check: CaptureCheck; sheets: RgbaImage[]; framed: RgbaImage | null; ms: number }
 
-const NO_CAMERA = 'เบราว์เซอร์นี้เปิดกล้องในหน้าเว็บไม่ได้ ใช้ปุ่ม "เลือกไฟล์" เพื่อถ่ายภาพหรือเลือกรูปแทน'
-const DENIED = 'เปิดกล้องไม่ได้ ตรวจว่าอนุญาตให้เว็บนี้ใช้กล้องแล้ว หรือใช้ปุ่ม "เลือกไฟล์" แทน'
+const NO_CAMERA = 'เบราว์เซอร์นี้เปิดกล้องในหน้าเว็บไม่ได้ ใช้ปุ่ม "เลือกภาพ" เพื่อเลือกรูปจากเครื่องแทน'
+/** a Thai message for each way opening a camera fails (by the DOMException name the browser gives) */
+export function cameraErrorText(name: string): string {
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'ยังไม่ได้อนุญาตให้เว็บนี้ใช้กล้อง เปิดสิทธิ์กล้องในการตั้งค่าเบราว์เซอร์ แล้วลองใหม่ หรือใช้ปุ่ม "เลือกภาพ" แทน'
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'ไม่พบกล้องในอุปกรณ์นี้ ใช้ปุ่ม "เลือกภาพ" เพื่อเลือกรูปจากเครื่องแทน'
+  if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') return 'กล้องกำลังถูกใช้โดยแอปอื่น ปิดแอปที่ใช้กล้องอยู่แล้วลองใหม่'
+  return 'เปิดกล้องไม่สำเร็จ ลองใหม่อีกครั้ง หรือใช้ปุ่ม "เลือกภาพ" แทน'
+}
 
 const canOpenCamera = () => typeof navigator !== 'undefined' && 'mediaDevices' in navigator && typeof navigator.mediaDevices?.getUserMedia === 'function'
 
-function frameOf(video: HTMLVideoElement, maxW: number): RgbaImage | null {
+function frameOf(video: HTMLVideoElement, maxSide: number): RgbaImage | null {
   if (!video.videoWidth) return null
-  const k = Math.min(1, maxW / video.videoWidth)
+  const k = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight))
   const w = Math.round(video.videoWidth * k); const h = Math.round(video.videoHeight * k)
   const c = document.createElement('canvas'); c.width = w; c.height = h
   const ctx = c.getContext('2d', { willReadFrequently: true })
@@ -47,86 +60,149 @@ function frameOf(video: HTMLVideoElement, maxW: number): RgbaImage | null {
 }
 
 /**
- * The Smart Document Scanner's engine-side: opens the camera, probes the live preview with the
- * real OMR engine in a worker (~2 frames/s), measures stillness, runs the auto-capture countdown
- * and hands full-size stills to `onShot` — the same File path a chosen file takes. The video
- * element stays with the caller; everything else lives here.
+ * The Smart OMR Scanner's engine side. `active` keeps one reader worker alive for the whole
+ * scanner session (OpenCV is loaded once); `live` runs the camera and the live probe — it is
+ * false while a capture is being reviewed, so the camera is released and no frames are processed.
+ *
+ * The live probe is the real OMR engine on a downscaled frame, about twice a second, one frame in
+ * flight. A capture is handed to `onShot` as pixels; nothing is read or stored until the teacher
+ * confirms it in the review.
  */
-export function useDocScanner(open: boolean, context: ScanContext | null, profile: ScanProfile, onShot: (file: File) => void) {
+export function useDocScanner(active: boolean, live: boolean, context: ScanContext | null, profile: ScanProfile, onShot: (shot: Shot) => void) {
   const video = useRef<HTMLVideoElement>(null)
   const r = useRef({
     stream: null as MediaStream | null, worker: null as Worker | null, probing: false, thumb: null as Uint8Array | null,
-    auto: AUTO_START as AutoState, autoOn: true, shots: 0, gone: false, deviceIndex: 0, devices: [] as string[], call: 1,
+    auto: AUTO_START as AutoState, autoOn: true, gone: false, facing: 'environment' as 'environment' | 'user', deviceIndex: -1, devices: [] as string[], call: 1,
+    inspecting: new Map<number, { done: (i: Inspection) => void; fail: (e: Error) => void }>(), live: false,
   })
-  const [state, setState] = useState<ScannerState>({ cameraError: canOpenCamera() ? null : NO_CAMERA, ready: false, verdict: null, frame: null, countdownLeft: null, auto: true, torch: 'unsupported', cameras: 1, shots: 0, engine: 'loading' })
+  const [state, setState] = useState<ScannerState>({ cameraError: canOpenCamera() ? null : NO_CAMERA, ready: false, verdict: null, frame: null, countdownLeft: null, cancelled: null, still: null, auto: true, torch: 'unsupported', canSwitch: false, engine: 'loading' })
   const patch = useCallback((p: Partial<ScannerState>) => setState((s) => ({ ...s, ...p })), [])
+  const onShotRef = useRef(onShot)
+  useEffect(() => { onShotRef.current = onShot }, [onShot])
 
-  const stopStream = useCallback(() => { r.current.stream?.getTracks().forEach((t) => t.stop()); r.current.stream = null; patch({ ready: false, torch: 'unsupported' }) }, [patch])
+  const stopStream = useCallback(() => {
+    r.current.stream?.getTracks().forEach((t) => t.stop()); r.current.stream = null
+    if (video.current) video.current.srcObject = null
+    r.current.thumb = null; r.current.auto = AUTO_START
+    patch({ ready: false, torch: 'unsupported', verdict: null, countdownLeft: null, still: null })
+  }, [patch])
 
-  const openStream = useCallback(async (deviceId?: string) => {
+  const openStream = useCallback(async () => {
     stopStream()
+    const self = r.current
+    const size = { width: { ideal: 2560 }, height: { ideal: 1440 } }
+    const deviceId = self.deviceIndex >= 0 ? self.devices[self.deviceIndex] : undefined
+    const wanted: MediaTrackConstraints = deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: { ideal: self.facing }, ...size }
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 2560 }, height: { ideal: 1440 } } : { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } })
-      if (r.current.gone) { s.getTracks().forEach((t) => t.stop()); return }
-      r.current.stream = s
+      let s: MediaStream
+      try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: wanted }) }
+      catch (e) {
+        // a camera that cannot give the asked size or lens: ask for any camera instead of failing
+        if (!(e instanceof DOMException) || (e.name !== 'OverconstrainedError' && e.name !== 'ConstraintNotSatisfiedError')) throw e
+        s = await navigator.mediaDevices.getUserMedia({ audio: false, video: true })
+      }
+      if (self.gone || !self.live) { s.getTracks().forEach((t) => t.stop()); return }
+      self.stream = s
       const track = s.getVideoTracks()[0]
-      const caps = typeof track?.getCapabilities === 'function' ? track.getCapabilities() as MediaTrackCapabilities & { torch?: boolean } : null
-      patch({ torch: caps?.torch ? 'off' : 'unsupported' })
-      // continuous focus where offered; a camera without it simply keeps its default
-      const adv = caps && 'focusMode' in caps && Array.isArray((caps as { focusMode?: string[] }).focusMode) && (caps as { focusMode?: string[] }).focusMode!.includes('continuous') ? [{ focusMode: 'continuous' } as MediaTrackConstraintSet] : []
-      if (adv.length) await track.applyConstraints({ advanced: adv }).catch(() => undefined)
+      // capabilities are asked, never assumed: Safari on iOS has no getCapabilities for torch or focus
+      const caps = typeof track?.getCapabilities === 'function' ? track.getCapabilities() as MediaTrackCapabilities & { torch?: boolean; focusMode?: string[]; exposureMode?: string[]; whiteBalanceMode?: string[] } : null
+      const advanced: MediaTrackConstraintSet[] = []
+      for (const key of ['focusMode', 'exposureMode', 'whiteBalanceMode'] as const) {
+        if (caps && Array.isArray(caps[key]) && caps[key]!.includes('continuous')) advanced.push({ [key]: 'continuous' } as MediaTrackConstraintSet)
+      }
+      if (advanced.length) await track.applyConstraints({ advanced }).catch(() => undefined)
+      track?.addEventListener('ended', () => { if (!self.gone && self.live) patch({ ready: false, cameraError: cameraErrorText('NotReadableError') }) })
       if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => undefined) }
-      patch({ ready: true, cameraError: null })
-      const devices = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'videoinput').map((d) => d.deviceId)
-      r.current.devices = devices
-      patch({ cameras: Math.max(1, devices.length) })
-    } catch {
-      patch({ cameraError: DENIED })
+      const devices = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'videoinput' && d.deviceId).map((d) => d.deviceId)
+      self.devices = devices
+      patch({ ready: true, cameraError: null, torch: caps?.torch ? 'off' : 'unsupported', canSwitch: devices.length > 1 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) })
+    } catch (e) {
+      patch({ ready: false, cameraError: cameraErrorText(e instanceof DOMException ? e.name : '') })
     }
   }, [patch, stopStream])
 
-  // worker lifecycle: created when the scanner opens, with the exam's sheet index
-  useEffect(() => {
-    if (!open) return
+  const shoot = useCallback((auto = false) => {
+    const v = video.current
+    if (!v || !v.videoWidth) return
+    const image = frameOf(v, SHOT_MAX)
+    if (!image) return
+    r.current.auto = AUTO_START
+    patch({ countdownLeft: null })
+    onShotRef.current({ image, auto })
+  }, [patch])
+
+  // the reader worker: one for the whole scanner session, started with the exam's sheet index
+  const startWorker = useCallback(() => {
     const self = r.current
-    self.gone = false
-    if (!canOpenCamera()) return
-    void openStream()
-    // the same worker script (and the same ~11 MB OpenCV chunk) as the reading queue — its own
-    // instance, so a slow probe never queues behind a page read
+    self.worker?.terminate()
+    for (const w of self.inspecting.values()) w.fail(new Error('ตัวอ่านหยุดทำงาน ลองอีกครั้ง'))
+    self.inspecting.clear(); self.probing = false
+    patch({ engine: 'loading' })
     const w = new Worker(new URL('../omr-worker.ts', import.meta.url), { type: 'module' })
     self.worker = w
+    const failAll = (message: string) => {
+      for (const p of self.inspecting.values()) p.fail(new Error(message))
+      self.inspecting.clear(); self.probing = false
+      patch({ engine: 'failed', countdownLeft: null })
+    }
     w.onmessage = (e: MessageEvent<WorkerReply>) => {
       const m = e.data
       if (m.type === 'ready') patch({ engine: 'ready' })
+      else if (m.type === 'inspect') { self.inspecting.get(m.id)?.done({ check: m.check, sheets: m.sheets, framed: m.framed, ms: m.ms }); self.inspecting.delete(m.id) }
       else if (m.type === 'verdict') {
-        r.current.probing = false
+        self.probing = false
+        if (!self.live) return
         const v = video.current
-        const still = (() => {
-          if (!v) return false
-          const f = frameOf(v, 220); if (!f) return false
-          const t = thumbnailOf(f); const moved = motionBetween(r.current.thumb, t); r.current.thumb = t
-          return moved < STILL_BELOW
-        })()
-        const next = nextAuto(r.current.auto, m.verdict.status, still, Date.now())
-        r.current.auto = next.state
-        patch({ verdict: m.verdict, countdownLeft: r.current.autoOn ? next.countdownLeft : null })
-        if (next.fire && r.current.autoOn) void shoot()
-      } else if (m.id === null) patch({ engine: 'failed' })
+        const f = v ? frameOf(v, 220) : null
+        let still = false
+        if (f) { const t = thumbnailOf(f); still = motionBetween(self.thumb, t) < STILL_BELOW; self.thumb = t }
+        const counting = self.auto.readyAt !== null
+        const next = nextAuto(self.auto, m.verdict.status, still, Date.now())
+        self.auto = next.state
+        // a countdown that stops says why: the teacher should not wonder what happened
+        const cancelled = counting && self.autoOn && next.countdownLeft === null && !next.fire ? (m.verdict.status !== 'ready' ? m.verdict.tips[0] ?? 'ภาพยังไม่พร้อม' : 'กล้องขยับ ถือให้นิ่ง') : null
+        patch({ verdict: m.verdict, still, countdownLeft: self.autoOn ? next.countdownLeft : null, cancelled })
+        if (next.fire && self.autoOn) shoot(true)
+      } else if (m.type === 'error') {
+        if (m.id === null) failAll(m.message)
+        else if (self.inspecting.has(m.id)) { self.inspecting.get(m.id)!.fail(new Error(m.message)); self.inspecting.delete(m.id) }
+        else self.probing = false
+      }
     }
-    w.onerror = () => patch({ engine: 'failed' })
+    // a crashed worker (out of memory on a small phone, for one) must not leave the scanner waiting forever
+    w.onerror = () => failAll('ตัวอ่านหยุดทำงาน (หน่วยความจำอาจไม่พอ) ลองอีกครั้ง')
     w.postMessage({ type: 'init', codes: context?.codes ?? {}, geometries: context?.geometries ?? {} } satisfies WorkerRequest)
-    return () => { self.gone = true; stopStream(); w.terminate(); self.worker = null; self.thumb = null; self.auto = AUTO_START }
+  }, [context, patch, shoot])
+
+  useEffect(() => {
+    if (!active) return
+    const self = r.current
+    self.gone = false
+    startWorker()
+    return () => { self.gone = true; self.worker?.terminate(); self.worker = null; self.inspecting.clear() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  }, [active])
+
+  // the camera: only while the live view is showing and the tab is visible
+  useEffect(() => {
+    const self = r.current
+    self.live = active && live
+    if (!self.live || !canOpenCamera()) return
+    void openStream()
+    // a hidden tab (screen locked, app switched) releases the camera; coming back opens it again
+    const onVisibility = () => { if (document.hidden) stopStream(); else if (self.live && !self.stream) void openStream() }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => { self.live = false; document.removeEventListener('visibilitychange', onVisibility); stopStream() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, live])
 
   // the probe loop: one frame in flight, about twice a second
   useEffect(() => {
-    if (!open) return
+    if (!active || !live) return
     const tick = setInterval(() => {
-      const { worker, probing } = r.current
+      const { worker, probing, inspecting } = r.current
       const v = video.current
-      if (!worker || probing || !v || !v.videoWidth || state.engine !== 'ready') return
+      if (!worker || probing || inspecting.size > 0 || !v || !v.videoWidth || state.engine !== 'ready' || document.hidden) return
       const image = frameOf(v, PROBE_W)
       if (!image) return
       r.current.probing = true
@@ -134,25 +210,19 @@ export function useDocScanner(open: boolean, context: ScanContext | null, profil
       worker.postMessage({ type: 'probe', id: r.current.call++, image, profile } satisfies WorkerRequest, [image.data.buffer])
     }, 450)
     return () => clearInterval(tick)
-  }, [open, state.engine, profile, patch])
+  }, [active, live, state.engine, profile, patch])
 
-  const shoot = useCallback(async () => {
-    const v = video.current
-    if (!v || !v.videoWidth) return
-    const image = frameOf(v, SHOT_MAX)
-    if (!image) return
-    const c = document.createElement('canvas'); c.width = image.width; c.height = image.height
-    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height), 0, 0)
-    const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/jpeg', 0.92))
-    c.width = 0; c.height = 0
-    if (!blob) return
-    const n = ++r.current.shots
-    r.current.auto = AUTO_START
-    patch({ shots: n, countdownLeft: null })
-    onShot(new File([blob], `ภาพถ่าย ${n}.jpg`, { type: 'image/jpeg' }))
-  }, [onShot, patch])
+  /** read a captured picture in full (the same read the scan queue does) and return the gate verdict; the picture given is kept */
+  const inspect = useCallback((image: RgbaImage, corners?: Pt[]) => new Promise<Inspection>((done, fail) => {
+    const self = r.current
+    if (!self.worker || state.engine === 'failed') { fail(new Error('ตัวอ่านยังไม่พร้อม ลองอีกครั้ง')); return }
+    const id = self.call++
+    const copy: RgbaImage = { data: new Uint8ClampedArray(image.data), width: image.width, height: image.height }
+    self.inspecting.set(id, { done, fail })
+    self.worker.postMessage({ type: 'inspect', id, image: copy, profile, corners } satisfies WorkerRequest, [copy.data.buffer])
+  }), [profile, state.engine])
 
-  const setAuto = useCallback((on: boolean) => { r.current.autoOn = on; r.current.auto = AUTO_START; patch({ auto: on, countdownLeft: null }) }, [patch])
+  const setAuto = useCallback((on: boolean) => { r.current.autoOn = on; r.current.auto = AUTO_START; patch({ auto: on, countdownLeft: null, cancelled: null }) }, [patch])
 
   const toggleTorch = useCallback(async () => {
     const track = r.current.stream?.getVideoTracks()[0]
@@ -165,11 +235,14 @@ export function useDocScanner(open: boolean, context: ScanContext | null, profil
   }, [patch, state.torch])
 
   const switchCamera = useCallback(() => {
-    const d = r.current.devices
-    if (d.length < 2) return
-    r.current.deviceIndex = (r.current.deviceIndex + 1) % d.length
-    void openStream(d[r.current.deviceIndex])
+    const self = r.current
+    // by device where the browser lists them; otherwise flip between the back and the front lens
+    if (self.devices.length > 1) self.deviceIndex = (self.deviceIndex + 1) % self.devices.length
+    else self.facing = self.facing === 'environment' ? 'user' : 'environment'
+    void openStream()
   }, [openStream])
+
+  const retryCamera = useCallback(() => { if (canOpenCamera()) { patch({ cameraError: null }); void openStream() } }, [openStream, patch])
 
   /** overlay points scaled from probe-frame pixels to the drawn video size */
   const scalePoints = useCallback((pts: Pt[], drawnW: number, drawnH: number): Pt[] => {
@@ -178,5 +251,5 @@ export function useDocScanner(open: boolean, context: ScanContext | null, profil
     return pts.map((p) => ({ x: (p.x / f.w) * drawnW, y: (p.y / f.h) * drawnH }))
   }, [state.frame])
 
-  return { video, state, shoot, setAuto, toggleTorch, switchCamera, scalePoints }
+  return { video, state, shoot, inspect, setAuto, toggleTorch, switchCamera, retryCamera, restartEngine: startWorker, scalePoints }
 }

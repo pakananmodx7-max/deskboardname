@@ -1,203 +1,237 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Camera, Crop, RefreshCcw, SwitchCamera, Undo2, Zap, ZapOff } from 'lucide-react'
+import { Camera, CheckCircle2, ImagePlus, RefreshCcw, ScanLine, SwitchCamera, X, Zap, ZapOff } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { ScanContext } from '@/services/exam-scan-service'
-import { loadCv, type Pt, type RgbaImage } from '../engine'
+import type { RgbaImage } from '../engine'
+import { pagesOf } from '../input'
 import type { ScanProfile } from '../profiles'
-import { enhanceForDisplay } from './enhance'
-import { warpQuad } from './manual'
-import { useDocScanner } from './use-doc-scanner'
+import { SentLedger, type CaptureNote } from './capture-check'
+import { ReviewPanel, type Capture } from './review-panel'
+import { useDocScanner, type Shot } from './use-doc-scanner'
+import { countdownNumber } from './verdict'
+
+/** what the scan page already knows about this exam's scans, shown while scanning sheet after sheet */
+export interface ScanCounts { waiting: number; read: number; review: number; unreadable: number }
+
+const FRAME_COLOUR = { ready: '#16A34A', adjust: '#D97706', searching: '#DC2626' } as const
+const FRAME_NAME = { ready: 'พร้อมถ่าย', adjust: 'ปรับอีกนิด', searching: 'ยังไม่พบกระดาษ' } as const
 
 /**
- * Smart Document Scanner: live camera with the real reader probing the preview — the paper is
- * outlined as soon as the engine can read it, concrete advice is shown while it cannot, and a
- * good, still frame is captured by itself (with a visible countdown; the shutter button always
- * works too). When auto detection cannot find the sheet, the teacher can take the photo anyway
- * and drag the four corners herself — that straightened image still goes through every reader
- * validation. Nothing leaves the device here.
+ * Smart OMR Scanner 2.0 — three states in one full-screen surface:
+ *   A · live camera   the real reader probes the preview; the paper is framed green / amber / red
+ *   B · review        the capture is read in full, shown straightened, and must pass the gate
+ *   C · sent          the confirmed picture is in the ordinary scan queue; take the next sheet
+ * Nothing is read into the results, and nothing leaves the device, before the teacher confirms.
  */
-export function ScannerDialog({ open, onOpenChange, onShot, context, profile }: {
-  open: boolean; onOpenChange: (o: boolean) => void; onShot: (file: File) => void
-  context: ScanContext | null; profile: ScanProfile
+export function ScannerDialog({ open, onOpenChange, onConfirm, context, profile, counts, examTitle }: {
+  open: boolean; onOpenChange: (o: boolean) => void; onConfirm: (file: File, note: CaptureNote) => void
+  context: ScanContext | null; profile: ScanProfile; counts: ScanCounts; examTitle: string
 }) {
-  const [manual, setManual] = useState<{ image: RgbaImage; url: string } | null>(null)
-  const { video, state, shoot, setAuto, toggleTorch, switchCamera, scalePoints } = useDocScanner(open && !manual, context, profile, onShot)
+  const [stage, setStage] = useState<'live' | 'review' | 'sent'>('live')
+  const [capture, setCapture] = useState<Capture | null>(null)
+  const [shots, setShots] = useState(0)
+  const [notice, setNotice] = useState<string | null>(null)
+  const ledger = useRef(new SentLedger())
+  const gallery = useRef<HTMLInputElement>(null)
+
+  const onShot = useCallback((shot: Shot) => {
+    setShots((n) => { setCapture({ id: `shot-${n + 1}`, image: shot.image, via: 'camera', auto: shot.auto, name: `ภาพถ่าย ${n + 1}.jpg` }); return n + 1 })
+    setNotice(null); setStage('review')
+  }, [])
+  const scanner = useDocScanner(open, stage === 'live', context, profile, onShot)
+  const { video, state } = scanner
   const box = useRef<HTMLDivElement>(null)
   const [drawn, setDrawn] = useState({ w: 0, h: 0 })
 
   useEffect(() => {
-    if (!open || !box.current) return
-    const ob = new ResizeObserver(() => { const b = box.current; if (b) setDrawn({ w: b.clientWidth, h: b.clientHeight }) })
-    ob.observe(box.current)
+    if (!open || stage !== 'live' || !box.current) return
+    const el = box.current
+    // the overlay is drawn over the video's own picture area (object-contain letterboxes it)
+    const measure = () => { const v = video.current; setDrawn({ w: v?.clientWidth ?? el.clientWidth, h: v?.clientHeight ?? el.clientHeight }) }
+    const ob = new ResizeObserver(measure)
+    ob.observe(el); if (video.current) ob.observe(video.current)
     return () => ob.disconnect()
-  }, [open, manual])
-  useEffect(() => () => { if (manual) URL.revokeObjectURL(manual.url) }, [manual])
+  }, [open, stage, video, state.ready])
 
-  const toManual = useCallback(async () => {
-    const v = video.current
-    if (!v || !v.videoWidth) return
-    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight
-    const ctx = c.getContext('2d', { willReadFrequently: true })!
-    ctx.drawImage(v, 0, 0)
-    const d = ctx.getImageData(0, 0, c.width, c.height)
-    const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/jpeg', 0.92))
-    c.width = 0; c.height = 0
-    if (blob) setManual({ image: { data: d.data, width: d.width, height: d.height }, url: URL.createObjectURL(blob) })
-  }, [video])
+  const fromGallery = useCallback(async (file: File | undefined) => {
+    if (!file) return
+    if (!/^image\/(jpeg|png)$/.test(file.type) && !/\.(jpe?g|png)$/i.test(file.name)) { setNotice('เลือกได้เฉพาะภาพ JPG หรือ PNG (ไฟล์ PDF ใช้ปุ่ม "เลือกไฟล์" ในหน้าสแกน)'); return }
+    const key = SentLedger.keyOfFile(file)
+    if (ledger.current.has(key)) { setNotice(`ภาพ "${file.name}" ส่งตรวจไปแล้วในรอบนี้ ไม่ส่งซ้ำ`); return }
+    try {
+      let image: RgbaImage | null = null
+      for await (const page of pagesOf(file)) { image = page.image; break }
+      if (!image) throw new Error('empty')
+      setCapture({ id: key, image, via: 'gallery', auto: false, name: file.name }); setNotice(null); setStage('review')
+    } catch { setNotice('เปิดภาพนี้ไม่ได้ ไฟล์อาจเสียหาย ลองเลือกภาพอื่น') }
+  }, [])
+
+  const confirm = useCallback((file: File, note: CaptureNote) => {
+    if (!capture || !ledger.current.mark(capture.id)) return // a second tap never sends the same picture twice
+    onConfirm(file, note)
+    setCapture(null); setStage('sent')
+  }, [capture, onConfirm])
 
   const v = state.verdict
-  const statusText = manual ? 'ลากมุมทั้งสี่ให้ตรงกับมุมกระดาษ'
-    : !state.ready ? 'กำลังเปิดกล้อง…'
+  const status = v?.status ?? 'searching'
+  const colour = FRAME_COLOUR[status]
+  const statusText = !state.ready ? 'กำลังเปิดกล้อง…'
     : state.engine === 'loading' ? 'กำลังเตรียมตัวอ่าน…'
-    : state.engine === 'failed' ? 'ตัวอ่านแบบไลฟ์ใช้ไม่ได้ ยังถ่ายเองได้ตามปกติ'
+    : state.engine === 'failed' ? 'ตัวตรวจจับแบบสดใช้ไม่ได้ ยังกดถ่ายเองได้ตามปกติ'
     : !v ? 'กำลังมองหากระดาษ…'
-    : state.countdownLeft !== null ? `ถ่ายอัตโนมัติใน ${Math.ceil(state.countdownLeft / 1000)} วิ ถือนิ่ง ๆ`
+    : state.countdownLeft !== null ? 'ภาพพร้อม ถือนิ่ง ๆ กำลังถ่ายให้'
+    : state.cancelled ? `หยุดนับถอยหลัง: ${state.cancelled}`
     : v.tips[0]
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[94dvh] overflow-y-auto sm:max-w-2xl max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:rounded-none max-sm:border-0 max-sm:p-3 max-sm:pt-4" data-testid="scan-camera">
-        <DialogHeader>
-          <DialogTitle>ถ่ายภาพกระดาษคำตอบ</DialogTitle>
-          <DialogDescription className="max-sm:sr-only">
-            {manual ? 'ระบบจะยืดภาพตามกรอบที่เลือก แล้วตรวจสี่เหลี่ยมมุมกระดาษและ QR ตามปกติอีกครั้ง' : 'เล็งให้เห็นทั้งแผ่น ระบบจะจับขอบกระดาษ แนะนำการจัดวาง และถ่ายให้เองเมื่อภาพพร้อม'}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent
+        onInteractOutside={(e) => e.preventDefault()}
+        className="left-0 top-0 flex h-[100dvh] max-h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 lg:left-1/2 lg:top-1/2 lg:h-[92dvh] lg:max-w-6xl lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-xl lg:border [&>button:last-child]:hidden"
+        data-testid="scan-camera" data-stage={stage}>
+        <DialogTitle className="sr-only">สแกนกระดาษคำตอบ</DialogTitle>
+        <DialogDescription className="sr-only">เปิดกล้อง ระบบจับขอบกระดาษ ถ่ายภาพ ตรวจภาพ แล้วส่งเข้าตัวอ่านคำตอบ</DialogDescription>
 
-        {state.cameraError ? (
-          <p className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="alert" data-testid="scan-camera-error">{state.cameraError}</p>
-        ) : manual ? (
-          <CornerEditor still={manual} onUse={(f) => { setManual(null); onShot(f) }} onBack={() => setManual(null)} />
-        ) : (
-          <div ref={box} className="relative overflow-hidden rounded-xl bg-black">
-            <video ref={video} playsInline muted className="block max-h-[60dvh] w-full object-contain max-sm:max-h-[58dvh]" />
-            {v && drawn.w > 0 ? (
-              <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${drawn.w} ${drawn.h}`} data-testid="sds-overlay" data-status={v.status}>
-                {v.outlines.map((o, i) => (
-                  <polygon key={i} points={scalePoints(o, drawn.w, drawn.h).map((p) => `${p.x},${p.y}`).join(' ')}
-                    fill={v.status === 'ready' ? 'rgba(34,197,94,0.12)' : 'rgba(250,204,21,0.10)'}
-                    stroke={v.status === 'ready' ? '#22c55e' : '#facc15'} strokeWidth={3} strokeLinejoin="round" />
-                ))}
-                {v.status === 'searching' ? scalePoints(v.marks, drawn.w, drawn.h).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={5} fill="none" stroke="#facc15" strokeWidth={2} />) : null}
-              </svg>
-            ) : null}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3">
-              <p className="text-sm font-medium text-white" aria-live="polite" data-testid="sds-status">{statusText}</p>
-              {v && state.countdownLeft === null && v.tips.length > 1 ? <p className="text-xs text-white/80">{v.tips.slice(1).join(' · ')}</p> : null}
+        {stage === 'review' && capture ? (
+          <ReviewPanel key={capture.id} capture={capture} examTitle={examTitle} inspect={scanner.inspect} engine={state.engine} restartEngine={scanner.restartEngine}
+            onRetake={() => { setCapture(null); setStage('live') }} onConfirm={confirm} />
+        ) : stage === 'sent' ? (
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 p-6 text-center" data-testid="sds-sent">
+            <CheckCircle2 className="size-12 text-success" aria-hidden />
+            <div>
+              <p className="text-lg font-semibold">ส่งภาพเข้าคิวอ่านแล้ว</p>
+              <p className="mt-1 text-sm text-muted-foreground">ระบบกำลังอ่าน QR และวงคำตอบอยู่เบื้องหลัง ถ่ายแผ่นถัดไปได้เลย</p>
+            </div>
+            <Counts shots={shots} counts={counts} />
+            <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row">
+              <Button className="h-12 flex-[2] text-base" onClick={() => setStage('live')} data-testid="sds-next"><Camera className="size-4" />ถ่ายแผ่นถัดไป</Button>
+              <Button variant="outline" className="h-12 flex-1" onClick={() => onOpenChange(false)}>เสร็จ</Button>
             </div>
           </div>
-        )}
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col bg-[#111827] text-white lg:flex-row">
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              {/* top bar */}
+              <div className="flex items-center gap-2 px-3 py-2">
+                <button type="button" onClick={() => onOpenChange(false)} className="grid size-10 place-items-center rounded-full bg-white/10 hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label="ออกจากกล้อง" data-testid="sds-exit"><X className="size-5" /></button>
+                <p className="min-w-0 flex-1 truncate text-sm font-medium">{examTitle}</p>
+                {state.torch !== 'unsupported' ? (
+                  <button type="button" onClick={() => void scanner.toggleTorch()} aria-pressed={state.torch === 'on'} aria-label="ไฟฉาย" className="grid size-10 place-items-center rounded-full bg-white/10 hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" data-testid="sds-torch">
+                    {state.torch === 'on' ? <Zap className="size-5 text-amber-300" /> : <ZapOff className="size-5" />}
+                  </button>
+                ) : state.ready ? <span className="text-[11px] text-white/60" data-testid="sds-torch-none">อุปกรณ์นี้ไม่มีไฟฉายให้เว็บใช้</span> : null}
+                {state.canSwitch ? (
+                  <button type="button" onClick={scanner.switchCamera} aria-label="สลับกล้อง" className="grid size-10 place-items-center rounded-full bg-white/10 hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" data-testid="sds-switch"><SwitchCamera className="size-5" /></button>
+                ) : null}
+              </div>
 
-        {!state.cameraError && !manual ? (
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" role="toolbar" aria-label="ตัวเลือกกล้อง">
-            <Button variant={state.auto ? 'default' : 'outline'} size="sm" className="max-sm:h-10" onClick={() => setAuto(!state.auto)} aria-pressed={state.auto} data-testid="sds-auto">
-              ถ่ายอัตโนมัติ{state.auto ? ': เปิด' : ': ปิด'}
-            </Button>
-            {state.torch !== 'unsupported' ? (
-              <Button variant="outline" size="sm" className="max-sm:h-10" onClick={() => void toggleTorch()} data-testid="sds-torch">
-                {state.torch === 'on' ? <ZapOff className="size-4" /> : <Zap className="size-4" />}ไฟฉาย
-              </Button>
-            ) : null}
-            {state.cameras > 1 ? (
-              <Button variant="outline" size="sm" className="max-sm:h-10" onClick={switchCamera} data-testid="sds-switch"><SwitchCamera className="size-4" />สลับกล้อง</Button>
-            ) : null}
-            <Button variant="outline" size="sm" className="max-sm:h-10" onClick={() => void toManual()} disabled={!state.ready} data-testid="sds-manual-frame">
-              <Crop className="size-4" />ถ่ายแล้วปรับกรอบเอง
-            </Button>
+              {/* camera */}
+              <div ref={box} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black">
+                {state.cameraError ? (
+                  <div className="max-w-md space-y-3 p-5 text-center" role="alert" data-testid="scan-camera-error">
+                    <p className="text-sm">{state.cameraError}</p>
+                    <div className="flex justify-center gap-2">
+                      <Button variant="outline" size="sm" className="border-white/30 bg-transparent text-white hover:bg-white/10" onClick={scanner.retryCamera}><RefreshCcw className="size-4" />ลองเปิดกล้องอีกครั้ง</Button>
+                      <Button size="sm" onClick={() => gallery.current?.click()}><ImagePlus className="size-4" />เลือกภาพ</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative max-h-full max-w-full">
+                    <video ref={video} playsInline muted className="block max-h-[calc(100dvh-13.5rem)] max-w-full object-contain lg:max-h-[calc(92dvh-9rem)]" />
+                    {state.ready && drawn.w > 0 ? (
+                      <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${drawn.w} ${drawn.h}`} data-testid="sds-overlay" data-status={status}>
+                        {v && v.outlines.length > 0 ? v.outlines.map((o, i) => {
+                          const pts = scanner.scalePoints(o, drawn.w, drawn.h)
+                          return (
+                            <g key={i}>
+                              <polygon points={pts.map((p) => `${p.x},${p.y}`).join(' ')} fill={`${colour}22`} stroke={colour} strokeWidth={3} strokeLinejoin="round" />
+                              {pts.map((p, n) => <circle key={n} cx={p.x} cy={p.y} r={7} fill={colour} stroke="#fff" strokeWidth={2} />)}
+                            </g>
+                          )
+                        }) : <CornerGuides w={drawn.w} h={drawn.h} colour={colour} />}
+                        {status === 'searching' && v ? scanner.scalePoints(v.marks, drawn.w, drawn.h).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={5} fill="none" stroke="#D97706" strokeWidth={2} />) : null}
+                      </svg>
+                    ) : null}
+                    {state.countdownLeft !== null ? (
+                      <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden>
+                        <span className="grid size-24 place-items-center rounded-full bg-black/55 text-5xl font-bold tabular-nums" data-testid="sds-countdown">{countdownNumber(state.countdownLeft)}</span>
+                      </div>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+
+              {/* status + indicators */}
+              {!state.cameraError ? (
+                <div className="space-y-1.5 px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="sds-indicators">
+                    <Pill colour={colour} label={state.ready && v ? FRAME_NAME[status] : 'รอกล้อง'} strong testId="sds-frame-state" />
+                    <Pill colour={state.still === null ? '#64748B' : state.still ? '#16A34A' : '#D97706'} label={state.still === null ? 'ความนิ่ง: รอ' : state.still ? 'กล้องนิ่ง' : 'กล้องขยับ'} />
+                    <Pill colour={!v ? '#64748B' : v.light === 'ok' ? '#16A34A' : '#D97706'} label={!v ? 'แสง: รอ' : v.light === 'ok' ? 'แสงพอ' : v.light === 'dark' ? 'แสงน้อย' : 'แสงจ้า/สะท้อน'} />
+                    <Pill colour={!v || v.sharp === null ? '#64748B' : v.sharp ? '#16A34A' : '#D97706'} label={!v || v.sharp === null ? 'โฟกัส: รอ' : v.sharp ? 'ภาพชัด' : 'ภาพไม่ชัด'} />
+                  </div>
+                  <p className="text-sm font-medium" aria-live="polite" data-testid="sds-status">{statusText}</p>
+                  {v && state.countdownLeft === null && v.tips.length > 1 ? <p className="text-xs text-white/70">{v.tips.slice(1).join(' · ')}</p> : null}
+                </div>
+              ) : null}
+              {notice ? <p className="mx-3 mb-2 rounded-lg border border-amber-400/50 bg-amber-400/10 p-2 text-xs" role="alert" data-testid="sds-notice">{notice}</p> : null}
+
+              {/* controls */}
+              <div className="grid grid-cols-3 items-center gap-2 px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-1">
+                <button type="button" onClick={() => gallery.current?.click()} className="justify-self-start rounded-lg px-2 py-2 text-xs hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" data-testid="sds-gallery">
+                  <ImagePlus className="mx-auto mb-0.5 size-6" />เลือกภาพ
+                </button>
+                <button type="button" onClick={() => scanner.shoot(false)} disabled={!state.ready || !!state.cameraError} aria-label="ถ่ายภาพ"
+                  className="justify-self-center rounded-full border-4 border-white p-1 transition focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2563EB] disabled:opacity-40 motion-safe:active:scale-95" data-testid="scan-camera-shoot">
+                  <span className="block size-14 rounded-full" style={{ background: state.ready ? '#fff' : '#94A3B8' }} />
+                </button>
+                <button type="button" onClick={() => scanner.setAuto(!state.auto)} aria-pressed={state.auto} className="justify-self-end rounded-lg px-2 py-2 text-xs hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" data-testid="sds-auto">
+                  <ScanLine className={`mx-auto mb-0.5 size-6 ${state.auto ? 'text-[#16A34A]' : 'text-white/60'}`} />ถ่ายอัตโนมัติ: {state.auto ? 'เปิด' : 'ปิด'}
+                </button>
+              </div>
+            </div>
+
+            {/* side panel (desktop) / strip (mobile): this session's sheets */}
+            <aside className="border-t border-white/10 px-3 py-2 lg:w-64 lg:border-l lg:border-t-0 lg:p-4" aria-label="สรุปการสแกนรอบนี้">
+              <Counts shots={shots} counts={counts} dark />
+              <p className="mt-3 hidden text-xs leading-relaxed text-white/60 lg:block">วางกระดาษบนพื้นเรียบสีตัดกับกระดาษ ให้เห็นสี่เหลี่ยมดำครบสี่มุม กรอบจะเป็นสีเขียวเมื่อภาพพร้อม ภาพที่ถ่ายยังไม่ถูกส่งตรวจจนกว่าครูจะยืนยัน</p>
+            </aside>
           </div>
-        ) : null}
-
-        <DialogFooter className="gap-2 max-sm:sticky max-sm:bottom-0 max-sm:-mx-3 max-sm:mt-auto max-sm:flex-col max-sm:border-t max-sm:border-border max-sm:bg-card max-sm:px-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pt-2 sm:items-center sm:justify-between">
-          <span className="text-sm text-muted-foreground max-sm:text-center max-sm:text-xs" aria-live="polite">
-            {state.shots > 0 ? `ถ่ายแล้ว ${state.shots} ภาพ ระบบกำลังอ่านอยู่เบื้องหลัง` : 'ถ่ายได้ต่อเนื่องหลายใบ'}
-          </span>
-          <span className="flex gap-2 max-sm:w-full">
-            <Button variant="outline" className="max-sm:h-12 max-sm:flex-1" onClick={() => onOpenChange(false)}>เสร็จ</Button>
-            {!manual ? (
-              <Button className="max-sm:h-12 max-sm:flex-[2] max-sm:text-base" onClick={() => void shoot()} disabled={!state.ready || !!state.cameraError} data-testid="scan-camera-shoot"><Camera className="size-4" />ถ่ายภาพ</Button>
-            ) : null}
-          </span>
-        </DialogFooter>
+        )}
+        <input ref={gallery} type="file" accept="image/jpeg,image/png" hidden data-testid="sds-gallery-input" onChange={(e) => { void fromGallery(e.target.files?.[0]); e.target.value = '' }} />
       </DialogContent>
     </Dialog>
   )
 }
 
-/** the four-corner editor over a captured still; confirming warps and hands the page on */
-function CornerEditor({ still, onUse, onBack }: { still: { image: RgbaImage; url: string }; onUse: (file: File) => void; onBack: () => void }) {
-  const box = useRef<HTMLDivElement>(null)
-  const start = useCallback((): Pt[] => [
-    { x: 0.08, y: 0.08 }, { x: 0.92, y: 0.08 }, { x: 0.92, y: 0.92 }, { x: 0.08, y: 0.92 },
-  ], [])
-  const [corners, setCorners] = useState<Pt[]>(start) // as shares of the image, 0–1
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [enhanced, setEnhanced] = useState<string | null>(null)
-  const drag = useRef<number | null>(null)
-
-  const move = useCallback((e: React.PointerEvent) => {
-    if (drag.current === null || !box.current) return
-    const r = box.current.getBoundingClientRect()
-    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))
-    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))
-    const i = drag.current
-    setCorners((c) => c.map((p, n) => (n === i ? { x, y } : p)))
-  }, [])
-
-  const use = useCallback(async () => {
-    setBusy(true); setError(null)
-    try {
-      const cv = await loadCv()
-      const pts = corners.map((p) => ({ x: p.x * still.image.width, y: p.y * still.image.height }))
-      const out = warpQuad(cv, still.image, pts)
-      const c = document.createElement('canvas'); c.width = out.width; c.height = out.height
-      c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(out.data), out.width, out.height), 0, 0)
-      const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/jpeg', 0.92))
-      c.width = 0; c.height = 0
-      if (!blob) throw new Error('แปลงภาพไม่สำเร็จ')
-      onUse(new File([blob], `ภาพถ่าย ปรับกรอบเอง ${Date.now().toString(36)}.jpg`, { type: 'image/jpeg' }))
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'ยืดภาพไม่สำเร็จ ลองลากมุมใหม่')
-      setBusy(false)
-    }
-  }, [corners, onUse, still])
-
-  const compare = useCallback(async () => {
-    if (enhanced) { URL.revokeObjectURL(enhanced); setEnhanced(null); return }
-    const out = enhanceForDisplay(still.image)
-    const c = document.createElement('canvas'); c.width = out.width; c.height = out.height
-    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(out.data), out.width, out.height), 0, 0)
-    const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/jpeg', 0.9))
-    c.width = 0; c.height = 0
-    if (blob) setEnhanced(URL.createObjectURL(blob))
-  }, [enhanced, still])
-  useEffect(() => () => { if (enhanced) URL.revokeObjectURL(enhanced) }, [enhanced])
-
+function Pill({ colour, label, strong, testId }: { colour: string; label: string; strong?: boolean; testId?: string }) {
   return (
-    <div className="space-y-2" data-testid="sds-corner-editor">
-      <div ref={box} className="relative touch-none select-none overflow-hidden rounded-xl bg-black"
-        onPointerMove={move} onPointerUp={() => { drag.current = null }} onPointerLeave={() => { drag.current = null }}>
-        <img src={enhanced ?? still.url} alt="ภาพที่ถ่าย" className="block max-h-[56dvh] w-full object-contain" draggable={false} />
-        <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <polygon points={corners.map((p) => `${p.x * 100},${p.y * 100}`).join(' ')} fill="rgba(59,130,246,0.10)" stroke="#3b82f6" strokeWidth={0.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        </svg>
-        {corners.map((p, i) => (
-          <button key={i} type="button" aria-label={`มุมที่ ${i + 1}`} data-testid={`sds-corner-${i}`}
-            className="absolute size-7 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-white bg-primary/80 shadow"
-            style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
-            onPointerDown={(e) => { drag.current = i; (e.target as HTMLElement).setPointerCapture(e.pointerId) }} />
-        ))}
-      </div>
-      {error ? <p className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-sm" role="alert">{error}</p> : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={onBack}><Undo2 className="size-4" />ถ่ายใหม่</Button>
-        <Button variant="outline" size="sm" onClick={() => setCorners(start())}><RefreshCcw className="size-4" />รีเซ็ตมุม</Button>
-        <Button variant="outline" size="sm" onClick={() => void compare()} aria-pressed={!!enhanced}>{enhanced ? 'ดูภาพต้นฉบับ' : 'ดูแบบปรับแสง (เฉพาะดู)'}</Button>
-        <Button size="sm" onClick={() => void use()} disabled={busy} data-testid="sds-use-crop"><Crop className="size-4" />{busy ? 'กำลังยืดภาพ…' : 'ใช้กรอบนี้'}</Button>
-      </div>
-      <p className="text-xs text-muted-foreground">ภาพที่ยืดแล้วยังต้องผ่านการตรวจสี่เหลี่ยมมุมกระดาษ QR และแม่แบบตามปกติ ระบบไม่เดาคำตอบจากภาพที่อ่านไม่ได้</p>
+    <span className={`inline-flex items-center gap-1 rounded-full border border-white/15 px-2 py-0.5 ${strong ? 'font-semibold' : ''}`} data-testid={testId}>
+      <span className="size-2 rounded-full" style={{ background: colour }} aria-hidden />{label}
+    </span>
+  )
+}
+
+/** the four corner brackets shown while no paper is outlined yet */
+function CornerGuides({ w, h, colour }: { w: number; h: number; colour: string }) {
+  const m = Math.min(w, h) * 0.07; const l = Math.min(w, h) * 0.12
+  const corners: [number, number, number, number][] = [[m, m, 1, 1], [w - m, m, -1, 1], [w - m, h - m, -1, -1], [m, h - m, 1, -1]]
+  return <>{corners.map(([x, y, sx, sy], i) => <path key={i} d={`M ${x + sx * l} ${y} L ${x} ${y} L ${x} ${y + sy * l}`} fill="none" stroke={colour} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />)}</>
+}
+
+function Counts({ shots, counts, dark }: { shots: number; counts: ScanCounts; dark?: boolean }) {
+  const cell = (label: string, value: number, testId: string) => (
+    <div className={`rounded-lg px-2 py-1.5 text-center ${dark ? 'bg-white/5' : 'border border-border bg-muted/40'}`}>
+      <p className="text-base font-semibold tabular-nums leading-tight" data-testid={testId}>{value}</p>
+      <p className={`text-[10px] leading-tight ${dark ? 'text-white/60' : 'text-muted-foreground'}`}>{label}</p>
+    </div>
+  )
+  return (
+    <div className="grid w-full max-w-md grid-cols-5 gap-1.5 lg:grid-cols-2" data-testid="sds-counts">
+      {cell('ถ่ายแล้ว', shots, 'sds-count-shots')}{cell('รออ่าน', counts.waiting, 'sds-count-waiting')}{cell('อ่านได้', counts.read, 'sds-count-read')}
+      {cell('ต้องตรวจทาน', counts.review, 'sds-count-review')}{cell('อ่านไม่ได้', counts.unreadable, 'sds-count-unreadable')}
     </div>
   )
 }

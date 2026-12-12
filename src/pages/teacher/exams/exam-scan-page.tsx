@@ -259,7 +259,9 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
         )}
       </section>
 
-      <ScannerDialog key={camera ? 'camera-open' : 'camera-closed'} open={camera} onOpenChange={setCamera} onShot={(f) => addFiles([f])} context={ctx.data ?? null} profile={profile} />
+      <ScannerDialog key={camera ? 'camera-open' : 'camera-closed'} open={camera} onOpenChange={setCamera} context={ctx.data ?? null} profile={profile} examTitle={exam.title}
+        onConfirm={(f, note) => { if (archived) { toast('รายการสอบนี้เก็บเข้าคลังแล้ว สแกนเพิ่มไม่ได้', 'error'); return } queue.add([f], note) }}
+        counts={{ waiting: queue.items.filter((i) => i.state === 'waiting' || i.state === 'working').length, read: sum.read, review: sum.needsReview, unreadable: sum.unreadable }} />
       <ImageDialog row={view} onClose={() => setView(null)} onError={(m) => toast(m, 'error')} />
     </div>
   )
