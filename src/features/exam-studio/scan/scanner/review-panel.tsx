@@ -149,7 +149,7 @@ export function ReviewPanel({ capture, examTitle, inspect, engine, restartEngine
               <div className="min-h-0 flex-1 overflow-auto p-2" data-testid="sds-preview-scroll">
                 <canvas ref={canvas} className="mx-auto block h-auto rounded border border-border bg-white" style={{ width: `${zoom * 100}%`, maxWidth: zoom === 1 ? '100%' : 'none' }} data-testid="sds-preview" data-mode={compare ? 'compare' : mode} />
               </div>
-              <div className="absolute right-3 top-3 flex items-center gap-1 rounded-lg border border-border bg-card/95 p-1">
+              <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg border border-border bg-card/95 p-1">
                 <button type="button" className="grid size-8 place-items-center rounded hover:bg-accent disabled:opacity-40" onClick={() => setZoom((z) => Math.max(1, z - 0.5))} disabled={zoom <= 1} aria-label="ย่อ"><Minus className="size-4" /></button>
                 <span className="w-10 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
                 <button type="button" className="grid size-8 place-items-center rounded hover:bg-accent disabled:opacity-40" onClick={() => setZoom((z) => Math.min(4, z + 0.5))} disabled={zoom >= 4} aria-label="ขยาย" data-testid="sds-zoom-in"><Plus className="size-4" /></button>
@@ -159,7 +159,7 @@ export function ReviewPanel({ capture, examTitle, inspect, engine, restartEngine
                   {sheets.map((_, i) => <button key={i} type="button" onClick={() => setPage(i)} aria-pressed={page === i} className={`rounded px-2 py-1 ${page === i ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`} data-testid={`sds-sheet-${i}`}>ชุดที่ {i + 1}</button>)}
                 </div>
               ) : null}
-              {busy ? <p className="absolute inset-x-0 bottom-2 mx-auto w-fit rounded-full bg-foreground/85 px-3 py-1 text-xs text-background" role="status">กำลังตรวจภาพด้วยตัวอ่านจริง…</p> : null}
+              {busy ? <p className="absolute inset-x-0 top-2 mx-auto w-fit rounded-full bg-foreground/85 px-3 py-1 text-xs text-background" role="status">กำลังตรวจภาพด้วยตัวอ่านจริง…</p> : null}
             </>
           )}
           {/* mode toolbar */}
@@ -217,13 +217,15 @@ export function ReviewPanel({ capture, examTitle, inspect, engine, restartEngine
 
       {/* bottom action bar */}
       {!cropping ? (
-        <div className="flex items-center gap-1.5 overflow-x-auto border-t border-border bg-card px-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="flex flex-col gap-2 border-t border-border bg-card px-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
           <Button variant="outline" size="sm" className="h-11 shrink-0" onClick={onRetake} data-testid="sds-retake"><Undo2 className="size-4" />ถ่ายใหม่</Button>
           <Button variant="outline" size="sm" className="h-11 shrink-0" onClick={turn} disabled={busy} data-testid="sds-rotate"><RotateCw className="size-4" />หมุน</Button>
           <Button variant="outline" size="sm" className="h-11 shrink-0" onClick={() => setCropping(true)} disabled={busy} data-testid="sds-crop"><Crop className="size-4" />ครอป</Button>
           <Button variant={compare ? 'default' : 'outline'} size="sm" className="h-11 shrink-0" onClick={() => setCompare((c) => !c)} aria-pressed={compare} data-testid="sds-compare"><Columns2 className="size-4" />เปรียบเทียบ</Button>
           {changes.framed || changes.rotated !== 0 ? <Button variant="ghost" size="sm" className="h-11 shrink-0" onClick={reset} disabled={busy} data-testid="sds-reset"><RefreshCcw className="size-4" />คืนค่า</Button> : null}
-          <Button className="ml-auto h-11 shrink-0 px-4" onClick={() => void send()} disabled={!check?.canConfirm || busy || sending} data-testid="sds-confirm">
+          </div>
+          <Button className="h-12 w-full shrink-0 px-4 text-base sm:ml-auto sm:h-11 sm:w-auto sm:text-sm" onClick={() => void send()} disabled={!check?.canConfirm || busy || sending} data-testid="sds-confirm">
             <Check className="size-4" />{sending ? 'กำลังส่ง…' : status === 'retake' ? 'ส่งทั้งที่ภาพไม่ดี (เข้าตรวจทาน)' : 'ยืนยันภาพและตรวจ OMR'}
           </Button>
         </div>

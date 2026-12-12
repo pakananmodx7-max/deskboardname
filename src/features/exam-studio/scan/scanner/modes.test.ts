@@ -67,6 +67,15 @@ describe('picture modes (display only)', () => {
     })
   }
 
+  it('dense print (a QR, a corner mark) stays black: it is not lifted into grey by the lighting correction', () => {
+    // a block of solid print as wide as the sheet's QR is (about a tenth of the sheet), on evenly lit paper
+    const solid = rgba(W, H, (x, y) => (x >= 116 && x < 140 && y >= 116 && y < 140 ? [20, 20, 20] : [225, 225, 225]))
+    for (const mode of ['document', 'omr_safe', 'high_contrast'] as const) {
+      const out = renderMode(solid, mode).pixels
+      expect(lum(at(out, 128, 128))).toBeLessThan(40)
+      expect(lum(at(out, 118, 118))).toBeLessThan(40)
+    }
+  })
   it('DOCUMENT removes the room-light cast: paper becomes near neutral', () => {
     const [r, g, b] = at(renderMode(page, 'document').pixels, 20, 230)
     expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(14)

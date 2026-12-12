@@ -32,7 +32,27 @@ const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v)
 
 /** the paper's local background at every pixel, sampled bilinearly from the small map */
 function backgroundAt(image: RgbaImage): (x: number, y: number) => number {
-  const { map, w: mw, h: mh } = backgroundMap(image)
+  const { map: blocks, w: mw, h: mh } = backgroundMap(image)
+  // a block that is all ink (inside the QR, a corner mark, a row of filled bubbles) has no paper in it:
+  // take the lightest value of its neighbourhood, so dense print is not "lifted" into grey
+  const wide = new Float32Array(blocks.length)
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+    let max = 0
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const yy = y + dy; const xx = x + dx
+      if (yy >= 0 && yy < mh && xx >= 0 && xx < mw && blocks[yy * mw + xx] > max) max = blocks[yy * mw + xx]
+    }
+    wide[y * mw + x] = max
+  }
+  const map = new Float32Array(blocks.length)
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+    let sum = 0; let n = 0
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const yy = y + dy; const xx = x + dx
+      if (yy >= 0 && yy < mh && xx >= 0 && xx < mw) { sum += wide[yy * mw + xx]; n++ }
+    }
+    map[y * mw + x] = sum / n
+  }
   const sx = (mw - 1) / Math.max(1, image.width - 1); const sy = (mh - 1) / Math.max(1, image.height - 1)
   return (x, y) => {
     const fx = x * sx; const x0 = Math.floor(fx); const x1 = Math.min(mw - 1, x0 + 1); const kx = fx - x0

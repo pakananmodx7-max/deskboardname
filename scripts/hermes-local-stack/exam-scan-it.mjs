@@ -806,7 +806,7 @@ try {
       await tid(p, 'sds-review').waitFor({ timeout: 10000 })
       await p.waitForFunction(() => { const s = document.querySelector('[data-testid="sds-review"]')?.getAttribute('data-status'); return s && s !== 'checking' }, null, { timeout: 90000 })
       const confirmBox = await tid(p, 'sds-confirm').boundingBox()
-      check(!(await sideways(p)) && confirmBox && confirmBox.y + confirmBox.height <= (w < 800 ? 800 : 900), `${kind}: review fits — no sideways scroll, the confirm button is on screen and not covered`)
+      check(!(await sideways(p)) && confirmBox && confirmBox.y + confirmBox.height <= (w < 800 ? 800 : 900) && confirmBox.x >= 0 && confirmBox.x + confirmBox.width <= w, `${kind}: review fits — no sideways scroll, the confirm button is on screen and not covered`)
       await p.screenshot({ path: join(SHOTS, `12-${kind}-review.png`) })
       await tid(p, 'sds-mode-document').click(); await sleep(300)
       await p.screenshot({ path: join(SHOTS, `13-${kind}-review-document.png`) })
