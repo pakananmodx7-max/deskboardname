@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
  * the page), with a soft shade at the right edge while more columns are hidden. Pair it with
  * `stickyCell` on the first column so the student's name stays in place while scrolling.
  */
-export function TableFrame({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
+export function TableFrame({ children, className, scrollClassName, label, testId }: { children: ReactNode; className?: string; scrollClassName?: string; label?: string; testId?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
   useEffect(() => {
@@ -22,7 +22,7 @@ export function TableFrame({ children, className, label }: { children: ReactNode
   }, [])
   return (
     <div className={cn('relative rounded-xl border border-border bg-card shadow-soft', className)}>
-      <div ref={ref} className="overflow-x-auto rounded-xl" role={label ? 'region' : undefined} aria-label={label} tabIndex={label ? 0 : undefined}>
+      <div ref={ref} className={cn('overflow-x-auto rounded-xl', scrollClassName)} role={label ? 'region' : undefined} aria-label={label} tabIndex={label ? 0 : undefined} data-testid={testId}>
         {children}
       </div>
       {more && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-xl bg-gradient-to-l from-foreground/10 to-transparent" />}

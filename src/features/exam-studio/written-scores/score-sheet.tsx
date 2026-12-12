@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, ClipboardPaste, CloudOff, History, Loader2
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { TableFrame } from '@/components/ui/table-frame'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
@@ -500,12 +501,12 @@ export function WrittenScoreSheet({ examId, userId, grading, rooms, roomNames, i
             })}
           </ul>
         ) : (
-          <div className="max-h-[70vh] overflow-auto rounded-2xl border border-border bg-card shadow-soft" data-testid="score-table-wrap">
+          <TableFrame scrollClassName="max-h-[70vh] overflow-auto" label="ตารางคะแนนข้อเขียน" testId="score-table-wrap">
             <table className="w-max min-w-full border-separate border-spacing-0 text-sm" data-testid="score-table">
               <thead className="text-left text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="sticky left-0 top-0 z-30 w-14 border-b border-border bg-muted px-3 py-2 font-medium">เลขที่</th>
-                  <th scope="col" className="sticky left-14 top-0 z-30 min-w-48 border-b border-r border-border bg-muted px-3 py-2 font-medium">ชื่อ-นามสกุล · รหัส</th>
+                  <th scope="col" className="sticky left-14 top-0 z-30 min-w-48 max-w-60 border-b border-r border-border bg-muted px-3 py-2 font-medium">ชื่อ-นามสกุล · รหัส</th>
                   <th scope="col" className="sticky top-0 z-20 border-b border-border bg-muted px-3 py-2 font-medium">ห้อง</th>
                   {items.map((it) => (
                     <th key={it.key} scope="col" className="sticky top-0 z-20 border-b border-border bg-muted px-1 py-2 text-center font-medium" data-testid="item-head">
@@ -534,7 +535,7 @@ export function WrittenScoreSheet({ examId, userId, grading, rooms, roomNames, i
                         <span className="block text-xs text-muted-foreground">{s.code ?? 'ไม่มีรหัส'}</span>
                         {(v.errors._row || rowErrors[s.id]) && <span className="block max-w-56 text-xs text-destructive" data-testid="row-error">{v.errors._row ?? rowErrors[s.id]}</span>}
                       </td>
-                      <td className="whitespace-nowrap border-b border-border px-3 py-1.5 text-muted-foreground">{s.classroomName}</td>
+                      <td className="max-w-36 truncate whitespace-nowrap border-b border-border px-3 py-1.5 text-muted-foreground" title={s.classroomName}>{s.classroomName}</td>
                       {items.map((it, c) => <td key={it.key} className="border-b border-border px-1 py-1.5">{cell(s, r, c, false)}</td>)}
                       <td className="border-b border-l border-border px-3 py-1.5 text-center text-base font-semibold tabular-nums" data-testid="row-total">{totalText(s)}</td>
                       <td className="border-b border-border px-3 py-1.5"><Pill tone={STATE_PILL[v.tally.state]}>{STATE_LABEL[v.tally.state]}</Pill></td>
@@ -548,7 +549,7 @@ export function WrittenScoreSheet({ examId, userId, grading, rooms, roomNames, i
                 })}
               </tbody>
             </table>
-          </div>
+          </TableFrame>
         )}
       </div>
 

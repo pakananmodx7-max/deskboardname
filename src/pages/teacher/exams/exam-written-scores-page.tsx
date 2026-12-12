@@ -1,8 +1,9 @@
-import { ArrowLeft, FileText, Lock, PenLine } from 'lucide-react'
+import { ArrowLeft, FileText, PenLine } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
+import { Notice } from '@/components/ui/notice'
 import { useToast } from '@/components/ui/toast'
 import { ExamStatusPill } from '@/features/exam-studio/exam-ui'
 import { EXAM_TYPE_LABEL, formatScore } from '@/features/exam-studio/model'
@@ -102,10 +103,9 @@ function ExamScores({ exam, onPickExam }: { exam: ExamSession; onPickExam: () =>
     </div>
   )
   const notice = (
-    <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="written-private">
-      <Lock className="mt-0.5 size-4 shrink-0 text-primary" />
+    <Notice tone="private" compact testId="written-private">
       คะแนนในหน้านี้เป็นฉบับร่างส่วนตัวของคุณครู ยังไม่ถูกบันทึกลงสมุดคะแนน ไม่ส่งการแจ้งเตือน และนักเรียนมองไม่เห็น
-    </p>
+    </Notice>
   )
 
   if (state.loading && !state.data) return <div className="space-y-4">{header}<SkeletonRows rows={6} /></div>
@@ -140,10 +140,10 @@ function ExamScores({ exam, onPickExam }: { exam: ExamSession; onPickExam: () =>
         {!archived && !anyMarks && <Button variant="outline" size="sm" onClick={() => setRebuild(true)} data-testid="grading-rebuild">เปลี่ยนที่มาของข้อ</Button>}
       </div>
       {outdated && (
-        <p className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="grading-outdated">
+        <Notice tone="danger" alert testId="grading-outdated">
           คะแนนเต็มอัตนัยของรายการสอบตอนนี้คือ {formatScore(section.maxScore)} แต่ตารางคะแนนสร้างไว้ที่ {formatCents(grading.totalMax)} คะแนน
           {anyMarks ? ' ตั้งค่ารายการสอบกลับเป็นค่าเดิมก่อน จึงจะกรอกคะแนนต่อได้' : ' กด "เปลี่ยนที่มาของข้อ" เพื่อสร้างตารางใหม่'}
-        </p>
+        </Notice>
       )}
       {studentCount === 0 ? (
         <EmptyState icon={PenLine} title="ยังไม่มีนักเรียนในห้องเรียนของรายการสอบนี้">
