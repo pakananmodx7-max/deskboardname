@@ -17,8 +17,8 @@
 | Phase | สถานะ |
 |---|---|
 | 11.0–11.9 (Studio, กระดาษคำตอบ, ข้อสอบอัตนัย, เฉลย, OMR, ตรวจทาน, คะแนนข้อเขียน, รวมคะแนน, ลง Gradebook) | เสร็จ + ผ่าน regression ใน test environment + deploy แล้ว (`4b39ab7`) |
-| **11.10 เผยแพร่คะแนน (Score Publication)** | **กำลังทำ** — ดูข้อ 5 |
-| **OMR BUG จากกระดาษจริง** | แก้รอบแรกเสร็จ (simulation) — ดูข้อ 6; **รอภาพถ่ายจริงจากผู้ใช้** |
+| **11.10 เผยแพร่คะแนน (Score Publication)** | **โค้ด + UI + เทสครบใน test environment** (ดูข้อ 5) — ยังไม่ deploy, migration 0056 ยังไม่รันบน Production |
+| **OMR BUG จากกระดาษจริง** | แก้ใน simulation เสร็จ + regression ผ่าน (ดูข้อ 6); **Physical = NOT TESTED, รอภาพถ่ายจริงจากผู้ใช้** |
 | 11.11 | ยังไม่เริ่ม ห้ามเริ่มจนกว่า 11.10 ผ่าน Quality Gate |
 
 ## 3. Migrations
@@ -33,17 +33,21 @@ Production (Supabase ของจริง — ผู้ใช้เป็นค
 - 0047, 0048, 0050: ผู้ใช้ยืนยันว่า "รันหมดแล้ว"
 - 0051–0055: ผู้ใช้รันชุดไฟล์ที่เตรียมให้แล้วตามลำดับ และระบบ scan ใช้งานบน Production ได้จริง (ไปถึงขั้น
   "ไม่พบกระดาษคำตอบในภาพ") จึงถือว่าติดตั้งแล้วโดยอนุมาน **แต่ไม่มีผลตาราง post-check แปะยืนยันในแชต**
-- **0056: ยังไม่ได้รันบน Production** — ห้ามรันจนกว่าจะได้รับอนุมัติ; ชุดไฟล์ pre-check / run / post-check
-  ยังไม่ได้เตรียม (ทำตอนปิด 11.10 เหมือน 0051–0055; ตัวอย่างอยู่ใน scratchpad `sql0051`–`sql0055`)
+- **0056: ยังไม่ได้รันบน Production** — ห้ามรันจนกว่าจะได้รับอนุมัติ; ชุดไฟล์เตรียมแล้ว:
+  `docs/smart-exam-studio/sql/0056_precheck.sql` + `0056_postcheck.sql` (รันผ่านบน local DB ครบทุกแถว)
+  และชุดสามไฟล์สำหรับ SQL Editor ใน scratchpad `sql0056/` (1_check_before / 2_run / 3_check_after)
 
 ## 4. ผลทดสอบล่าสุดที่ยืนยันแล้ว
 
 - CI ของ `4b39ab7`: ผ่านทั้ง 6 jobs
 - Regression 11.9 (ก่อน handoff): 11 ชุดผ่านครบ — exam-gradebook 124, score-center 99, written-scores 129,
   scan 105, studio 57, sheets 104, written 142, key 148, student-portal 38, exam-review 197 (รันซ้ำ), portal-qa 89 (รันซ้ำ)
-- หลังแก้ OMR + งาน 11.10 (ยังไม่ commit ตอนเขียนไฟล์นี้): `tsc` ผ่าน, oxlint 108 warnings / 0 errors (เท่า baseline),
-  `vitest run src/features/exam-studio/scan` 46/46 ผ่าน, publication model 18/18 ผ่าน
-- **ยังไม่ได้รันใหม่หลังแก้ OMR**: ชุด integration `exam-scan-it.mjs`, `exam-review-it.mjs` (browser) — ต้องรันก่อนปิดงาน OMR
+- หลังแก้ OMR + งาน 11.10: `tsc` ผ่าน, oxlint 108 warnings / 0 errors (เท่า baseline),
+  vitest scan 44 + notifications/publication 81 ผ่าน
+- Regression หลังแก้ OMR (รอบ 12 ธ.ค.): `exam-scan-it` exit 0, `exam-review-it` 197/197,
+  camera sweep (`SCAN_SWEEP=1`) ผ่าน — รวมการแก้เพิ่ม: แผ่นจริงที่ QR ถูกบังรายงานเป็น `no_qr` ไม่ใช่ "ไม่พบกระดาษ"
+- `exam-publication-it.mjs` (ชุดใหม่ 11.10, ~102 เช็ค): รอบแรก 94/102 — 8 FAIL มาจากสคริปต์เทสเอง
+  (เลขคาดหวัง set-up ผิด + helper sync ข้าม state CONFLICT) แก้แล้ว กำลังรันซ้ำ; ผลสุดท้ายดูรายงานท้าย session
 
 ## 5. Phase 11.10 — ทำแล้ว / เหลือ
 
@@ -56,16 +60,14 @@ Production (Supabase ของจริง — ผู้ใช้เป็นค
 - `src/features/exam-studio/publication/model.ts` + `model.test.ts` (18 เทส), `src/services/exam-publication-service.ts`,
   `publication/publication-ui.tsx`, `src/pages/teacher/exams/exam-publication-page.tsx` (หน้า `:examId/publication`)
 
-เหลือ (งาน #104–#105):
+ทำเพิ่มแล้ว (รอบนี้): หน้า list `/teacher/exams/publication` + หน้า history `/:examId/publication/history` +
+หน้านักเรียน `/student/grades/exams` (การ์ดลิงก์จากหน้าคะแนน + แก้โน้ต), router 4 เส้นทาง, studio-nav รายการที่ 13
+(`เผยแพร่คะแนนสอบ`, `activeStudioKey` ครอบ `<examId>/publication(/history)`), exam-studio-it assert 13 เมนู,
+notification-model type `exam_scores_published` (ไอคอน graded, target `/student/grades/exams`, ไม่มีคะแนนใน payload),
+ลิงก์จากหน้า gradebook, `exam-publication-it.mjs` (~102 เช็ค DB+browser), `PUBLICATION.md`, ชุด SQL 0056
 
-1. หน้า list `/teacher/exams/publication` + หน้า history `/:examId/publication/history` (ใช้ `getPublicationLog`)
-2. Router: เพิ่ม 3 เส้นทางก่อน route `:other`; `studio-nav.ts` เพิ่มรายการที่ 13 `{key:'publication', label:'เผยแพร่คะแนนสอบ'}`
-   + map `activeStudioKey` ของ `<examId>/publication(/history)`; **exam-studio-it.mjs assert จำนวนเมนู 12 → ต้องแก้เป็น 13**
-3. ฝั่งนักเรียน: หน้า `/student/grades/exams` (ใช้ `getMyExamResults`), การ์ดลิงก์ในหน้าคะแนน, แก้โน้ตที่บอกว่ายังไม่แสดงคะแนนสอบ
-4. notification-model: type `exam_scores_published` → ข้อความ + target `/student/grades/exams`
-5. เทส: `exam-publication-it.mjs` (25 เคสตามสเปก 11.10 + idempotency, stale, partial, revoke/republish, นักเรียนอ่านก่อนเผยแพร่ไม่ได้,
-   payload ไม่มีคะแนน, no_account), browser screenshots desktop+mobile, อัปเดต ARCHITECTURE.md + PUBLICATION.md,
-   เตรียมชุด SQL 0056 สามไฟล์, รัน regression ครบ, commit, CI, รายงานภาษาไทย
+เหลือ (งาน #105): รอผลรันซ้ำ `exam-publication-it`, รัน regression ชุดอื่นที่โดน wiring
+(exam-studio, student-portal, portal-qa, exam-gradebook เป็นอย่างน้อย), commit, push, CI, รายงานภาษาไทย
 
 กติกาที่ล็อกไว้: นักเรียนเห็นคะแนนเฉพาะผ่าน snapshot ที่ครูกดเผยแพร่; ห้ามเปิด student SELECT บน `sgs_scores`;
 ห้ามแตะ `assignment_submissions`; แจ้งเตือนเฉพาะหลัง transaction สำเร็จ และห้ามมีคะแนนใน payload;
@@ -81,9 +83,11 @@ rectified second pass สำหรับ A4 สองชุด และ `readPa
 
 - Sweep จำลอง: 15/19 (เดิม 10/19) — ยังไม่ผ่าน: perspective −20% ขึ้นไป (มือถือเอียง ~35–40°) และ A4 สองชุดที่ −20%
 - harness: `SCAN_SWEEP=1 npx vitest run src/features/exam-studio/scan/camera-harness.test.ts` (ใน CI ถูก skip)
-- เหลือ: (ก) รัน `exam-scan-it` + `exam-review-it` ยืนยัน regression, (ข) **ขอภาพถ่ายจริงที่สแกนไม่ผ่านจากผู้ใช้**
+- regression ยืนยันแล้ว (ข้อ 4); การแก้เพิ่มรอบ regression: แผ่นที่ผ่าน bar/marks/quiet แต่บริเวณ QR ว่าง
+  (ถูกบัง/ฉีกขาด) รายงานเป็น `no_qr` ให้ครูจับคู่เอง แทนที่จะถูกทิ้งเป็น "ไม่พบกระดาษ" (ดู OMR_SCANNER.md)
+- เหลือ: (ก) **ขอภาพถ่ายจริงที่สแกนไม่ผ่านจากผู้ใช้**
   (ยังไม่เคยได้รับ) แล้วทดสอบ A–E ตามสเปก (กล้อง/สแกนเนอร์/เอียง/เงา, ดินสอ 2B / ปากกาน้ำเงิน) — ตอนนี้สถานะ
-  Physical = **NOT TESTED**, (ค) ถ้าต้องการ: หน้า diagnostic overlay สำหรับผู้ดูแล (PageTrace มีข้อมูลครบแล้ว)
+  Physical = **NOT TESTED**, (ข) ถ้าต้องการ: หน้า diagnostic overlay สำหรับผู้ดูแล (PageTrace มีข้อมูลครบแล้ว)
 
 ## 7. Known issues คงค้าง (ก่อน handoff)
 

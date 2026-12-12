@@ -210,8 +210,8 @@ try {
   await tid(page, 'exam-overview').waitFor({ timeout: 20000 })
   check(/\/teacher\/exams$/.test(page.url()) && (await page.getByText('Smart Exam Studio').first().isVisible()), 'it opens Smart Exam Studio (ภาพรวม)')
   const labels = await tid(page, 'exam-studio-nav').locator('a').allInnerTexts()
-  const want = ['ภาพรวม', 'รายการสอบ', 'สร้างรายการสอบ', 'ออกแบบกระดาษคำตอบ', 'กำหนดเฉลย', 'สแกนข้อสอบ', 'ตรวจข้อเขียน', 'ตรวจทานผล', 'จัดการคะแนน', 'วิเคราะห์ผลสอบ', 'คลังแม่แบบ', 'ประวัติการตรวจ']
-  check(labels.length === 12 && want.every((w, i) => labels[i].includes(w)), 'the Studio lists its twelve tools in order', labels.join(' | '))
+  const want = ['ภาพรวม', 'รายการสอบ', 'สร้างรายการสอบ', 'ออกแบบกระดาษคำตอบ', 'กำหนดเฉลย', 'สแกนข้อสอบ', 'ตรวจข้อเขียน', 'ตรวจทานผล', 'จัดการคะแนน', 'เผยแพร่คะแนนสอบ', 'วิเคราะห์ผลสอบ', 'คลังแม่แบบ', 'ประวัติการตรวจ']
+  check(labels.length === 13 && want.every((w, i) => labels[i].includes(w)), 'the Studio lists its thirteen tools in order', labels.join(' | '))
   check(await tid(page, 'exam-privacy-note').isVisible(), 'the overview states that exam scores stay private until the teacher publishes')
   await page.screenshot({ path: `${SHOTS}/01-overview-empty-desktop.png`, fullPage: true })
   await tid(page, 'exam-create-first').click()

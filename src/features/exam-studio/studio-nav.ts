@@ -1,10 +1,10 @@
 import {
-  BarChart3, ClipboardCheck, FilePlus2, FileSpreadsheet, History, KeyRound, LayoutDashboard, LayoutTemplate, ListChecks, PenLine, ScanLine, SearchCheck,
+  BarChart3, ClipboardCheck, FilePlus2, FileSpreadsheet, History, KeyRound, LayoutDashboard, LayoutTemplate, ListChecks, Megaphone, PenLine, ScanLine, SearchCheck,
   type LucideIcon,
 } from 'lucide-react'
 
 /**
- * The twelve entries of Smart Exam Studio. `ready: false` marks a tool that belongs to a later
+ * The thirteen entries of Smart Exam Studio. `ready: false` marks a tool that belongs to a later
  * phase: it is listed so teachers see the whole workflow, and its page says plainly that it is not
  * available yet — nothing pretends to work.
  */
@@ -22,6 +22,7 @@ export const studioNav: StudioNavItem[] = [
   { key: 'written', label: 'ตรวจข้อเขียน', to: `${STUDIO_BASE}/written`, icon: PenLine, ready: true, phase: '11.7', summary: 'ครูตรวจจากกระดาษจริง แล้วกรอกคะแนนข้อเขียนรายข้อในตาราง' },
   { key: 'review', label: 'ตรวจทานผล', to: `${STUDIO_BASE}/review`, icon: SearchCheck, ready: true, phase: '11.6', summary: 'ตรวจข้อที่อ่านไม่ชัดเทียบกับภาพกระดาษจริง แล้วยืนยันผล' },
   { key: 'scores', label: 'จัดการคะแนน', to: `${STUDIO_BASE}/scores`, icon: FileSpreadsheet, ready: true, phase: '11.8', summary: 'รวมคะแนนปรนัยที่ยืนยันแล้วกับคะแนนข้อเขียนให้ครูตรวจและยืนยัน แล้วบันทึกลงสมุดคะแนนของแต่ละห้อง (ยังไม่เผยแพร่)' },
+  { key: 'publication', label: 'เผยแพร่คะแนนสอบ', to: `${STUDIO_BASE}/publication`, icon: Megaphone, ready: true, phase: '11.10', summary: 'ครูเลือกเองว่าจะเปิดเผยคะแนนรายการใดให้นักเรียนเห็นเมื่อใด ถอนหรือเผยแพร่เวอร์ชันใหม่ได้' },
   { key: 'analytics', label: 'วิเคราะห์ผลสอบ', to: `${STUDIO_BASE}/analytics`, icon: BarChart3, ready: false, phase: '11.11', summary: 'ค่าเฉลี่ย การกระจายคะแนน และสถิติรายข้อ' },
   { key: 'templates', label: 'คลังแม่แบบ', to: `${STUDIO_BASE}/templates`, icon: ClipboardCheck, ready: true, phase: '11.2', summary: 'แม่แบบกระดาษคำตอบที่บันทึกไว้ใช้ซ้ำ' },
   { key: 'history', label: 'ประวัติการตรวจ', to: `${STUDIO_BASE}/history`, icon: History, ready: true, phase: '11.6', summary: 'บันทึกว่าใครแก้ไขหรือยืนยันผลสแกนอะไร เมื่อใด ด้วยเหตุผลใด' },
@@ -40,6 +41,8 @@ export function activeStudioKey(pathname: string): string {
   if (first === 'scan' && /^scan\/[^/]+\/review$/.test(rest)) return 'review'
   // the score centre of one exam: <examId>/scores, and saving it to the gradebook: <examId>/gradebook
   if (/^[^/]+\/(scores|gradebook)$/.test(rest)) return 'scores'
+  // publishing one exam's scores (and its history) is the เผยแพร่คะแนนสอบ tool
+  if (/^[^/]+\/publication(\/history)?$/.test(rest)) return 'publication'
   if (studioNav.some((i) => i.key === first)) return first
   return 'list'
 }

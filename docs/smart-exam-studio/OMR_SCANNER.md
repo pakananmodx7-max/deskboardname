@@ -229,6 +229,13 @@ plane, so a found sheet's homography straightens the whole page and the hidden s
 `readPage` now reports `noSheet` (`no_marks` / `no_quad` / `verify`), the queue stores it in `raw`, and the
 scan page shows the stage-specific Thai reason instead of the generic line.
 
+One correction after the first regression round: the new "QR-shaped ink" content check had rejected a
+REAL sheet whose QR is covered or torn as "no sheet in the picture". A warp that passes the bar, the
+marks and the quiet rings but has nothing QR-like in the QR region is now reported as a sheet with an
+unreadable QR (`no_qr`, stage `qr_region`) — an unnamed read, so the caller still holds it back and
+drops it if it crosses a sheet that named itself. The teacher identifies the student by hand in the
+review workspace, exactly as for any other unreadable QR.
+
 Simulation envelope after the fix (15/19 sweep cases): single sheet up to −16 % far-edge perspective,
 tilt 15°, heavy shadow, dim light, blur 3.5, 5–14 px/mm, rotated 90°; two-up A4 to −12 %. Still failing in
 simulation: −20 % far-edge and steeper (a phone held ~35–40° off vertical) and two-up A4 at −20 %. The sheet

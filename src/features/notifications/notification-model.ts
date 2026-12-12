@@ -26,6 +26,8 @@ export type NotificationType =
   | 'announcement_published'
   // student — learning media center (0045)
   | 'media_published'
+  // student — exam score publication (0056): only "scores are out", never a score
+  | 'exam_scores_published'
 
 /** Where a row lives: the notifications table, the 0012 messages table,
  * or the in-memory Demo Mode feed. Decides which "mark read" call runs. */
@@ -61,6 +63,7 @@ const KNOWN_TYPES: ReadonlySet<string> = new Set<NotificationType>([
   'material_added',
   'announcement_published',
   'media_published',
+  'exam_scores_published',
 ])
 
 export function isKnownNotificationType(value: unknown): value is NotificationType {
@@ -279,6 +282,11 @@ export function describeNotification(n: AppNotification): NotificationView {
       const title = text(m, 'media_title')
       return { title: 'มีสื่อการเรียนรู้ใหม่', description: title ? `“${title}”` : fallback, details: [], icon: 'media', tone: 'primary', status: null }
     }
+    case 'exam_scores_published': {
+      // the metadata never carries a score — only which exam was published
+      const title = text(m, 'exam_title')
+      return { title: m.updated === true ? 'ผลสอบมีการปรับปรุง' : 'ผลสอบเผยแพร่แล้ว', description: title ? `“${title}”` : fallback, details: [subject ?? ''].filter(Boolean), icon: 'graded', tone: 'primary', status: null }
+    }
   }
 }
 
@@ -342,6 +350,9 @@ export function notificationTarget(n: AppNotification): string {
     }
     case 'announcement_published':
       return subjectId ? `/student/subjects/${subjectId}?${classroomId ? `classroom=${classroomId}&` : ''}tab=announcements` : '/student/subjects'
+    case 'exam_scores_published':
+      // the results page reads my_exam_results(), which returns only live published snapshots
+      return '/student/grades/exams'
   }
 }
 

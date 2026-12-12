@@ -60,6 +60,10 @@ import { ExamOverviewPage } from '@/pages/teacher/exams/exam-overview-page'
 import { ExamReviewPage } from '@/pages/teacher/exams/exam-review-page'
 import { ExamScoreCenterPage, ExamScorePickerPage } from '@/pages/teacher/exams/exam-score-center-page'
 import { ExamGradebookPage } from '@/pages/teacher/exams/exam-gradebook-page'
+import { ExamPublicationPage } from '@/pages/teacher/exams/exam-publication-page'
+import { ExamPublicationListPage } from '@/pages/teacher/exams/exam-publication-list-page'
+import { ExamPublicationHistoryPage } from '@/pages/teacher/exams/exam-publication-history-page'
+import { StudentExamResultsPage } from '@/pages/student/grades/student-exam-results-page'
 import { ExamPendingPage } from '@/pages/teacher/exams/exam-pending-page'
 import { ExamScanPage } from '@/pages/teacher/exams/exam-scan-page'
 import { ExamScanReviewPage } from '@/pages/teacher/exams/exam-scan-review-page'
@@ -181,6 +185,7 @@ const router = createBrowserRouter([
       { path: 'profile', element: <StudentProfilePage /> },
       { path: 'attendance', element: <StudentAttendancePage /> },
       { path: 'grades', element: <StudentGradesPage /> },
+      { path: 'grades/exams', element: <StudentExamResultsPage /> },
     ],
   },
   // A4 print preview of Reports → งานค้างส่ง — outside the teacher layout
@@ -279,6 +284,9 @@ const router = createBrowserRouter([
           { path: 'scores', element: <ExamScorePickerPage /> },
           { path: ':examId/scores', element: <ExamScoreCenterPage /> },
           { path: ':examId/gradebook', element: <ExamGradebookPage /> },
+          { path: 'publication', element: <ExamPublicationListPage /> },
+          { path: ':examId/publication', element: <ExamPublicationPage /> },
+          { path: ':examId/publication/history', element: <ExamPublicationHistoryPage /> },
           { path: 'templates', element: <ExamTemplatesPage /> },
           ...PENDING_KEYS.map((key) => ({ path: key, element: <ExamPendingPage /> })),
           { path: ':other', element: <Navigate to="/teacher/exams/list" replace /> },

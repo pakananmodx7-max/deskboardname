@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, ClipboardCheck, GraduationCap, Hourglass, Info, ListChecks } from 'lucide-react'
+import { BarChart3, ClipboardCheck, FileSpreadsheet, GraduationCap, Hourglass, Info, ListChecks } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { NativeSelect } from '@/components/ui/select'
@@ -64,6 +64,17 @@ export function StudentGradesPage() {
           </NativeSelect>
         ) : undefined} />
 
+      {/* exam scores live behind the teacher's publish step (Phase 11.10) — a separate page reads only published snapshots */}
+      <Link to="/student/grades/exams" data-testid="grade-exams-link"
+        className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-soft transition-colors hover:border-primary/40 hover:bg-primary/5">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><FileSpreadsheet className="size-5" aria-hidden="true" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">ผลสอบ</span>
+          <span className="block text-xs text-muted-foreground">คะแนนสอบที่ครูเผยแพร่แล้ว เช่น สอบกลางภาคหรือปลายภาค (แยกจากคะแนนงาน)</span>
+        </span>
+        <span className="text-xs font-medium text-primary">เปิดดู</span>
+      </Link>
+
       {loading ? <SkeletonRows rows={4} /> : error ? <ErrorState message={error} onRetry={reload} /> : !overview || overview.total === 0 ? (
         <EmptyState icon={GraduationCap} title="ยังไม่มีคะแนน">เมื่อครูสั่งงานและบันทึกคะแนน คะแนนของเธอจะแสดงที่นี่</EmptyState>
       ) : (
@@ -120,7 +131,7 @@ export function StudentGradesPage() {
 
           <p className="flex items-start gap-2 rounded-xl border border-border bg-card px-3 py-2.5 text-xs leading-relaxed text-muted-foreground" data-testid="grade-note">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            คะแนนนี้มาจากงานที่ครูบันทึกในระบบ ระบบไม่ได้คำนวณเกรด และยังไม่แสดงคะแนนสอบกลางภาค/ปลายภาคหรือสัดส่วนคะแนนที่ครูกำหนดในสมุดคะแนน (ส่วนนั้นยังเปิดให้ครูเห็นเท่านั้น) — หากคะแนนไม่ตรง สอบถามครูประจำวิชาได้
+            คะแนนนี้มาจากงานที่ครูบันทึกในระบบ ระบบไม่ได้คำนวณเกรด คะแนนสอบที่ครูเผยแพร่แล้วดูได้ที่หน้า “ผลสอบ” ส่วนสัดส่วนคะแนนในสมุดคะแนนยังเปิดให้ครูเห็นเท่านั้น — หากคะแนนไม่ตรง สอบถามครูประจำวิชาได้
           </p>
         </>
       )}

@@ -22,7 +22,8 @@ The SQL files of 0054 (score centre) were handed to the owner; whether they were
 | 11.7 Written score entry (score table, keyboard, paste from Excel, autosave, two-tab protection, history, absent / make-up; score summary prepared for 11.8; multi-page objective sheets blocked) | Verified in the test environment only (`exam-written-scores-it.mjs` 129/129, unit tests). Not tested on Safari or real phones — see `WRITTEN_SCORES.md` |
 | 11.8 Score centre (objective from confirmed scans + written marks, total only when complete, statuses, exceptions, multi-room, confirm with stale protection, history, CSV export; still private) | Verified in the test environment only (`exam-score-center-it.mjs`, unit tests; scan results generated, not scanned). Not tested on Safari or real phones — see `SCORE_CENTER.md` |
 | 11.9 Gradebook save (column per room checked by id, preview, conflicts, confirmation, idempotent save into the existing `sgs_scores`, retry, history; still private) | Verified in the test environment only (`exam-gradebook-it.mjs`, unit tests; scan results generated, not scanned). Not tested on Safari or real phones — see `GRADEBOOK_SYNC.md` |
-| 11.10–11.12 | Not started. Their menu entries open a page that says "not available yet" |
+| 11.10 Score publication (snapshot per publish, versions, partial publication with its own confirmation, revoke with reason, notice outbox delivered after commit, student page reads only live snapshots) | Verified in the test environment only (`exam-publication-it.mjs`, unit tests). Not tested on Safari or real phones — see `PUBLICATION.md` |
+| 11.11–11.12 | Not started. Their menu entries open a page that says "not available yet" |
 
 ## 1. Architecture audit (what exists today)
 

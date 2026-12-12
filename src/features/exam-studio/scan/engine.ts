@@ -580,10 +580,12 @@ function readSheet(cv: CV, src: Mat, cyc: Pt[], lookup: SheetLookup, profile: Sc
       return ringArea <= 0 || (o.share * o.area - i.share * i.area) / ringArea < 0.22
     })
     if (!quietOk) return empty('frame', 'quiet')
-    // and a sheet has a QR where the print put it — a region that is partly dark, partly light;
-    // without that, this is not a sheet, and the four blobs stay free for the next grouping
+    // a sheet has a QR where the print put it — a region that is partly dark, partly light. A warp
+    // that passed the bar, the marks and the quiet rings but has nothing QR-like there is most
+    // often a REAL sheet whose QR is covered or torn, so it is reported as "no QR" (an unnamed
+    // read: the caller holds it back and drops it if it crosses a sheet that named itself)
     const qrInk = darkShare(norm, mm(FRAME.qr.x), mm(FRAME.qr.y), mm(FRAME.qr.size), mm(FRAME.qr.size))
-    if (qrInk < 0.15 || qrInk > 0.75) return empty('frame', 'qr_region')
+    if (qrInk < 0.15 || qrInk > 0.75) return empty('no_qr', 'qr_region')
     Object.assign(quality, sheetQuality(cv, gray, norm, profile, keep))
     if (pxPerMm < MIN_PX_PER_MM) return empty('low_resolution', 'resolution')
 

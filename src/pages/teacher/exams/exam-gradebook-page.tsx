@@ -116,7 +116,10 @@ function Sync({ preview, back, reload, loading }: { preview: GradebookPreview; b
 
       <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="gb-private">
         <Lock className="mt-0.5 size-4 shrink-0 text-primary" />
-        คะแนนจะถูกบันทึกในช่องคะแนนของสมุดคะแนนรายวิชา ซึ่งครูเห็นเท่านั้น ยังไม่เผยแพร่ ไม่ส่งการแจ้งเตือน นักเรียนมองไม่เห็น และไม่เปลี่ยนคะแนนสะสมของนักเรียน บันทึกได้เฉพาะคะแนนที่ยืนยันแล้วในหน้าจัดการคะแนน
+        <span>
+          คะแนนจะถูกบันทึกในช่องคะแนนของสมุดคะแนนรายวิชา ซึ่งครูเห็นเท่านั้น ยังไม่เผยแพร่ ไม่ส่งการแจ้งเตือน นักเรียนมองไม่เห็น และไม่เปลี่ยนคะแนนสะสมของนักเรียน บันทึกได้เฉพาะคะแนนที่ยืนยันแล้วในหน้าจัดการคะแนน{' '}
+          เมื่อพร้อมให้นักเรียนเห็น ไปที่ <Link to={`${STUDIO_BASE}/${preview.examId}/publication`} className="font-medium text-primary underline-offset-2 hover:underline" data-testid="gb-to-publication">เผยแพร่คะแนนสอบ</Link>
+        </span>
       </p>
 
       <ol className="flex flex-wrap gap-2 text-xs text-muted-foreground" aria-label="ขั้นตอน">
