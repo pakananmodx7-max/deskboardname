@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Pt, RgbaImage } from '../engine'
 import type { ScanProfile } from '../profiles'
 import type { ScanContext } from '@/services/exam-scan-service'
-import type { ProbeReply, ProbeRequest } from './probe-worker'
+import type { WorkerReply, WorkerRequest } from '../omr-worker'
 import { motionBetween, STILL_BELOW, thumbnailOf } from './stability'
 import { AUTO_START, nextAuto, type AutoState, type FrameVerdict } from './verdict'
 
@@ -92,9 +92,11 @@ export function useDocScanner(open: boolean, context: ScanContext | null, profil
     self.gone = false
     if (!canOpenCamera()) return
     void openStream()
-    const w = new Worker(new URL('./probe-worker.ts', import.meta.url), { type: 'module' })
+    // the same worker script (and the same ~11 MB OpenCV chunk) as the reading queue — its own
+    // instance, so a slow probe never queues behind a page read
+    const w = new Worker(new URL('../omr-worker.ts', import.meta.url), { type: 'module' })
     self.worker = w
-    w.onmessage = (e: MessageEvent<ProbeReply>) => {
+    w.onmessage = (e: MessageEvent<WorkerReply>) => {
       const m = e.data
       if (m.type === 'ready') patch({ engine: 'ready' })
       else if (m.type === 'verdict') {
@@ -113,7 +115,7 @@ export function useDocScanner(open: boolean, context: ScanContext | null, profil
       } else if (m.id === null) patch({ engine: 'failed' })
     }
     w.onerror = () => patch({ engine: 'failed' })
-    w.postMessage({ type: 'init', codes: context?.codes ?? {}, geometries: context?.geometries ?? {} } satisfies ProbeRequest)
+    w.postMessage({ type: 'init', codes: context?.codes ?? {}, geometries: context?.geometries ?? {} } satisfies WorkerRequest)
     return () => { self.gone = true; stopStream(); w.terminate(); self.worker = null; self.thumb = null; self.auto = AUTO_START }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -129,7 +131,7 @@ export function useDocScanner(open: boolean, context: ScanContext | null, profil
       if (!image) return
       r.current.probing = true
       patch({ frame: { w: image.width, h: image.height } })
-      worker.postMessage({ type: 'probe', id: r.current.call++, image, profile } satisfies ProbeRequest, [image.data.buffer])
+      worker.postMessage({ type: 'probe', id: r.current.call++, image, profile } satisfies WorkerRequest, [image.data.buffer])
     }, 450)
     return () => clearInterval(tick)
   }, [open, state.engine, profile, patch])

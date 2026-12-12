@@ -75,7 +75,7 @@ export function useScanQueue(examId: string, context: ScanContext | null, profil
         const m = e.data
         if (m.type === 'ready') done()
         else if (m.type === 'page') { r.waiting.get(m.id)?.done({ read: m.read, ms: m.ms }); r.waiting.delete(m.id) }
-        else if (m.type === 'reread') return // not used by the scan queue
+        else if (m.type === 'reread' || m.type === 'verdict') return // not used by the scan queue
         else if (m.id === null) fail(new Error(m.message))
         else { r.waiting.get(m.id)?.fail(new Error(m.message)); r.waiting.delete(m.id) }
       }

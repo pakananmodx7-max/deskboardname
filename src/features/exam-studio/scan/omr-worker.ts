@@ -4,18 +4,22 @@
  * answer sheet is not sent anywhere to be read.
  */
 import { parseGeometry, type SheetGeometry } from '../omr/geometry'
-import { loadCv, readPage, rereadSheet, type PageRead, type RgbaImage, type SheetReread } from './engine'
+import { loadCv, newPageTrace, readPage, rereadSheet, type PageRead, type RgbaImage, type SheetReread } from './engine'
 import type { ScanProfile } from './profiles'
+import { frameVerdict, type FrameVerdict } from './scanner/verdict'
 
 export type WorkerRequest =
   | { type: 'init'; codes: Record<string, string>; geometries: Record<string, string> }
   | { type: 'page'; id: number; image: RgbaImage; profile: ScanProfile }
   /** a stored straightened sheet read again with a template the teacher named (QR unreadable) */
   | { type: 'reread'; id: number; image: RgbaImage; geometry: string; page: number; profile: ScanProfile }
+  /** a downscaled live-preview frame: same read, but only a verdict comes back (Smart Document Scanner) */
+  | { type: 'probe'; id: number; image: RgbaImage; profile: ScanProfile }
 export type WorkerReply =
   | { type: 'ready' }
   | { type: 'page'; id: number; read: PageRead; ms: number }
   | { type: 'reread'; id: number; read: SheetReread; ms: number }
+  | { type: 'verdict'; id: number; verdict: FrameVerdict; ms: number }
   | { type: 'error'; id: number | null; message: string }
 
 let codes: Record<string, string> = {}
@@ -37,6 +41,12 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     if (m.type === 'reread') {
       const read = rereadSheet(cv, m.image, parseGeometry(m.geometry), m.page, m.profile)
       post({ type: 'reread', id: m.id, read, ms: Math.round(performance.now() - t0) })
+      return
+    }
+    if (m.type === 'probe') {
+      const trace = newPageTrace()
+      const read = readPage(cv, m.image, (code) => geometries.get(codes[code] ?? '') ?? null, m.profile, trace)
+      post({ type: 'verdict', id: m.id, verdict: frameVerdict(read, trace), ms: Math.round(performance.now() - t0) })
       return
     }
     const read = readPage(cv, m.image, (code) => geometries.get(codes[code] ?? '') ?? null, m.profile)
