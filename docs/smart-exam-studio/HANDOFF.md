@@ -23,6 +23,7 @@
 | **Smart Document Scanner** | เสร็จ + ผ่านเทสใน test environment + deploy แล้ว (`665181b`); มือถือจริง/กระดาษจริง NOT TESTED |
 | **OMR BUG จากกระดาษจริง** | แก้ใน simulation เสร็จ + regression ผ่าน (ดูข้อ 6); **Physical = NOT TESTED, รอภาพถ่ายจริงจากผู้ใช้** |
 | **11.11 วิเคราะห์ผลสอบ (Exam Analytics)** | เสร็จบน branch (ไม่มี migration) + ผ่าน Quality Gate ใน test environment — regression 12 ชุดบน `46b1a1e` ผ่านครบ (ดูข้อ 4) — ยังไม่ deploy; ดู `ANALYTICS.md` |
+| **UI/UX Polish (Modern RawBlock — Academic)** | เสร็จบน branch (UI only, ไม่มี migration) — commit `652c7da` … `b998a1e`; ดู `UI_AUDIT.md` (Closure report) และ `docs/design-system/CSS_ARCHITECTURE.md`; regression 12 ชุดบน `b998a1e` ดูข้อ 4ข — ยังไม่ deploy |
 | 11.12 | ยังไม่เริ่ม (ทดสอบความแม่นยำกับกระดาษจริง + acceptance ครบวงจร) |
 
 ## 3. Migrations
@@ -62,6 +63,14 @@ Production (Supabase ของจริง — ผู้ใช้เป็นค
   student-portal 38/38, portal-qa 89/89; vitest 4118 passed; CI `25dfb5f` และ `46b1a1e` ผ่าน
 - **บทเรียน:** รอบแรก exam-scan ตก 68/80 เพราะเปิด stack โดยไม่ได้ใส่ `STACK_STORAGE=1` (storage ตอบ 404) —
   เปิด stack ด้วย `STACK_STORAGE=1 bash scripts/hermes-local-stack/up.sh hs256` เสมอ (พอร์ต 54980 = storage ห้ามใช้ในชุดเทส)
+
+## 4ข. UI/UX Polish — สถานะและวิธีทำงานต่อ
+
+- ธีม Studio อยู่ใต้ `.theme-academic` เท่านั้น (`src/index.css`) + `ThemeScope` ส่งคลาสเข้า Dialog/Sheet; Student Portal ยังเป็น `.student-portal` สีฟ้า
+- Components กลางใหม่: `Notice`, `StatGrid`, `TableFrame`, `Stepper`, `FilterChip`, `useScrollEdges` — ใช้ตัวนี้แทนการเขียน CSS ซ้ำ
+- เมนู Studio 13 รายการ 4 กลุ่ม: `studioNavGroups` ใน `src/features/exam-studio/studio-nav.ts` (เทส `studio-nav.test.ts`)
+- Regression: UI-1 `652c7da` และรอบสุดท้าย `b998a1e` — ผลอยู่ในรายงาน/ข้อ 4 เมื่อรันเสร็จ
+- ค้าง: ภาพอ้างอิง stepper จากผู้ใช้ยังไม่ได้รับ; ยังไม่ทดสอบบนมือถือจริง
 
 ## 5. Phase 11.10 — ทำแล้ว / เหลือ
 
