@@ -1,8 +1,11 @@
-import { ArrowLeft, BookCheck, Lock, RefreshCw, Search } from 'lucide-react'
+import { ArrowLeft, BookCheck, RefreshCw, Search } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
+import { FilterChip } from '@/components/ui/filter-chip'
+import { Notice } from '@/components/ui/notice'
+import { Stepper } from '@/components/ui/stepper'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/select'
@@ -16,7 +19,7 @@ import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
 import { formatCents } from '@/features/exam-studio/written-scores/model'
 import { useNarrow } from '@/features/exam-studio/written-scores/use-narrow'
 import { learningErrorMessage } from '@/features/learning/errors'
-import { EmptyState, ErrorState, Pill, SkeletonRows } from '@/features/student-portal-v2/ui'
+import { EmptyState, ErrorState, SkeletonRows } from '@/features/student-portal-v2/ui'
 import { useLoad } from '@/features/student-portal-v2/use-load'
 import { cn } from '@/lib/utils'
 import { getGradebookPreview, setGradebookColumn, syncToGradebook } from '@/services/exam-gradebook-service'
@@ -114,28 +117,24 @@ function Sync({ preview, back, reload, loading }: { preview: GradebookPreview; b
         <Button variant="outline" size="sm" onClick={reload} disabled={loading} data-testid="gb-reload"><RefreshCw className={cn('size-4', loading && 'animate-spin')} />โหลดล่าสุด</Button>
       </div>
 
-      <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="gb-private">
-        <Lock className="mt-0.5 size-4 shrink-0 text-primary" />
-        <span>
+      <Notice tone="private" compact testId="gb-private">
           คะแนนจะถูกบันทึกในช่องคะแนนของสมุดคะแนนรายวิชา ซึ่งครูเห็นเท่านั้น ยังไม่เผยแพร่ ไม่ส่งการแจ้งเตือน นักเรียนมองไม่เห็น และไม่เปลี่ยนคะแนนสะสมของนักเรียน บันทึกได้เฉพาะคะแนนที่ยืนยันแล้วในหน้าจัดการคะแนน{' '}
           เมื่อพร้อมให้นักเรียนเห็น ไปที่ <Link to={`${STUDIO_BASE}/${preview.examId}/publication`} className="font-medium text-primary underline-offset-2 hover:underline" data-testid="gb-to-publication">เผยแพร่คะแนนสอบ</Link>
-        </span>
-      </p>
+      </Notice>
 
-      <ol className="flex flex-wrap gap-2 text-xs text-muted-foreground" aria-label="ขั้นตอน">
-        {['1. เลือกช่องคะแนนของแต่ละห้อง', '2. ตรวจคะแนนและคะแนนเดิม', '3. เลือกนักเรียน', '4. ยืนยันบันทึก', '5. ดูผลและประวัติ'].map((t) => <li key={t} className="rounded-full border border-border px-2.5 py-1">{t}</li>)}
-      </ol>
+      <Stepper label="ขั้นตอน" testId="gb-steps" steps={GB_STEPS}
+        current={result ? 4 : preview.rooms.length === 0 || preview.rooms.some((r) => !r.columnId) ? 0 : confirm ? 3 : chosen.size > 0 ? 3 : 1} />
 
       <section className="space-y-2">
         <h2 className="font-semibold">ช่องคะแนนปลายทางของแต่ละห้อง</h2>
         {preview.rooms.length === 0 ? (
           <EmptyState icon={BookCheck} title="รายการสอบนี้ยังไม่ได้เลือกห้องเรียน"><p>เลือกห้องเรียนในการตั้งค่ารายการสอบก่อน</p></EmptyState>
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ul className={cn('grid gap-3', preview.rooms.length > 1 && 'md:grid-cols-2 xl:grid-cols-3')}>
             {preview.rooms.map((r) => <RoomCard key={r.classroomId} room={r} examMax={preview.maxScore} readOnly={readOnly} busy={busy} onColumn={(c) => changeColumn(r.classroomId, c)} />)}
           </ul>
         )}
-        {preview.unplaced > 0 && <p className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" data-testid="gb-unplaced">มีนักเรียน {preview.unplaced} คนที่อยู่หลายห้องของรายการสอบนี้ จะไม่ถูกบันทึกจนกว่าจะแก้ไขในหน้าจัดการคะแนน</p>}
+        {preview.unplaced > 0 && <Notice tone="warning" testId="gb-unplaced">มีนักเรียน {preview.unplaced} คนที่อยู่หลายห้องของรายการสอบนี้ จะไม่ถูกบันทึกจนกว่าจะแก้ไขในหน้าจัดการคะแนน</Notice>}
       </section>
 
       {result && <ResultPanel result={result} preview={preview} onRetry={retryFailed} />}
@@ -215,11 +214,14 @@ function Sync({ preview, back, reload, loading }: { preview: GradebookPreview; b
   )
 }
 
+const GB_STEPS = [
+  { key: 'column', label: 'เลือกช่องคะแนนของแต่ละห้อง' },
+  { key: 'check', label: 'ตรวจคะแนนและคะแนนเดิม' },
+  { key: 'choose', label: 'เลือกนักเรียน' },
+  { key: 'confirm', label: 'ยืนยันบันทึก' },
+  { key: 'result', label: 'ดูผลและประวัติ' },
+]
+
 function Chip({ active, onClick, label, n, testId }: { active: boolean; onClick: () => void; label: string; n: number; testId?: string }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={active} data-testid={testId}
-      className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition', active ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-card hover:border-primary/40')}>
-      {label}<Pill tone={active ? 'primary' : 'muted'}>{n}</Pill>
-    </button>
-  )
+  return <FilterChip active={active} onClick={onClick} label={label} count={n} testId={testId} />
 }

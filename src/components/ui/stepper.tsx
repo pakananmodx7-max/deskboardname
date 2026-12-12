@@ -11,7 +11,7 @@ export interface StepperStep { key: string; label: string; hint?: string }
  */
 export function Stepper({ steps, current, label, testId, className }: { steps: StepperStep[]; current: number; label: string; testId?: string; className?: string }) {
   return (
-    <nav aria-label={label} className={cn('overflow-x-auto', className)} data-testid={testId}>
+    <div role="group" aria-label={label} className={cn('overflow-x-auto', className)} data-testid={testId}>
       <ol className="flex min-w-max items-start">
         {steps.map((s, i) => {
           const state = i < current ? 'done' : i === current ? 'current' : 'upcoming'
@@ -35,6 +35,6 @@ export function Stepper({ steps, current, label, testId, className }: { steps: S
           )
         })}
       </ol>
-    </nav>
+    </div>
   )
 }
