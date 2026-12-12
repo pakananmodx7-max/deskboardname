@@ -594,11 +594,19 @@ if (process.env.DB_ONLY === '1') {
     page.on('dialog', (d) => { void d.accept().catch(() => undefined) })
     return page
   }
+  // waits for the page to settle first (a click before the app has started submits nothing) and tries
+  // again if the sign-in did not move on — the same helper as the score-centre and gradebook suites
   const loginAt = async (page, path, who) => {
     await page.goto(`${WEB}${path}`)
-    await page.locator('input[type="email"]').fill(email(who))
-    await page.locator('input[type="password"]').fill(password)
-    await page.locator('form button[type="submit"]').click()
+    await page.waitForLoadState('networkidle').catch(() => undefined)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.locator('input[type="email"]').fill(email(who))
+      await page.locator('input[type="password"]').fill(password)
+      await page.locator('form button[type="submit"]').click()
+      const moved = await page.waitForURL((u) => !/\/(student\/)?login/.test(u.pathname), { timeout: 20000 }).then(() => true, () => false)
+      if (moved) return
+      await sleep(5000)
+    }
   }
   const tid = (page, t) => page.getByTestId(t)
   const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
