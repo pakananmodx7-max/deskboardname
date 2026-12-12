@@ -118,7 +118,7 @@ export function SkeletonRows({ rows = 3 }: { rows?: number }) {
 }
 
 export function Pill({ tone = 'muted', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  return <span className={cn('inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium leading-5', TONE[tone], className)}>{children}</span>
+  return <span className={cn('inline-flex shrink-0 items-center rounded-[var(--radius-chip)] px-2 py-0.5 text-xs font-medium leading-5', TONE[tone], className)}>{children}</span>
 }
 
 /** a filter chip group — keyboard reachable, the chosen one announced */
@@ -127,7 +127,7 @@ export function Chips<T extends string>({ value, options, onChange, label }: { v
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
       {options.map((o) => (
         <button key={o.key} type="button" role="radio" aria-checked={value === o.key} onClick={() => onChange(o.key)}
-          className={cn('rounded-full border px-3 py-1.5 text-sm font-medium leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+          className={cn('rounded-[var(--radius-chip)] border px-3 py-1.5 text-sm font-medium leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
             value === o.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground')}>
           {o.label}{o.count !== undefined && <span className="ml-1 tabular-nums opacity-80">({o.count})</span>}
         </button>

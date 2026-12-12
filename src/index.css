@@ -35,6 +35,9 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
 
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -115,6 +118,24 @@
   /* "Class N" (TechText) in the dashboard banner. */
   --class-n-ink: #285a99;
   --class-n-accent: #5685c2;
+
+  /* ---- Shared design tokens (docs/design-system/CSS_ARCHITECTURE.md) ------------------------
+     Read by the shared components; a theme scope (.student-portal, .theme-academic) retunes them
+     for its own subtree only. These defaults reproduce the app's existing look exactly. */
+  /* informational notices (neutral, not a warning) */
+  --info: #2f6db0;
+  --info-foreground: #ffffff;
+  /* corners of controls: buttons (--radius-control) and chips / tags (--radius-chip) */
+  --radius-control: 9999px;
+  --radius-chip: 9999px;
+  /* border widths: hairline for frames, strong for the current step / selected block */
+  --border-width: 1px;
+  --border-width-strong: 2px;
+  /* elevation: cards (.shadow-soft) and overlays (.shadow-elevated) */
+  --shadow-card: 0 1px 2px 0 rgb(23 43 77 / 0.04), 0 8px 24px -12px rgb(23 43 77 / 0.1);
+  --shadow-overlay: 0 2px 4px 0 rgb(15 23 42 / 0.06), 0 24px 48px -12px rgb(15 23 42 / 0.22);
+  /* Thai needs taller lines than Latin text so marks above and below never collide */
+  --leading-thai: 1.6;
 }
 
 :root[data-theme='dark'] {
@@ -168,6 +189,11 @@
   /* Light blues that keep contrast on the dark banner. */
   --class-n-ink: #b3d1f2;
   --class-n-accent: #6fa5e0;
+
+  --info: oklch(0.74 0.11 248);
+  --info-foreground: oklch(0.16 0.02 248);
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.25), 0 12px 32px -8px rgb(0 0 0 / 0.45);
+  --shadow-overlay: 0 2px 4px 0 rgb(0 0 0 / 0.3), 0 24px 48px -12px rgb(0 0 0 / 0.55);
 }
 
 @layer base {
@@ -196,30 +222,15 @@
      read as "floating" rather than boxed-in. Reused wherever a
      card-like surface needs to stand out from the page. */
   .shadow-soft {
-    box-shadow:
-      0 1px 2px 0 rgb(23 43 77 / 0.04),
-      0 8px 24px -12px rgb(23 43 77 / 0.1);
-  }
-
-  :root[data-theme='dark'] .shadow-soft {
-    box-shadow:
-      0 1px 2px 0 rgb(0 0 0 / 0.25),
-      0 12px 32px -8px rgb(0 0 0 / 0.45);
+    box-shadow: var(--shadow-card);
   }
 
   /* A stronger elevation for content that floats ABOVE cards — dialogs,
      sheets, dropdown menus, toasts — so the layering hierarchy (canvas
-     < card < overlay) stays visually obvious. */
+     < card < overlay) stays visually obvious. Dark values live on the
+     tokens (:root[data-theme='dark']). */
   .shadow-elevated {
-    box-shadow:
-      0 2px 4px 0 rgb(15 23 42 / 0.06),
-      0 24px 48px -12px rgb(15 23 42 / 0.22);
-  }
-
-  :root[data-theme='dark'] .shadow-elevated {
-    box-shadow:
-      0 2px 4px 0 rgb(0 0 0 / 0.3),
-      0 24px 48px -12px rgb(0 0 0 / 0.55);
+    box-shadow: var(--shadow-overlay);
   }
 
   /* ------------------------------------------------------------------
@@ -736,4 +747,89 @@
   box-shadow:
     0 1px 2px 0 rgb(0 0 0 / 0.25),
     0 12px 32px -8px rgb(0 0 0 / 0.45);
+}
+
+/* Smart Exam Studio — "RawBlock Academic". White surfaces on a cool grey canvas, charcoal text, one
+   deep blue for accents; green / amber / red only for status. Flat blocks: hairline borders carry the
+   structure instead of shadows, corners are tighter, controls are squared-off. Scoped to
+   .theme-academic (the Studio shell and dialogs opened from it, via ThemeScope), so the rest of the
+   teacher area and the Student Portal (.student-portal, blue) are untouched. Contrast (WCAG AA):
+   charcoal #1f2933 on white 14.8:1, muted #555f6b on the canvas 6.0:1, white on primary #1f5fa8 6.4:1. */
+.theme-academic {
+  --background: #f4f5f7;
+  --foreground: #1f2933;
+  --card: #ffffff;
+  --card-foreground: #1f2933;
+  --popover: #ffffff;
+  --popover-foreground: #1f2933;
+  --primary: #1f5fa8;
+  --primary-foreground: #ffffff;
+  --primary-hover: #194d89;
+  --primary-light: #e8eef7;
+  --secondary: #edf1f6;
+  --secondary-foreground: #1b4f8c;
+  --muted: #f1f3f5;
+  --muted-foreground: #555f6b;
+  --accent: #eef1f4;
+  --accent-foreground: #1f2933;
+  --border: #dde1e6;
+  --input: #c6cdd5;
+  --ring: #1f5fa8;
+  --info: #1f5fa8;
+  --info-foreground: #ffffff;
+  --radius: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-control: 0.5rem;
+  --radius-chip: 0.375rem;
+  --shadow-card: 0 0 0 0 transparent;
+  --shadow-overlay: 0 1px 2px 0 rgb(15 23 42 / 0.08), 0 16px 40px -16px rgb(15 23 42 / 0.28);
+  color: var(--foreground);
+  line-height: var(--leading-thai);
+}
+:root[data-theme='dark'] .theme-academic {
+  --background: oklch(0.18 0.006 250);
+  --foreground: oklch(0.94 0.004 250);
+  --card: oklch(0.225 0.008 250);
+  --card-foreground: oklch(0.94 0.004 250);
+  --popover: oklch(0.225 0.008 250);
+  --popover-foreground: oklch(0.94 0.004 250);
+  --primary: oklch(0.74 0.11 250);
+  --primary-foreground: oklch(0.17 0.02 250);
+  --primary-hover: oklch(0.8 0.09 250);
+  --primary-light: oklch(0.29 0.04 250);
+  --secondary: oklch(0.29 0.02 250);
+  --secondary-foreground: oklch(0.9 0.02 250);
+  --muted: oklch(0.27 0.008 250);
+  --muted-foreground: oklch(0.72 0.01 250);
+  --accent: oklch(0.29 0.01 250);
+  --accent-foreground: oklch(0.94 0.004 250);
+  --border: oklch(0.32 0.01 250);
+  --input: oklch(0.4 0.012 250);
+  --ring: oklch(0.74 0.11 250);
+  --info: oklch(0.74 0.11 250);
+  --info-foreground: oklch(0.17 0.02 250);
+  --shadow-overlay: 0 2px 4px 0 rgb(0 0 0 / 0.3), 0 24px 48px -12px rgb(0 0 0 / 0.55);
+}
+/* Thai labels in tiles and table heads: wrap between whole words, balanced over the lines */
+@layer components {
+  .kc-label {
+    text-wrap: balance;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  /* horizontal scroller that shows a fade at an edge while there is more to scroll (set by JS) */
+  .kc-scroll-x {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .kc-scroll-x[data-more-end='true']:not([data-more-start='true']) {
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
+  .kc-scroll-x[data-more-start='true']:not([data-more-end='true']) {
+    mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+  }
+  .kc-scroll-x[data-more-start='true'][data-more-end='true'] {
+    mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+  }
 }

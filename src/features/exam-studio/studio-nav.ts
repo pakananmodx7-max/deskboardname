@@ -28,6 +28,22 @@ export const studioNav: StudioNavItem[] = [
   { key: 'history', label: 'ประวัติการตรวจ', to: `${STUDIO_BASE}/history`, icon: History, ready: true, phase: '11.6', summary: 'บันทึกว่าใครแก้ไขหรือยืนยันผลสแกนอะไร เมื่อใด ด้วยเหตุผลใด' },
 ]
 
+/**
+ * The thirteen entries in four groups that follow the workflow (prepare → mark → scores → analyse).
+ * Grouping only changes how the menu is laid out: the entries, their order and their links stay
+ * exactly as in `studioNav`.
+ */
+export interface StudioNavGroup { key: string; label: string; items: StudioNavItem[] }
+const GROUPS: { key: string; label: string; keys: string[] }[] = [
+  { key: 'prepare', label: 'เตรียมข้อสอบ', keys: ['overview', 'list', 'new', 'sheets', 'key'] },
+  { key: 'mark', label: 'ตรวจ', keys: ['scan', 'written', 'review'] },
+  { key: 'scores', label: 'คะแนน', keys: ['scores', 'publication'] },
+  { key: 'analyse', label: 'วิเคราะห์และคลัง', keys: ['analytics', 'templates', 'history'] },
+]
+export const studioNavGroups: StudioNavGroup[] = GROUPS.map((g) => ({
+  key: g.key, label: g.label, items: g.keys.map((k) => studioNav.find((i) => i.key === k)).filter((i): i is StudioNavItem => i !== undefined),
+}))
+
 export const PENDING_KEYS = studioNav.filter((i) => !i.ready).map((i) => i.key)
 
 /** which entry a path belongs to (the edit page counts as รายการสอบ) */
