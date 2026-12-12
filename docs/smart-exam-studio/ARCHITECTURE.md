@@ -5,7 +5,8 @@ Status of this document: written with Phase 11.0–11.1 on `feature/smart-exam-s
 11.1–11.4, deployed with the owner's approval). The owner reported running migrations 0047, 0048 and 0050;
 their post-check tables were not shown to the developer. **0049 (written designer) is not known to have
 been run. The SQL files of 0051 (scanner) were handed to the owner; whether they were run is not known to the
-developer. 0052 (scan review) has not been run. Phases 11.5 and 11.6 are not deployed.**
+developer. The SQL files of 0052 (scan review) were handed to the owner; whether they were run is not known.
+0053 (written score entry) has not been run. Phases 11.5, 11.6 and 11.7 are not deployed.**
 
 | Part | Status |
 |---|---|
@@ -16,7 +17,7 @@ developer. 0052 (scan review) has not been run. Phases 11.5 and 11.6 are not dep
 | 11.4 Answer key editor (draft, paste, paper sets, marks, cancelled questions, versions, sheet-to-key resolution) | Verified locally (`exam-key-it.mjs` 148/148); no scan results exist yet, so the regrade preview is exercised by unit tests only — see `ANSWER_KEYS.md` |
 | 11.5 OMR scanning engine (OpenCV.js in a Web Worker, pdf.js, camera, queue, private results, server-side key comparison) | Verified in the test environment only (`exam-scan-it.mjs`, unit tests on SIMULATED sheets). Physically tested: NO — see `OMR_SCANNER.md` |
 | 11.6 Scan review workspace (dashboard, split-screen review, manual correction, manual identification with re-read, duplicates, confirmation, history, stored-picture rules) | Verified in the test environment only (`exam-review-it.mjs`, unit tests; generated sheets). Physically tested: NO. Joining the pages of a multi-page sheet is NOT implemented — see `SCAN_REVIEW.md` |
-| 11.7 Written score entry | Not started. Scope changed by the owner on 11 Dec 2026: a score-entry table only (section 9a) |
+| 11.7 Written score entry (score table, keyboard, paste from Excel, autosave, two-tab protection, history, absent / make-up; score summary prepared for 11.8; multi-page objective sheets blocked) | Verified in the test environment only (`exam-written-scores-it.mjs` 129/129, unit tests). Not tested on Safari or real phones — see `WRITTEN_SCORES.md` |
 | 11.8–11.12 | Not started. Their menu entries open a page that says "not available yet" |
 
 ## 1. Architecture audit (what exists today)
@@ -175,7 +176,7 @@ Not tested: Production; Safari and real phones; a subject with hundreds of rooms
 | 11.4 | Answer key editor (grid, paste, sets, versions, cancelled items) | migration |
 | 11.5 | Reader (OpenCV.js in a Web Worker), batches, private results — done, see `OMR_SCANNER.md` | migration 0051, printed-paper trials |
 | 11.6 | Scan review workspace (correct a reading, identify a sheet by hand, duplicates, confirm, history, delete unneeded pictures) — done, see `SCAN_REVIEW.md`. Not done: joining the pages of a multi-page sheet | migration 0052, printed-paper trials, the school's retention period |
-| 11.7 | Written score entry: the teacher marks the paper by hand and types the scores into a table (section 9a). No scanning of written papers, no handwriting OCR, no AI marking, no PDF annotation, no pen or highlight tools, no digital grading workspace | a migration for written scores and their edit history |
+| 11.7 | Written score entry: the teacher marks the paper by hand and types the scores into a table (section 9a) — done, see `WRITTEN_SCORES.md`. No scanning of written papers, no handwriting OCR, no AI marking, no PDF annotation, no pen or highlight tools, no digital grading workspace | migration 0053 (needs 0047 and 0052; 0049 optional) |
 | 11.8–11.10 | Score centre (objective + written total, still private), gradebook save, publication gate, student view | owner decision in section 3 |
 | 11.11–11.12 | Analytics, accuracy trials with printed sheets, full acceptance run | printer, scanner, phone |
 
@@ -187,13 +188,12 @@ earlier plan ("table entry first, then on-image annotation"); the annotation par
 **In scope**
 
 1. The roster comes from the rooms of the exam (`exam_classrooms` → `classroom_students`), nothing is typed twice.
-2. One table per room: a row per student, a column per written question, a total column.
+2. One table for the exam with a room filter: a row per student, a column per written question, a total column.
 3. The columns come from the exam's written part: the questions of the written document chosen for the exam
    (Written Exam Designer, 11.3) when there is one, otherwise the number of written questions and the
    section's maximum from Exam Configuration (11.1). The maximum of each question is shown in the header.
 4. The total per student is computed, never typed. Decimals: the precision the exam's own scores already
-   use (two decimal places). Whether a coarser step such as 0.5 should be enforced per exam is to be
-   confirmed with the owner at the start of 11.7; it is not assumed here.
+   use (two decimal places). The owner confirmed on 12 Dec 2026: no forced step (0.25, 0.75, 1.25 are all valid).
 5. Keyboard first: Tab / Shift+Tab and arrow keys move between cells, Enter goes down; many students can be
    filled in one sitting.
 6. Autosave, and an explicit "save draft"; a refresh loses nothing.
@@ -221,6 +221,20 @@ pen / highlight / drawing tools, a digital grading workspace.
 maximum is impossible; an unfilled cell shows "not marked"; a refresh keeps the data; each score belongs to
 the right student and room; students cannot see anything; the teacher can come back and change scores
 before confirming.
+
+**Implemented (Phase 11.7, 12 Dec 2026):** all ten points above, plus the absent and make-up states, a
+paste-from-Excel preview, protection against two tabs overwriting each other, a copy of unsaved marks kept in
+the browser, and `exam_score_summary()` for 11.8. Details, tests and limits: `WRITTEN_SCORES.md`.
+
+## 9b. Known issues carried into 11.8 (not hidden)
+
+| Issue | Since | State | What protects the scores meanwhile |
+|---|---|---|---|
+| Objective sheets with more than one page are not joined | 11.6 | Not implemented | 0053 trigger: such a result is flagged `multipage`, can never be confirmed, and the summary calls it `unsupported` (no total) |
+| Deleting a scan picture through the Storage API | 11.6 | Not tested against a real Storage service | The database refuses to drop a picture a result still needs |
+| The "pause" check of the scan suite failed once, then passed twice | 11.6 | Flaky, cause not proven (timing on a busy machine) | Pause is not touched by 11.7; reported, not hidden |
+| Physical OMR trial with printed paper, a scanner and phone photos | 11.5 | NOT TESTED | No accuracy figure is claimed |
+| Safari / iOS and real phones | 11.5–11.7 | NOT TESTED (Chromium only, phone sizes emulated) | — |
 
 ## 10. Risks and blockers
 

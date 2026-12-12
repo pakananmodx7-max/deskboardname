@@ -8,7 +8,7 @@ import { CHOICE_LETTERS, type ChoiceStyle } from '../model'
 export type ReviewState = 'pending' | 'confirmed' | 'set_aside'
 export type Issue =
   | 'unreadable' | 'identity' | 'reread' | 'set' | 'no_key' | 'incompatible' | 'answers' | 'missing' | 'student' | 'duplicate'
-  | 'quality' | 'key_outdated'
+  | 'multipage' | 'quality' | 'key_outdated'
 
 /** issues a teacher may accept with a stated reason; every other issue has to be resolved first */
 export const SOFT_ISSUES: Issue[] = ['quality', 'key_outdated']
@@ -25,6 +25,8 @@ export const ISSUE_LABEL: Record<Issue, string> = {
   missing: 'คำตอบไม่ครบทุกข้อ',
   student: 'ยังไม่ได้ระบุนักเรียน',
   duplicate: 'นักเรียนคนนี้มีผลสแกนมากกว่าหนึ่งใบ',
+  // migration 0053: a page of a multi-page sheet holds only part of the questions
+  multipage: 'กระดาษคำตอบหลายหน้า ระบบยังรวมคะแนนข้ามหน้าไม่ได้ จึงยืนยันผลนี้ไม่ได้',
   quality: 'ภาพมืด สว่างจ้า หรือเบลอ',
   key_outdated: 'ตรวจด้วยเฉลยเวอร์ชันเก่ากว่าที่ใช้อยู่',
 }

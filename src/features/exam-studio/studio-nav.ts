@@ -19,7 +19,7 @@ export const studioNav: StudioNavItem[] = [
   { key: 'sheets', label: 'ออกแบบกระดาษคำตอบ', to: `${STUDIO_BASE}/sheets`, icon: LayoutTemplate, ready: true, phase: '11.2', summary: 'กระดาษคำตอบปรนัยครึ่ง A4 (สองชุดต่อแผ่น) พร้อม QR รายบุคคล และพิมพ์เป็น PDF' },
   { key: 'key', label: 'กำหนดเฉลย', to: `${STUDIO_BASE}/key`, icon: KeyRound, ready: true, phase: '11.4', summary: 'กรอกหรือวางเฉลยได้โดยไม่ต้องกรอกโจทย์ รองรับหลายชุดข้อสอบ' },
   { key: 'scan', label: 'สแกนข้อสอบ', to: `${STUDIO_BASE}/scan`, icon: ScanLine, ready: true, phase: '11.5', summary: 'อ่านรอยฝนจากกล้องมือถือ รูปภาพ หรือ PDF' },
-  { key: 'written', label: 'ตรวจข้อเขียน', to: `${STUDIO_BASE}/written`, icon: PenLine, ready: false, phase: '11.7', summary: 'ครูตรวจจากกระดาษจริง แล้วกรอกคะแนนข้อเขียนรายข้อในตาราง' },
+  { key: 'written', label: 'ตรวจข้อเขียน', to: `${STUDIO_BASE}/written`, icon: PenLine, ready: true, phase: '11.7', summary: 'ครูตรวจจากกระดาษจริง แล้วกรอกคะแนนข้อเขียนรายข้อในตาราง' },
   { key: 'review', label: 'ตรวจทานผล', to: `${STUDIO_BASE}/review`, icon: SearchCheck, ready: true, phase: '11.6', summary: 'ตรวจข้อที่อ่านไม่ชัดเทียบกับภาพกระดาษจริง แล้วยืนยันผล' },
   { key: 'scores', label: 'จัดการคะแนน', to: `${STUDIO_BASE}/scores`, icon: FileSpreadsheet, ready: false, phase: '11.8–11.10', summary: 'รวมคะแนน บันทึกเข้าช่องคะแนนของห้อง และเผยแพร่เมื่อครูกดเท่านั้น' },
   { key: 'analytics', label: 'วิเคราะห์ผลสอบ', to: `${STUDIO_BASE}/analytics`, icon: BarChart3, ready: false, phase: '11.11', summary: 'ค่าเฉลี่ย การกระจายคะแนน และสถิติรายข้อ' },
