@@ -76,6 +76,8 @@ whose current total still equals the published one; the page shows how many diff
 | Model | `src/features/exam-studio/analytics/model.test.ts` | 17/17 — counting and exclusions, rooms, pass mark, sets A/B, cancelled, voided, key changed, published basis, empty exam, all-equal, CSV (no names, BOM, formula guard) |
 | Integration + browser + security | `scripts/hermes-local-stack/exam-analytics-it.mjs` | 70/70 — fictional exam with 28 students in two rooms, sets A/B, written part; UI numbers compared to an independent computation; other teacher / student / signed-out cannot read any source; `my_exam_results` returns only the student's own published score; export logged; 1024 / 390 / 360 px without sideways scroll; scans, written scores, `sgs_scores`, `assignment_submissions` and notifications unchanged |
 
+Regression of all earlier Studio and portal suites on `46b1a1e` passed (12 suites, see `HANDOFF.md` section 4).
+
 An independent review checked the formulas and reference values and found three main issues (key changed across
 versions, draft data mixed into the published basis, voided questions biasing the ranking) and several smaller
 ones (distractor and flag thresholds on small groups); all are fixed and covered by tests.
