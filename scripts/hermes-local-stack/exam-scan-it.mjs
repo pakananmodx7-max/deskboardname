@@ -551,7 +551,7 @@ try {
   await page.goto(`${WEB}/teacher/exams/scan`)
   await tid(page, 'scan-exam-picker').waitFor({ timeout: 30000 })
   const nav = await page.locator('[data-testid="exam-studio-nav"] a').allInnerTexts()
-  check(!nav.find((t) => t.includes('สแกนข้อสอบ')).includes('เร็ว ๆ นี้') && nav.find((t) => t.includes('จัดการคะแนน')).includes('เร็ว ๆ นี้'), 'สแกนข้อสอบ is open in the Studio menu; จัดการคะแนน is still marked as coming later (ตรวจทานผล opened in Phase 11.6)')
+  check(!nav.find((t) => t.includes('สแกนข้อสอบ')).includes('เร็ว ๆ นี้') && nav.find((t) => t.includes('วิเคราะห์ผลสอบ')).includes('เร็ว ๆ นี้'), 'สแกนข้อสอบ is open in the Studio menu; วิเคราะห์ผลสอบ is still marked as coming later (จัดการคะแนน opened in Phase 11.8) (ตรวจทานผล opened in Phase 11.6)')
   const options = await tid(page, 'scan-exam-option').allInnerTexts()
   check(options.some((t) => t.includes('หน้าจอสแกน')) && !options.join().includes('เก็บเข้าคลัง') && !options.join().includes('ของครูอีกคน'), 'the picker lists the teacher\'s own exams; the archived one and another teacher\'s are not offered', String(options.length))
   await page.screenshot({ path: join(SHOTS, '01-desktop-choose-exam.png') })

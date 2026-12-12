@@ -1,0 +1,21 @@
+-- Read-only. Run AFTER 0054. Rows 1-15 must be true; rows 16-18 are information only.
+select * from (values
+  (1, 'tables: exam_score_reviews, exam_score_review_log', to_regclass('public.exam_score_reviews') is not null and to_regclass('public.exam_score_review_log') is not null),
+  (2, 'row level security on both', (select count(*) = 2 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname in ('exam_score_reviews', 'exam_score_review_log') and c.relrowsecurity)),
+  (3, 'read policies only (owner of the exam)', (select count(*) = 2 and bool_and(cmd = 'SELECT') from pg_policies where schemaname = 'public' and tablename in ('exam_score_reviews', 'exam_score_review_log'))),
+  (4, 'no direct insert/update/delete for signed-in users', not exists (select 1 from information_schema.role_table_grants where table_schema = 'public' and table_name in ('exam_score_reviews', 'exam_score_review_log') and grantee in ('authenticated', 'anon') and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'))),
+  (5, 'signed-out users cannot read the tables', not exists (select 1 from information_schema.role_table_grants where table_schema = 'public' and table_name in ('exam_score_reviews', 'exam_score_review_log') and grantee = 'anon')),
+  (6, 'one review per exam and student', exists (select 1 from pg_constraint where conrelid = 'public.exam_score_reviews'::regclass and contype = 'u')),
+  (7, 'a reviewed total cannot exceed the maximum (CHECK)', exists (select 1 from pg_constraint where conrelid = 'public.exam_score_reviews'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%total <= max_score%')),
+  (8, 'history cannot be edited or deleted (trigger)', exists (select 1 from pg_trigger where tgrelid = 'public.exam_score_review_log'::regclass and tgname = 'exam_score_review_log_fixed')),
+  (9, 'history cannot be truncated (trigger)', exists (select 1 from pg_trigger where tgrelid = 'public.exam_score_review_log'::regclass and tgname = 'exam_score_review_log_keep')),
+  (10, 'exam_score_center() callable by signed-in users', has_function_privilege('authenticated', 'public.exam_score_center(uuid)', 'execute')),
+  (11, 'review / withdraw / export-log callable by signed-in users', has_function_privilege('authenticated', 'public.review_exam_scores(uuid,jsonb)', 'execute') and has_function_privilege('authenticated', 'public.withdraw_exam_score_reviews(uuid,uuid[],text)', 'execute') and has_function_privilege('authenticated', 'public.log_exam_score_export(uuid,integer,text)', 'execute')),
+  (12, 'the four functions are NOT callable signed out', not has_function_privilege('anon', 'public.exam_score_center(uuid)', 'execute') and not has_function_privilege('anon', 'public.review_exam_scores(uuid,jsonb)', 'execute') and not has_function_privilege('anon', 'public.withdraw_exam_score_reviews(uuid,uuid[],text)', 'execute') and not has_function_privilege('anon', 'public.log_exam_score_export(uuid,integer,text)', 'execute')),
+  (13, 'internal helpers are NOT callable by signed-in users', not has_function_privilege('authenticated', 'public.exam_score_rows(uuid)', 'execute') and not has_function_privilege('authenticated', 'public.exam_score_owner_check(uuid,boolean)', 'execute')),
+  (14, 'no score-centre function writes the gradebook, submissions or notifications', not exists (select 1 from pg_proc where proname in ('exam_score_rows', 'exam_score_center', 'review_exam_scores', 'withdraw_exam_score_reviews', 'log_exam_score_export') and (prosrc ilike '%sgs_scores%' or prosrc ilike '%assignment_submissions%' or prosrc ilike '%notifications%'))),
+  (15, 'no "published" column on the review table', not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'exam_score_reviews' and column_name ilike '%publish%')),
+  (16, 'info: reviews so far (none = true)', (select count(*) = 0 from public.exam_score_reviews)),
+  (17, 'info: exams with a written score table', (select count(*) = 0 from public.exam_written_gradings)),
+  (18, 'info: 0053 summary still present (kept for compatibility)', to_regprocedure('public.exam_score_summary(uuid)') is not null)
+) as t(n, item, ok) order by n;

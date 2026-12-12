@@ -21,7 +21,7 @@ export const studioNav: StudioNavItem[] = [
   { key: 'scan', label: 'สแกนข้อสอบ', to: `${STUDIO_BASE}/scan`, icon: ScanLine, ready: true, phase: '11.5', summary: 'อ่านรอยฝนจากกล้องมือถือ รูปภาพ หรือ PDF' },
   { key: 'written', label: 'ตรวจข้อเขียน', to: `${STUDIO_BASE}/written`, icon: PenLine, ready: true, phase: '11.7', summary: 'ครูตรวจจากกระดาษจริง แล้วกรอกคะแนนข้อเขียนรายข้อในตาราง' },
   { key: 'review', label: 'ตรวจทานผล', to: `${STUDIO_BASE}/review`, icon: SearchCheck, ready: true, phase: '11.6', summary: 'ตรวจข้อที่อ่านไม่ชัดเทียบกับภาพกระดาษจริง แล้วยืนยันผล' },
-  { key: 'scores', label: 'จัดการคะแนน', to: `${STUDIO_BASE}/scores`, icon: FileSpreadsheet, ready: false, phase: '11.8–11.10', summary: 'รวมคะแนน บันทึกเข้าช่องคะแนนของห้อง และเผยแพร่เมื่อครูกดเท่านั้น' },
+  { key: 'scores', label: 'จัดการคะแนน', to: `${STUDIO_BASE}/scores`, icon: FileSpreadsheet, ready: true, phase: '11.8', summary: 'รวมคะแนนปรนัยที่ยืนยันแล้วกับคะแนนข้อเขียนให้ครูตรวจและยืนยัน (ยังไม่บันทึกลงสมุดคะแนนและยังไม่เผยแพร่)' },
   { key: 'analytics', label: 'วิเคราะห์ผลสอบ', to: `${STUDIO_BASE}/analytics`, icon: BarChart3, ready: false, phase: '11.11', summary: 'ค่าเฉลี่ย การกระจายคะแนน และสถิติรายข้อ' },
   { key: 'templates', label: 'คลังแม่แบบ', to: `${STUDIO_BASE}/templates`, icon: ClipboardCheck, ready: true, phase: '11.2', summary: 'แม่แบบกระดาษคำตอบที่บันทึกไว้ใช้ซ้ำ' },
   { key: 'history', label: 'ประวัติการตรวจ', to: `${STUDIO_BASE}/history`, icon: History, ready: true, phase: '11.6', summary: 'บันทึกว่าใครแก้ไขหรือยืนยันผลสแกนอะไร เมื่อใด ด้วยเหตุผลใด' },
@@ -38,6 +38,8 @@ export function activeStudioKey(pathname: string): string {
   if (first === 'paper') return 'sheets'
   // reviewing a scan batch lives under the scanner's path but is the ตรวจทานผล tool
   if (first === 'scan' && /^scan\/[^/]+\/review$/.test(rest)) return 'review'
+  // the score centre of one exam: <examId>/scores
+  if (/^[^/]+\/scores$/.test(rest)) return 'scores'
   if (studioNav.some((i) => i.key === first)) return first
   return 'list'
 }

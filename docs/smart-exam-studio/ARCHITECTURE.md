@@ -6,7 +6,8 @@ Status of this document: written with Phase 11.0–11.1 on `feature/smart-exam-s
 their post-check tables were not shown to the developer. **0049 (written designer) is not known to have
 been run. The SQL files of 0051 (scanner) were handed to the owner; whether they were run is not known to the
 developer. The SQL files of 0052 (scan review) were handed to the owner; whether they were run is not known.
-0053 (written score entry) has not been run. Phases 11.5, 11.6 and 11.7 are not deployed.**
+The SQL files of 0053 (written score entry) were handed to the owner; whether they were run is not known.
+0054 (score centre) has not been run. Phases 11.5, 11.6, 11.7 and 11.8 are not deployed.**
 
 | Part | Status |
 |---|---|
@@ -18,7 +19,8 @@ developer. The SQL files of 0052 (scan review) were handed to the owner; whether
 | 11.5 OMR scanning engine (OpenCV.js in a Web Worker, pdf.js, camera, queue, private results, server-side key comparison) | Verified in the test environment only (`exam-scan-it.mjs`, unit tests on SIMULATED sheets). Physically tested: NO — see `OMR_SCANNER.md` |
 | 11.6 Scan review workspace (dashboard, split-screen review, manual correction, manual identification with re-read, duplicates, confirmation, history, stored-picture rules) | Verified in the test environment only (`exam-review-it.mjs`, unit tests; generated sheets). Physically tested: NO. Joining the pages of a multi-page sheet is NOT implemented — see `SCAN_REVIEW.md` |
 | 11.7 Written score entry (score table, keyboard, paste from Excel, autosave, two-tab protection, history, absent / make-up; score summary prepared for 11.8; multi-page objective sheets blocked) | Verified in the test environment only (`exam-written-scores-it.mjs` 129/129, unit tests). Not tested on Safari or real phones — see `WRITTEN_SCORES.md` |
-| 11.8–11.12 | Not started. Their menu entries open a page that says "not available yet" |
+| 11.8 Score centre (objective from confirmed scans + written marks, total only when complete, statuses, exceptions, multi-room, confirm with stale protection, history, CSV export; still private) | Verified in the test environment only (`exam-score-center-it.mjs`, unit tests; scan results generated, not scanned). Not tested on Safari or real phones — see `SCORE_CENTER.md` |
+| 11.9–11.12 | Not started. Their menu entries open a page that says "not available yet" |
 
 ## 1. Architecture audit (what exists today)
 
@@ -177,7 +179,8 @@ Not tested: Production; Safari and real phones; a subject with hundreds of rooms
 | 11.5 | Reader (OpenCV.js in a Web Worker), batches, private results — done, see `OMR_SCANNER.md` | migration 0051, printed-paper trials |
 | 11.6 | Scan review workspace (correct a reading, identify a sheet by hand, duplicates, confirm, history, delete unneeded pictures) — done, see `SCAN_REVIEW.md`. Not done: joining the pages of a multi-page sheet | migration 0052, printed-paper trials, the school's retention period |
 | 11.7 | Written score entry: the teacher marks the paper by hand and types the scores into a table (section 9a) — done, see `WRITTEN_SCORES.md`. No scanning of written papers, no handwriting OCR, no AI marking, no PDF annotation, no pen or highlight tools, no digital grading workspace | migration 0053 (needs 0047 and 0052; 0049 optional) |
-| 11.8–11.10 | Score centre (objective + written total, still private), gradebook save, publication gate, student view | owner decision in section 3 |
+| 11.8 | Score centre: objective (confirmed scans only) + written total per student, statuses, exceptions, confirm, history, export — still private — done, see `SCORE_CENTER.md` | migration 0054 (needs 0047, 0050, 0052, 0053) |
+| 11.9–11.10 | Gradebook save (`sgs_scores`), publication gate, student view | owner decision in section 3 |
 | 11.11–11.12 | Analytics, accuracy trials with printed sheets, full acceptance run | printer, scanner, phone |
 
 ## 9a. Phase 11.7 — written score entry (requirement update, 11 Dec 2026)
@@ -226,15 +229,18 @@ before confirming.
 paste-from-Excel preview, protection against two tabs overwriting each other, a copy of unsaved marks kept in
 the browser, and `exam_score_summary()` for 11.8. Details, tests and limits: `WRITTEN_SCORES.md`.
 
-## 9b. Known issues carried into 11.8 (not hidden)
+## 9b. Known issues carried into 11.9 (not hidden)
 
 | Issue | Since | State | What protects the scores meanwhile |
 |---|---|---|---|
 | Objective sheets with more than one page are not joined | 11.6 | Not implemented | 0053 trigger: such a result is flagged `multipage`, can never be confirmed, and the summary calls it `unsupported` (no total) |
 | Deleting a scan picture through the Storage API | 11.6 | Not tested against a real Storage service | The database refuses to drop a picture a result still needs |
-| The "pause" check of the scan suite failed once, then passed twice | 11.6 | Flaky, cause not proven (timing on a busy machine) | Pause is not touched by 11.7; reported, not hidden |
+| The "pause" check of the scan suite failed once, then passed twice | 11.6 | Flaky, cause not proven (timing on a busy machine) | Passed in every run since (11.7 regression 105/105); still reported |
 | Physical OMR trial with printed paper, a scanner and phone photos | 11.5 | NOT TESTED | No accuracy figure is claimed |
-| Safari / iOS and real phones | 11.5–11.7 | NOT TESTED (Chromium only, phone sizes emulated) | — |
+| Safari / iOS and real phones | 11.5–11.8 | NOT TESTED (Chromium only, phone sizes emulated) | — |
+| Objective-only exam: no way to record a student as absent | 11.8 | Absent / make-up are recorded in ตรวจข้อเขียน only | The student stays "รอสแกน" (no total, never 0) |
+| Exams with two objective or two written parts | 11.8 | Not totalled | Shown as "ต้องแก้ไข" with the reason; never confirmable |
+| Confirming a total does not lock the marks | 11.8 | By design until 11.9 | A later change makes the confirmation stale; the student must be confirmed again |
 
 ## 10. Risks and blockers
 
