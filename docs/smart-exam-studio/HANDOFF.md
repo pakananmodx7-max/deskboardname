@@ -84,6 +84,11 @@ wire ที่ `exam-scan-page.tsx`; เทส `scanner/scanner.test.ts` 22 เ�
 A4 สองชุด 2 outlines, โต๊ะเปล่า searching); exam-scan-it เพิ่ม assert sds-status/sds-auto; เอกสารท้าย OMR_SCANNER.md
 ของจริงบนกระดาษ/มือถือจริง: **NOT TESTED**
 
+สถานะปิดงาน (commit `f8bd478` + `6056611`, push + CI ผ่านแล้วทั้งคู่): probe worker แยกทำ build PWA พัง
+(OpenCV ซ้ำ ~11MB เกิน workbox limit) → ยุบ probe เป็น message บน omr-worker เดิม + เพิ่ม `cv-loader-*.js`
+ใน globIgnores; ผลยืนยัน: vitest เต็ม 4,074 ผ่าน, exam-scan-it **106/106**, student-portal **38/38**
+(หลังแก้โน้ต "กลางภาค"), vite build ผ่าน
+
 กติกาที่ล็อกไว้: นักเรียนเห็นคะแนนเฉพาะผ่าน snapshot ที่ครูกดเผยแพร่; ห้ามเปิด student SELECT บน `sgs_scores`;
 ห้ามแตะ `assignment_submissions`; แจ้งเตือนเฉพาะหลัง transaction สำเร็จ และห้ามมีคะแนนใน payload;
 ห้ามเปลี่ยนสูตรคะแนนสะสมเดิม
