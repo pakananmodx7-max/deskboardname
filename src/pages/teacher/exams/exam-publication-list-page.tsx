@@ -53,44 +53,44 @@ export function ExamPublicationListPage() {
         <Button variant="outline" size="sm" onClick={state.reload} disabled={state.loading} data-testid="publist-reload"><RefreshCw className={cn('size-4', state.loading && 'animate-spin')} />โหลดล่าสุด</Button>
       </div>
 
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="relative min-w-[12rem] flex-1">
+      <div className="grid grid-cols-2 items-end gap-x-2 gap-y-2.5 rounded-xl border border-border bg-card p-3 md:grid-cols-4 xl:grid-cols-8" role="group" aria-label="ตัวกรองรายการสอบ">
+        <label className="relative col-span-2">
           <span className="sr-only">ค้นหารายการสอบ</span>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={filter.query} onChange={(e) => set({ query: e.target.value })} placeholder="ค้นหาชื่อการสอบหรือรายวิชา" className="pl-8" data-testid="publist-search" />
         </label>
-        <label className="text-xs text-muted-foreground">รายวิชา
-          <NativeSelect value={filter.subject} onChange={(e) => set({ subject: e.target.value })} className="mt-1 block" data-testid="publist-subject">
+        <label className="min-w-0 text-xs text-muted-foreground">รายวิชา
+          <NativeSelect value={filter.subject} onChange={(e) => set({ subject: e.target.value })} className="mt-1 block w-full" data-testid="publist-subject">
             <option value="all">ทุกวิชา</option>
             {subjects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </NativeSelect>
         </label>
-        <label className="text-xs text-muted-foreground">ห้องเรียน
-          <NativeSelect value={filter.room} onChange={(e) => set({ room: e.target.value })} className="mt-1 block" data-testid="publist-room">
+        <label className="min-w-0 text-xs text-muted-foreground">ห้องเรียน
+          <NativeSelect value={filter.room} onChange={(e) => set({ room: e.target.value })} className="mt-1 block w-full" data-testid="publist-room">
             <option value="all">ทุกห้อง</option>
             {rooms.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </NativeSelect>
         </label>
-        <label className="text-xs text-muted-foreground">ประเภท
-          <NativeSelect value={filter.type} onChange={(e) => set({ type: e.target.value })} className="mt-1 block" data-testid="publist-type">
+        <label className="min-w-0 text-xs text-muted-foreground">ประเภท
+          <NativeSelect value={filter.type} onChange={(e) => set({ type: e.target.value })} className="mt-1 block w-full" data-testid="publist-type">
             <option value="all">ทุกประเภท</option>
             {uniq(exams.map((e) => e.examType)).map((t) => <option key={t} value={t}>{EXAM_TYPE_LABEL[t as keyof typeof EXAM_TYPE_LABEL] ?? t}</option>)}
           </NativeSelect>
         </label>
-        <label className="text-xs text-muted-foreground">ปีการศึกษา
-          <NativeSelect value={filter.year} onChange={(e) => set({ year: e.target.value })} className="mt-1 block" data-testid="publist-year">
+        <label className="min-w-0 text-xs text-muted-foreground">ปีการศึกษา
+          <NativeSelect value={filter.year} onChange={(e) => set({ year: e.target.value })} className="mt-1 block w-full" data-testid="publist-year">
             <option value="all">ทุกปี</option>
             {uniq(exams.map((e) => e.academicYear)).map((y) => <option key={y} value={y}>{y}</option>)}
           </NativeSelect>
         </label>
-        <label className="text-xs text-muted-foreground">ภาคเรียน
-          <NativeSelect value={filter.semester} onChange={(e) => set({ semester: e.target.value })} className="mt-1 block" data-testid="publist-semester">
+        <label className="min-w-0 text-xs text-muted-foreground">ภาคเรียน
+          <NativeSelect value={filter.semester} onChange={(e) => set({ semester: e.target.value })} className="mt-1 block w-full" data-testid="publist-semester">
             <option value="all">ทุกภาค</option>
             {uniq(exams.map((e) => e.semester)).map((s) => <option key={s} value={s}>{s}</option>)}
           </NativeSelect>
         </label>
-        <label className="text-xs text-muted-foreground">สถานะการเผยแพร่
-          <NativeSelect value={filter.status} onChange={(e) => set({ status: e.target.value as OverviewFilter['status'] })} className="mt-1 block" data-testid="publist-status">
+        <label className="min-w-0 text-xs text-muted-foreground">สถานะการเผยแพร่
+          <NativeSelect value={filter.status} onChange={(e) => set({ status: e.target.value as OverviewFilter['status'] })} className="mt-1 block w-full" data-testid="publist-status">
             <option value="all">ทุกสถานะ</option>
             {(Object.keys(PUB_STATUS_LABEL) as ExamPubStatus[]).map((s) => <option key={s} value={s}>{PUB_STATUS_LABEL[s]}</option>)}
           </NativeSelect>
@@ -131,7 +131,7 @@ function ExamCard({ exam }: { exam: OverviewExam }) {
           <Button asChild size="sm" variant="outline"><Link to={`${STUDIO_BASE}/${exam.examId}/publication`}>เปิด<ChevronRight className="size-4" /></Link></Button>
         </div>
       </div>
-      <dl className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5" data-testid="publist-exam-counts">
+      <dl className="mt-3 grid auto-rows-fr grid-cols-2 gap-2 text-sm sm:grid-cols-5" data-testid="publist-exam-counts">
         <Count label="นักเรียน" n={exam.students} />
         <Count label="พร้อมเผยแพร่" n={exam.ready} tone={exam.ready ? 'blue' : 'muted'} />
         <Count label="เผยแพร่แล้ว" n={exam.published} tone={exam.published ? 'secondary' : 'muted'} />
@@ -143,7 +143,7 @@ function ExamCard({ exam }: { exam: OverviewExam }) {
           {exam.rooms.map((r) => {
             const rs = roomStatus(r)
             return (
-              <li key={r.classroomId} className="rounded-full border border-border px-2 py-0.5 text-muted-foreground" data-testid="publist-room-pill">
+              <li key={r.classroomId} className="rounded-[var(--radius-chip)] border border-border px-2 py-0.5 text-muted-foreground" data-testid="publist-room-pill">
                 {r.name}: {ROOM_STATUS_LABEL[rs]}{rs === 'partial' ? ` (${r.published}/${r.students})` : ''}
               </li>
             )
@@ -157,8 +157,8 @@ function ExamCard({ exam }: { exam: OverviewExam }) {
 
 function Count({ label, n, tone = 'muted' }: { label: string; n: number; tone?: Tone }) {
   return (
-    <div className="rounded-xl border border-border p-2">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
+    <div className="flex flex-col justify-between gap-1 rounded-lg border border-border p-2">
+      <dt className="kc-label text-xs leading-snug text-muted-foreground">{label}</dt>
       <dd className="font-semibold tabular-nums"><Pill tone={n > 0 ? tone : 'muted'}>{n}</Pill></dd>
     </div>
   )

@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
+import { FilterChip } from '@/components/ui/filter-chip'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/select'
@@ -19,7 +20,7 @@ import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
 import { formatCents } from '@/features/exam-studio/written-scores/model'
 import { useNarrow } from '@/features/exam-studio/written-scores/use-narrow'
 import { learningErrorMessage } from '@/features/learning/errors'
-import { EmptyState, ErrorState, Pill, SkeletonRows } from '@/features/student-portal-v2/ui'
+import { EmptyState, ErrorState, SkeletonRows } from '@/features/student-portal-v2/ui'
 import { useLoad } from '@/features/student-portal-v2/use-load'
 import { cn } from '@/lib/utils'
 import {
@@ -286,10 +287,5 @@ function Publish({ detail, back, reload, loading }: { detail: PubDetail; back: R
 }
 
 function Chip({ active, onClick, label, n, testId }: { active: boolean; onClick: () => void; label: string; n: number; testId?: string }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={active} data-testid={testId}
-      className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition', active ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-card hover:border-primary/40')}>
-      {label}<Pill tone={active ? 'primary' : 'muted'}>{n}</Pill>
-    </button>
-  )
+  return <FilterChip active={active} onClick={onClick} label={label} count={n} testId={testId} />
 }

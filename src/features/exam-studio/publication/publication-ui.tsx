@@ -1,4 +1,6 @@
-import { AlertTriangle, BellRing, CheckCircle2, Lock } from 'lucide-react'
+import { AlertTriangle, BellRing, CheckCircle2 } from 'lucide-react'
+
+import { Notice } from '@/components/ui/notice'
 
 import { Button } from '@/components/ui/button'
 import { problemText } from '@/features/exam-studio/gradebook/model'
@@ -180,10 +182,9 @@ export function NoticesCard({ notices, readOnly, busy, onDeliver }: { notices: P
 
 export function PrivacyNote() {
   return (
-    <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="pub-private">
-      <Lock className="mt-0.5 size-4 shrink-0 text-primary" />
+    <Notice tone="private" compact testId="pub-private">
       การตรวจข้อสอบ การยืนยันคะแนน และการบันทึกลงสมุดคะแนน ยังไม่ใช่การเผยแพร่ นักเรียนจะเห็นคะแนนสอบเฉพาะคนที่ครูกดยืนยันเผยแพร่ในหน้านี้เท่านั้น
       และเห็นเฉพาะคะแนนของตนเอง คะแนนที่เผยแพร่เป็นสำเนา ถ้าแก้คะแนนภายหลัง นักเรียนยังเห็นฉบับเดิมจนกว่าครูจะเผยแพร่ฉบับใหม่ ไม่เปลี่ยนคะแนนสะสมเดิมของนักเรียน
-    </p>
+    </Notice>
   )
 }
