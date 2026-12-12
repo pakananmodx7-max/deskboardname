@@ -117,7 +117,7 @@ export function useScanQueue(examId: string, context: ScanContext | null, profil
             const stamp = `${item.id}-${page.page}-${Date.now().toString(36)}`
             if (got.read.sheets.length === 0) {
               const path = await uploadScanImage(examId, r.batch, `${stamp}-page.jpg`, keep)
-              await saveScanResult(r.batch, { source_name: source.name, source_page: source.page, image_path: path, code: null, page: null, read_set: null, problem: 'no_sheet', raw: { schema: 'classn-scan/1', profile: live.current.profile.id, quality: got.read.quality, marks_found: got.read.marksFound }, answers: {} })
+              await saveScanResult(r.batch, { source_name: source.name, source_page: source.page, image_path: path, code: null, page: null, read_set: null, problem: 'no_sheet', raw: { schema: 'classn-scan/1', profile: live.current.profile.id, quality: got.read.quality, marks_found: got.read.marksFound, no_sheet_stage: got.read.noSheet }, answers: {} })
             }
             for (const [n, sheet] of got.read.sheets.entries()) {
               const path = await uploadScanImage(examId, r.batch, `${stamp}-${n + 1}.jpg`, await toJpeg(sheet.image))

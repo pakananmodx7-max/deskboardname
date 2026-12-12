@@ -206,3 +206,34 @@ Not measured: any real phone, tablet or school laptop; a real network to Supabas
 - The local test storage server is older than its database's delete guard, so "owner deletes a picture" is
   verified at the database level, not through the Storage API.
 - The local auth server rate-limits sign-ins; the script reuses one sign-in for the six-width check.
+
+## Real-camera detection (first physical test, Dec 2026)
+
+The first photo of a printed sheet taken with a phone came back "ไม่พบกระดาษคำตอบในภาพ". The investigation
+ran on a simulation harness (`scan/camera-harness.test.ts`, run with `SCAN_SWEEP=1`) that renders sheets with
+phone-like perspective, tilt, shadow, blur and resolution. Three root causes were found and fixed:
+
+1. **Pre-warp shape gates were tuned for scans, not photos.** `quadOf` rejected legitimate perspective from
+   about −16 % far-edge shrink (opposite-side 0.22, aspect 0.1, mark-size 0.22). The shape gates are now wide
+   (0.5 / 0.35 / 0.45) and safety moved to post-warp CONTENT checks: four solid marks, a quiet ring around
+   each mark, a relative orientation-bar test, QR-shaped ink density, and the QR decode itself.
+2. **Absolute orientation-bar thresholds** (dark > 0.6 on one side, < 0.3 on the other) rejected imperfect
+   warps. The test is now relative: the darker side must clearly beat the lighter one.
+3. **Greedy mark grouping** let a near-miss quad consume the marks a real sheet needed. Verification now
+   tries quads best-first; a failed frame leaves its marks free; a read that cannot name itself (QR did not
+   decode) is held back and reported only when no named sheet claims its corners or area.
+
+Additions: a one-corner refinement (three clean marks and one weak one → the weak mark's ink centroid moves
+that corner and the sheet is read once more), and a rectified second pass for two-up A4 (both sheets share a
+plane, so a found sheet's homography straightens the whole page and the hidden sheet is searched again).
+`readPage` now reports `noSheet` (`no_marks` / `no_quad` / `verify`), the queue stores it in `raw`, and the
+scan page shows the stage-specific Thai reason instead of the generic line.
+
+Simulation envelope after the fix (15/19 sweep cases): single sheet up to −16 % far-edge perspective,
+tilt 15°, heavy shadow, dim light, blur 3.5, 5–14 px/mm, rotated 90°; two-up A4 to −12 %. Still failing in
+simulation: −20 % far-edge and steeper (a phone held ~35–40° off vertical) and two-up A4 at −20 %. The sheet
+is NOT accepted in those cases — the teacher gets the stage reason and retakes the photo straighter.
+
+**Physical testing: NOT TESTED.** The failing photo was never uploaded to the session, so camera/scanner
+tests on real paper (pencil 2B, blue pen, tilted, shadowed, scanner) remain open; the simulation numbers
+above must not be quoted as real-paper accuracy.

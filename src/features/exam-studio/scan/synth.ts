@@ -26,7 +26,7 @@ export interface Effects {
   layout: 'a5' | 'a4x2'
   rotate?: 0 | 90 | 180 | 270
   skewDeg?: number
-  /** 0–1: how strongly the page is seen at an angle */
+  /** how strongly the page is seen at an angle: 1 shifts the far corners by 8%, 3 by 24% (a handheld phone) */
   perspective?: number
   blur?: number
   light?: 'normal' | 'dark' | 'bright' | 'gradient'
@@ -35,6 +35,8 @@ export interface Effects {
   pxPerMm?: number
   /** a desk around the paper, as in a phone photo */
   desk?: boolean
+  /** 0–1: a soft shadow band cast across part of the paper (a hand, the phone itself) */
+  shadow?: number
   seed?: number
 }
 type QrCreate = Parameters<typeof qrMatrix>[0]
@@ -108,9 +110,15 @@ export function capture(cv: CV, sheets: Mat[], fx: Effects): RgbaImage {
     { const out = keep(new cv.Mat()); cv.resize(page, out, new cv.Size(Math.round(page.cols * k), Math.round(page.rows * k)), 0, 0, cv.INTER_AREA); page = out }
     if (fx.blur) { const out = keep(new cv.Mat()); const n = Math.max(3, Math.round(fx.blur) * 2 + 1); cv.GaussianBlur(page, out, new cv.Size(n, n), fx.blur); page = out }
     const data = new Uint8ClampedArray(page.data); const w = page.cols; const h = page.rows
-    const light = fx.light ?? 'normal'; const noise = fx.noise ?? 0
-    if (light !== 'normal' || noise) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const gain = light === 'dark' ? 0.55 : light === 'bright' ? 1.18 : light === 'gradient' ? 0.55 + 0.5 * (x / w) * (0.6 + 0.4 * (y / h)) : 1
+    const light = fx.light ?? 'normal'; const noise = fx.noise ?? 0; const shadow = fx.shadow ?? 0
+    if (light !== 'normal' || noise || shadow) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let gain = light === 'dark' ? 0.55 : light === 'bright' ? 1.18 : light === 'gradient' ? 0.55 + 0.5 * (x / w) * (0.6 + 0.4 * (y / h)) : 1
+      if (shadow) {
+        // a soft diagonal band over the lower-left part of the page, the way a hand or the phone shades it
+        const d = (x / w) * 0.7 + (1 - y / h) * 0.9 - 0.55
+        const inShadow = d < 0 ? 1 : Math.max(0, 1 - d / 0.18)
+        gain *= 1 - shadow * 0.45 * inShadow
+      }
       const lift = light === 'bright' ? 26 : 0
       const n = noise ? (rand() - 0.5) * 2 * noise : 0
       const i = (y * w + x) * 4

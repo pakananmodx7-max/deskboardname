@@ -20,6 +20,21 @@ export const PROBLEM_LABEL: Record<string, string> = {
 }
 export const QR_PROBLEMS = ['no_qr', 'bad_qr', 'unknown_sheet']
 
+/** which stage lost a no_sheet page, with what the teacher can do about it */
+export const NO_SHEET_STAGE_LABEL: Record<string, string> = {
+  no_marks: 'ไม่เห็นเครื่องหมายสี่เหลี่ยมที่มุมกระดาษ — ภาพอาจมืด เบลอ หรือเห็นกระดาษไม่ทั้งแผ่น',
+  no_quad: 'เห็นเครื่องหมายมุมไม่ครบทั้ง 4 มุมในตำแหน่งของกระดาษ — มุมอาจถูกบัง หรือถ่ายเอียงมาก ลองถ่ายให้ตรงกระดาษมากขึ้น',
+  verify: 'เห็นเครื่องหมาย 4 มุมแต่ยืนยันไม่ได้ว่าเป็นกระดาษคำตอบ — ลองถ่ายให้ตรงกระดาษและให้เห็นทั้งแผ่นชัด ๆ',
+}
+
+/** the fuller line for a row's problem: no_sheet says which stage lost it when that was recorded */
+export function problemDetail(problem: string, noSheetStage: string | null): string {
+  const base = PROBLEM_LABEL[problem] ?? problem
+  if (problem !== 'no_sheet' || !noSheetStage) return base
+  const why = NO_SHEET_STAGE_LABEL[noSheetStage]
+  return why ? `${base} (${why})` : base
+}
+
 export interface ScanSummary { total: number; students: number; read: number; needsReview: number; unreadable: number; reviewQuestions: number; qr: number; duplicates: number; scored: number; noSheet: number }
 
 export function summarise(rows: ScanResultRow[]): ScanSummary {
