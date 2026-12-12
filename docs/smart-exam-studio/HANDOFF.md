@@ -25,7 +25,7 @@
 | **OMR BUG จากกระดาษจริง** | แก้ใน simulation เสร็จ + regression ผ่าน (ดูข้อ 6); **Physical = NOT TESTED, รอภาพถ่ายจริงจากผู้ใช้** |
 | **11.11 วิเคราะห์ผลสอบ (Exam Analytics)** | เสร็จบน branch (ไม่มี migration) + ผ่าน Quality Gate ใน test environment — regression 12 ชุดบน `46b1a1e` ผ่านครบ (ดูข้อ 4) — **deploy แล้ว `ce5a0b7`** (ยังไม่ได้ทดสอบบนเว็บจริงด้วยบัญชีครู); ดู `ANALYTICS.md` |
 | **UI/UX Polish (Modern RawBlock — Academic)** | เสร็จบน branch (UI only, ไม่มี migration) — commit `652c7da` … `b998a1e`; ดู `UI_AUDIT.md` (Closure report) และ `docs/design-system/CSS_ARCHITECTURE.md`; regression 12 ชุดบน `b998a1e` (11/12 + portal-qa 88/89 ข้อเดิม) — **deploy แล้ว `ce5a0b7`** |
-| 11.12 | ยังไม่เริ่ม (ทดสอบความแม่นยำกับกระดาษจริง + acceptance ครบวงจร) |
+| **11.12 Final Acceptance** | ตรวจรับฝั่งซอฟต์แวร์เสร็จใน test environment (ดู `ACCEPTANCE_11_12.md`): End-to-End 108/108, regression 15 ชุดบน `ce5a0b7` = 14 ผ่าน + portal-qa 88/89 (ข้อ password-reset เดิม), vitest 4121, เว็บจริงแบบไม่ล็อกอิน PASS — **ยังไม่ปิด**: รอหลักฐานจากของจริง 3 เรื่อง (ข้อ 9) · ข้อเสนอ: GO คงรุ่นบน Production + ทดลองกับห้องทดสอบ, NO-GO ใช้ OMR กับข้อสอบจริง |
 
 ## 3. Migrations
 
@@ -156,3 +156,27 @@ rectified second pass สำหรับ A4 สองชุด และ `readPa
 - ท้าย commit message: ใส่บรรทัด `Co-Authored-By:` และ `Claude-Session:` ตามที่ระบบกำหนดในเซสชันนั้น (ห้ามใส่ชื่อรุ่นโมเดลในไฟล์ของ repo)
 - Push: `git push -u origin feature/smart-exam-studio` (retry + backoff); CI = GitHub Actions 6 jobs
 - ห้ามรายงานว่าทดสอบผ่านโดยไม่ได้รัน; แยกผล simulation ออกจากกระดาษจริงเสมอ; ห้ามใช้ข้อมูลนักเรียนจริงใน fixture
+
+## 9. Phase 11.12 — สถานะและสิ่งที่รอ (อัปเดต 2026-12-12)
+
+ทำแล้ว (ไม่มีการแก้โค้ดของแอป, ไม่ deploy, ไม่แตะ Production DB):
+
+- `ACCEPTANCE_11_12.md` — รายงานตรวจรับ (PASS / FAIL / NOT TESTED รายหัวข้อ + GO / NO-GO)
+- `scripts/hermes-local-stack/exam-acceptance-it.mjs` — End-to-End หนึ่งรายการสอบ สามห้อง (108 ข้อ, พอร์ต 54968)
+  กระดาษที่ "ฝน" เป็นภาพจำลองทั้งหมด — ไม่ใช่หลักฐานของกระดาษจริง; ห้ามรันพร้อมชุดอื่น
+- `PHYSICAL_TEST_PROTOCOL.md`, `PRODUCTION_ACCEPTANCE_CHECKLIST.md` (A ครู, B นักเรียน, C เก็บกวาด, D ตรวจฐานข้อมูล)
+- `sql/production_status_0047_0056.sql` — SELECT เดียว อ่านอย่างเดียว ยืนยัน 0047–0056 บน Production (ลองบน local แล้วทุกแถว true)
+
+รอจากผู้ใช้ (ต้องมีครบก่อนเสนอ Final Release Acceptance):
+
+1. ผลตารางของ `production_status_0047_0056.sql` จาก Production (0049 และ 0051–0055 ยังไม่มีหลักฐานยืนยัน)
+2. ผลเช็กลิสต์เว็บจริง A1–A14, B1–B8 ด้วยห้องทดสอบ
+3. ผล Physical OMR ตามโปรโตคอล พร้อมภาพต้นฉบับ — ถ้าได้ภาพมา ให้เก็บในโฟลเดอร์นอก repo (ห้าม commit ภาพที่มีชื่อนักเรียนจริง)
+   แล้วเทียบ Ground Truth ทุกข้อ รายงานแยกจากผลจำลอง
+
+ถ้า container ถูกรีสตาร์ต (psql ต่อไม่ได้ / Docker ไม่ทำงาน): เปิด `dockerd` เบื้องหลัง → `pg_ctlcluster 16 main start` →
+`STACK_STORAGE=1 bash scripts/hermes-local-stack/up.sh hs256` (สร้าง DB `classn_hermes_it` ใหม่และลง migration ครบ)
+ห้ามพิมพ์เนื้อหา `/tmp/classn-hermes-stack/stack.env` ออกจอ
+
+ข้อสังเกตที่ยังไม่ได้แก้: ฟังก์ชัน trigger 6 ตัว (`*_is_fixed`, `*_keep`) มี execute สำหรับ anon ตามค่าเริ่มต้น (เรียกผ่าน API ไม่ได้);
+ที่ 768 px ชื่อครูยาวและปุ่มออกจากระบบในแถบบนขึ้นสองบรรทัด; ปัญหา password-reset อยู่ใน `BACKLOG.md` (ยังไม่อนุมัติให้แก้)
