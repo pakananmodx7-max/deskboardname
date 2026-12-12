@@ -7,7 +7,8 @@ their post-check tables were not shown to the developer. **0049 (written designe
 been run. The SQL files of 0051 (scanner) were handed to the owner; whether they were run is not known to the
 developer. The SQL files of 0052 (scan review) were handed to the owner; whether they were run is not known.
 The SQL files of 0053 (written score entry) were handed to the owner; whether they were run is not known.
-0054 (score centre) has not been run. Phases 11.5, 11.6, 11.7 and 11.8 are not deployed.**
+The SQL files of 0054 (score centre) were handed to the owner; whether they were run is not known.
+0055 (gradebook save) has not been run. Phases 11.5, 11.6, 11.7, 11.8 and 11.9 are not deployed.**
 
 | Part | Status |
 |---|---|
@@ -20,7 +21,8 @@ The SQL files of 0053 (written score entry) were handed to the owner; whether th
 | 11.6 Scan review workspace (dashboard, split-screen review, manual correction, manual identification with re-read, duplicates, confirmation, history, stored-picture rules) | Verified in the test environment only (`exam-review-it.mjs`, unit tests; generated sheets). Physically tested: NO. Joining the pages of a multi-page sheet is NOT implemented — see `SCAN_REVIEW.md` |
 | 11.7 Written score entry (score table, keyboard, paste from Excel, autosave, two-tab protection, history, absent / make-up; score summary prepared for 11.8; multi-page objective sheets blocked) | Verified in the test environment only (`exam-written-scores-it.mjs` 129/129, unit tests). Not tested on Safari or real phones — see `WRITTEN_SCORES.md` |
 | 11.8 Score centre (objective from confirmed scans + written marks, total only when complete, statuses, exceptions, multi-room, confirm with stale protection, history, CSV export; still private) | Verified in the test environment only (`exam-score-center-it.mjs`, unit tests; scan results generated, not scanned). Not tested on Safari or real phones — see `SCORE_CENTER.md` |
-| 11.9–11.12 | Not started. Their menu entries open a page that says "not available yet" |
+| 11.9 Gradebook save (column per room checked by id, preview, conflicts, confirmation, idempotent save into the existing `sgs_scores`, retry, history; still private) | Verified in the test environment only (`exam-gradebook-it.mjs`, unit tests; scan results generated, not scanned). Not tested on Safari or real phones — see `GRADEBOOK_SYNC.md` |
+| 11.10–11.12 | Not started. Their menu entries open a page that says "not available yet" |
 
 ## 1. Architecture audit (what exists today)
 
@@ -180,7 +182,8 @@ Not tested: Production; Safari and real phones; a subject with hundreds of rooms
 | 11.6 | Scan review workspace (correct a reading, identify a sheet by hand, duplicates, confirm, history, delete unneeded pictures) — done, see `SCAN_REVIEW.md`. Not done: joining the pages of a multi-page sheet | migration 0052, printed-paper trials, the school's retention period |
 | 11.7 | Written score entry: the teacher marks the paper by hand and types the scores into a table (section 9a) — done, see `WRITTEN_SCORES.md`. No scanning of written papers, no handwriting OCR, no AI marking, no PDF annotation, no pen or highlight tools, no digital grading workspace | migration 0053 (needs 0047 and 0052; 0049 optional) |
 | 11.8 | Score centre: objective (confirmed scans only) + written total per student, statuses, exceptions, confirm, history, export — still private — done, see `SCORE_CENTER.md` | migration 0054 (needs 0047, 0050, 0052, 0053) |
-| 11.9–11.10 | Gradebook save (`sgs_scores`), publication gate, student view | owner decision in section 3 |
+| 11.9 | Save confirmed totals into the existing gradebook column of each room, preview, conflicts, retry, history — still private — done, see `GRADEBOOK_SYNC.md` | migration 0055 (needs 0047, 0054 and the gradebook 0023–0027) |
+| 11.10 | Publication gate, student view | owner decision in section 3 |
 | 11.11–11.12 | Analytics, accuracy trials with printed sheets, full acceptance run | printer, scanner, phone |
 
 ## 9a. Phase 11.7 — written score entry (requirement update, 11 Dec 2026)
@@ -229,7 +232,7 @@ before confirming.
 paste-from-Excel preview, protection against two tabs overwriting each other, a copy of unsaved marks kept in
 the browser, and `exam_score_summary()` for 11.8. Details, tests and limits: `WRITTEN_SCORES.md`.
 
-## 9b. Known issues carried into 11.9 (not hidden)
+## 9b. Known issues carried into 11.10 (not hidden)
 
 | Issue | Since | State | What protects the scores meanwhile |
 |---|---|---|---|
@@ -240,7 +243,10 @@ the browser, and `exam_score_summary()` for 11.8. Details, tests and limits: `WR
 | Safari / iOS and real phones | 11.5–11.8 | NOT TESTED (Chromium only, phone sizes emulated) | — |
 | Objective-only exam: no way to record a student as absent | 11.8 | Absent / make-up are recorded in ตรวจข้อเขียน only | The student stays "รอสแกน" (no total, never 0) |
 | Exams with two objective or two written parts | 11.8 | Not totalled | Shown as "ต้องแก้ไข" with the reason; never confirmable |
-| Confirming a total does not lock the marks | 11.8 | By design until 11.9 | A later change makes the confirmation stale; the student must be confirmed again |
+| Confirming a total does not lock the marks | 11.8 | By design | A later change makes the confirmation stale; the student must be confirmed again, and a value already saved to the gradebook then shows as "มีคะแนนเดิม" and needs an explicit overwrite |
+| Gradebook column with other full marks (e.g. exam 30, column 20) | 11.9 | Not supported (no scaling) | Such a column is refused; nothing is converted silently |
+| Computed (formula) gradebook columns | 11.9 | Cannot receive exam totals | Refused when chosen and again at save |
+| Who last changed a gradebook cell | 11.9 | `sgs_scores` has no editor column | The preview shows when it changed; the sync history records who saved each exam value |
 
 ## 10. Risks and blockers
 

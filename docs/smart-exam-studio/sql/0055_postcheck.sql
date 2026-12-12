@@ -1,0 +1,22 @@
+-- Read-only. Run AFTER 0055. Rows 1-16 must be true; rows 17-19 are information only.
+select * from (values
+  (1, 'tables: exam_gradebook_batches, exam_gradebook_items, exam_gradebook_log', to_regclass('public.exam_gradebook_batches') is not null and to_regclass('public.exam_gradebook_items') is not null and to_regclass('public.exam_gradebook_log') is not null),
+  (2, 'row level security on all three', (select count(*) = 3 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname in ('exam_gradebook_batches', 'exam_gradebook_items', 'exam_gradebook_log') and c.relrowsecurity)),
+  (3, 'read policies only (owner of the exam)', (select count(*) = 3 and bool_and(cmd = 'SELECT') from pg_policies where schemaname = 'public' and tablename in ('exam_gradebook_batches', 'exam_gradebook_items', 'exam_gradebook_log'))),
+  (4, 'no direct insert/update/delete for signed-in users', not exists (select 1 from information_schema.role_table_grants where table_schema = 'public' and table_name like 'exam_gradebook%' and grantee in ('authenticated', 'anon') and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'))),
+  (5, 'signed-out users cannot read the tables', not exists (select 1 from information_schema.role_table_grants where table_schema = 'public' and table_name like 'exam_gradebook%' and grantee = 'anon')),
+  (6, 'one request key per exam (a repeat is not applied twice)', exists (select 1 from pg_constraint where conrelid = 'public.exam_gradebook_batches'::regclass and contype = 'u')),
+  (7, 'one sync record per exam and student', exists (select 1 from pg_constraint where conrelid = 'public.exam_gradebook_items'::regclass and contype = 'u')),
+  (8, 'history and batches cannot be edited or deleted (triggers)', (select count(*) = 2 from pg_trigger where tgname in ('exam_gradebook_log_fixed', 'exam_gradebook_batches_fixed'))),
+  (9, 'history and batches cannot be truncated (triggers)', (select count(*) = 2 from pg_trigger where tgname in ('exam_gradebook_log_keep', 'exam_gradebook_batches_keep'))),
+  (10, 'preview / sync / set column callable by signed-in users', has_function_privilege('authenticated', 'public.exam_gradebook_preview(uuid)', 'execute') and has_function_privilege('authenticated', 'public.sync_exam_to_gradebook(uuid,uuid,jsonb)', 'execute') and has_function_privilege('authenticated', 'public.set_exam_gradebook_column(uuid,uuid,uuid)', 'execute')),
+  (11, 'the three functions are NOT callable signed out', not has_function_privilege('anon', 'public.exam_gradebook_preview(uuid)', 'execute') and not has_function_privilege('anon', 'public.sync_exam_to_gradebook(uuid,uuid,jsonb)', 'execute') and not has_function_privilege('anon', 'public.set_exam_gradebook_column(uuid,uuid,uuid)', 'execute')),
+  (12, 'internal helpers are NOT callable by signed-in users', not has_function_privilege('authenticated', 'public.exam_gradebook_column_problems(uuid,uuid,uuid)', 'execute') and not has_function_privilege('authenticated', 'public.exam_gradebook_digits(text)', 'execute')),
+  (13, 'no sync function writes submissions or notifications', not exists (select 1 from pg_proc where proname in ('exam_gradebook_preview', 'sync_exam_to_gradebook', 'set_exam_gradebook_column') and (prosrc ilike '%assignment_submissions%' or prosrc ilike '%notifications%'))),
+  (14, 'sgs_scores still has no student policy and no delete policy (unchanged)', not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'sgs_scores' and (cmd = 'DELETE' or qual ilike '%linked_profile%' or qual ilike '%my_student%'))),
+  (15, 'the gradebook is written only through set_sgs_score_cell (no direct insert/update in the sync)', (select prosrc ilike '%set_sgs_score_cell%' and prosrc not ilike '%insert into public.sgs_scores%' and prosrc not ilike '%update public.sgs_scores%' from pg_proc where proname = 'sync_exam_to_gradebook')),
+  (16, 'no "published" column in the new tables', not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name like 'exam_gradebook%' and column_name ilike '%publish%')),
+  (17, 'info: batches so far (none = true)', (select count(*) = 0 from public.exam_gradebook_batches)),
+  (18, 'info: exam rooms with a gradebook column chosen (none = true)', (select count(*) = 0 from public.exam_classrooms where sgs_column_id is not null)),
+  (19, 'info: gradebook values so far (none = true)', (select count(*) = 0 from public.sgs_scores))
+) as t(n, item, ok) order by n;

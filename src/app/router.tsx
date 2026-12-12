@@ -59,6 +59,7 @@ import { ExamListPage } from '@/pages/teacher/exams/exam-list-page'
 import { ExamOverviewPage } from '@/pages/teacher/exams/exam-overview-page'
 import { ExamReviewPage } from '@/pages/teacher/exams/exam-review-page'
 import { ExamScoreCenterPage, ExamScorePickerPage } from '@/pages/teacher/exams/exam-score-center-page'
+import { ExamGradebookPage } from '@/pages/teacher/exams/exam-gradebook-page'
 import { ExamPendingPage } from '@/pages/teacher/exams/exam-pending-page'
 import { ExamScanPage } from '@/pages/teacher/exams/exam-scan-page'
 import { ExamScanReviewPage } from '@/pages/teacher/exams/exam-scan-review-page'
@@ -277,6 +278,7 @@ const router = createBrowserRouter([
           { path: 'written', element: <ExamWrittenScoresPage /> },
           { path: 'scores', element: <ExamScorePickerPage /> },
           { path: ':examId/scores', element: <ExamScoreCenterPage /> },
+          { path: ':examId/gradebook', element: <ExamGradebookPage /> },
           { path: 'templates', element: <ExamTemplatesPage /> },
           ...PENDING_KEYS.map((key) => ({ path: key, element: <ExamPendingPage /> })),
           { path: ':other', element: <Navigate to="/teacher/exams/list" replace /> },

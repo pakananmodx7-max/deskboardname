@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, Download, FileSpreadsheet, Lock, RefreshCw, Search } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BookCheck, Download, FileSpreadsheet, Lock, RefreshCw, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
@@ -145,12 +145,15 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
             {` · ${center.rooms.map((r) => r.name).join(', ') || 'ยังไม่ได้เลือกห้องเรียน'}`}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={reload} disabled={loading} data-testid="center-reload"><RefreshCw className={cn('size-4', loading && 'animate-spin')} />โหลดล่าสุด</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={reload} disabled={loading} data-testid="center-reload"><RefreshCw className={cn('size-4', loading && 'animate-spin')} />โหลดล่าสุด</Button>
+          <Button asChild size="sm" data-testid="center-to-gradebook"><Link to={`${STUDIO_BASE}/${center.examId}/gradebook`}><BookCheck className="size-4" />บันทึกลงสมุดคะแนน</Link></Button>
+        </div>
       </div>
 
       <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="center-private">
         <Lock className="mt-0.5 size-4 shrink-0 text-primary" />
-        คะแนนในหน้านี้เป็นข้อมูลส่วนตัวของคุณครู ยังไม่บันทึกลงสมุดคะแนน ไม่เผยแพร่ ไม่ส่งการแจ้งเตือน และนักเรียนมองไม่เห็น คะแนนปรนัยมาจากผลสแกนที่ยืนยันแล้วเท่านั้น
+        คะแนนในหน้านี้เป็นข้อมูลส่วนตัวของคุณครู ยังไม่บันทึกลงสมุดคะแนน ไม่เผยแพร่ ไม่ส่งการแจ้งเตือน และนักเรียนมองไม่เห็น คะแนนปรนัยมาจากผลสแกนที่ยืนยันแล้วเท่านั้น คะแนนที่ยืนยันแล้วบันทึกลงสมุดคะแนนได้ที่ปุ่ม "บันทึกลงสมุดคะแนน"
       </p>
 
       {!center.sectionsSupported && <Alert testId="center-sections">รายการสอบนี้มีส่วนปรนัยหรือส่วนอัตนัยมากกว่าหนึ่งส่วน ระบบยังรวมคะแนนแบบนี้ไม่ได้ จึงไม่แสดงคะแนนรวม</Alert>}
