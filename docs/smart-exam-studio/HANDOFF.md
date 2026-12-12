@@ -8,8 +8,10 @@
 - Repo: `pakananmodx7-max/deskboardname`, โคลนที่ `/home/user/deskboardname`
 - Branch งาน: `feature/smart-exam-studio`
 - Commit ล่าสุดก่อน handoff: `4b39ab7` (docs 11.9) — งานใหม่ของ handoff นี้ commit ต่อจากนั้น (ดู `git log`)
-- **Production branch**: `claude/classroom-management-ui-prototype-m8jk44` = `4b39ab7` — **Deploy แล้วผ่าน Vercel**
-  (โค้ด Phase 11.0–11.9 อยู่บน Production แล้ว; Rollback ใช้ Vercel Instant Rollback ไปคอมมิต `39b97cc`)
+- **Production branch**: `claude/classroom-management-ui-prototype-m8jk44` = `665181b` — **Deploy แล้วผ่าน Vercel**
+  (12 ธ.ค. 2569, ผู้ใช้อนุมัติ; Vercel status success, deployment `4tAaQJWDNQSFLuxxVAdPTAbL9HfR`)
+  โค้ด Phase 11.0–11.10 + Smart Document Scanner อยู่บน Production แล้ว; Rollback ใช้ Vercel Instant Rollback
+  ไปคอมมิต `4b39ab7` (0056 เพิ่มอย่างเดียว ไม่ต้องย้อน — หน้าเดิมไม่เรียกใช้)
 - ห้าม force push, ห้าม deploy หรือ fast-forward Production branch โดยไม่ได้รับอนุมัติเป็นรายครั้ง
 
 ## 2. สถานะ Phase
@@ -17,7 +19,8 @@
 | Phase | สถานะ |
 |---|---|
 | 11.0–11.9 (Studio, กระดาษคำตอบ, ข้อสอบอัตนัย, เฉลย, OMR, ตรวจทาน, คะแนนข้อเขียน, รวมคะแนน, ลง Gradebook) | เสร็จ + ผ่าน regression ใน test environment + deploy แล้ว (`4b39ab7`) |
-| **11.10 เผยแพร่คะแนน (Score Publication)** | **โค้ด + UI + เทสครบใน test environment** (ดูข้อ 5) — ยังไม่ deploy, migration 0056 ยังไม่รันบน Production |
+| **11.10 เผยแพร่คะแนน (Score Publication)** | เสร็จ + ผ่าน Quality Gate ใน test environment + **deploy แล้ว (`665181b`) + 0056 ติดตั้งบน Production แล้ว** — ยังไม่ได้ smoke test บนเว็บจริง |
+| **Smart Document Scanner** | เสร็จ + ผ่านเทสใน test environment + deploy แล้ว (`665181b`); มือถือจริง/กระดาษจริง NOT TESTED |
 | **OMR BUG จากกระดาษจริง** | แก้ใน simulation เสร็จ + regression ผ่าน (ดูข้อ 6); **Physical = NOT TESTED, รอภาพถ่ายจริงจากผู้ใช้** |
 | 11.11 | ยังไม่เริ่ม ห้ามเริ่มจนกว่า 11.10 ผ่าน Quality Gate |
 
@@ -33,9 +36,8 @@ Production (Supabase ของจริง — ผู้ใช้เป็นค
 - 0047, 0048, 0050: ผู้ใช้ยืนยันว่า "รันหมดแล้ว"
 - 0051–0055: ผู้ใช้รันชุดไฟล์ที่เตรียมให้แล้วตามลำดับ และระบบ scan ใช้งานบน Production ได้จริง (ไปถึงขั้น
   "ไม่พบกระดาษคำตอบในภาพ") จึงถือว่าติดตั้งแล้วโดยอนุมาน **แต่ไม่มีผลตาราง post-check แปะยืนยันในแชต**
-- **0056: ยังไม่ได้รันบน Production** — ห้ามรันจนกว่าจะได้รับอนุมัติ; ชุดไฟล์เตรียมแล้ว:
-  `docs/smart-exam-studio/sql/0056_precheck.sql` + `0056_postcheck.sql` (รันผ่านบน local DB ครบทุกแถว)
-  และชุดสามไฟล์สำหรับ SQL Editor ใน scratchpad `sql0056/` (1_check_before / 2_run / 3_check_after)
+- **0056: ติดตั้งบน Production แล้ว (12 ธ.ค. 2569)** — ผู้ใช้รันชุดสามไฟล์เอง และแปะผล
+  `0056_postcheck.sql` ในแชต: แถว 1–17 เป็น true ครบ, info 18–20 true (ยังไม่มีการเผยแพร่ใด ๆ)
 
 ## 4. ผลทดสอบล่าสุดที่ยืนยันแล้ว
 
