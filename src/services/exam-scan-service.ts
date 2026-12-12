@@ -83,9 +83,11 @@ export interface ScanResultRow {
   studentId: string | null; studentName: string | null; studentNumber: number | null; classroomName: string | null
   sheetCode: string | null; setLabel: string | null; status: ScanStatus; problem: string | null
   reviewCount: number; preliminaryScore: number | null; sectionMax: number | null; noSheetStage: string | null; createdAt: string
+  /** the geometry check stored with the reading (absent on readings made before the check existed) */
+  geometry: { verdict: string; maxMm: number | null } | null
 }
 
-const COLUMNS = 'id, batch_id, source_name, source_page, image_path, student_id, classroom_id, sheet_code, set_label, status, problem, review_count, preliminary_score, score_detail, no_sheet_stage:raw->>no_sheet_stage, created_at'
+const COLUMNS = 'id, batch_id, source_name, source_page, image_path, student_id, classroom_id, sheet_code, set_label, status, problem, review_count, preliminary_score, score_detail, no_sheet_stage:raw->>no_sheet_stage, geo_verdict:raw->geometry->>verdict, geo_max:raw->geometry->>maxMm, created_at'
 
 export async function listScanResults(examId: string): Promise<{ installed: boolean; items: ScanResultRow[] }> {
   const db = getSupabaseClient()
@@ -94,7 +96,7 @@ export async function listScanResults(examId: string): Promise<{ installed: bool
     if (isOptionalTableMissingError(res.error)) return { installed: false, items: [] }
     throw res.error
   }
-  type Row = { id: string; batch_id: string; source_name: string; source_page: number; image_path: string | null; student_id: string | null; classroom_id: string | null; sheet_code: string | null; set_label: string | null; status: ScanStatus; problem: string | null; review_count: number; preliminary_score: number | null; score_detail: { section_max_score?: number } | null; no_sheet_stage: string | null; created_at: string }
+  type Row = { id: string; batch_id: string; source_name: string; source_page: number; image_path: string | null; student_id: string | null; classroom_id: string | null; sheet_code: string | null; set_label: string | null; status: ScanStatus; problem: string | null; review_count: number; preliminary_score: number | null; score_detail: { section_max_score?: number } | null; no_sheet_stage: string | null; geo_verdict: string | null; geo_max: string | null; created_at: string }
   const rows = res.data as unknown as Row[]
   const studentIds = [...new Set(rows.flatMap((r) => (r.student_id ? [r.student_id] : [])))]
   const roomIds = [...new Set(rows.flatMap((r) => (r.classroom_id ? [r.classroom_id] : [])))]
@@ -118,6 +120,7 @@ export async function listScanResults(examId: string): Promise<{ installed: bool
       classroomName: r.classroom_id ? rooms.get(r.classroom_id) ?? null : null, sheetCode: r.sheet_code, setLabel: r.set_label, status: r.status, problem: r.problem,
       reviewCount: r.review_count, preliminaryScore: r.preliminary_score === null ? null : Number(r.preliminary_score),
       sectionMax: r.score_detail?.section_max_score === undefined ? null : Number(r.score_detail.section_max_score), noSheetStage: r.no_sheet_stage ?? null, createdAt: r.created_at,
+      geometry: r.geo_verdict ? { verdict: r.geo_verdict, maxMm: r.geo_max === null || r.geo_max === undefined ? null : Number(r.geo_max) } : null,
     })),
   }
 }

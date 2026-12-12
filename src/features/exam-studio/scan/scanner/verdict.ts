@@ -63,6 +63,8 @@ export function frameVerdict(read: PageRead, trace: PageTrace | null): FrameVerd
   }
   if (read.sheets.some((s) => s.problem === 'low_resolution')) tips.unshift('ขยับกล้องเข้าใกล้กระดาษอีก ให้กระดาษเต็มกรอบ')
   if (read.sheets.some((s) => Math.abs(s.quality.skewDeg) > SKEW_DEG_MAX)) tips.push('ถือกล้องให้ตรงกับกระดาษมากขึ้น')
+  // the corners are found but the bubbles inside are not where the template puts them: the paper is not flat
+  if (read.sheets.some((s) => s.geometry?.verdict === 'retake' && s.geometry.reason === 'offset')) tips.unshift('กระดาษไม่เรียบ วางกระดาษบนโต๊ะให้แบน ไม่โค้งหรืองอ')
 
   if (tips.length > 0) return { status: 'adjust', outlines, marks: [], sheets: read.sheets.length, tips }
   return {

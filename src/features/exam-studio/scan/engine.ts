@@ -50,6 +50,8 @@ export interface QuestionRead {
   level: Level
   /** where the row is on the straightened image, px */
   region: { x: number; y: number; w: number; h: number }
+  /** set when the printed bubbles of this row are not where the template says (or could not be found): the row is then never decided by rule */
+  geo?: { mm: number | null; off: boolean }
 }
 /** of one sheet: paper lightness (0–1), paper minus printed black (0–1), crispness, tilt; `warnings` ⊆ dark, bright, blurred */
 export interface Quality { pxPerMm: number; brightness: number; contrast?: number; sharpness: number; skewDeg: number; warnings: string[] }
@@ -65,6 +67,8 @@ export interface SheetRead {
   /** the set bubble the student marked, when the sheet has set bubbles */
   set: null | { label: string | null; cls: QuestionClass; level: Level; fills: number[] }
   questions: QuestionRead[]
+  /** where the printed bubbles really are, compared with the template (absent when no bubbles were read) */
+  geometry?: GeometryCheck
   /** the straightened sheet, for the teacher to look at (and for 11.6) */
   image: RgbaImage
 }
@@ -107,7 +111,7 @@ export interface PageTrace {
   sheets: {
     corners: Pt[]
     /** the stage that ended the attempt ('ok' = the sheet was read) */
-    stage: 'orientation' | 'marks' | 'quiet' | 'qr_region' | 'resolution' | 'qr' | 'qr_payload' | 'unknown_sheet' | 'frame' | 'page' | 'ok'
+    stage: 'orientation' | 'marks' | 'quiet' | 'qr_region' | 'resolution' | 'qr' | 'qr_payload' | 'unknown_sheet' | 'frame' | 'page' | 'geometry' | 'ok'
     /** dark share of the orientation bar at its printed place and at the 180°-flipped place */
     bar: { here: number; there: number }
     /** dark share inside each corner mark after straightening (tl, tr, br, bl); null until measured */
@@ -350,8 +354,138 @@ function readMarks(cv: CV, rgba: Mat, norm: Mat, g: SheetGeometry, gp: SheetGeom
   return { questions, set }
 }
 
+
+// ───────────────────────────── geometry validation gate ─────────────────────────────
+//
+// Four good corner marks only prove the CORNERS of the paper are where the template says. A sheet
+// that is bowed, creased or held in the hand moves its inside: the measuring circles then sit
+// beside the bubbles, and a filled bubble can be measured as empty paper. So before any answer is
+// decided, the printed outline of every bubble is looked for near where the template puts it and
+// the distance between the two is measured, over the whole sheet.
+//
+// This is a GEOMETRY check, kept apart from bubble confidence: it says nothing about ink, it does
+// not move a measuring circle, and it lowers no threshold. When it fails, no question of the sheet
+// (or of the affected row) is decided by rule.
+
+/**
+ * PROVISIONAL limits — placed by reasoning and simulated images only. They are to be re-derived
+ * from real photographs with known answers before they are called final.
+ *  - `toleranceOfRadius`: a printed bubble may sit this far from its template position, as a share
+ *    of the bubble radius. 1 − innerRadius (0.28) is where the measured circle starts to leave the
+ *    bubble; the limit is that.
+ *  - `sheetShare`: the sheet fails when more than this share of its located bubbles is past the tolerance.
+ *  - `minLocated`: below this share of bubbles found at all, the sheet cannot be verified.
+ *  - `minRingContrast`, `minClosed`: an outline counts as found when it is this much darker than the paper
+ *    beside it in at least this share of directions (a closed ring, not the edge of a mark).
+ */
+export const GEOMETRY_GATE = { id: 'geometry-gate/provisional-1', toleranceOfRadius: 0.28, sheetShare: 0.05, minLocated: 0.5, minRingContrast: 0.22, minClosed: 0.8, searchMm: 3 }
+
+export type GeometryVerdict = 'ok' | 'review' | 'retake'
+export interface BubbleOffset { q: number; c: number; /** template centre, mm */ x: number; y: number; /** found minus template, mm; null when the printed outline was not found */ dx: number | null; dy: number | null }
+export interface GeometryCheck {
+  gate: string
+  verdict: GeometryVerdict
+  /** why: 'offset' (printed bubbles away from the template), 'unverified' (too few outlines found), or null */
+  reason: 'offset' | 'unverified' | null
+  toleranceMm: number
+  bubbles: number
+  located: number
+  /** distance from the template position over the located bubbles, mm */
+  medianMm: number; p95Mm: number; maxMm: number
+  /** the part every bubble shares (the sheet as a whole sits off), mm */
+  shiftMm: { x: number; y: number }
+  /** what is left after the best flat (affine) fit is removed: paper that is not flat, mm (95th percentile) */
+  bendMm: number
+  /** bubbles past the tolerance */
+  outside: number
+  /** worst located bubble of each question, mm (null: none of its bubbles was found) */
+  rows: { q: number; mm: number | null; located: number; off: boolean }[]
+  offsets: BubbleOffset[]
+}
+
+const RING_ANGLES = Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * Math.PI * 2; return { c: Math.cos(a), s: Math.sin(a) } })
+
+/** where the printed outline of one bubble is, searched around (cx, cy); null when no outline stands out there */
+function locateRing(norm: Mat, cx: number, cy: number, R: number, reach: number): { dx: number; dy: number } | null {
+  const d = norm.data; const cols = norm.cols; const rows = norm.rows
+  const outer = R + mm(0.9)
+  const at = (x: number, y: number) => { const xi = Math.round(x); const yi = Math.round(y); return xi < 0 || yi < 0 || xi >= cols || yi >= rows ? 255 : d[yi * cols + xi] }
+  // share of the directions in which the outline is clearly darker than the paper just outside it.
+  // A printed outline is closed, so it scores near 1 whether the bubble is filled or empty; the
+  // edge of a smear, a tick or a neighbouring mark is only an arc and scores low.
+  const score = (x: number, y: number) => {
+    let closed = 0; let depth = 0
+    for (const a of RING_ANGLES) {
+      const ring = Math.min(at(x + a.c * (R - 1), y + a.s * (R - 1)), at(x + a.c * R, y + a.s * R), at(x + a.c * (R + 1), y + a.s * (R + 1)))
+      const step = at(x + a.c * outer, y + a.s * outer) - ring
+      if (step > 255 * GEOMETRY_GATE.minRingContrast) closed++
+      depth += step
+    }
+    return closed / RING_ANGLES.length + depth / RING_ANGLES.length / 255 / 100
+  }
+  let best = { dx: 0, dy: 0, v: -1 }
+  for (let dy = -reach; dy <= reach; dy += 2) for (let dx = -reach; dx <= reach; dx += 2) { const v = score(cx + dx, cy + dy); if (v > best.v) best = { dx, dy, v } }
+  const coarse = best
+  for (let dy = coarse.dy - 1; dy <= coarse.dy + 1; dy++) for (let dx = coarse.dx - 1; dx <= coarse.dx + 1; dx++) { const v = score(cx + dx, cy + dy); if (v > best.v) best = { dx, dy, v } }
+  return best.v >= GEOMETRY_GATE.minClosed ? { dx: best.dx, dy: best.dy } : null
+}
+
+const quantileOf = (sorted: number[], q: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))] : 0)
+
+/** least-squares plane v ≈ a + b·x + c·y, returned as the residuals */
+function residualsOfFlatFit(pts: { x: number; y: number; v: number }[]): number[] {
+  const n = pts.length
+  if (n < 6) return pts.map(() => 0)
+  const mx = pts.reduce((t, p) => t + p.x, 0) / n; const my = pts.reduce((t, p) => t + p.y, 0) / n; const mv = pts.reduce((t, p) => t + p.v, 0) / n
+  let sxx = 0; let sxy = 0; let syy = 0; let sxv = 0; let syv = 0
+  for (const p of pts) { const x = p.x - mx; const y = p.y - my; const v = p.v - mv; sxx += x * x; sxy += x * y; syy += y * y; sxv += x * v; syv += y * v }
+  const det = sxx * syy - sxy * sxy
+  const b = Math.abs(det) < 1e-9 ? 0 : (sxv * syy - syv * sxy) / det; const c = Math.abs(det) < 1e-9 ? 0 : (syv * sxx - sxv * sxy) / det
+  return pts.map((p) => p.v - mv - b * (p.x - mx) - c * (p.y - my))
+}
+
+/** Measures how far the printed bubbles of a straightened sheet are from the template, over the whole page. Reads no answer. */
+export function checkGeometry(norm: Mat, g: SheetGeometry, gp: SheetGeometry['pages'][number]): GeometryCheck {
+  const R = mm(g.bubbleRadius); const reach = Math.round(mm(Math.min(GEOMETRY_GATE.searchMm, g.bubbleRadius * 1.4)))
+  const toleranceMm = round3(g.bubbleRadius * GEOMETRY_GATE.toleranceOfRadius)
+  const offsets: BubbleOffset[] = gp.bubbles.map((b) => {
+    const hit = locateRing(norm, mm(b.x), mm(b.y), R, reach)
+    return { q: b.q, c: b.c, x: b.x, y: b.y, dx: hit ? round3(hit.dx / PX_PER_MM) : null, dy: hit ? round3(hit.dy / PX_PER_MM) : null }
+  })
+  const found = offsets.filter((o) => o.dx !== null) as (BubbleOffset & { dx: number; dy: number })[]
+  const dists = found.map((o) => Math.hypot(o.dx, o.dy)).sort((a, b) => a - b)
+  const med = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0 }
+  const rx = residualsOfFlatFit(found.map((o) => ({ x: o.x, y: o.y, v: o.dx }))); const ry = residualsOfFlatFit(found.map((o) => ({ x: o.x, y: o.y, v: o.dy })))
+  const bend = rx.map((v, i) => Math.hypot(v, ry[i])).sort((a, b) => a - b)
+  const outside = dists.filter((v) => v > toleranceMm).length
+  const qs = [...new Set(gp.bubbles.map((b) => b.q))].sort((a, b) => a - b)
+  const rows = qs.map((q) => {
+    const mine = found.filter((o) => o.q === q); const all = offsets.filter((o) => o.q === q).length
+    const worst = mine.length ? Math.max(...mine.map((o) => Math.hypot(o.dx, o.dy))) : null
+    // a row is not trusted when a bubble of it is past the tolerance, or when fewer than half of its outlines were found
+    return { q, mm: worst === null ? null : round3(worst), located: mine.length, off: worst === null || worst > toleranceMm || mine.length * 2 < all }
+  })
+  const unverified = offsets.length > 0 && found.length / offsets.length < GEOMETRY_GATE.minLocated
+  const sheetOff = found.length > 0 && outside / found.length > GEOMETRY_GATE.sheetShare
+  const verdict: GeometryVerdict = unverified || sheetOff ? 'retake' : rows.some((r) => r.off) ? 'review' : 'ok'
+  return {
+    gate: GEOMETRY_GATE.id, verdict, reason: sheetOff ? 'offset' : unverified ? 'unverified' : rows.some((r) => r.off) ? 'offset' : null, toleranceMm,
+    bubbles: offsets.length, located: found.length, medianMm: round3(quantileOf(dists, 0.5)), p95Mm: round3(quantileOf(dists, 0.95)), maxMm: round3(dists[dists.length - 1] ?? 0),
+    shiftMm: { x: round3(med(found.map((o) => o.dx))), y: round3(med(found.map((o) => o.dy))) }, bendMm: round3(quantileOf(bend, 0.95)), outside, rows, offsets,
+  }
+}
+
+/** Marks the rows the geometry check does not vouch for. The measurements stay as they were read; only the right to decide is taken away. */
+function gateQuestions(questions: QuestionRead[], check: GeometryCheck): QuestionRead[] {
+  return questions.map((q) => {
+    const row = check.rows.find((r) => r.q === q.q)
+    const off = check.verdict === 'retake' || !row || row.off
+    return off ? { ...q, level: 'review' as const, geo: { mm: row?.mm ?? null, off: true } } : q
+  })
+}
+
 export type RereadProblem = 'frame' | 'page'
-export interface SheetReread { quality: Quality; problem: RereadProblem | null; set: SheetRead['set']; questions: QuestionRead[] }
+export interface SheetReread { quality: Quality; problem: RereadProblem | null; set: SheetRead['set']; questions: QuestionRead[]; geometry?: GeometryCheck }
 
 /**
  * Reads a picture that already IS a straightened sheet (the one a scan stored) with the geometry
@@ -376,7 +510,9 @@ export function rereadSheet(cv: CV, image: RgbaImage, g: SheetGeometry, pageNo: 
     if (quality.pxPerMm < MIN_PX_PER_MM) return { quality, problem: 'frame', set: null, questions: [] }
     const gp = g.pages.find((x) => x.page === pageNo)
     if (!gp) return { quality, problem: 'page', set: null, questions: [] }
-    return { quality, problem: null, ...readMarks(cv, rgba, norm, g, gp, profile, keep) }
+    const read = readMarks(cv, rgba, norm, g, gp, profile, keep)
+    const geometry = checkGeometry(norm, g, gp)
+    return { quality, problem: geometry.verdict === 'retake' ? 'frame' : null, set: geometry.verdict === 'retake' ? null : read.set, questions: gateQuestions(read.questions, geometry), geometry }
   })
 }
 
@@ -602,7 +738,10 @@ function readSheet(cv: CV, src: Mat, cyc: Pt[], lookup: SheetLookup, profile: Sc
     if (!gp) return empty('page', 'page', ref.code, ref.page)
 
     const { questions, set } = readMarks(cv, rgba, norm, g, gp, profile, keep)
-    return { corners, quality, code: ref.code, page: ref.page, preview: false, problem: null, set, questions, image: toRgba(rgba) }
+    // the corners are right; now the inside of the sheet has to be where the template says too
+    const geometry = checkGeometry(norm, g, gp)
+    t.stage = geometry.verdict === 'retake' ? 'geometry' : t.stage
+    return { corners, quality, code: ref.code, page: ref.page, preview: false, problem: geometry.verdict === 'retake' ? 'frame' : null, set: geometry.verdict === 'retake' ? null : set, questions: gateQuestions(questions, geometry), geometry, image: toRgba(rgba) }
   })
 }
 const round3 = (n: number) => Math.round(n * 1000) / 1000
@@ -620,6 +759,7 @@ function darkCentroid(norm: Mat, cx: number, cy: number, half: number): Pt | nul
 /** the mark handed to the answer key: only a clear single answer counts as one */
 export type ReadMark = number | 'blank' | 'multiple' | 'unclear'
 export const markOf = (q: QuestionRead): ReadMark =>
+  q.geo?.off ? 'unclear' :
   q.cls === 'single' && q.level === 'high' && q.detected ? q.detected : q.cls === 'blank' && q.level === 'high' ? 'blank' : q.cls === 'multiple' ? 'multiple' : 'unclear'
 
 let ready: Promise<CV> | null = null

@@ -27,8 +27,13 @@ export const NO_SHEET_STAGE_LABEL: Record<string, string> = {
   verify: 'เห็นเครื่องหมาย 4 มุมแต่ยืนยันไม่ได้ว่าเป็นกระดาษคำตอบ — ลองถ่ายให้ตรงกระดาษและให้เห็นทั้งแผ่นชัด ๆ',
 }
 
+/** a sheet whose printed bubbles are not where the template puts them: nothing was decided, the sheet has to be photographed again */
+export const geometryDetail = (maxMm: number | null): string =>
+  `วงคำตอบในภาพไม่ตรงตำแหน่งแม่แบบ${maxMm === null ? '' : ` (คลาดสูงสุด ${maxMm.toFixed(1)} มม.)`} — กระดาษอาจโค้งหรืองอ ระบบจึงไม่ตัดสินคำตอบทั้งใบ วางกระดาษให้เรียบแล้วถ่ายใหม่`
+
 /** the fuller line for a row's problem: no_sheet says which stage lost it when that was recorded */
-export function problemDetail(problem: string, noSheetStage: string | null): string {
+export function problemDetail(problem: string, noSheetStage: string | null, geometry: { verdict: string; maxMm: number | null } | null = null): string {
+  if (problem === 'frame' && geometry?.verdict === 'retake') return geometryDetail(geometry.maxMm)
   const base = PROBLEM_LABEL[problem] ?? problem
   if (problem !== 'no_sheet' || !noSheetStage) return base
   const why = NO_SHEET_STAGE_LABEL[noSheetStage]

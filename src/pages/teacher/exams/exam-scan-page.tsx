@@ -239,7 +239,7 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
                           <td className="px-3 py-2">{r.classroomName ?? '–'}</td>
                           <td className="px-3 py-2">
                             <Pill tone={r.status === 'read' ? 'secondary' : r.status === 'needs_review' ? 'warning' : 'error'}>{r.status === 'read' ? 'อ่านสำเร็จ' : r.status === 'needs_review' ? 'ต้องตรวจทาน' : 'อ่านไม่ได้'}</Pill>
-                            {(r.problem || r.reviewCount > 0) && <span className="mt-0.5 block text-xs text-muted-foreground">{[r.problem ? problemDetail(r.problem, r.noSheetStage) : null, r.reviewCount > 0 ? `${r.reviewCount} ข้อไม่ชัด` : null].filter(Boolean).join(' · ')}</span>}
+                            {(r.problem || r.reviewCount > 0) && <span className="mt-0.5 block text-xs text-muted-foreground">{[r.problem ? problemDetail(r.problem, r.noSheetStage, r.geometry) : null, r.reviewCount > 0 ? `${r.reviewCount} ข้อไม่ชัด` : null].filter(Boolean).join(' · ')}</span>}
                           </td>
                           <td className="px-3 py-2 text-right tabular-nums" data-testid="scan-score">{r.preliminaryScore !== null ? `${formatScore(r.preliminaryScore)}${r.sectionMax !== null ? ` / ${formatScore(r.sectionMax)}` : ''}` : <span className="text-muted-foreground">{r.status === 'unreadable' ? '–' : r.problem && ['no_key', 'set_unknown', 'set_mismatch', 'incompatible'].includes(r.problem) ? 'ยังไม่มีคะแนน' : 'รอตรวจทาน'}</span>}</td>
                           <td className="max-w-[12rem] truncate px-3 py-2 text-muted-foreground" title={`${r.sourceName} หน้า ${r.sourcePage}`}>{r.sourceName}{r.sourcePage > 1 ? ` (หน้า ${r.sourcePage})` : ''}</td>

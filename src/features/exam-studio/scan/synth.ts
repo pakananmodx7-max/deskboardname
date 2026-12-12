@@ -37,6 +37,8 @@ export interface Effects {
   desk?: boolean
   /** 0–1: a soft shadow band cast across part of the paper (a hand, the phone itself) */
   shadow?: number
+  /** mm: the paper is not flat — its middle is pushed this far sideways while the corners stay put (a bowed or hand-held sheet) */
+  curl?: number
   seed?: number
 }
 type QrCreate = Parameters<typeof qrMatrix>[0]
@@ -91,6 +93,14 @@ export function capture(cv: CV, sheets: Mat[], fx: Effects): RgbaImage {
     let page = keep(new cv.Mat(ph, sw, cv.CV_8UC4, new cv.Scalar(255, 255, 255, 255)))
     sheets.slice(0, fx.layout === 'a4x2' ? 2 : 1).forEach((s, i) => { const roi = page.roi(new cv.Rect(0, i * sh, sw, sh)); s.copyTo(roi); roi.delete() })
     if (fx.layout === 'a4x2') cv.line(page, new cv.Point(0, sh), new cv.Point(sw, sh), new cv.Scalar(150, 150, 150, 255), 2)
+    if (fx.curl) {
+      // a smooth bump: nothing moves at the edges, the middle moves by `curl` mm (mostly along the long side)
+      const w = page.cols; const h = page.rows; const A = fx.curl * S
+      const mx = new Float32Array(w * h); const my = new Float32Array(w * h)
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const b = Math.sin((Math.PI * x) / w) * Math.sin((Math.PI * y) / h); mx[y * w + x] = x - A * 0.8 * b; my[y * w + x] = y - A * 0.6 * b }
+      const m1 = keep(cv.matFromArray(h, w, cv.CV_32FC1, mx as unknown as number[])); const m2 = keep(cv.matFromArray(h, w, cv.CV_32FC1, my as unknown as number[])); const out = keep(new cv.Mat())
+      cv.remap(page, out, m1, m2, cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(255, 255, 255, 255)); page = out
+    }
     const desk = fx.desk ? new cv.Scalar(96, 84, 70, 255) : new cv.Scalar(255, 255, 255, 255)
     const pad = fx.desk || fx.skewDeg || fx.perspective ? Math.round(sw * 0.12) : 0
     if (pad) { const big = keep(new cv.Mat()); cv.copyMakeBorder(page, big, pad, pad, pad, pad, cv.BORDER_CONSTANT, desk); page = big }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { finishScanBatch, saveScanResult, startScanBatch, uploadScanImage, type ScanContext, type ScanPayload } from '@/services/exam-scan-service'
-import { markOf, type PageRead, type QuestionRead, type RgbaImage, type SheetRead, type SheetReread } from './engine'
+import { markOf, type GeometryCheck, type PageRead, type QuestionRead, type RgbaImage, type SheetRead, type SheetReread } from './engine'
 import { checkFile, pagesOf, toJpeg } from './input'
 import type { ScanProfile } from './profiles'
 import type { WorkerReply, WorkerRequest } from './omr-worker'
@@ -13,7 +13,9 @@ export type QueueState = 'idle' | 'running' | 'paused'
 const MARK: Record<string, number> = { blank: 0, multiple: -1, unclear: -2 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000
-const rawQuestions = (questions: QuestionRead[]) => questions.map((q) => ({ q: q.q, fill: q.bubbles.map((b) => round3(b.fill)), dark: q.bubbles.map((b) => round3(b.dark)), spread: q.bubbles.map((b) => b.spread), cls: q.cls, detected: q.detected, conf: q.conf, level: q.level, region: [q.region.x, q.region.y, q.region.w, q.region.h] }))
+const rawQuestions = (questions: QuestionRead[]) => questions.map((q) => ({ q: q.q, fill: q.bubbles.map((b) => round3(b.fill)), dark: q.bubbles.map((b) => round3(b.dark)), spread: q.bubbles.map((b) => b.spread), cls: q.cls, detected: q.detected, conf: q.conf, level: q.level, region: [q.region.x, q.region.y, q.region.w, q.region.h], ...(q.geo ? { geo: q.geo } : {}) }))
+/** the geometry check as stored with a reading: the summary, the per-question worst offset and every bubble's offset (mm) */
+const rawGeometry = (g: GeometryCheck | undefined) => (g ? { ...g, offsets: g.offsets.map((o) => [o.q, o.c, o.dx, o.dy]) } : null)
 const answersOf = (questions: QuestionRead[]) => {
   const answers: Record<string, number> = {}
   for (const q of questions) { const m = markOf(q); answers[String(q.q)] = typeof m === 'number' ? m : MARK[m] }
@@ -24,6 +26,7 @@ const answersOf = (questions: QuestionRead[]) => {
 function rawOf(sheet: SheetRead, profile: ScanProfile, ms: number) {
   return {
     schema: 'classn-scan/1', profile: profile.id, ms, quality: sheet.quality, corners: sheet.corners.map((p) => [Math.round(p.x), Math.round(p.y)]), set: sheet.set,
+    geometry: rawGeometry(sheet.geometry),
     questions: rawQuestions(sheet.questions),
   }
 }
@@ -31,7 +34,7 @@ function rawOf(sheet: SheetRead, profile: ScanProfile, ms: number) {
 /** a stored sheet read again after the teacher named whose it is (Phase 11.6): same measurements, marked as a re-read */
 export function rereadPayloadOf(read: SheetReread, profile: ScanProfile, ms: number) {
   return {
-    raw: { schema: 'classn-scan/1', profile: profile.id, ms, reread: true, quality: read.quality, corners: [], set: read.set, questions: rawQuestions(read.questions) },
+    raw: { schema: 'classn-scan/1', profile: profile.id, ms, reread: true, quality: read.quality, corners: [], set: read.set, geometry: rawGeometry(read.geometry), questions: rawQuestions(read.questions) },
     answers: answersOf(read.questions), read_set: read.set?.label ?? null, quality: read.quality.warnings.length > 0,
   }
 }

@@ -99,7 +99,7 @@ export function SheetWorkspace({ exam, resultId, position, onOpen, onBack, onCha
       const [{ batch }, picture] = await Promise.all([getScanBatch(detailNow.row.batchId), downloadScanImage(detailNow.row.imagePath)])
       if (!batch) throw new Error('ไม่พบชุดสแกนของกระดาษใบนี้')
       const { read, payload } = await rereadStoredSheet(picture, detailNow.template.geometry, 1, profileOfBatch(batch))
-      if (read.problem) { toast(REREAD_PROBLEM[read.problem] ?? 'อ่านคำตอบจากภาพไม่สำเร็จ', 'error'); return }
+      if (read.problem) { toast(REREAD_PROBLEM[read.geometry?.verdict === 'retake' ? 'geometry' : read.problem] ?? 'อ่านคำตอบจากภาพไม่สำเร็จ', 'error'); return }
       const id = await saveReread(detailNow.row.id, payload)
       toast('อ่านคำตอบจากภาพแล้ว ผลใหม่ถูกเก็บเป็นรายการใหม่ ผลเดิมเก็บไว้เป็นประวัติ', 'success')
       onChanged(); onOpen(id)

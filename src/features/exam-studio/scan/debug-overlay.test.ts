@@ -11,6 +11,7 @@
  * SCAN_DEBUG_SHAPE     "questions,choices" for a default layout
  * SCAN_DEBUG_INK       pencil | blue_pen (the mode the batch used); both are measured for comparison
  * SCAN_DEBUG_SYNTH     blue | pencil — makes a simulated photo instead of reading a file (self-test)
+ * SCAN_DEBUG_CURL      mm — with SCAN_DEBUG_SYNTH: the simulated paper is bowed by this much
  */
 import { describe, it } from 'vitest'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -53,7 +54,7 @@ describe.skipIf(!on)('OMR debug overlay (diagnostic tool)', () => {
     if (env.SCAN_DEBUG_SYNTH) {
       const t = truthSheet(g, codeOf(77), env.SCAN_DEBUG_SYNTH === 'blue' ? 'blue' : 'pencil', 4242, false)
       const m = drawSheet(cv, t.sheet, QRCode.create as unknown as Parameters<typeof drawSheet>[2])
-      try { image = capture(cv, [m], { desk: true, skewDeg: 3, perspective: 0.05, seed: 5 } as Parameters<typeof capture>[2]) } finally { m.delete() }
+      try { image = capture(cv, [m], { layout: 'a5', desk: true, skewDeg: 3, perspective: 1.5, pxPerMm: 9, blur: 0.6, noise: 3, seed: 11, curl: Number(env.SCAN_DEBUG_CURL ?? 0) || undefined }) } finally { m.delete() }
     } else {
       const p = PNG.sync.read(readFileSync(env.SCAN_DEBUG_IMAGE!))
       image = { data: new Uint8ClampedArray(p.data.buffer, p.data.byteOffset, p.data.length), width: p.width, height: p.height }
@@ -92,6 +93,11 @@ describe.skipIf(!on)('OMR debug overlay (diagnostic tool)', () => {
     const used = profileFor(ink, 'camera'); const other = profileFor(ink === 'pencil' ? 'blue_pen' : 'pencil', 'camera')
     const A = rereadSheet(cv, flat, g, 1, used); const B = rereadSheet(cv, flat, g, 1, other)
     say(`engine re-read: problem ${A.problem ?? 'none'} · quality ${JSON.stringify(A.quality)}`)
+    const geo = A.geometry
+    if (geo) {
+      say(`GEOMETRY GATE (${geo.gate}): verdict ${geo.verdict.toUpperCase()}${geo.reason ? ` (${geo.reason})` : ''} · tolerance ${geo.toleranceMm} mm · outlines found ${geo.located}/${geo.bubbles} · offset median ${geo.medianMm} / p95 ${geo.p95Mm} / max ${geo.maxMm} mm · past tolerance ${geo.outside} · whole-sheet shift ${geo.shiftMm.x},${geo.shiftMm.y} mm · bend (after flat fit) ${geo.bendMm} mm`)
+      say(geo.verdict === 'retake' ? 'RESULT: RETAKE_REQUIRED — no question of this sheet is decided by rule' : geo.verdict === 'review' ? `RESULT: MANUAL_REVIEW for questions ${geo.rows.filter((r) => r.off).map((r) => r.q).join(', ')}` : 'RESULT: geometry passed — answers are decided by the bubble rule')
+    }
     say(`thresholds (${used.id}): marked ≥ ${used.markAt} · blank ≤ ${used.blankBelow} · second mark ≥ ${used.ambiguousAt} → ambiguous · decides alone when conf ≥ ${used.highConfidence} · dark pixel < ${used.darkBelow}${used.blue ? ` · blue: hue ${used.blue.hueMin}–${used.blue.hueMax}, sat ≥ ${used.blue.satMin}, value < ${used.blue.lightBelow}` : ''}`)
 
     // 3. colour and position of each bubble, measured here on the straightened picture
@@ -118,12 +124,13 @@ describe.skipIf(!on)('OMR debug overlay (diagnostic tool)', () => {
     const over = sheet.clone()
     const col = { marked: new cv.Scalar(220, 0, 0, 255), partial: new cv.Scalar(255, 140, 0, 255), blank: new cv.Scalar(0, 150, 0, 255), text: new cv.Scalar(0, 0, 200, 255) }
     const gp = g.pages.find((p) => p.page === 1)!
-    say(); say(`| ข้อ | ผลอ่าน (${ink}) | conf | ระดับ | fill รายตัวเลือก (${ink}) | fill ถ้าอ่านอีกโหมด | ผลอีกโหมด | เทาเฉลี่ยในวง | HSV ของหมึกในวงที่เข้มสุด (H,S,V) | ระยะเคลื่อนวง มม. (x,y) |`)
-    say('|---|---|---|---|---|---|---|---|---|---|')
+    say(); say(`| ข้อ | ผลอ่าน (${ink}) | conf | ระดับ | fill รายตัวเลือก (${ink}) | fill ถ้าอ่านอีกโหมด | ผลอีกโหมด | เทาเฉลี่ยในวง | HSV ของหมึกในวงที่เข้มสุด (H,S,V) | ระยะคลาดจาก Template มม. (มากสุดในข้อ) | Geometry |`)
+    say('|---|---|---|---|---|---|---|---|---|---|---|')
     const offs: number[] = []
     const label = (q: QuestionRead) => `${q.cls}${q.detected ? `>${q.detected}` : ''}`
     for (const q of A.questions) {
       const row = gp.bubbles.filter((b) => b.q === q.q).sort((x, y) => x.c - y.c)
+      const gr = geo?.rows.find((x) => x.q === q.q)
       const pr = row.map((b) => probe(mm(b.x), mm(b.y)))
       const top = q.bubbles.map((b, i) => ({ f: b.fill, i })).sort((x, y) => y.f - x.f)[0].i
       row.forEach((b, i) => {
@@ -131,20 +138,26 @@ describe.skipIf(!on)('OMR debug overlay (diagnostic tool)', () => {
         cv.circle(over, new cv.Point(mm(b.x), mm(b.y)), Math.round(R), new cv.Scalar(0, 0, 255, 255), 1)
         cv.circle(over, new cv.Point(mm(b.x), mm(b.y)), Math.round(inner), c, 2)
         cv.putText(over, String(Math.round(f * 100)), new cv.Point(mm(b.x) - R, mm(b.y) + R + 11), cv.FONT_HERSHEY_SIMPLEX, 0.38, col.text, 1)
-        offs.push(Math.hypot(pr[i].offX, pr[i].offY))
+        const o = geo?.offsets.find((x) => x.q === b.q && x.c === b.c)
+        if (o && o.dx !== null && o.dy !== null) {
+          // where the printed outline really is: magenta ring, joined to the template position
+          const fx = mm(b.x + o.dx); const fy = mm(b.y + o.dy)
+          cv.circle(over, new cv.Point(fx, fy), Math.round(R), new cv.Scalar(230, 0, 200, 255), 2)
+          cv.line(over, new cv.Point(mm(b.x), mm(b.y)), new cv.Point(fx, fy), new cv.Scalar(230, 0, 200, 255), 2)
+          offs.push(Math.hypot(o.dx, o.dy))
+        }
       })
-      cv.putText(over, `${q.q}:${label(q)} ${q.conf}`, new cv.Point(q.region.x, q.region.y - 2), cv.FONT_HERSHEY_SIMPLEX, 0.36, q.level === 'high' ? col.blank : col.marked, 1)
+      cv.putText(over, `${q.q}:${label(q)} ${q.conf}${gr?.mm !== null && gr?.mm !== undefined ? ` off ${gr.mm}mm` : ''}`, new cv.Point(q.region.x, q.region.y - 2), cv.FONT_HERSHEY_SIMPLEX, 0.36, q.level === 'high' ? col.blank : col.marked, 1)
       const o = B.questions.find((x) => x.q === q.q)
-      const mo = pr.reduce((m, p) => (Math.hypot(p.offX, p.offY) > Math.hypot(m.offX, m.offY) ? p : m), pr[0])
-      say(`| ${q.q} | ${label(q)} | ${q.conf} | ${q.level} | ${q.bubbles.map((b) => r3(b.fill)).join(' / ')} | ${o ? o.bubbles.map((b) => r3(b.fill)).join(' / ') : '-'} | ${o ? `${label(o)} (${o.level})` : '-'} | ${pr.map((p) => p.gray).join(' / ')} | ${pr[top].h},${pr[top].s},${pr[top].v} | ${r3(mo.offX)},${r3(mo.offY)} |`)
+      say(`| ${q.q} | ${label(q)} | ${q.conf} | ${q.level} | ${q.bubbles.map((b) => r3(b.fill)).join(' / ')} | ${o ? o.bubbles.map((b) => r3(b.fill)).join(' / ') : '-'} | ${o ? `${label(o)} (${o.level})` : '-'} | ${pr.map((p) => p.gray).join(' / ')} | ${pr[top].h},${pr[top].s},${pr[top].v} | ${gr?.mm ?? 'ไม่พบวง'} | ${gr?.off ? 'ไม่ผ่าน' : 'ผ่าน'} |`)
     }
     const review = A.questions.filter((q) => q.level !== 'high')
     const by = (c: string) => review.filter((q) => q.cls === c).length
     say(); say(`needs review: ${review.length} of ${A.questions.length} — partial ${by('partial')}, ambiguous ${by('ambiguous')}, multiple ${by('multiple')}, single with low confidence ${by('single')}, blank with low confidence ${by('blank')}`)
     say(`other ink mode (${other.id}) would leave ${B.questions.filter((q) => q.level !== 'high').length} for review (comparison only — nothing is changed)`)
     const so = [...offs].sort((x, y) => x - y)
-    say(`ring offset from template position: median ${r3(so[Math.floor(so.length / 2)] ?? 0)} mm · max ${r3(so[so.length - 1] ?? 0)} mm · bubble radius ${g.bubbleRadius} mm (an offset near the radius means the measuring circle misses the bubble)`)
-    say('overlay: blue ring = template bubble · inner ring = measured area (red marked, orange partial, green blank) · number = fill × 100')
+    say(`printed outline vs template: median ${r3(so[Math.floor(so.length / 2)] ?? 0)} mm · max ${r3(so[so.length - 1] ?? 0)} mm · bubble radius ${g.bubbleRadius} mm`)
+    say('overlay: thin blue ring = where the template expects the bubble · magenta ring + line = where the printed outline was found · inner ring = measured area (red marked, orange partial, green blank) · number = fill × 100')
     savePng(over, join(out, 'overlay.png'))
     writeFileSync(join(out, 'table.md'), lines.join('\n') + '\n')
     for (const m of [src, sheet, gray, rgb, hsv, over]) m.delete()
