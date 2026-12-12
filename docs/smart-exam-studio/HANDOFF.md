@@ -56,7 +56,7 @@ Production (Supabase ของจริง — ผู้ใช้เป็นค
   student-portal ตก 1 เช็คเพราะโน้ตหน้าคะแนนไม่มีคำว่า "กลางภาค" แล้ว → แก้ข้อความแล้ว รันซ้ำรอบ sds1
 - commit `12fc39d` push แล้ว (งาน 11.10 + แก้ OMR no_qr)
 
-- **Regression 11.11 บน `46b1a1e` (stack เปิด `STACK_STORAGE=1`, working tree สะอาดทุกชุด):** exam-analytics 70/70,
+- **Regression 11.11 บน `46b1a1e` (stack เปิด `STACK_STORAGE=1`, ไม่มีไฟล์ค้างแก้ทุกชุด (dirty=0)):** exam-analytics 70/70,
   exam-studio 57/57, exam-sheets 104/104, exam-key 148/148, exam-scan 106/106, exam-review 197/197,
   exam-written-scores 129/129, exam-score-center 99/99, exam-gradebook 124/124, exam-publication 102/102,
   student-portal 38/38, portal-qa 89/89; vitest 4118 passed; CI `25dfb5f` และ `46b1a1e` ผ่าน
