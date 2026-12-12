@@ -35,7 +35,7 @@ export function ExamScanPage() {
   })
 
   if (data.loading && !data.data) return <SkeletonRows rows={5} />
-  if (data.error || !data.data) return <ErrorState message={data.error ?? 'โหลดข้อมูลไม่สำเร็จ'} onRetry={data.reload} />
+  if (data.error || !data.data) return <ErrorState what="ข้อมูลรายการสอบ" message={data.error ?? 'โหลดข้อมูลไม่สำเร็จ'} onRetry={data.reload} />
   if (!data.data.exams.installed || !data.data.installed) {
     return (
       <EmptyState icon={ScanLine} title="เครื่องมือสแกนข้อสอบยังไม่ได้ติดตั้งในฐานข้อมูล" testId="scan-not-installed">
@@ -210,7 +210,7 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
 
       <section className="space-y-3" aria-label="สรุปผลสแกนเบื้องต้น">
         <h2 className="font-semibold">สรุปผลสแกนเบื้องต้น</h2>
-        {results.error ? <ErrorState message={results.error} onRetry={results.reload} /> : (
+        {results.error ? <ErrorState what="ผลสแกน" message={results.error} onRetry={results.reload} /> : (
           <>
             <StatGrid testId="scan-summary">
               <StatCard icon={Users} label="นักเรียนที่ตรวจพบ" value={String(sum.students)} sub={`จากกระดาษ ${sum.total - sum.noSheet} ใบ`} testId="scan-stat-students" />

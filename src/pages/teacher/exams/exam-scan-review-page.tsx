@@ -131,7 +131,7 @@ export function ExamScanReviewPage() {
       </Notice>
       {archived && <Notice tone="warning" alert testId="review-archived">รายการสอบนี้เก็บเข้าคลังแล้ว ดูผลได้ แต่แก้ไขหรือยืนยันไม่ได้</Notice>}
 
-      {results.error ? <ErrorState message={results.error} onRetry={results.reload} /> : results.loading && !results.data ? <SkeletonRows rows={4} /> : (
+      {results.error ? <ErrorState what="ผลสแกน" message={results.error} onRetry={results.reload} /> : results.loading && !results.data ? <SkeletonRows rows={4} /> : (
         <>
           <StatGrid testId="review-summary-cards">
             <StatCard icon={ScanLine} label="กระดาษทั้งหมด" value={String(sum.total)} sub={sum.setAside ? `ไม่ใช้ ${sum.setAside} ใบ` : undefined} testId="review-stat-total" />

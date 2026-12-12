@@ -31,7 +31,7 @@ export function ExamWrittenScoresPage() {
   })
 
   if (data.loading && !data.data) return <SkeletonRows rows={5} />
-  if (data.error || !data.data) return <ErrorState message={data.error ?? 'โหลดข้อมูลไม่สำเร็จ'} onRetry={data.reload} />
+  if (data.error || !data.data) return <ErrorState what="คะแนนข้อเขียน" message={data.error ?? 'โหลดข้อมูลไม่สำเร็จ'} onRetry={data.reload} />
   if (!data.data.exams.installed || !data.data.progress.installed) {
     return (
       <EmptyState icon={PenLine} title="เครื่องมือกรอกคะแนนข้อเขียนยังไม่ได้ติดตั้งในฐานข้อมูล" testId="written-not-installed">

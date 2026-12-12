@@ -32,7 +32,7 @@ export function ExamScorePickerPage() {
   const navigate = useNavigate()
   const data = useLoad(() => listExamSessions())
   if (data.loading && !data.data) return <SkeletonRows rows={5} />
-  if (data.error || !data.data) return <ErrorState message={data.error ?? 'โหลดข้อมูลไม่สำเร็จ'} onRetry={data.reload} />
+  if (data.error || !data.data) return <ErrorState what="คะแนน" message={data.error ?? 'โหลดข้อมูลไม่สำเร็จ'} onRetry={data.reload} />
   const usable = data.data.items.filter((e) => e.status !== 'archived')
   return (
     <div className="space-y-4" data-testid="center-exam-picker">

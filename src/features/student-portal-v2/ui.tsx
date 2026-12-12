@@ -95,12 +95,23 @@ export function EmptyState({ icon: Icon = Inbox, title, children, testId }: { ic
   )
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+/**
+ * A load failure. Every caller shows this when READING data failed, so it can say truthfully that
+ * nothing was saved or changed. `what` names the data ("ผลสอบ", "คะแนน") so the title says which part
+ * failed; `message` stays the existing Thai, already-sanitised reason (no internal detail).
+ */
+export function ErrorState({ message, onRetry, what }: { message: string; onRetry?: () => void; what?: string }) {
+  const title = what ? `โหลด${what}ไม่สำเร็จ` : 'โหลดข้อมูลไม่สำเร็จ'
+  const detail = message.trim() === title ? null : message
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-3 text-sm text-destructive" data-testid="error-state">
-      <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1">{message}</span>
-      {onRetry && <Button type="button" size="sm" variant="outline" onClick={onRetry}><RotateCw />ลองอีกครั้ง</Button>}
+    <div role="alert" className="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl border border-destructive/30 border-l-[length:var(--border-width-strong)] border-l-destructive bg-destructive/5 px-3 py-3 text-sm sm:px-4" data-testid="error-state">
+      <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="font-semibold text-destructive">{title}</p>
+        {detail && <p className="text-foreground">{detail}</p>}
+        <p className="text-xs text-muted-foreground">ยังไม่มีข้อมูลใดถูกบันทึกหรือเปลี่ยนแปลง ลองอีกครั้งได้อย่างปลอดภัย</p>
+      </div>
+      {onRetry && <Button type="button" size="sm" variant="outline" onClick={onRetry} className="max-sm:w-full"><RotateCw />ลองอีกครั้ง</Button>}
     </div>
   )
 }

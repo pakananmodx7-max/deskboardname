@@ -45,7 +45,7 @@ export function StudentExamResultsPage() {
   )
 
   if (state.loading && !state.data) return <div className="space-y-4">{back}{header}<SkeletonRows rows={4} /></div>
-  if (state.error) return <div className="space-y-4">{back}{header}<ErrorState message={state.error} onRetry={state.reload} /></div>
+  if (state.error) return <div className="space-y-4">{back}{header}<ErrorState what="ผลสอบ" message={state.error} onRetry={state.reload} /></div>
   if (!state.data?.installed || results.length === 0) {
     return (
       <div className="space-y-4" data-testid="student-exam-results">

@@ -27,7 +27,7 @@ export function ExamAnalyticsPickerPage() {
   const navigate = useNavigate()
   const data = useLoad(() => listExamSessions())
   if (data.loading && !data.data) return <SkeletonRows rows={5} />
-  if (data.error || !data.data) return <ErrorState message={data.error ?? 'โหลดข้อมูลไม่สำเร็จ'} onRetry={data.reload} />
+  if (data.error || !data.data) return <ErrorState what="ผลวิเคราะห์" message={data.error ?? 'โหลดข้อมูลไม่สำเร็จ'} onRetry={data.reload} />
   const items = data.data.items
   return (
     <div className="space-y-4" data-testid="analytics-exam-picker">
@@ -195,7 +195,7 @@ function SummaryTiles({ a }: { a: Analysis }) {
   const t = a.total
   const part = (s: Summary | null, max: number | null) => (s ? `${fmtPoints(s.mean)} / ${formatCents(max)}` : '—')
   return (
-    <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8" data-testid="analytics-summary" aria-label="สรุปคะแนนรวม">
+    <section className="grid auto-rows-fr grid-cols-2 gap-3 md:grid-cols-4" data-testid="analytics-summary" aria-label="สรุปคะแนนรวม">
       <Tile label="ผู้เข้าสอบที่นำมาคำนวณ" value={String(a.included)} sub={`จาก ${a.roster} คน`} testId="stat-n" />
       <Tile label="ขาดสอบ" value={String(a.absent)} sub={a.makeup ? `รอสอบเพิ่ม ${a.makeup}` : undefined} testId="stat-absent" />
       <Tile label="ค่าเฉลี่ย" value={fmtPoints(t?.mean)} sub={`เต็ม ${formatCents(a.maxScore)}`} testId="stat-mean" />

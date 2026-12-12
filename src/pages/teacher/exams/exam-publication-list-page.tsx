@@ -35,7 +35,7 @@ export function ExamPublicationListPage() {
       description="นักเรียนจะเห็นคะแนนสอบก็ต่อเมื่อครูกดเผยแพร่ที่นี่ การตรวจเสร็จหรือบันทึกลงสมุดคะแนนยังไม่ทำให้นักเรียนเห็น" />
   )
   if (state.loading && !state.data) return <div className="space-y-4">{header}<SkeletonRows rows={5} /></div>
-  if (state.error) return <div className="space-y-4">{header}<ErrorState message={state.error} onRetry={state.reload} /></div>
+  if (state.error) return <div className="space-y-4">{header}<ErrorState what="รายการเผยแพร่คะแนน" message={state.error} onRetry={state.reload} /></div>
   if (!state.data?.installed) {
     return (
       <div className="space-y-4">
