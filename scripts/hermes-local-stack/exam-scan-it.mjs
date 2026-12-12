@@ -513,11 +513,20 @@ const watch = (page, label) => {
   page.on('dialog', (d) => { void d.accept().catch(() => undefined) })
   return page
 }
+// Waits for the page to settle before typing, and tries a second time when the address does not move:
+// on a busy machine the login page can re-render after its session check and clear the fields just
+// filled, and the required-field check then stops the submit without any request (seen 12 Dec 2026:
+// no sign-in reached the auth server). The login itself is unchanged.
 const loginAt = async (page, path, who) => {
   await page.goto(`${WEB}${path}`)
-  await page.locator('input[type="email"]').fill(email(who))
-  await page.locator('input[type="password"]').fill(password)
-  await page.locator('form button[type="submit"]').click()
+  await page.waitForLoadState('networkidle').catch(() => undefined)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await page.locator('input[type="email"]').fill(email(who))
+    await page.locator('input[type="password"]').fill(password)
+    await page.locator('form button[type="submit"]').click()
+    const moved = await page.waitForURL((u) => !/\/(student\/)?login/.test(u.pathname), { timeout: 15000 }).then(() => true, () => false)
+    if (moved) return
+  }
 }
 const tid = (page, t) => page.getByTestId(t)
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
