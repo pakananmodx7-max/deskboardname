@@ -129,7 +129,7 @@ export function QuestionTable({ resultId, rows, letters, image, natural, editabl
             const status: QuestionStatus = isStaged && value !== null ? 'corrected' : row.status
             return (
               <li key={row.q} data-testid="question-row" data-q={row.q} data-status={row.status} data-open={row.open ? 'yes' : 'no'} data-staged={isStaged ? 'yes' : 'no'}
-                className={cn('grid grid-cols-[2.5rem_1fr] items-center gap-x-2 gap-y-1.5 px-3 py-2 text-sm @4xl:grid-cols-[3rem_minmax(8rem,11rem)_5.5rem_3.5rem_6.5rem_3.5rem_1fr]', active && 'bg-primary/5', row.open && !isStaged && 'bg-warning/5')}>
+                className={cn('grid scroll-mb-56 grid-cols-[2.5rem_1fr] items-center gap-x-2 gap-y-1.5 px-3 py-2 text-sm md:scroll-mb-40 @4xl:grid-cols-[3rem_minmax(8rem,11rem)_5.5rem_3.5rem_6.5rem_3.5rem_1fr]', active && 'bg-primary/5', row.open && !isStaged && 'bg-warning/5')}>
                 <button type="button" onClick={() => onFocus(active ? null : row.q)} aria-pressed={active} title="แสดงข้อนี้บนภาพ" data-testid="question-focus"
                   className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background font-semibold tabular-nums hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{row.q}</button>
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 @4xl:contents">
@@ -175,7 +175,7 @@ export function QuestionTable({ resultId, rows, letters, image, natural, editabl
       )}
 
       {changeCount > 0 && (
-        <div className="sticky bottom-20 z-10 space-y-2 rounded-2xl border border-primary/40 bg-card p-3 shadow-lg md:bottom-3" data-testid="correction-bar">
+        <div className="sticky bottom-20 z-10 space-y-2 rounded-xl border border-primary/40 bg-card p-2.5 shadow-elevated sm:p-3 md:bottom-3" data-testid="correction-bar">
           <p className="text-sm" data-testid="correction-preview">
             แก้ไข <strong>{changeCount}</strong> ข้อ ·{' '}
             {previewError ? <span className="text-destructive">{previewError}</span>
@@ -183,16 +183,16 @@ export function QuestionTable({ resultId, rows, letters, image, natural, editabl
               : preview.newScore === null ? <span className="text-muted-foreground">ยังไม่มีเฉลยที่ใช้ตรวจ จึงยังไม่มีคะแนน</span>
               : <>คะแนน <span className="tabular-nums" data-testid="score-before">{preview.previousScore !== null ? formatScore(preview.previousScore) : '–'}</span> → <strong className="tabular-nums" data-testid="score-after">{formatScore(preview.newScore)}</strong>{preview.open ? <span className="text-muted-foreground"> · ยังเหลือ {preview.open} ข้อที่ต้องตัดสิน</span> : null}</>}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <NativeSelect value={preset} onChange={(e) => setPreset(e.target.value)} aria-label="เหตุผลของการแก้ไข" className="min-w-0 flex-1" data-testid="correction-reason">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <NativeSelect value={preset} onChange={(e) => setPreset(e.target.value)} aria-label="เหตุผลของการแก้ไข" className="col-span-2 h-10 min-w-0 sm:h-9 sm:flex-1" data-testid="correction-reason">
               {ANSWER_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
               <option value={OTHER}>เหตุผลอื่น (พิมพ์เอง)</option>
             </NativeSelect>
-            {preset === OTHER && <Input value={other} onChange={(e) => setOther(e.target.value)} maxLength={300} placeholder="เหตุผล" aria-label="เหตุผลอื่น" className="min-w-0 flex-1" data-testid="correction-reason-other" />}
-            <Button variant="outline" onClick={() => setStaged({})} disabled={saving} data-testid="correction-cancel">ยกเลิก</Button>
-            <Button onClick={save} disabled={saving || !!previewError} data-testid="correction-save">{saving ? 'กำลังบันทึก…' : 'บันทึกการแก้ไข'}</Button>
+            {preset === OTHER && <Input value={other} onChange={(e) => setOther(e.target.value)} maxLength={300} placeholder="เหตุผล" aria-label="เหตุผลอื่น" className="col-span-2 min-w-0 sm:flex-1" data-testid="correction-reason-other" />}
+            <Button variant="outline" className="max-sm:h-10" onClick={() => setStaged({})} disabled={saving} data-testid="correction-cancel">ยกเลิก</Button>
+            <Button className="max-sm:h-10" onClick={save} disabled={saving || !!previewError} data-testid="correction-save">{saving ? 'กำลังบันทึก…' : 'บันทึกการแก้ไข'}</Button>
           </div>
-          <p className="text-xs text-muted-foreground">ผลที่เครื่องอ่านไว้ไม่ถูกแก้ไข ระบบเก็บคำตอบของครูแยกไว้ พร้อมเหตุผล ผู้แก้ และเวลา</p>
+          <p className="text-[11px] leading-snug text-muted-foreground sm:text-xs">ผลที่เครื่องอ่านไว้ไม่ถูกแก้ไข ระบบเก็บคำตอบของครูแยกไว้ พร้อมเหตุผล ผู้แก้ และเวลา</p>
         </div>
       )}
     </section>

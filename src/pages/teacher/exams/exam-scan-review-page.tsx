@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowLeft, CheckCircle2, ClipboardCheck, Copy, FileWarning, Lock, QrCode, ScanLine, SearchCheck, Sigma } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, ClipboardCheck, Copy, FileWarning, QrCode, ScanLine, SearchCheck, Sigma } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
+import { Notice } from '@/components/ui/notice'
+import { StatGrid } from '@/components/ui/stat-grid'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/select'
@@ -124,15 +126,14 @@ export function ExamScanReviewPage() {
         </div>
       </div>
 
-      <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="review-page-note">
-        <Lock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-        <span>คะแนนในหน้านี้ยังเป็น<strong>ผลเบื้องต้น</strong>ของคุณครูเท่านั้น การยืนยันกระดาษ<strong>ไม่ได้</strong>บันทึกลงสมุดคะแนน ไม่แจ้งเตือน และไม่เผยแพร่ให้นักเรียน ผลที่เครื่องอ่านไว้และภาพต้นฉบับแก้ไขไม่ได้</span>
-      </p>
-      {archived && <p className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="alert" data-testid="review-archived">รายการสอบนี้เก็บเข้าคลังแล้ว ดูผลได้ แต่แก้ไขหรือยืนยันไม่ได้</p>}
+      <Notice tone="private" compact testId="review-page-note">
+        คะแนนในหน้านี้ยังเป็น<strong>ผลเบื้องต้น</strong>ของคุณครูเท่านั้น การยืนยันกระดาษ<strong>ไม่ได้</strong>บันทึกลงสมุดคะแนน ไม่แจ้งเตือน และไม่เผยแพร่ให้นักเรียน ผลที่เครื่องอ่านไว้และภาพต้นฉบับแก้ไขไม่ได้
+      </Notice>
+      {archived && <Notice tone="warning" alert testId="review-archived">รายการสอบนี้เก็บเข้าคลังแล้ว ดูผลได้ แต่แก้ไขหรือยืนยันไม่ได้</Notice>}
 
       {results.error ? <ErrorState message={results.error} onRetry={results.reload} /> : results.loading && !results.data ? <SkeletonRows rows={4} /> : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="review-summary-cards">
+          <StatGrid testId="review-summary-cards">
             <StatCard icon={ScanLine} label="กระดาษทั้งหมด" value={String(sum.total)} sub={sum.setAside ? `ไม่ใช้ ${sum.setAside} ใบ` : undefined} testId="review-stat-total" />
             <StatCard icon={CheckCircle2} label="อ่านสำเร็จ" value={String(sum.read)} sub={`พร้อมยืนยัน ${sum.clean} ใบ`} tone="secondary" testId="review-stat-read" />
             <StatCard icon={SearchCheck} label="รอตรวจทาน" value={String(sum.todo)} sub={`ข้อที่ต้องตัดสิน ${sum.openQuestions} ข้อ`} tone="warning" testId="review-stat-todo" />
@@ -141,7 +142,7 @@ export function ExamScanReviewPage() {
             <StatCard icon={FileWarning} label="อ่านไม่ได้" value={String(sum.unreadable)} sub={sum.noSheet ? `ไม่พบกระดาษ ${sum.noSheet} หน้า` : undefined} tone="error" testId="review-stat-unreadable" />
             <StatCard icon={Sigma} label="คะแนนเบื้องต้นเฉลี่ย" value={sum.average !== null ? formatScore(sum.average) : '–'} sub={`จาก ${sum.scored} ใบที่มีคะแนน`} testId="review-stat-score" />
             <StatCard icon={ClipboardCheck} label="ตรวจทานแล้ว" value={`${sum.reviewed} / ${sum.total}`} sub={`ยืนยัน ${sum.confirmed} ใบ`} tone="secondary" testId="review-stat-reviewed" />
-          </div>
+          </StatGrid>
           <ProgressBar value={reviewedShare} label={`ความคืบหน้าการตรวจทาน ${reviewedShare ?? 0}%`} tone="secondary" />
 
           {rows.length === 0 ? (
