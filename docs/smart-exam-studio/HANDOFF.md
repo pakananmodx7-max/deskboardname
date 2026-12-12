@@ -8,10 +8,11 @@
 - Repo: `pakananmodx7-max/deskboardname`, โคลนที่ `/home/user/deskboardname`
 - Branch งาน: `feature/smart-exam-studio`
 - Commit ล่าสุดก่อน handoff: `4b39ab7` (docs 11.9) — งานใหม่ของ handoff นี้ commit ต่อจากนั้น (ดู `git log`)
-- **Production branch**: `claude/classroom-management-ui-prototype-m8jk44` = `665181b` — **Deploy แล้วผ่าน Vercel**
-  (12 ธ.ค. 2569, ผู้ใช้อนุมัติ; Vercel status success, deployment `4tAaQJWDNQSFLuxxVAdPTAbL9HfR`)
-  โค้ด Phase 11.0–11.10 + Smart Document Scanner อยู่บน Production แล้ว; Rollback ใช้ Vercel Instant Rollback
-  ไปคอมมิต `4b39ab7` (0056 เพิ่มอย่างเดียว ไม่ต้องย้อน — หน้าเดิมไม่เรียกใช้)
+- **Production branch**: `claude/classroom-management-ui-prototype-m8jk44` = `ce5a0b7` — **Deploy แล้วผ่าน Vercel**
+  (12 ธ.ค. 2569, ผู้ใช้อนุมัติ; Vercel success, deployment `FPsGgfhU6trdWuihMSwKEf5jYtEr`; ก่อนหน้า `665181b`)
+  มี Phase 11.11 วิเคราะห์ผลสอบ + UI/UX Polish; ไม่มี migration ใหม่ (Production ยังเป็น 0056)
+  Rollback: Vercel Instant Rollback ไป `665181b` (ไม่มีขั้นตอนฐานข้อมูล)
+  Smoke (ไม่ล็อกอิน) บน www.krunameclass.com: หน้า public โหลด, หน้าที่ต้องล็อกอิน redirect ถูก, ไม่มี console error / HTTP ≥ 400, bundle มีข้อความของ build ใหม่
 - ห้าม force push, ห้าม deploy หรือ fast-forward Production branch โดยไม่ได้รับอนุมัติเป็นรายครั้ง
 
 ## 2. สถานะ Phase
@@ -22,8 +23,8 @@
 | **11.10 เผยแพร่คะแนน (Score Publication)** | เสร็จ + ผ่าน Quality Gate ใน test environment + **deploy แล้ว (`665181b`) + 0056 ติดตั้งบน Production แล้ว** — ยังไม่ได้ smoke test บนเว็บจริง |
 | **Smart Document Scanner** | เสร็จ + ผ่านเทสใน test environment + deploy แล้ว (`665181b`); มือถือจริง/กระดาษจริง NOT TESTED |
 | **OMR BUG จากกระดาษจริง** | แก้ใน simulation เสร็จ + regression ผ่าน (ดูข้อ 6); **Physical = NOT TESTED, รอภาพถ่ายจริงจากผู้ใช้** |
-| **11.11 วิเคราะห์ผลสอบ (Exam Analytics)** | เสร็จบน branch (ไม่มี migration) + ผ่าน Quality Gate ใน test environment — regression 12 ชุดบน `46b1a1e` ผ่านครบ (ดูข้อ 4) — ยังไม่ deploy; ดู `ANALYTICS.md` |
-| **UI/UX Polish (Modern RawBlock — Academic)** | เสร็จบน branch (UI only, ไม่มี migration) — commit `652c7da` … `b998a1e`; ดู `UI_AUDIT.md` (Closure report) และ `docs/design-system/CSS_ARCHITECTURE.md`; regression 12 ชุดบน `b998a1e` ดูข้อ 4ข — ยังไม่ deploy |
+| **11.11 วิเคราะห์ผลสอบ (Exam Analytics)** | เสร็จบน branch (ไม่มี migration) + ผ่าน Quality Gate ใน test environment — regression 12 ชุดบน `46b1a1e` ผ่านครบ (ดูข้อ 4) — **deploy แล้ว `ce5a0b7`** (ยังไม่ได้ทดสอบบนเว็บจริงด้วยบัญชีครู); ดู `ANALYTICS.md` |
+| **UI/UX Polish (Modern RawBlock — Academic)** | เสร็จบน branch (UI only, ไม่มี migration) — commit `652c7da` … `b998a1e`; ดู `UI_AUDIT.md` (Closure report) และ `docs/design-system/CSS_ARCHITECTURE.md`; regression 12 ชุดบน `b998a1e` (11/12 + portal-qa 88/89 ข้อเดิม) — **deploy แล้ว `ce5a0b7`** |
 | 11.12 | ยังไม่เริ่ม (ทดสอบความแม่นยำกับกระดาษจริง + acceptance ครบวงจร) |
 
 ## 3. Migrations
@@ -76,7 +77,7 @@ Production (Supabase ของจริง — ผู้ใช้เป็นค
   Production `665181b` ไม่ผ่าน 3/5, UI-1 `652c7da` 3/5, `b998a1e` 2/5; อีกรอบบน `665181b` ที่บันทึก event: ไม่ผ่าน 1/5 โดยช่องอีเมล**ว่างตอนกด**
   (`invalid` → ไม่ส่งคำขอ) — เป็น race เดิมของหน้า: ค่าที่กรอกภายใน ~0.5 วินาทีแรกหลังเปิดหน้าอาจหาย (คนจริงพิมพ์ไม่ทันช่วงนั้น)
   "double navigation" เป็น event การโหลดหน้าของเบราว์เซอร์เอง (`history.length` = 2 = about:blank + หน้า) ไม่ใช่แอป redirect
-  ยังไม่แก้ (นอกขอบเขต UI) — เสนอแก้แยก: หาเหตุที่ state ของฟอร์มถูกรีเซ็ตช่วงเริ่มต้น แล้วให้เทสรอฟอร์มพร้อมก่อนกรอก
+  ยังไม่แก้ (ผู้ใช้สั่งให้บันทึกเป็น known issue — ดู `BACKLOG.md`); สาเหตุที่น่าจะเป็น: `StartupGate` ใส่ `inert` ช่วงเริ่มต้น — เสนอแก้แยก: หาเหตุที่ state ของฟอร์มถูกรีเซ็ตช่วงเริ่มต้น แล้วให้เทสรอฟอร์มพร้อมก่อนกรอก
 
 ## 5. Phase 11.10 — ทำแล้ว / เหลือ
 
