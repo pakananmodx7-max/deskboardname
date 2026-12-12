@@ -39,7 +39,8 @@ export function ExamSheetsPage() {
 
   if (data.loading) return <SkeletonRows rows={5} />
   if (data.error || !data.data) return <ErrorState message={data.error ?? 'โหลดข้อมูลไม่สำเร็จ'} onRetry={data.reload} />
-  if (!data.data.exams.installed || !data.data.templates.installed) return <ExamNotInstalled />
+  if (!data.data.exams.installed) return <ExamNotInstalled />
+  if (!data.data.templates.installed) return <ExamNotInstalled needs="0048" part="เครื่องมือออกแบบกระดาษคำตอบ" />
 
   const usable = data.data.exams.items.filter((e) => e.status !== 'archived' && objectiveOf(e))
   const exam = usable.find((e) => e.id === examId) ?? null

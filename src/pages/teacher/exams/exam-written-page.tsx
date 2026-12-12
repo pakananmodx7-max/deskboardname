@@ -39,7 +39,8 @@ export function ExamWrittenPage() {
 
   if (data.loading) return <SkeletonRows rows={5} />
   if (data.error || !data.data) return <ErrorState message={data.error ?? 'โหลดข้อมูลไม่สำเร็จ'} onRetry={data.reload} />
-  if (!data.data.exams.installed || !data.data.docs.installed) return <ExamNotInstalled />
+  if (!data.data.exams.installed) return <ExamNotInstalled />
+  if (!data.data.docs.installed) return <ExamNotInstalled needs="0049" part="เครื่องมือออกแบบข้อสอบ / กระดาษข้อเขียน" />
   const exams = data.data.exams.items
   if (docId) return <WrittenEditor key={docId} docId={docId} exams={exams} onClose={() => setParams({})} />
   return <Library exams={exams} docs={data.data.docs.items} reload={data.reload} open={(id) => setParams({ doc: id })} />

@@ -40,7 +40,7 @@ export function ExamTemplatesPage() {
 
   if (data.loading) return <SkeletonRows rows={4} />
   if (data.error || !data.data) return <ErrorState message={data.error ?? 'โหลดข้อมูลไม่สำเร็จ'} onRetry={data.reload} />
-  if (!data.data.templates.installed) return <ExamNotInstalled />
+  if (!data.data.templates.installed) return <ExamNotInstalled needs="0048" part="คลังแม่แบบกระดาษคำตอบ" />
   const all = data.data.templates.items
   const exams = data.data.exams.items.filter((e) => e.status !== 'archived')
   const shown = all.filter((t) => t.status === filter)
