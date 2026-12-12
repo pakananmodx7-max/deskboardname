@@ -145,14 +145,9 @@ export function ReviewPanel({ capture, examTitle, inspect, engine, restartEngine
             <CornerEditor image={small} start={check ? startCorners(check.sheets, working.width, working.height) : null} onCancel={() => setCropping(false)}
               onApply={(shares) => applyCrop(shares.map((p) => ({ x: p.x * working.width, y: p.y * working.height })))} />
           ) : (
-            <>
+            <div className="relative flex min-h-0 flex-1 flex-col">
               <div className="min-h-0 flex-1 overflow-auto p-2" data-testid="sds-preview-scroll">
                 <canvas ref={canvas} className="mx-auto block h-auto rounded border border-border bg-white" style={{ width: `${zoom * 100}%`, maxWidth: zoom === 1 ? '100%' : 'none' }} data-testid="sds-preview" data-mode={compare ? 'compare' : mode} />
-              </div>
-              <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg border border-border bg-card/95 p-1">
-                <button type="button" className="grid size-8 place-items-center rounded hover:bg-accent disabled:opacity-40" onClick={() => setZoom((z) => Math.max(1, z - 0.5))} disabled={zoom <= 1} aria-label="ย่อ"><Minus className="size-4" /></button>
-                <span className="w-10 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
-                <button type="button" className="grid size-8 place-items-center rounded hover:bg-accent disabled:opacity-40" onClick={() => setZoom((z) => Math.min(4, z + 0.5))} disabled={zoom >= 4} aria-label="ขยาย" data-testid="sds-zoom-in"><Plus className="size-4" /></button>
               </div>
               {sheets.length > 1 && !compare ? (
                 <div className="absolute left-3 top-3 flex gap-1 rounded-lg border border-border bg-card/95 p-1 text-xs">
@@ -160,15 +155,22 @@ export function ReviewPanel({ capture, examTitle, inspect, engine, restartEngine
                 </div>
               ) : null}
               {busy ? <p className="absolute inset-x-0 top-2 mx-auto w-fit rounded-full bg-foreground/85 px-3 py-1 text-xs text-background" role="status">กำลังตรวจภาพด้วยตัวอ่านจริง…</p> : null}
-            </>
+            </div>
           )}
           {/* mode toolbar */}
           {!cropping ? (
-            <div className="flex gap-1.5 overflow-x-auto border-t border-border bg-card px-2 py-2" role="toolbar" aria-label="โหมดภาพ (เฉพาะการแสดงผล)">
+            <div className="flex items-center gap-2 border-t border-border bg-card px-2 py-2">
+            <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="toolbar" aria-label="โหมดภาพ (เฉพาะการแสดงผล)">
               {VIEW_MODES.map((m) => (
                 <button key={m.key} type="button" onClick={() => { setMode(m.key); setCompare(false) }} aria-pressed={!compare && mode === m.key} title={m.note}
                   className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${!compare && mode === m.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-accent'}`} data-testid={`sds-mode-${m.key}`}>{m.label}</button>
               ))}
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-border">
+                <button type="button" className="grid size-8 place-items-center rounded hover:bg-accent disabled:opacity-40" onClick={() => setZoom((z) => Math.max(1, z - 0.5))} disabled={zoom <= 1} aria-label="ย่อ"><Minus className="size-4" /></button>
+                <span className="w-10 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
+                <button type="button" className="grid size-8 place-items-center rounded hover:bg-accent disabled:opacity-40" onClick={() => setZoom((z) => Math.min(4, z + 0.5))} disabled={zoom >= 4} aria-label="ขยาย" data-testid="sds-zoom-in"><Plus className="size-4" /></button>
+              </div>
             </div>
           ) : null}
         </div>

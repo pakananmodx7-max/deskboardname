@@ -208,3 +208,13 @@ rectified second pass สำหรับ A4 สองชุด และ `readPa
 - อยู่บน `feature/smart-exam-studio` เท่านั้น — ยังไม่ Deploy, ไม่มี Migration, ไม่แก้ threshold ของหมึก, ไม่แก้ผลสแกนเดิม
 - คำขอ "ปรับ OMR Detection Threshold" (ข้อ 18–20): ตรวจแล้วเป็น Bubble ROI Geometry ไม่ใช่ threshold — ไม่ได้ปรับ threshold; ตัวเลข % ในหน้าตรวจทานคือ conf
 - ค้าง: ภาพจริงของใบต้นเหตุ, ชุดภาพจริงพร้อมคำตอบ เพื่อกำหนดเกณฑ์สุดท้าย
+
+## 12. Smart OMR Scanner 2.0 (12 ธ.ค. 2569)
+
+- รายละเอียดทั้งหมด: `SMART_SCANNER_2.md` (สถาปัตยกรรม, ผลทดสอบ ข้อ 10, ข้อจำกัด ข้อ 11, เรื่องรอตัดสินใจ ข้อ 9)
+- โค้ด: `src/features/exam-studio/scan/scanner/` (`modes.ts`, `capture-check.ts`, `use-doc-scanner.ts`, `scanner-dialog.tsx`, `review-panel.tsx`) + `omr-worker.ts` (คำขอ `inspect`) + `use-scan-queue.ts` (`raw.capture`)
+- หลักสำคัญ: ตัวอ่าน OMR อ่านพิกเซลที่ถ่ายมาเสมอ; โหมดภาพเป็นการแสดงผลเท่านั้น; ภาพที่หมุน/ครอปแล้วถูกอ่านซ้ำและเทียบกับภาพที่ถ่าย — อ่านไม่ตรงกัน → ต้องตรวจทาน
+- `engine.ts`, Migration, RLS, Storage, คะแนน, Gradebook, Publication: **ไม่ได้แตะ**
+- ทดสอบแล้วเฉพาะภาพจำลอง/กล้องปลอม; กระดาษจริงและมือถือจริง **NOT TESTED** → OMR ยัง NO-GO สำหรับสอบจริง
+- ยังไม่ Deploy; Production = `ce5a0b7`
+- รอผู้ใช้: เก็บภาพต้นฉบับลง Storage หรือไม่, ชนิดปัญหา `geometry`, ภาพจริงสำหรับตั้งเกณฑ์เงา/แสงสะท้อน
