@@ -16,7 +16,13 @@ import { countdownNumber } from './verdict'
 export interface ScanCounts { waiting: number; read: number; review: number; unreadable: number }
 
 const FRAME_COLOUR = { ready: '#16A34A', adjust: '#D97706', searching: '#DC2626' } as const
-const FRAME_NAME = { ready: 'พร้อมถ่าย', adjust: 'ปรับอีกนิด', searching: 'ยังไม่พบกระดาษ' } as const
+const FRAME_NAME = { ready: 'พร้อมถ่าย', adjust: 'ปรับอีกนิด', searching: 'ยังไม่พร้อม' } as const
+/**
+ * Overlay colours, one meaning each (the legend under the view says the same):
+ * white = camera guide only · green = paper edge that passed its checks · cyan = OMR marks matched to
+ * the template · orange = a group not yet confirmed · red = a group checked and refused
+ */
+const OV = { guide: '#E2E8F0', paper: '#16A34A', marks: '#06B6D4', pending: '#F59E0B', rejected: '#DC2626' } as const
 
 /**
  * Smart OMR Scanner 2.0 — three states in one full-screen surface:
@@ -40,11 +46,14 @@ export function ScannerDialog({ open, onOpenChange, onConfirm, context, profile,
   const ledger = sent ?? own
   const gallery = useRef<HTMLInputElement>(null)
 
+  /** what the live view said just before a shot (kept in the capture report) */
+  const lastLive = useRef<{ code: string; status: string; paper: boolean; marks: boolean } | null>(null)
   const onShot = useCallback((shot: Shot) => {
-    setShots((n) => { setCapture({ id: `shot-${n + 1}`, image: shot.image, via: 'camera', auto: shot.auto, name: `ภาพถ่าย ${n + 1}.jpg` }); return n + 1 })
+    setShots((n) => { setCapture({ id: `shot-${n + 1}`, image: shot.image, via: 'camera', auto: shot.auto, name: `ภาพถ่าย ${n + 1}.jpg`, source: shot.source, live: lastLive.current }); return n + 1 })
     setNotice(null); setStage('review')
   }, [])
   const scanner = useDocScanner(open, stage === 'live', context, profile, onShot)
+  useEffect(() => { const lv = scanner.state.verdict; lastLive.current = lv ? { code: lv.code, status: lv.status, paper: !!lv.paper?.valid, marks: lv.outlines.length > 0 } : null }, [scanner.state.verdict])
   const { video, state } = scanner
   const box = useRef<HTMLDivElement>(null)
   const [drawn, setDrawn] = useState({ w: 0, h: 0 })
@@ -146,16 +155,21 @@ export function ScannerDialog({ open, onOpenChange, onConfirm, context, profile,
                     <video ref={video} playsInline muted className="block max-h-[calc(100dvh-13.5rem)] max-w-full object-contain lg:max-h-[calc(92dvh-9rem)]" />
                     {state.ready && drawn.w > 0 ? (
                       <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${drawn.w} ${drawn.h}`} data-testid="sds-overlay" data-status={status}>
+                        {v?.paper?.valid ? <polygon data-testid="sds-ov-paper" points={scanner.scalePoints(v.paper.corners, drawn.w, drawn.h).map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={OV.paper} strokeWidth={2.5} strokeLinejoin="round" /> : null}
                         {v && v.outlines.length > 0 ? v.outlines.map((o, i) => {
                           const pts = scanner.scalePoints(o, drawn.w, drawn.h)
                           return (
-                            <g key={i}>
-                              <polygon points={pts.map((p) => `${p.x},${p.y}`).join(' ')} fill={`${colour}22`} stroke={colour} strokeWidth={3} strokeLinejoin="round" />
-                              {pts.map((p, n) => <circle key={n} cx={p.x} cy={p.y} r={7} fill={colour} stroke="#fff" strokeWidth={2} />)}
+                            <g key={i} data-testid="sds-ov-marks">
+                              <polygon points={pts.map((p) => `${p.x},${p.y}`).join(' ')} fill={`${OV.marks}1f`} stroke={OV.marks} strokeWidth={3} strokeLinejoin="round" />
+                              {pts.map((p, n) => <rect key={n} x={p.x - 7} y={p.y - 7} width={14} height={14} fill={OV.marks} stroke="#fff" strokeWidth={2} />)}
                             </g>
                           )
-                        }) : <CornerGuides w={drawn.w} h={drawn.h} colour={colour} />}
-                        {status === 'searching' && v ? scanner.scalePoints(v.marks, drawn.w, drawn.h).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={5} fill="none" stroke="#D97706" strokeWidth={2} />) : null}
+                        }) : <CornerGuides w={drawn.w} h={drawn.h} colour={OV.guide} />}
+                        {v ? v.rejected.map((q, i) => {
+                          const pts = scanner.scalePoints(q, drawn.w, drawn.h)
+                          return <polygon key={`r${i}`} data-testid="sds-ov-rejected" points={pts.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={OV.rejected} strokeWidth={2} strokeDasharray="6 5" />
+                        }) : null}
+                        {v ? scanner.scalePoints(v.marks, drawn.w, drawn.h).map((p, i) => <circle key={`m${i}`} data-testid="sds-ov-pending" cx={p.x} cy={p.y} r={6} fill="none" stroke={OV.pending} strokeWidth={2} />) : null}
                       </svg>
                     ) : null}
                     {state.countdownLeft !== null ? (
@@ -172,12 +186,20 @@ export function ScannerDialog({ open, onOpenChange, onConfirm, context, profile,
                 <div className="space-y-1.5 px-3 py-2">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="sds-indicators">
                     <Pill colour={colour} label={state.ready && v ? FRAME_NAME[status] : 'รอกล้อง'} strong testId="sds-frame-state" />
+                    <Pill colour={!v ? '#64748B' : v.paper?.valid ? OV.paper : v.paper ? '#D97706' : '#64748B'} label={!v ? 'ขอบกระดาษ: รอ' : v.paper?.valid ? 'ขอบกระดาษ: พบ' : v.paper?.touches ? 'ขอบกระดาษ: ชิดขอบภาพ' : 'ขอบกระดาษ: ยังไม่พบ'} testId="sds-paper-state" />
+                    <Pill colour={!v ? '#64748B' : v.outlines.length > 0 ? OV.marks : '#64748B'} label={!v ? 'เครื่องหมาย OMR: รอ' : v.outlines.length > 0 ? `เครื่องหมาย OMR: ครบ 4 จุด${v.sheets > 1 ? ` (${v.sheets} ชุด)` : ''}` : 'เครื่องหมาย OMR: ยังไม่ครบ'} testId="sds-marks-state" />
                     <Pill colour={state.still === null ? '#64748B' : state.still ? '#16A34A' : '#D97706'} label={state.still === null ? 'ความนิ่ง: รอ' : state.still ? 'กล้องนิ่ง' : 'กล้องขยับ'} />
                     <Pill colour={!v ? '#64748B' : v.light === 'ok' ? '#16A34A' : '#D97706'} label={!v ? 'แสง: รอ' : v.light === 'ok' ? 'แสงพอ' : v.light === 'dark' ? 'แสงน้อย' : 'แสงจ้า/สะท้อน'} />
                     <Pill colour={!v || v.sharp === null ? '#64748B' : v.sharp ? '#16A34A' : '#D97706'} label={!v || v.sharp === null ? 'โฟกัส: รอ' : v.sharp ? 'ภาพชัด' : 'ภาพไม่ชัด'} />
                   </div>
-                  <p className="text-sm font-medium" aria-live="polite" data-testid="sds-status">{statusText}</p>
+                  <p className="text-sm font-medium" aria-live="polite" data-testid="sds-status" data-code={v?.code ?? ''}>{statusText}</p>
                   {v && state.countdownLeft === null && v.tips.length > 1 ? <p className="text-xs text-white/70">{v.tips.slice(1).join(' · ')}</p> : null}
+                  <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-white/60" data-testid="sds-legend">
+                    <span><span className="mr-1 inline-block size-2 rounded-sm align-middle" style={{ background: OV.marks }} />เครื่องหมาย OMR ที่จับคู่แล้ว</span>
+                    <span><span className="mr-1 inline-block size-2 rounded-sm align-middle" style={{ background: OV.paper }} />ขอบกระดาษ</span>
+                    <span><span className="mr-1 inline-block size-2 rounded-full align-middle" style={{ background: OV.pending }} />ยังไม่ยืนยัน</span>
+                    <span><span className="mr-1 inline-block size-2 rounded-sm align-middle" style={{ background: OV.rejected }} />ตรวจแล้วไม่ใช่</span>
+                  </p>
                 </div>
               ) : null}
               {notice ? <p className="mx-3 mb-2 rounded-lg border border-amber-400/50 bg-amber-400/10 p-2 text-xs" role="alert" data-testid="sds-notice">{notice}</p> : null}
@@ -187,7 +209,7 @@ export function ScannerDialog({ open, onOpenChange, onConfirm, context, profile,
                 <button type="button" onClick={() => gallery.current?.click()} className="justify-self-start rounded-lg px-2 py-2 text-xs hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white" data-testid="sds-gallery">
                   <ImagePlus className="mx-auto mb-0.5 size-6" />เลือกภาพ
                 </button>
-                <button type="button" onClick={() => scanner.shoot(false)} disabled={!state.ready || !!state.cameraError} aria-label="ถ่ายภาพ"
+                <button type="button" onClick={() => void scanner.shoot(false)} disabled={!state.ready || !!state.cameraError} aria-label="ถ่ายภาพ"
                   className="justify-self-center rounded-full border-4 border-white p-1 transition focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2563EB] disabled:opacity-40 motion-safe:active:scale-95" data-testid="scan-camera-shoot">
                   <span className="block size-14 rounded-full" style={{ background: state.ready ? '#fff' : '#94A3B8' }} />
                 </button>

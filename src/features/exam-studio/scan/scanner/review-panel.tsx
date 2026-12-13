@@ -6,10 +6,16 @@ import type { Pt, RgbaImage } from '../engine'
 import { toJpeg } from '../input'
 import { disagreements, mergeDiffers, startCorners, STATUS_LABEL, type CaptureNote, type CaptureStatus, type SheetSummary } from './capture-check'
 import { NO_ADJUST, renderMode, rotateQuarter, shrink, VIEW_MODES, type Adjust, type ViewMode } from './modes'
-import type { Inspection } from './use-doc-scanner'
+import type { Inspection, StillSource } from './use-doc-scanner'
 
 /** one captured picture waiting for the teacher's decision; `image` is never modified */
-export interface Capture { id: string; image: RgbaImage; via: 'camera' | 'gallery'; auto: boolean; name: string }
+export interface Capture {
+  id: string; image: RgbaImage; via: 'camera' | 'gallery'; auto: boolean; name: string
+  /** how the still was taken (camera only) */
+  source?: StillSource
+  /** what the live view said just before the shot (camera only) */
+  live?: { code: string; status: string; paper: boolean; marks: boolean } | null
+}
 
 const TONE: Record<CaptureStatus, { box: string; icon: typeof CheckCircle2 }> = {
   ready: { box: 'border-success/40 bg-success/10', icon: CheckCircle2 },
@@ -126,7 +132,7 @@ export function ReviewPanel({ capture, examTitle, inspect, engine, restartEngine
       const stem = capture.name.replace(/\.(png|jpe?g)$/i, '')
       const give = (blob: Blob, name: string) => { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000) }
       give(await toJpeg(capture.image, Math.max(capture.image.width, capture.image.height), 0.95), `${stem}-original.jpg`)
-      const report = { schema: 'classn-capture-report/1', savedAt: new Date().toISOString(), via: capture.via, auto: capture.auto, width: capture.image.width, height: capture.image.height, rotated: changes.rotated, framed: changes.framed, status: check?.status ?? null, reasons: check?.reasons ?? [], gate: check?.gate ?? [], cross: check?.cross ?? null, sheets: (check?.sheets ?? []).map((x) => ({ problem: x.problem, pxPerMm: x.pxPerMm, warnings: x.warnings, geometry: x.geometry, questions: x.questions, reviewQuestions: x.reviewQuestions, answers: x.answers })) }
+      const report = { schema: 'classn-capture-report/2', savedAt: new Date().toISOString(), via: capture.via, auto: capture.auto, width: capture.image.width, height: capture.image.height, still: capture.source ?? null, live: capture.live ?? null, device: { userAgent: navigator.userAgent, screen: { width: screen.width, height: screen.height, dpr: devicePixelRatio } }, rotated: changes.rotated, framed: changes.framed, status: check?.status ?? null, reasons: check?.reasons ?? [], gate: check?.gate ?? [], cross: check?.cross ?? null, sheets: (check?.sheets ?? []).map((x) => ({ problem: x.problem, pxPerMm: x.pxPerMm, warnings: x.warnings, geometry: x.geometry, questions: x.questions, reviewQuestions: x.reviewQuestions, answers: x.answers })) }
       give(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }), `${stem}-report.json`)
     } catch { setError('บันทึกภาพต้นฉบับไม่สำเร็จ ลองอีกครั้ง') }
   }

@@ -626,6 +626,16 @@ try {
     await page.screenshot({ path: join(SHOTS, '06-desktop-camera.png') })
     // Scanner 2.0 · state A: the frame state and the three indicators are shown, and nothing is called ready without a sheet
     check(await tid(page, 'sds-frame-state').count() === 1 && (await tid(page, 'sds-indicators').innerText()).length > 0 && await tid(page, 'sds-gallery').count() === 1 && await tid(page, 'sds-exit').count() === 1, 'live view: frame state, stability / light / focus indicators, gallery import and exit are there')
+    // Vision 3.0: the paper edge and the OMR marks are reported separately, each status has a code,
+    // and the legend explains the overlay colours
+    await page.waitForFunction(() => (document.querySelector('[data-testid="sds-status"]')?.getAttribute('data-code') ?? '') !== '', null, { timeout: 30000 }).catch(() => undefined)
+    {
+      const codeNow = await tid(page, 'sds-status').getAttribute('data-code')
+      const paperChip = await tid(page, 'sds-paper-state').innerText(); const marksChip = await tid(page, 'sds-marks-state').innerText()
+      check(paperChip.startsWith('ขอบกระดาษ') && marksChip.startsWith('เครื่องหมาย OMR') && (await tid(page, 'sds-legend').innerText()).includes('เครื่องหมาย OMR ที่จับคู่แล้ว'), `live view: separate paper-edge and OMR-mark indicators with a colour legend (${paperChip} · ${marksChip})`)
+      check(/^[A-Z_]+$/.test(codeNow ?? ''), `live view: the status carries a specific code (${codeNow})`)
+      check(await page.locator('[data-testid="sds-overlay"] [data-testid="sds-ov-pending"]').count() <= 4, 'live view: at most one unconfirmed group of four is hinted (no scatter of raw candidates)')
+    }
     const before = dbRows(UI).length
     await tid(page, 'scan-camera-shoot').click()
     // state B: the capture is NOT read into the results until the teacher confirms

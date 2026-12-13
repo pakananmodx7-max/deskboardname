@@ -8,8 +8,13 @@ import type { CaptureCheck } from './capture-check'
 import { motionBetween, STILL_BELOW, thumbnailOf } from './stability'
 import { AUTO_START, nextAuto, type AutoState, type FrameVerdict } from './verdict'
 
-/** width the preview frame is probed at — enough for the engine's marks, cheap enough for ~2 probes/s */
-const PROBE_W = 1100
+/**
+ * longest side the preview frame is probed at. 1100 was too small for an A4 page held upright: the
+ * whole page then gets about 3 px/mm, under the reader's 3.6 px/mm minimum, so the live view could
+ * never confirm the sheet. At 1800 a full A4 page gets about 4.9 px/mm. The reader searches at most
+ * 1500 px wide itself, so a probe costs about the same time (measured 340–420 ms in Node).
+ */
+export const PROBE_W = 1800
 /** longest side of the captured still */
 const SHOT_MAX = 3600
 
@@ -32,7 +37,19 @@ export interface ScannerState {
   canSwitch: boolean
   engine: 'loading' | 'ready' | 'failed'
 }
-export interface Shot { image: RgbaImage; auto: boolean }
+/** how a still was taken, kept in the capture report (no picture content, no names) */
+export interface StillSource {
+  /** 'photo' = ImageCapture.takePhoto (the camera's own still); 'video' = a frame of the live video */
+  method: 'photo' | 'video'
+  /** the still as handed to the reader */
+  width: number; height: number
+  /** the camera's video size, and the size the live probe looked at */
+  video: { width: number; height: number }
+  probe: { width: number; height: number } | null
+  /** why takePhoto was not used, when it was not */
+  note?: string
+}
+export interface Shot { image: RgbaImage; auto: boolean; source?: StillSource }
 export interface Inspection { check: CaptureCheck; sheets: RgbaImage[]; framed: RgbaImage | null; ms: number }
 
 const NO_CAMERA = 'เบราว์เซอร์นี้เปิดกล้องในหน้าเว็บไม่ได้ ใช้ปุ่ม "เลือกภาพ" เพื่อเลือกรูปจากเครื่องแทน'
@@ -59,6 +76,37 @@ function frameOf(video: HTMLVideoElement, maxSide: number): RgbaImage | null {
   return { data: d.data, width: w, height: h }
 }
 
+/** a photo blob (from takePhoto) as pixels, longest side at most `maxSide` */
+async function blobPixels(blob: Blob, maxSide: number): Promise<RgbaImage | null> {
+  if (typeof createImageBitmap !== 'function') return null
+  const bmp = await createImageBitmap(blob)
+  try {
+    const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
+    const w = Math.round(bmp.width * k); const h = Math.round(bmp.height * k)
+    const c = document.createElement('canvas'); c.width = w; c.height = h
+    const ctx = c.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return null
+    ctx.drawImage(bmp, 0, 0, w, h)
+    const d = ctx.getImageData(0, 0, w, h)
+    c.width = 0; c.height = 0
+    return { data: d.data, width: w, height: h }
+  } finally { bmp.close() }
+}
+
+type PhotoCapture = { takePhoto(): Promise<Blob> }
+/** the camera's own still where the browser has ImageCapture (Chrome on Android); null elsewhere (Safari) */
+async function takePhoto(track: MediaStreamTrack | undefined, maxSide: number): Promise<{ image: RgbaImage | null; note?: string }> {
+  const Ctor = (globalThis as unknown as { ImageCapture?: new (t: MediaStreamTrack) => PhotoCapture }).ImageCapture
+  if (!track || !Ctor) return { image: null, note: 'เบราว์เซอร์นี้ไม่มี ImageCapture ใช้ภาพจากวิดีโอแทน' }
+  try {
+    const blob = await Promise.race([new Ctor(track).takePhoto(), new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), 2500))])
+    const image = await blobPixels(blob, maxSide)
+    return image ? { image } : { image: null, note: 'แปลงภาพจาก takePhoto ไม่ได้ ใช้ภาพจากวิดีโอแทน' }
+  } catch (e) {
+    return { image: null, note: `takePhoto ใช้ไม่ได้ (${e instanceof Error ? e.message : 'ไม่ทราบสาเหตุ'}) ใช้ภาพจากวิดีโอแทน` }
+  }
+}
+
 /**
  * The Smart OMR Scanner's engine side. `active` keeps one reader worker alive for the whole
  * scanner session (OpenCV is loaded once); `live` runs the camera and the live probe — it is
@@ -73,7 +121,7 @@ export function useDocScanner(active: boolean, live: boolean, context: ScanConte
   const r = useRef({
     stream: null as MediaStream | null, worker: null as Worker | null, probing: false, thumb: null as Uint8Array | null,
     auto: AUTO_START as AutoState, autoOn: true, gone: false, facing: 'environment' as 'environment' | 'user', deviceIndex: -1, devices: [] as string[], call: 1,
-    inspecting: new Map<number, { done: (i: Inspection) => void; fail: (e: Error) => void }>(), live: false,
+    inspecting: new Map<number, { done: (i: Inspection) => void; fail: (e: Error) => void }>(), live: false, shooting: false, probeSize: null as { width: number; height: number } | null,
   })
   const [state, setState] = useState<ScannerState>({ cameraError: canOpenCamera() ? null : NO_CAMERA, ready: false, verdict: null, frame: null, countdownLeft: null, cancelled: null, still: null, auto: true, torch: 'unsupported', canSwitch: false, engine: 'loading' })
   const patch = useCallback((p: Partial<ScannerState>) => setState((s) => ({ ...s, ...p })), [])
@@ -121,14 +169,24 @@ export function useDocScanner(active: boolean, live: boolean, context: ScanConte
     }
   }, [patch, stopStream])
 
-  const shoot = useCallback((auto = false) => {
+  const shoot = useCallback(async (auto = false) => {
     const v = video.current
-    if (!v || !v.videoWidth) return
-    const image = frameOf(v, SHOT_MAX)
-    if (!image) return
-    r.current.auto = AUTO_START
+    const self = r.current
+    if (!v || !v.videoWidth || self.shooting) return
+    self.shooting = true
+    self.auto = AUTO_START
     patch({ countdownLeft: null })
-    onShotRef.current({ image, auto })
+    try {
+      // the still that is read is the camera's own photo where the browser offers one, else a full
+      // video frame — never the downscaled probe frame. Nothing found on the probe is reused on it:
+      // the still is searched and read again from scratch.
+      const videoSize = { width: v.videoWidth, height: v.videoHeight }
+      const photo = await takePhoto(self.stream?.getVideoTracks()[0], SHOT_MAX)
+      const image = photo.image ?? frameOf(v, SHOT_MAX)
+      if (!image) return
+      const source: StillSource = { method: photo.image ? 'photo' : 'video', width: image.width, height: image.height, video: videoSize, probe: self.probeSize, ...(photo.note ? { note: photo.note } : {}) }
+      onShotRef.current({ image, auto, source })
+    } finally { self.shooting = false }
   }, [patch])
 
   // the reader worker: one for the whole scanner session, started with the exam's sheet index
@@ -162,7 +220,7 @@ export function useDocScanner(active: boolean, live: boolean, context: ScanConte
         // a countdown that stops says why: the teacher should not wonder what happened
         const cancelled = counting && self.autoOn && next.countdownLeft === null && !next.fire ? (m.verdict.status !== 'ready' ? m.verdict.tips[0] ?? 'ภาพยังไม่พร้อม' : 'กล้องขยับ ถือให้นิ่ง') : null
         patch({ verdict: m.verdict, still, countdownLeft: self.autoOn ? next.countdownLeft : null, cancelled })
-        if (next.fire && self.autoOn) shoot(true)
+        if (next.fire && self.autoOn) void shoot(true)
       } else if (m.type === 'error') {
         if (m.id === null) failAll(m.message)
         else if (self.inspecting.has(m.id)) { self.inspecting.get(m.id)!.fail(new Error(m.message)); self.inspecting.delete(m.id) }
@@ -202,10 +260,11 @@ export function useDocScanner(active: boolean, live: boolean, context: ScanConte
     const tick = setInterval(() => {
       const { worker, probing, inspecting } = r.current
       const v = video.current
-      if (!worker || probing || inspecting.size > 0 || !v || !v.videoWidth || state.engine !== 'ready' || document.hidden) return
+      if (!worker || probing || r.current.shooting || inspecting.size > 0 || !v || !v.videoWidth || state.engine !== 'ready' || document.hidden) return
       const image = frameOf(v, PROBE_W)
       if (!image) return
       r.current.probing = true
+      r.current.probeSize = { width: image.width, height: image.height }
       patch({ frame: { w: image.width, h: image.height } })
       worker.postMessage({ type: 'probe', id: r.current.call++, image, profile } satisfies WorkerRequest, [image.data.buffer])
     }, 450)
