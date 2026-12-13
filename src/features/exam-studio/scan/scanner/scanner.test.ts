@@ -44,11 +44,14 @@ describe('frame verdict', () => {
   it('no sheet → searching, with the stage named in the first advice', () => {
     const v = frameVerdict(pageRead({ noSheet: 'no_marks' }), null)
     expect(v.status).toBe('searching')
-    expect(v.tips[0]).toContain('สี่เหลี่ยมดำ')
+    // nothing found at all: the reason names both searches, never a bare "no paper"
+    expect(v.code).toBe('A4_NOT_FOUND')
+    expect(v.tips[0]).toContain('ขอบกระดาษ'); expect(v.tips[0]).toContain('เครื่องหมาย OMR')
   })
   it('a dark frame asks for light before anything else', () => {
     const v = frameVerdict(pageRead({ quality: { brightness: 0.2, sharpness: 60, warnings: ['dark'] } }), null)
-    expect(v.tips[0]).toContain('มืด')
+    expect(v.code).toBe('LOW_LIGHT')
+    expect(v.tips[0]).toContain('แสงไม่พอ')
   })
   it('a good sheet → ready, with its outline', () => {
     const v = frameVerdict(pageRead({ sheets: [sheet()], noSheet: null }), null)

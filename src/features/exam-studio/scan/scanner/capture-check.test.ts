@@ -220,7 +220,7 @@ describe('live view details', () => {
   const page = (sheets: PageRead['sheets']): PageRead => ({ sheets, quality: { brightness: 0.8, sharpness: 60, warnings: [] }, marksFound: 4, noSheet: null })
   it('a sheet touching the frame edge is not READY: step back', () => {
     const v = frameVerdict(page([sheet([{ x: 2, y: 40 }, { x: 900, y: 40 }, { x: 900, y: 600 }, { x: 2, y: 600 }])]), null, { width: 1000, height: 700 })
-    expect(v.status).toBe('adjust'); expect(v.tips[0]).toMatch(/ไม่ครบ/)
+    expect(v.status).toBe('adjust'); expect(v.code).toBe('OUT_OF_FRAME'); expect(v.tips[0]).toMatch(/ไม่อยู่ในกรอบ/)
   })
   it('a sheet well inside the frame is READY, with light and focus indicators from the same read', () => {
     const v = frameVerdict(page([sheet([{ x: 100, y: 80 }, { x: 900, y: 80 }, { x: 900, y: 620 }, { x: 100, y: 620 }])]), null, { width: 1000, height: 700 })

@@ -9,6 +9,7 @@ import type { ScanProfile } from './profiles'
 import { captureCheck, crossCheck, summarise, type CaptureCheck } from './scanner/capture-check'
 import { NO_ADJUST, renderMode } from './scanner/modes'
 import { warpQuad } from './scanner/manual'
+import { findPaper } from './scanner/paper'
 import { frameVerdict, type FrameVerdict } from './scanner/verdict'
 
 export type WorkerRequest =
@@ -51,8 +52,11 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     }
     if (m.type === 'probe') {
       const trace = newPageTrace()
+      // the paper edge is looked for on its own (before the reader may change the pixels), only to tell
+      // the teacher what is in view — the reader never uses it
+      const paper = findPaper(cv, m.image)
       const read = readPage(cv, m.image, (code) => geometries.get(codes[code] ?? '') ?? null, m.profile, trace)
-      post({ type: 'verdict', id: m.id, verdict: frameVerdict(read, trace, m.image), ms: Math.round(performance.now() - t0) })
+      post({ type: 'verdict', id: m.id, verdict: frameVerdict(read, trace, m.image, paper), ms: Math.round(performance.now() - t0) })
       return
     }
     if (m.type === 'inspect') {
