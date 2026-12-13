@@ -332,7 +332,7 @@ function sheetQuality(cv: CV, gray: Mat, norm: Mat, profile: ScanProfile, keep: 
 }
 
 /** every answer row (and the set bubbles) of one page of a template, measured on a straightened sheet */
-function readMarks(cv: CV, rgba: Mat, norm: Mat, g: SheetGeometry, gp: SheetGeometry['pages'][number], profile: ScanProfile, keep: <M extends { delete(): void }>(m: M) => M): Pick<SheetRead, 'questions' | 'set'> {
+function readMarks(cv: CV, rgba: Mat, norm: Mat, g: SheetGeometry, gp: SheetGeometry['pages'][number], profile: ScanProfile, keep: <M extends { delete(): void }>(m: M) => M, at: Mover = (x, y) => ({ x, y })): Pick<SheetRead, 'questions' | 'set'> {
   let hsv: Mat | null = null
   if (profile.blue) { const rgb = keep(new cv.Mat()); cv.cvtColor(rgba, rgb, cv.COLOR_RGBA2RGB); hsv = keep(new cv.Mat()); cv.cvtColor(rgb, hsv, cv.COLOR_RGB2HSV) }
   const r = mm(g.bubbleRadius) * profile.innerRadius
@@ -340,14 +340,14 @@ function readMarks(cv: CV, rgba: Mat, norm: Mat, g: SheetGeometry, gp: SheetGeom
   for (let q = gp.firstQuestion; q <= gp.lastQuestion; q++) {
     const row = gp.bubbles.filter((b) => b.q === q).sort((a, b) => a.c - b.c)
     if (!row.length) continue
-    const bubbles = row.map((b) => measure(norm, hsv, mm(b.x), mm(b.y), r, profile))
+    const bubbles = row.map((b) => { const c = at(b.x, b.y); return measure(norm, hsv, mm(c.x), mm(c.y), r, profile) })
     const pad = g.bubbleRadius + 1
     const x0 = mm(row[0].x - pad - 7); const y0 = mm(row[0].y - pad)
     questions.push({ q, bubbles, ...classify(bubbles, profile), region: { x: Math.max(0, Math.round(x0)), y: Math.max(0, Math.round(y0)), w: Math.round(mm(row[row.length - 1].x + pad) - x0), h: Math.round(mm(pad * 2)) } })
   }
   let set: SheetRead['set'] = null
   if (g.variant && gp.page === 1) {
-    const bs = g.variant.bubbles.map((b) => measure(norm, hsv, mm(b.x), mm(b.y), r, profile))
+    const bs = g.variant.bubbles.map((b) => { const c = at(b.x, b.y); return measure(norm, hsv, mm(c.x), mm(c.y), r, profile) })
     const c = classify(bs, profile)
     set = { label: c.cls === 'single' && c.level === 'high' && c.detected ? g.variant.bubbles[c.detected - 1].label : null, cls: c.cls, level: c.level, fills: bs.map((b) => Math.round(b.fill * 1000) / 1000) }
   }
@@ -401,7 +401,15 @@ export interface GeometryCheck {
   /** worst located bubble of each question, mm (null: none of its bubbles was found) */
   rows: { q: number; mm: number | null; located: number; off: boolean }[]
   offsets: BubbleOffset[]
+  /**
+   * Set when the measuring circles were moved to where the printed bubbles really are (paper that
+   * is gently bowed). The numbers above then describe the sheet AFTER the move; `before` is what the
+   * template positions alone gave. The template itself is never changed.
+   */
+  correction?: { rule: string; maxShiftMm: number; fitP95Mm: number; before: { verdict: GeometryVerdict; medianMm: number; p95Mm: number; maxMm: number; outside: number; located: number } }
 }
+/** template position (mm) → where to measure on this sheet (mm) */
+export type Mover = (x: number, y: number) => Pt
 
 const RING_ANGLES = Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * Math.PI * 2; return { c: Math.cos(a), s: Math.sin(a) } })
 
@@ -454,11 +462,12 @@ function residualsOfFlatFit(pts: { x: number; y: number; v: number }[]): number[
 }
 
 /** Measures how far the printed bubbles of a straightened sheet are from the template, over the whole page. Reads no answer. */
-export function checkGeometry(norm: Mat, g: SheetGeometry, gp: SheetGeometry['pages'][number]): GeometryCheck {
+export function checkGeometry(norm: Mat, g: SheetGeometry, gp: SheetGeometry['pages'][number], at: Mover = (x, y) => ({ x, y })): GeometryCheck {
   const R = mm(g.bubbleRadius); const reach = Math.round(mm(Math.min(GEOMETRY_GATE.searchMm, g.bubbleRadius * 1.4)))
   const toleranceMm = round3(g.bubbleRadius * GEOMETRY_GATE.toleranceOfRadius)
   const offsets: BubbleOffset[] = gp.bubbles.map((b) => {
-    const hit = locateRing(norm, mm(b.x), mm(b.y), R, reach)
+    const c = at(b.x, b.y)
+    const hit = locateRing(norm, mm(c.x), mm(c.y), R, reach)
     return { q: b.q, c: b.c, x: b.x, y: b.y, dx: hit ? round3(hit.dx / PX_PER_MM) : null, dy: hit ? round3(hit.dy / PX_PER_MM) : null }
   })
   const found = offsets.filter((o) => o.dx !== null) as (BubbleOffset & { dx: number; dy: number })[]
@@ -482,6 +491,88 @@ export function checkGeometry(norm: Mat, g: SheetGeometry, gp: SheetGeometry['pa
     bubbles: offsets.length, located: found.length, medianMm: round3(quantileOf(dists, 0.5)), p95Mm: round3(quantileOf(dists, 0.95)), maxMm: round3(dists[dists.length - 1] ?? 0),
     shiftMm: { x: round3(med(found.map((o) => o.dx))), y: round3(med(found.map((o) => o.dy))) }, bendMm: round3(quantileOf(bend, 0.95)), outside, rows, offsets,
   }
+}
+
+// ───────────────────────────── measuring where the bubbles really are ─────────────────────────────
+//
+// A sheet that is gently bowed moves its bubbles smoothly: neighbours move together. When the gate
+// finds the printed outlines away from the template, and the way they moved is one smooth surface,
+// the measuring circles are moved along with them — the template is not touched, no ink threshold
+// is touched — and the gate is run AGAIN at the moved positions with the same tolerance. Only a
+// sheet that passes that second check is read; anything else stays refused as before.
+
+/**
+ * PROVISIONAL limits (simulated images only).
+ *  - `minLocated`: share of printed outlines that must be found to describe the movement at all.
+ *  - `maxShiftMm`: the largest movement that is followed. Beyond about half the distance between
+ *    two bubbles an outline can be mistaken for its neighbour's, so the limit stays well below it.
+ *  - `fitP95Mm`: how closely the found outlines must follow one smooth surface (95th percentile).
+ *  - `minInliers`: share of found outlines that must follow it.
+ */
+export const ROI_CORRECTION = { id: 'roi-correction/provisional-1', minLocated: 0.7, maxShiftMm: 2.4, fitP95Mm: 0.35, minInliers: 0.85, dropMm: 0.6 }
+
+/** least squares for v ≈ c · basis(x, y); null when the system cannot be solved */
+function solveLeastSquares(rows: number[][], v: number[]): number[] | null {
+  const n = rows[0]?.length ?? 0
+  const A = Array.from({ length: n }, () => new Array<number>(n + 1).fill(0))
+  rows.forEach((r, k) => { for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) A[i][j] += r[i] * r[j]; A[i][n] += r[i] * v[k] } })
+  for (let i = 0; i < n; i++) {
+    let piv = i
+    for (let k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[piv][i])) piv = k
+    if (Math.abs(A[piv][i]) < 1e-10) return null
+    ;[A[i], A[piv]] = [A[piv], A[i]]
+    for (let k = 0; k < n; k++) { if (k === i) continue; const f = A[k][i] / A[i][i]; for (let j = i; j <= n; j++) A[k][j] -= f * A[i][j] }
+  }
+  return A.map((r, i) => r[n] / r[i])
+}
+
+const basis = (x: number, y: number) => { const u = (x - SHEET_W / 2) / 100; const w = (y - SHEET_H / 2) / 100; return [1, u, w, u * u, u * w, w * w] }
+
+/** the smooth movement of the printed bubbles of one sheet, or null when what was found is not one smooth movement */
+export function fitMovement(check: GeometryCheck, also: Pt[] = []): { at: Mover; maxShiftMm: number; fitP95Mm: number } | null {
+  const found = check.offsets.filter((o) => o.dx !== null) as (BubbleOffset & { dx: number; dy: number })[]
+  if (!check.bubbles || found.length / check.bubbles < ROI_CORRECTION.minLocated) return null
+  let use = found
+  let cx: number[] | null = null; let cy: number[] | null = null
+  const predict = (x: number, y: number) => { const b = basis(x, y); return { dx: b.reduce((t, v, i) => t + v * cx![i], 0), dy: b.reduce((t, v, i) => t + v * cy![i], 0) } }
+  for (let round = 0; round < 2; round++) {
+    const rows = use.map((o) => basis(o.x, o.y))
+    cx = solveLeastSquares(rows, use.map((o) => o.dx)); cy = solveLeastSquares(rows, use.map((o) => o.dy))
+    if (!cx || !cy) return null
+    const kept = found.filter((o) => { const p = predict(o.x, o.y); return Math.hypot(o.dx - p.dx, o.dy - p.dy) <= ROI_CORRECTION.dropMm })
+    if (kept.length / found.length < ROI_CORRECTION.minInliers) return null
+    use = kept
+  }
+  const res = use.map((o) => { const p = predict(o.x, o.y); return Math.hypot(o.dx - p.dx, o.dy - p.dy) }).sort((a, b) => a - b)
+  const fitP95Mm = round3(quantileOf(res, 0.95))
+  if (fitP95Mm > ROI_CORRECTION.fitP95Mm) return null
+  // the movement is followed everywhere a circle will be measured, or not at all
+  const everywhere = [...check.offsets.map((o) => ({ x: o.x, y: o.y })), ...also]
+  const maxShiftMm = round3(Math.max(...everywhere.map((p) => { const d = predict(p.x, p.y); return Math.hypot(d.dx, d.dy) })))
+  if (maxShiftMm > ROI_CORRECTION.maxShiftMm) return null
+  return { at: (x, y) => { const d = predict(x, y); return { x: x + d.dx, y: y + d.dy } }, maxShiftMm, fitP95Mm }
+}
+
+/**
+ * The marks of one straightened sheet together with the geometry check that vouches for them.
+ * Template positions first; when the printed bubbles sit elsewhere in one smooth movement, the
+ * same check is repeated at the moved positions and — only if it passes there — the sheet is
+ * measured there.
+ */
+function readChecked(cv: CV, rgba: Mat, norm: Mat, g: SheetGeometry, gp: SheetGeometry['pages'][number], profile: ScanProfile, keep: <M extends { delete(): void }>(m: M) => M): { questions: QuestionRead[]; set: SheetRead['set']; geometry: GeometryCheck } {
+  const first = checkGeometry(norm, g, gp)
+  if (first.verdict === 'ok') return { ...readMarks(cv, rgba, norm, g, gp, profile, keep), geometry: first }
+  const move = fitMovement(first, gp.page === 1 ? g.variant?.bubbles ?? [] : [])
+  if (move) {
+    const second = checkGeometry(norm, g, gp, move.at)
+    if (second.verdict !== 'retake') {
+      const geometry: GeometryCheck = { ...second, correction: { rule: ROI_CORRECTION.id, maxShiftMm: move.maxShiftMm, fitP95Mm: move.fitP95Mm, before: { verdict: first.verdict, medianMm: first.medianMm, p95Mm: first.p95Mm, maxMm: first.maxMm, outside: first.outside, located: first.located } } }
+      const read = readMarks(cv, rgba, norm, g, gp, profile, keep, move.at)
+      // the set bubbles have no outline check of their own here: after a move the set is the teacher's to confirm
+      return { questions: read.questions, set: read.set ? { ...read.set, label: null, level: 'review' } : null, geometry }
+    }
+  }
+  return { ...readMarks(cv, rgba, norm, g, gp, profile, keep), geometry: first }
 }
 
 /** Marks the rows the geometry check does not vouch for. The measurements stay as they were read; only the right to decide is taken away. */
@@ -519,8 +610,8 @@ export function rereadSheet(cv: CV, image: RgbaImage, g: SheetGeometry, pageNo: 
     if (quality.pxPerMm < MIN_PX_PER_MM) return { quality, problem: 'frame', set: null, questions: [] }
     const gp = g.pages.find((x) => x.page === pageNo)
     if (!gp) return { quality, problem: 'page', set: null, questions: [] }
-    const read = readMarks(cv, rgba, norm, g, gp, profile, keep)
-    const geometry = checkGeometry(norm, g, gp)
+    const read = readChecked(cv, rgba, norm, g, gp, profile, keep)
+    const geometry = read.geometry
     return { quality, problem: geometry.verdict === 'retake' ? 'frame' : null, set: geometry.verdict === 'retake' ? null : read.set, questions: gateQuestions(read.questions, geometry), geometry }
   })
 }
@@ -746,9 +837,8 @@ function readSheet(cv: CV, src: Mat, cyc: Pt[], lookup: SheetLookup, profile: Sc
     const gp = g.pages.find((x) => x.page === ref.page)
     if (!gp) return empty('page', 'page', ref.code, ref.page)
 
-    const { questions, set } = readMarks(cv, rgba, norm, g, gp, profile, keep)
     // the corners are right; now the inside of the sheet has to be where the template says too
-    const geometry = checkGeometry(norm, g, gp)
+    const { questions, set, geometry } = readChecked(cv, rgba, norm, g, gp, profile, keep)
     t.stage = geometry.verdict === 'retake' ? 'geometry' : t.stage
     return { corners, quality, code: ref.code, page: ref.page, preview: false, problem: geometry.verdict === 'retake' ? 'frame' : null, set: geometry.verdict === 'retake' ? null : set, questions: gateQuestions(questions, geometry), geometry, image: toRgba(rgba) }
   })

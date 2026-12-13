@@ -67,7 +67,7 @@ describe('geometry gate — flat paper passes and is read as before', () => {
 })
 
 describe('geometry gate — paper that is not flat is refused, whole sheet', () => {
-  for (const [ink, mode] of [['blue', 'blue_pen'], ['pencil', 'pencil']] as [Ink, InkMode][]) for (const curl of [2, 3.5, 5]) it(`${mode} · camera · middle pushed ${curl} mm`, () => {
+  for (const [ink, mode] of [['blue', 'blue_pen'], ['pencil', 'pencil']] as [Ink, InkMode][]) for (const curl of [3, 3.5, 5]) it(`${mode} · camera · middle pushed ${curl} mm`, () => {
     const { sheet } = shoot(ink, mode, 'camera', { ...camera, curl })
     const geo = sheet.geometry!
     expect(geo.verdict).toBe('retake')
@@ -87,7 +87,8 @@ describe('geometry gate — paper that is not flat is refused, whole sheet', () 
 
   it('the bend left after the best flat fit grows with how far the paper is bowed, and is small on flat paper', () => {
     const bend = (curl: number) => shoot('blue', 'blue_pen', 'camera', curl ? { ...camera, curl } : camera).sheet.geometry!.bendMm
-    const [flat, b2, b35, b5] = [0, 2, 3.5, 5].map(bend)
+    // (a bow of 2 mm or less is now followed by the measuring circles — see roi-correction.test.ts — so the refused range starts above it)
+    const [flat, b2, b35, b5] = [0, 3, 3.5, 5].map(bend)
     expect(flat).toBeLessThan(b2)
     expect(b2).toBeLessThan(b35)
     expect(b35).toBeLessThan(b5)
