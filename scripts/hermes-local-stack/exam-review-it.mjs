@@ -592,6 +592,9 @@ if (process.env.DB_ONLY === '1') {
     const stackGap = /realtime\/v1\/websocket|google-oauth-status|Failed to load resource: net::ERR_FAILED/
     page.on('console', (m) => { if (m.type() === 'error' && !stackGap.test(m.text())) errors.push(`${label}: ${m.text().slice(0, 200)}`) })
     page.on('dialog', (d) => { void d.accept().catch(() => undefined) })
+    // Quick Review: when a scan batch leaves answers for the teacher, the scan page asks "ตรวจทันที / ตรวจภายหลัง".
+    // This suite tests the older flows, so it answers "ตรวจภายหลัง" as a teacher would (exam-quick-review-it tests the window).
+    void page.addLocatorHandler(page.getByTestId('quick-prompt'), async () => { await page.getByTestId('quick-later').click() })
     return page
   }
   // waits for the page to settle first (a click before the app has started submits nothing) and tries

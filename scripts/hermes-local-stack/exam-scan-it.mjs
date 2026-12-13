@@ -511,6 +511,9 @@ const watch = (page, label) => {
   const stackGap = /realtime\/v1\/websocket|google-oauth-status|Failed to load resource: net::ERR_FAILED/
   page.on('console', (m) => { if (m.type() === 'error' && !stackGap.test(m.text())) errors.push(`${label}: ${m.text().slice(0, 200)}`) })
   page.on('dialog', (d) => { void d.accept().catch(() => undefined) })
+  // Quick Review: when a scan batch leaves answers for the teacher, the scan page asks "ตรวจทันที / ตรวจภายหลัง".
+  // This suite tests the older flows, so it answers "ตรวจภายหลัง" as a teacher would (exam-quick-review-it tests the window).
+  void page.addLocatorHandler(page.getByTestId('quick-prompt'), async () => { await page.getByTestId('quick-later').click() })
   return page
 }
 // Waits for the page to settle before typing, and tries a second time when the address does not move:
@@ -836,6 +839,7 @@ try {
     await c.addInitScript(() => { const k = new URLSearchParams(location.search).get('cam'); if (k && navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('simulated', k)) })
     const p = await c.newPage()
     p.on('pageerror', (e) => errors.push(`fail: ${e.message.slice(0, 200)}`))
+    void p.addLocatorHandler(p.getByTestId('quick-prompt'), async () => { await p.getByTestId('quick-later').click() })
     const settled = () => p.waitForFunction(() => { const s = document.querySelector('[data-testid="sds-review"]')?.getAttribute('data-status'); return s && s !== 'checking' }, null, { timeout: 90000 })
     for (const [name, words] of [['NotFoundError', 'ไม่พบกล้อง'], ['NotReadableError', 'ถูกใช้'], ['NotAllowedError', 'อนุญาต']]) {
       await p.goto(`${WEB}/teacher/exams/scan?exam=${UB}&cam=${name}`)
@@ -864,6 +868,8 @@ try {
     await queueDone(p, 1)
     const failedState = await tid(p, 'scan-queue-item').last().getAttribute('data-state')
     check(failedState === 'error' && dbRows(UB).length === before, 'upload failure: the picture is marked as failed and NO result is stored', `${failedState}, rows ${dbRows(UB).length - before}`)
+    await p.waitForTimeout(1500)
+    check(await tid(p, 'quick-prompt').count() === 0, 'a batch where nothing was stored does not open the Quick Review summary')
     await p.unroute('**/storage/v1/object/**')
     await tid(p, 'scan-retry').click()
     await queueDone(p, 1)

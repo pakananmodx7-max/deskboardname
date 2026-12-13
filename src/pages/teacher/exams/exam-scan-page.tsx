@@ -18,10 +18,13 @@ import { profileFor, type InkMode, type SourceKind } from '@/features/exam-studi
 import { problemDetail, summarise } from '@/features/exam-studio/scan/scan-labels'
 import { useScanQueue, type QueueItem } from '@/features/exam-studio/scan/use-scan-queue'
 import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
+import { BatchDonePrompt, QuickReviewOverlay, type QuickScope } from '@/features/exam-studio/review/quick-review'
+import { countsOf } from '@/features/exam-studio/review/quick-model'
 import { Chips, EmptyState, ErrorState, Pill, SkeletonRows, StatCard } from '@/features/student-portal-v2/ui'
 import { useLoad } from '@/features/student-portal-v2/use-load'
 import { learningErrorMessage } from '@/features/learning/errors'
 import { getScanContext, listScanResults, scanImageUrl, type ScanResultRow } from '@/services/exam-scan-service'
+import { listReviewResults } from '@/services/exam-review-service'
 import { listExamSessions, type ExamSession } from '@/services/exam-studio-service'
 
 type Filter = 'all' | 'read' | 'needs_review' | 'unreadable'
@@ -105,7 +108,13 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
   useEffect(() => () => { if (pending.current) clearTimeout(pending.current) }, [])
 
   const profile = useMemo(() => profileFor(ink, source), [ink, source])
-  const queue = useScanQueue(exam.id, ctx.data ?? null, profile, onStored)
+  // Quick Review: batches finished while the teacher was still photographing wait until the camera closes
+  const [finished, setFinished] = useState<string[]>([])
+  const [quick, setQuick] = useState<QuickScope | null>(null)
+  const onBatchDone = useCallback((batchId: string) => setFinished((f) => (f.includes(batchId) ? f : [...f, batchId])), [setFinished])
+  const clearFinished = useCallback(() => setFinished([]), [])
+  const onAllRead = useCallback((sheets: number) => toast(`อ่านครบ ${sheets} แผ่น ไม่มีข้อที่ต้องตรวจทาน`, 'success'), [toast])
+  const queue = useScanQueue(exam.id, ctx.data ?? null, profile, onStored, onBatchDone)
   const busy = queue.state !== 'idle'
   const rows = useMemo(() => results.data?.items ?? [], [results.data])
   const sum = useMemo(() => summarise(rows), [rows])
@@ -113,6 +122,10 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
   const failed = queue.items.filter((i) => i.state === 'error')
   const done = queue.items.filter((i) => i.state === 'done').length
   const noSheets = ctx.data ? Object.keys(ctx.data.codes).length === 0 : false
+  const promptScope = useMemo<QuickScope | null>(() => (finished.length > 0 && !camera && !busy && !quick ? { examId: exam.id, batchIds: finished } : null), [finished, camera, busy, quick, exam.id])
+  // what is still waiting for the teacher across every batch of this exam
+  const waitingLoad = useLoad(() => listReviewResults({ examId: exam.id }), [exam.id, results.data])
+  const waiting = useMemo(() => countsOf(waitingLoad.data ?? []), [waitingLoad.data])
 
   const addFiles = (list: FileList | File[] | null) => {
     const files = [...(list ?? [])]
@@ -211,6 +224,13 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
         </section>
       )}
 
+      {!busy && waiting.answer_uncertain > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/50 bg-warning/5 p-3 sm:p-4" data-testid="quick-pending">
+          <p className="text-sm"><strong data-testid="quick-pending-sheets">{waiting.answer_uncertain}</strong> แผ่นมีข้อที่ระบบไม่มั่นใจ รวม <strong data-testid="quick-pending-questions">{waiting.questions}</strong> ข้อ — ตรวจทีละข้อได้ในหน้านี้</p>
+          <Button onClick={() => setQuick({ examId: exam.id, batchIds: null })} data-testid="quick-pending-open"><SearchCheck className="size-4" />ตรวจทานด่วน</Button>
+        </div>
+      )}
+
       <section className="space-y-3" aria-label="สรุปผลสแกนเบื้องต้น">
         <h2 className="font-semibold">สรุปผลสแกนเบื้องต้น</h2>
         {results.error ? <ErrorState what="ผลสแกน" message={results.error} onRetry={results.reload} /> : (
@@ -266,6 +286,12 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
         onConfirm={(f, note) => { if (archived) { toast('รายการสอบนี้เก็บเข้าคลังแล้ว สแกนเพิ่มไม่ได้', 'error'); return } queue.add([f], note) }}
         counts={{ waiting: queue.items.filter((i) => i.state === 'waiting' || i.state === 'working').length, read: sum.read, review: sum.needsReview, unreadable: sum.unreadable }} />
       <ImageDialog row={view} onClose={() => setView(null)} onError={(m) => toast(m, 'error')} />
+      <BatchDonePrompt scope={promptScope} onLater={clearFinished} onAllRead={onAllRead} onStart={() => { setQuick(promptScope); setFinished([]) }} />
+      {quick && (
+        <QuickReviewOverlay scope={quick} title={exam.title}
+          onClose={(changed) => { setQuick(null); if (changed) reloadResults(); else waitingLoad.reload() }}
+          onRetake={() => { setQuick(null); if (archived) { toast('รายการสอบนี้เก็บเข้าคลังแล้ว สแกนเพิ่มไม่ได้', 'error'); return } setSource('camera'); setCamera(true) }} />
+      )}
     </div>
   )
 }

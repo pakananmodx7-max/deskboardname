@@ -58,13 +58,13 @@ export function payloadOf(sheet: SheetRead, profile: ScanProfile, source: { name
  * (picture to the private bucket, reading to the database) before the next page is decoded — so
  * memory stays flat however long the batch is. Pause, cancel and retry act between pages.
  */
-export function useScanQueue(examId: string, context: ScanContext | null, profile: ScanProfile, onStored: () => void) {
+export function useScanQueue(examId: string, context: ScanContext | null, profile: ScanProfile, onStored: () => void, onBatchDone?: (batchId: string, cancelled: boolean) => void) {
   const [items, setItems] = useState<QueueItem[]>([])
   const [state, setState] = useState<QueueState>('idle')
   const [engine, setEngine] = useState<'off' | 'loading' | 'ready' | 'failed'>('off')
   const ref = useRef({ items: [] as QueueItem[], running: false, paused: false, cancel: false, batch: null as string | null, next: 1, worker: null as Worker | null, workerFor: null as ScanContext | null, call: 1, waiting: new Map<number, { done: (r: { read: PageRead; ms: number }) => void; fail: (e: Error) => void }>() })
-  const live = useRef({ profile, context, onStored })
-  useEffect(() => { live.current = { profile, context, onStored } }, [profile, context, onStored])
+  const live = useRef({ profile, context, onStored, onBatchDone })
+  useEffect(() => { live.current = { profile, context, onStored, onBatchDone } }, [profile, context, onStored, onBatchDone])
 
   const patch = useCallback((id: number, change: Partial<QueueItem>) => {
     ref.current.items = ref.current.items.map((i) => (i.id === id ? { ...i, ...change } : i)); setItems(ref.current.items)
@@ -143,7 +143,7 @@ export function useScanQueue(examId: string, context: ScanContext | null, profil
       if (r.cancel) { r.items = r.items.map((i) => (i.state === 'waiting' ? { ...i, state: 'cancelled' } : i)); setItems(r.items) }
     } finally {
       r.running = false; r.paused = false; setState('idle')
-      if (r.batch && !r.items.some((i) => i.state === 'waiting')) { const b = r.batch; r.batch = null; await finishScanBatch(b, r.cancel).catch(() => undefined); live.current.onStored() }
+      if (r.batch && !r.items.some((i) => i.state === 'waiting')) { const b = r.batch; r.batch = null; await finishScanBatch(b, r.cancel).catch(() => undefined); live.current.onStored(); live.current.onBatchDone?.(b, r.cancel) }
     }
   }, [examId, patch, read])
 

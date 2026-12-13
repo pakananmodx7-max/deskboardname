@@ -61,13 +61,14 @@ export async function listScanBatches(examId: string): Promise<{ installed: bool
   }
 }
 
-const LIST = 'id, batch_id, source_name, source_page, image_path, image_removed_at, status, problem, review_state, issues, open_count, resolved_student_id, resolved_classroom_id, resolved_set_label, manual_student_id, sheet_code, preliminary_score, reviewed_score, score_detail, corrected, reread_of, set_aside_reason, created_at'
+const LIST = 'id, batch_id, source_name, source_page, image_path, image_removed_at, status, problem, review_state, issues, open_count, resolved_student_id, resolved_classroom_id, resolved_set_label, manual_student_id, sheet_code, preliminary_score, reviewed_score, score_detail, corrected, reread_of, set_aside_reason, created_at, geo_verdict:raw->geometry->>verdict'
 type ListRow = {
   id: string; batch_id: string; source_name: string; source_page: number; image_path: string | null; image_removed_at: string | null
   status: ReviewRow['status']; problem: string | null; review_state: ReviewState; issues: string[]; open_count: number
   resolved_student_id: string | null; resolved_classroom_id: string | null; resolved_set_label: string | null; manual_student_id: string | null
   sheet_code: string | null; preliminary_score: number | null; reviewed_score: number | null; score_detail: { section_max_score?: number } | null
   corrected: Record<string, number> | null; reread_of: string | null; set_aside_reason: string | null; created_at: string
+  geo_verdict?: string | null
 }
 interface People { students: Map<string, { name: string; number: number | null; code: string | null }>; rooms: Map<string, string> }
 
@@ -98,6 +99,7 @@ const toRow = (r: ListRow, p: People): ReviewRow => {
     setLabel: r.resolved_set_label, sheetCode: r.sheet_code, manualIdentity: r.manual_student_id !== null,
     preliminaryScore: num(r.preliminary_score), reviewedScore: num(r.reviewed_score), sectionMax: num(r.score_detail?.section_max_score),
     corrections: r.corrected ? Object.keys(r.corrected).length : 0, rereadOf: r.reread_of, setAsideReason: r.set_aside_reason, createdAt: r.created_at,
+    geometryVerdict: r.geo_verdict ?? null,
   }
 }
 

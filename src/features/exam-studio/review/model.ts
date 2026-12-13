@@ -55,7 +55,7 @@ export type Outcome = 'correct' | 'wrong' | 'blank' | 'open' | 'missing' | 'canc
 /** one question as the server marked it (reviewed_detail.questions) */
 export interface MarkedQuestion { q: number; read: number | null; corrected: number | null; key: number | null; outcome: Outcome }
 /** one question as the reader measured it (raw.questions) */
-export interface RawQuestion { q: number; fill: number[]; cls: string; detected: number | null; conf: number; level: string; region: [number, number, number, number] }
+export interface RawQuestion { q: number; fill: number[]; cls: string; detected: number | null; conf: number; level: string; region: [number, number, number, number]; /** printed bubbles of this row off the template (geometry gate) */ geo?: { mm: number | null; off: boolean } }
 
 export type QuestionStatus = 'correct' | 'incorrect' | 'blank' | 'multiple' | 'partial' | 'ambiguous' | 'unreadable' | 'corrected' | 'cancelled' | 'read'
 export const QUESTION_STATUS_LABEL: Record<QuestionStatus, string> = {
@@ -127,6 +127,8 @@ export interface ReviewRow {
   setLabel: string | null; sheetCode: string | null; manualIdentity: boolean
   preliminaryScore: number | null; reviewedScore: number | null; sectionMax: number | null
   corrections: number; rereadOf: string | null; setAsideReason: string | null; createdAt: string
+  /** the geometry gate's verdict stored with the reading ('ok' | 'review' | 'retake'), null for readings made before the gate */
+  geometryVerdict?: string | null
 }
 
 export type ListState = 'all' | 'todo' | 'clean' | 'confirmed' | 'set_aside'
