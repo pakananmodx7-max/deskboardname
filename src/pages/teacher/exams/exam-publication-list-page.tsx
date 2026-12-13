@@ -10,6 +10,7 @@ import {
   EXAM_STATUS_LABEL as PUB_STATUS_LABEL, NO_OVERVIEW_FILTER, ROOM_STATUS_LABEL, examStatus, filterOverview, roomStatus, when,
   type ExamPubStatus, type OverviewExam, type OverviewFilter,
 } from '@/features/exam-studio/publication/model'
+import { QuickPublishDialog } from '@/features/exam-studio/publication/quick-publish-dialog'
 import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
 import { formatCents } from '@/features/exam-studio/written-scores/model'
 import { EmptyState, ErrorState, PageHeader, Pill, SkeletonRows, type Tone } from '@/features/student-portal-v2/ui'
@@ -24,6 +25,7 @@ const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string =
 export function ExamPublicationListPage() {
   const state = useLoad(() => getPublicationOverview())
   const [filter, setFilter] = useState<OverviewFilter>(NO_OVERVIEW_FILTER)
+  const [quick, setQuick] = useState<string | null>(null)
   const exams = useMemo(() => (state.data?.exams ?? []), [state.data])
   const rows = useMemo(() => filterOverview(exams, filter), [exams, filter])
   const set = (patch: Partial<OverviewFilter>) => setFilter((f) => ({ ...f, ...patch }))
@@ -105,15 +107,16 @@ export function ExamPublicationListPage() {
         <p className="rounded-xl border border-border p-4 text-center text-sm text-muted-foreground" data-testid="publist-no-match">ไม่พบรายการสอบตามที่กรอง</p>
       ) : (
         <ul className="space-y-3" data-testid="publist-exams">
-          {rows.map((e) => <ExamCard key={e.examId} exam={e} />)}
+          {rows.map((e) => <ExamCard key={e.examId} exam={e} onPublish={() => setQuick(e.examId)} />)}
         </ul>
       )}
+      {quick && <QuickPublishDialog examId={quick} onOpenChange={(o) => { if (!o) setQuick(null) }} onDone={state.reload} />}
       <p className="text-xs text-muted-foreground">แสดง {rows.length} จาก {exams.length} รายการสอบ · คนที่ยังไม่ตรวจ ขาดสอบ หรือรอสอบเพิ่ม จะไม่ถูกเผยแพร่และไม่ถูกนับเป็น 0</p>
     </div>
   )
 }
 
-function ExamCard({ exam }: { exam: OverviewExam }) {
+function ExamCard({ exam, onPublish }: { exam: OverviewExam; onPublish: () => void }) {
   const st = examStatus(exam)
   const term = [exam.academicYear && `ปี ${exam.academicYear}`, exam.semester && `ภาค ${exam.semester}`].filter(Boolean).join(' ')
   return (
@@ -128,6 +131,7 @@ function ExamCard({ exam }: { exam: OverviewExam }) {
         </div>
         <div className="flex items-center gap-2">
           <Pill tone={STATUS_TONE[st]} className="shrink-0">{PUB_STATUS_LABEL[st]}</Pill>
+          {exam.status !== 'archived' && <Button size="sm" onClick={onPublish} data-testid="publist-quick"><Megaphone className="size-4" />เผยแพร่</Button>}
           <Button asChild size="sm" variant="outline"><Link to={`${STUDIO_BASE}/${exam.examId}/publication`}>เปิด<ChevronRight className="size-4" /></Link></Button>
         </div>
       </div>

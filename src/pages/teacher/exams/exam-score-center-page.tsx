@@ -1,4 +1,4 @@
-import { ArrowLeft, BookCheck, Download, FileSpreadsheet, RefreshCw, Search } from 'lucide-react'
+import { ArrowLeft, BookCheck, Download, FileSpreadsheet, Megaphone, RefreshCw, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
@@ -16,6 +16,7 @@ import {
   NO_FILTER, SORT_LABEL, STATUS_LABEL, STATUS_ORDER, applyFilter, buildCsv, countByStatus, readyToReview,
   writtenLink, type CenterFilter, type CenterStudent, type ScoreCenter, type SortKey,
 } from '@/features/exam-studio/score-center/model'
+import { QuickPublishDialog } from '@/features/exam-studio/publication/quick-publish-dialog'
 import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
 import { formatCents } from '@/features/exam-studio/written-scores/model'
 import { useNarrow } from '@/features/exam-studio/written-scores/use-narrow'
@@ -90,6 +91,7 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
   const [openId, setOpenId] = useState<string | null>(null)
   const [confirmAll, setConfirmAll] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [quick, setQuick] = useState(false)
   const rows = useMemo(() => applyFilter(center.students, filter), [center.students, filter])
   const counts = useMemo(() => countByStatus(center.students), [center.students])
   const ready = useMemo(() => readyToReview(center.students), [center.students])
@@ -149,9 +151,11 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={reload} disabled={loading} data-testid="center-reload"><RefreshCw className={cn('size-4', loading && 'animate-spin')} />โหลดล่าสุด</Button>
-          <Button asChild size="sm" variant={!readOnly && ready.length > 0 ? 'outline' : 'default'} data-testid="center-to-gradebook"><Link to={`${STUDIO_BASE}/${center.examId}/gradebook`}><BookCheck className="size-4" />บันทึกลงสมุดคะแนน</Link></Button>
+          <Button asChild size="sm" variant="outline" data-testid="center-to-gradebook"><Link to={`${STUDIO_BASE}/${center.examId}/gradebook`}><BookCheck className="size-4" />บันทึกลงสมุดคะแนน</Link></Button>
+          {!readOnly && <Button size="sm" variant={ready.length > 0 ? 'outline' : 'default'} onClick={() => setQuick(true)} data-testid="center-quick-publish"><Megaphone className="size-4" />บันทึกและเผยแพร่</Button>}
         </div>
       </div>
+      {quick && <QuickPublishDialog examId={center.examId} onOpenChange={setQuick} onDone={reload} />}
 
       <Notice tone="private" compact testId="center-private">
         คะแนนในหน้านี้เป็นข้อมูลส่วนตัวของคุณครู ยังไม่บันทึกลงสมุดคะแนน ไม่เผยแพร่ ไม่ส่งการแจ้งเตือน และนักเรียนมองไม่เห็น คะแนนปรนัยมาจากผลสแกนที่ยืนยันแล้วเท่านั้น คะแนนที่ยืนยันแล้วบันทึกลงสมุดคะแนนได้ที่ปุ่ม "บันทึกลงสมุดคะแนน"

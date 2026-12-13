@@ -16,6 +16,7 @@ import {
   type PubDetail, type PubFilter, type PubStudent, type StateFilter,
 } from '@/features/exam-studio/publication/model'
 import { NoticesCard, PrivacyNote, PubCards, PubResultPanel, PubRoomCard, PubTable } from '@/features/exam-studio/publication/publication-ui'
+import { QuickPublishDialog } from '@/features/exam-studio/publication/quick-publish-dialog'
 import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
 import { formatCents } from '@/features/exam-studio/written-scores/model'
 import { useNarrow } from '@/features/exam-studio/written-scores/use-narrow'
@@ -62,6 +63,7 @@ function Publish({ detail, back, reload, loading }: { detail: PubDetail; back: R
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<PublishResult | null>(null)
+  const [quick, setQuick] = useState(false)
   const [delivered, setDelivered] = useState<DeliverResult | null>(null)
   // one key per confirmation: a double click or a resent request is answered from the first result
   const requestKey = useRef<string>(newRequestKey())
@@ -148,9 +150,16 @@ function Publish({ detail, back, reload, loading }: { detail: PubDetail; back: R
 
       <PrivacyNote />
 
-      <ol className="flex flex-wrap gap-2 text-xs text-muted-foreground" aria-label="ขั้นตอน">
-        {['1. ตรวจความพร้อมของแต่ละห้อง', '2. เลือกนักเรียนหรือทั้งห้อง', '3. ตรวจสรุปและข้อความแจ้งเตือน', '4. ยืนยันเผยแพร่', '5. ดูผลและประวัติ'].map((t) => <li key={t} className="rounded-full border border-border px-2.5 py-1">{t}</li>)}
-      </ol>
+      {!readOnly && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4" data-testid="pub-quick-card">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">เผยแพร่ในขั้นตอนเดียว</p>
+            <p className="text-sm text-muted-foreground">ระบบตรวจคะแนน หา/สร้างช่องคะแนนของแต่ละห้อง บันทึกลงสมุดคะแนน และเผยแพร่ให้ ครูยืนยันครั้งเดียว · หรือเลือกนักเรียนเองจากตารางด้านล่าง</p>
+          </div>
+          <Button onClick={() => setQuick(true)} disabled={busy} data-testid="pub-quick"><Megaphone className="size-4" />เผยแพร่คะแนน</Button>
+        </section>
+      )}
+      {quick && <QuickPublishDialog examId={detail.examId} onOpenChange={setQuick} onDone={reload} />}
 
       {result && <PubResultPanel result={result} delivered={delivered} />}
 
@@ -194,7 +203,7 @@ function Publish({ detail, back, reload, loading }: { detail: PubDetail; back: R
             </NativeSelect>
           </label>
           {!readOnly && <Button variant="outline" onClick={() => chooseReady()} disabled={busy || counts.READY_TO_PUBLISH === 0} data-testid="pub-choose-ready">เลือกทุกคนที่พร้อม{filter.room !== 'all' ? 'ในห้องนี้' : ''}</Button>}
-          {!readOnly && <Button onClick={openConfirm} disabled={busy || toPublish.length === 0} data-testid="pub-publish"><Megaphone className="size-4" />เผยแพร่คะแนน ({toPublish.length})</Button>}
+          {!readOnly && <Button onClick={openConfirm} disabled={busy || toPublish.length === 0} data-testid="pub-publish"><Megaphone className="size-4" />เผยแพร่ที่เลือก ({toPublish.length})</Button>}
           {!readOnly && toRevoke.length > 0 && <Button variant="outline" onClick={openRevoke} disabled={busy} data-testid="pub-revoke"><Undo2 className="size-4" />ถอนการเผยแพร่ ({toRevoke.length})</Button>}
         </div>
         {readOnly && <p className="text-sm text-muted-foreground" data-testid="pub-readonly">รายการสอบนี้เก็บเข้าคลังแล้ว ดูได้อย่างเดียว</p>}

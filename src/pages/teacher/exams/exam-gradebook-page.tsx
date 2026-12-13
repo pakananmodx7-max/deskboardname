@@ -1,4 +1,4 @@
-import { ArrowLeft, BookCheck, RefreshCw, Search } from 'lucide-react'
+import { ArrowLeft, BookCheck, RefreshCw, Search, Wand2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
@@ -15,6 +15,7 @@ import {
   NO_FILTER, STATE_LABEL, STATE_ORDER, applyFilter, buildItems, countByState, newRequestKey, planByRoom, selectable,
   type GbFilter, type GradebookPreview, type StateFilter, type SyncResult,
 } from '@/features/exam-studio/gradebook/model'
+import { QuickPublishDialog } from '@/features/exam-studio/publication/quick-publish-dialog'
 import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
 import { formatCents } from '@/features/exam-studio/written-scores/model'
 import { useNarrow } from '@/features/exam-studio/written-scores/use-narrow'
@@ -56,6 +57,7 @@ function Sync({ preview, back, reload, loading }: { preview: GradebookPreview; b
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<SyncResult | null>(null)
   const [historyNonce, setHistoryNonce] = useState(0)
+  const [quick, setQuick] = useState(false)
   // one key per confirmation: a double click or a resent request is answered from the first result
   const requestKey = useRef<string>(newRequestKey())
   const readOnly = preview.status === 'archived'
@@ -114,8 +116,12 @@ function Sync({ preview, back, reload, loading }: { preview: GradebookPreview; b
             คะแนนเต็ม {formatCents(preview.maxScore)}{term ? ` · ${term}` : ''} · {preview.rooms.length} ห้อง · {preview.students.length} คน
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={reload} disabled={loading} data-testid="gb-reload"><RefreshCw className={cn('size-4', loading && 'animate-spin')} />โหลดล่าสุด</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={reload} disabled={loading} data-testid="gb-reload"><RefreshCw className={cn('size-4', loading && 'animate-spin')} />โหลดล่าสุด</Button>
+          {!readOnly && <Button size="sm" onClick={() => setQuick(true)} disabled={busy} data-testid="gb-quick"><Wand2 className="size-4" />เตรียมช่องและบันทึกอัตโนมัติ</Button>}
+        </div>
       </div>
+      {quick && <QuickPublishDialog examId={preview.examId} onOpenChange={setQuick} onDone={() => { reload(); setHistoryNonce((n) => n + 1) }} publishByDefault={false} />}
 
       <Notice tone="private" compact testId="gb-private">
           คะแนนจะถูกบันทึกในช่องคะแนนของสมุดคะแนนรายวิชา ซึ่งครูเห็นเท่านั้น ยังไม่เผยแพร่ ไม่ส่งการแจ้งเตือน นักเรียนมองไม่เห็น และไม่เปลี่ยนคะแนนสะสมของนักเรียน บันทึกได้เฉพาะคะแนนที่ยืนยันแล้วในหน้าจัดการคะแนน{' '}
