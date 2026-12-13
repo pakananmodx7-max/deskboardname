@@ -93,7 +93,12 @@ if [ "$STACK_STORAGE" = "1" ]; then
   # stand-ins then find the real tables in place (create-if-not-exists) and only add helpers.
   echo "== Supabase Storage on :$PORT_STORAGE (opt-in)"
   psql_su -d postgres -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname = 'supabase_storage_admin') then create role supabase_storage_admin login superuser; end if; end \$\$" \
-    -c "alter role supabase_storage_admin password '$STACK_DB_PASSWORD'"
+    -c "alter role supabase_storage_admin password '$STACK_DB_PASSWORD'" \
+    -c "alter role supabase_storage_admin set storage.allow_delete_query = 'true'"
+  # The shim (like Supabase today) refuses DELETE on storage tables unless the session sets
+  # storage.allow_delete_query, which only the Storage API does. This older storage-api image does not
+  # set it per query, so its login role carries it: deletes through the Storage API work (still under
+  # the bucket's RLS policies, as the requesting user), direct SQL deletes stay refused.
   mkdir -p "$STATE/storage-files"
   docker run -d --name classn-hermes-storage --network host \
     -e SERVER_PORT=$PORT_STORAGE -e PORT=$PORT_STORAGE -e SERVER_HOST=127.0.0.1 \
