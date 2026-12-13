@@ -1,7 +1,7 @@
 # HANDOFF — Smart Exam Studio (Phase 11)
 
 > เอกสารส่งต่องานสำหรับ session ใหม่ อ่านไฟล์นี้แล้วทำงานต่อได้โดยไม่ต้องอาศัยบทสนทนาเก่า
-> อัปเดตล่าสุด: 2026-12-12
+> อัปเดตล่าสุด: 2026-12-13 — **Production ปัจจุบัน = `2100884`** (ดูข้อ 15–17; ข้อ 1 เป็นประวัติ)
 
 ## 1. Repository / Branch / Commit
 
@@ -250,4 +250,20 @@ rectified second pass สำหรับ A4 สองชุด และ `readPa
 - บันทึกการลบ `exam_deletion_log` (ไม่มีเนื้อหา/คะแนน/ข้อมูลนักเรียน, แก้หรือลบไม่ได้)
 - `exam-delete-it.mjs` 68/68 บนฐานข้อมูลทดสอบในเครื่อง · `up.sh` ตั้ง `storage.allow_delete_query` ให้ Storage API ในเครื่อง
 - Regression: exam-studio 57/57, exam-scan 144/144, exam-written 142/142, exam-review 197/197, exam-acceptance 108/108 · CI `f885ab9` 6/6
-- **0057 ยังไม่ติดตั้งบน Production · ยังไม่ Deploy** · SQL: `sql/0057_precheck.sql`, migration, `sql/0057_postcheck.sql`
+- **0057 ติดตั้งบน Production แล้ว (ผู้ใช้รันเอง) · Deploy แล้ว = `2100884`** · SQL: `sql/0057_precheck.sql`, migration, `sql/0057_postcheck.sql`
+
+## 16. Quick Review Queue — ตรวจทานด่วนในหน้าสแกน (13 ธ.ค. 2569)
+
+รายละเอียด: `QUICK_REVIEW.md` · ไม่มี migration · ใช้ RPC เดิม `correct_exam_scan_answers`
+- ไฟล์ใหม่: `review/quick-model.ts` (+test), `review/quick-review.tsx`, `scripts/hermes-local-stack/exam-quick-review-it.mjs`
+- แก้: `use-scan-queue.ts` (onBatchDone), `exam-scan-page.tsx`, `review/model.ts` + `exam-review-service.ts` (อ่าน geometry verdict)
+- หน้าต่างสรุปเด้งหลังชุดเสร็จ **เฉพาะเมื่อมีสิ่งที่ครูต้องดู**; ทุกแผ่นอ่านสำเร็จ = แค่ข้อความสั้น; เปิดกล้องอยู่ = รอปิดกล้อง
+- ชุดเดิม exam-scan/review/acceptance ลงทะเบียน `addLocatorHandler` ตอบ "ตรวจภายหลัง"
+- ยังไม่ Deploy
+
+## 17. ตัวอย่างการฝนบนกระดาษคำตอบ (13 ธ.ค. 2569)
+
+รายละเอียด: `ANSWER_SHEETS.md` ข้อ 9 · ไม่มี migration · geometry `classn-omr/1` ไม่เปลี่ยน
+- `omr/marking-guide.ts` (+test 10 ข้อ รวม raster 200 dpi), `sheet-pdf.ts`, `sheet-preview.tsx`, `spec.ts` (`show.markingGuide`, คำชี้แจงใหม่), `exam-sheets-page.tsx`
+- แม่แบบรุ่นเก่า = ปิดกล่อง (พิมพ์ซ้ำเหมือนเดิม); เปิด = บันทึกเป็นเวอร์ชันใหม่
+- พิมพ์จริง = NOT TESTED · ยังไม่ Deploy

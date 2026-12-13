@@ -14,6 +14,7 @@ import { buildGeometry, checkGeometry, checkLayoutInput, parseGeometry, planLayo
 import { downloadBytes, loadQrCreate, loadSheetKit, openBytes } from '@/features/exam-studio/omr/sheet-assets'
 import { PREVIEW_SHEET_CODE, qrMatrix, sheetQrPayload } from '@/features/exam-studio/omr/sheet-code'
 import { SheetPreview } from '@/features/exam-studio/omr/sheet-preview'
+import { markingGuideFor } from '@/features/exam-studio/omr/marking-guide'
 import { defaultSpec, layoutInputOf, sheetTextFor, type OmrSpec, type SheetInstance } from '@/features/exam-studio/omr/spec'
 import { PAPERS, type PaperKind } from '@/features/exam-studio/omr/units'
 import { objectiveOf, setsOf, templateFits } from '@/features/exam-studio/omr/template-fit'
@@ -323,12 +324,15 @@ function Designer({ exam, templates: loaded, initialTemplateId, onPickExam }: { 
           <fieldset className="space-y-1.5 text-sm">
             <legend className="font-medium">แสดงบนกระดาษ</legend>
             <p className="text-xs text-muted-foreground">ส่วนเหล่านี้ไม่ใช้ในการสแกน จึงซ่อนได้ ส่วนเครื่องหมายมุม QR และวงคำตอบย้ายไม่ได้</p>
-            {([['school', 'ชื่อโรงเรียน'], ['subject', 'รายวิชาและรหัสวิชา'], ['term', 'ภาคเรียนและปีการศึกษา'], ['score', 'จำนวนข้อและคะแนนเต็ม'], ['studentCode', 'รหัสนักเรียน'], ['instructions', 'คำชี้แจง']] as [keyof OmrSpec['show'], string][]).map(([key, label]) => (
+            {([['school', 'ชื่อโรงเรียน'], ['subject', 'รายวิชาและรหัสวิชา'], ['term', 'ภาคเรียนและปีการศึกษา'], ['score', 'จำนวนข้อและคะแนนเต็ม'], ['studentCode', 'รหัสนักเรียน'], ['instructions', 'คำชี้แจง'], ['markingGuide', 'ตัวอย่างการฝน']] as [keyof OmrSpec['show'], string][]).map(([key, label]) => (
               <label key={key} className="flex items-center gap-2">
                 <input type="checkbox" className="size-4 accent-primary" checked={spec.show[key]} onChange={(e) => patch({ show: { ...spec.show, [key]: e.target.checked } })} data-testid={`sheet-show-${key}`} />
                 {label}
               </label>
             ))}
+            {spec.show.markingGuide && geometry && geometry.pages.some((p) => !markingGuideFor(geometry, p)) && (
+              <p className="text-xs text-muted-foreground" data-testid="sheet-guide-no-room">แบบนี้มีวงคำตอบเต็มพื้นที่ จึงไม่มีที่ว่างพอสำหรับตัวอย่างการฝน{geometry.pages.length > 1 ? 'ในบางหน้า' : ''} ระบบไม่ย่อวงคำตอบเพื่อเพิ่มที่ จึงไม่พิมพ์กล่องนี้</p>
+            )}
           </fieldset>
         </section>
 

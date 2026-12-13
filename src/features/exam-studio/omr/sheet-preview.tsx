@@ -1,4 +1,5 @@
 import { HEADER, type SheetGeometry } from './geometry'
+import { crossLines, emphasisPieces, halfDiscPath, markingGuideFor, tickPoints } from './marking-guide'
 import { formatSheetCode, PREVIEW_SHEET_CODE } from './sheet-code'
 import type { OmrSpec, SheetInstance, SheetText } from './spec'
 import { PAPERS, type PaperKind } from './units'
@@ -40,6 +41,7 @@ export function SheetPreview({ geometry: g, spec, text, paper: paperKind, sheets
         if (!sheet) return null
         const cols = spec.show.studentCode ? { name: [16, 80], room: [98, 28], num: [128, 16], code: [146, 21] } : { name: [16, 96], room: [114, 30], num: [146, 21], code: [0, 0] }
         const base = S.y + 6.3
+        const guide = spec.show.markingGuide ? markingGuideFor(g, gp) : null
         let textX = B.x
         if (g.variant) textX = g.variant.bubbles[g.variant.bubbles.length - 1].x + g.bubbleRadius + 2.5 + (sheet.setLabel ? 13 : 0)
         return (
@@ -107,7 +109,7 @@ export function SheetPreview({ geometry: g, spec, text, paper: paperKind, sheets
               </g>
             )}
             {spec.show.instructions && spec.instructions.trim() && (
-              <g clipPath={`url(#sheet-band-${i})`}><text x={textX} y={B.y + 4.6} fontSize={8 * PT}>{spec.instructions}</text></g>
+              <g clipPath={`url(#sheet-band-${i})`}><text x={textX} y={B.y + 4.6} fontSize={8 * PT} data-testid="sheet-instructions-text">{emphasisPieces(spec.instructions).map((p, k) => <tspan key={k} fontWeight={p.bold ? 700 : 400}>{p.text}</tspan>)}</text></g>
             )}
 
             {gp.heads.map((head, k) => head.xs.map((x, c) => <text key={`${k}-${c}`} x={x} y={head.y + 1} fontSize={8.5 * PT} fontWeight={700} textAnchor="middle">{g.choiceLabels[c]}</text>))}
@@ -118,6 +120,33 @@ export function SheetPreview({ geometry: g, spec, text, paper: paperKind, sheets
                 {spec.bubbleLabels === 'inside' && <text x={b.x} y={b.y + 0.8} fontSize={6.5 * PT} textAnchor="middle" fill="#8a8a8a">{g.choiceLabels[b.c]}</text>}
               </g>
             ))}
+            {guide && (
+              <g data-testid="sheet-marking-guide" data-layout={guide.layout}>
+                <rect x={guide.box.x} y={guide.box.y} width={guide.box.w} height={guide.box.h} rx={1.4 * guide.scale} fill="#fff" stroke="#4d4d4d" strokeWidth={0.2} />
+                <text x={guide.title.x} y={guide.title.y} fontSize={guide.title.sizePt * PT} fontWeight={700} textAnchor="middle">{guide.title.text}</text>
+                <line x1={guide.rule.x1} x2={guide.rule.x2} y1={guide.rule.y} y2={guide.rule.y} stroke="#8c8c8c" strokeWidth={0.12} />
+                {guide.rows.map((row) => (
+                  <g key={row.kind}>
+                    {row.circles.map((c, k) => (
+                      <g key={k}>
+                        {c.mark === 'half' && <path d={halfDiscPath(c.x, c.y, c.r)} fill="#000" />}
+                        <circle cx={c.x} cy={c.y} r={c.r} fill={c.mark === 'correct' ? '#000' : 'none'} stroke="#000" strokeWidth={c.mark === 'correct' ? 0 : 0.21} />
+                        {c.mark === 'cross' && crossLines(c.x, c.y, c.r).map(([a, b], j) => <line key={j} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#000" strokeWidth={0.32 * guide.scale} strokeLinecap="round" />)}
+                        {c.mark === 'tick' && <polyline points={tickPoints(c.x, c.y, c.r).map((p) => p.join(',')).join(' ')} fill="none" stroke="#000" strokeWidth={0.3 * guide.scale} strokeLinecap="round" strokeLinejoin="round" />}
+                        {c.label && <text x={c.x} y={c.y + 0.6 * guide.scale} fontSize={4.8 * guide.scale * PT} textAnchor="middle" fill="#808080">{c.label}</text>}
+                      </g>
+                    ))}
+                    {row.arrow && (
+                      <>
+                        <line x1={row.arrow.tipX + row.arrow.head * 0.6} x2={row.arrow.tailX} y1={row.arrow.y} y2={row.arrow.y} stroke="#000" strokeWidth={0.18 * guide.scale} />
+                        <path d={`M ${row.arrow.tipX} ${row.arrow.y} L ${row.arrow.tipX + row.arrow.head} ${row.arrow.y - row.arrow.head * 0.55} L ${row.arrow.tipX + row.arrow.head} ${row.arrow.y + row.arrow.head * 0.55} Z`} fill="#000" />
+                      </>
+                    )}
+                    <text x={row.label.x} y={row.label.y} fontSize={row.label.sizePt * PT} fontWeight={row.label.bold ? 700 : 400}>{row.label.text}</text>
+                  </g>
+                ))}
+              </g>
+            )}
             <text x={g.sheet.width / 2} y={g.sheet.height - 7.6} fontSize={6.5 * PT} textAnchor="middle" fill="#666">ห้ามพับ ขีดเขียน หรือทำเครื่องหมายบนสี่เหลี่ยมสีดำที่มุมกระดาษและบน QR</text>
           </g>
         )

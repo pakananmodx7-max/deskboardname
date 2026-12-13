@@ -1,8 +1,9 @@
 import {
-  beginText, endText, grayscale, PDFDocument, PDFHexString, setFillingColor, setFontAndSize, setTextMatrix, showText, type PDFFont, type PDFPage,
+  beginText, endText, grayscale, LineCapStyle, PDFDocument, PDFHexString, setFillingColor, setFontAndSize, setTextMatrix, showText, type PDFFont, type PDFPage,
 } from '@cantoo/pdf-lib'
 
 import { HEADER, type SheetGeometry } from './geometry'
+import { crossLines, emphasisPieces, halfDiscPath, markingGuideFor, tickPoints } from './marking-guide'
 import { formatSheetCode, PREVIEW_SHEET_CODE, qrMatrix, sheetQrPayload } from './sheet-code'
 import type { OmrSpec, SheetInstance, SheetText } from './spec'
 import { mmToPt, PAPERS, sheetToPagePt, type PaperKind } from './units'
@@ -250,7 +251,15 @@ export async function renderSheetsPdf(o: RenderOptions): Promise<RenderResult> {
       if (spec.show.instructions && spec.instructions.trim()) {
         const w = wrapText(regular, spec.instructions, B.x + B.w - textX, 8, 2)
         if (w.cut) shortened.add('คำชี้แจง')
-        w.lines.forEach((line, i) => draw(regular, line, textX, B.y + (w.lines.length === 1 ? 4.6 : 2.9 + i * 3.3), 8))
+        w.lines.forEach((line, i) => {
+          // the guide's phrase ("เต็มวงและทึบ") is set in bold; everything else as before
+          let x = textX
+          for (const piece of emphasisPieces(line)) {
+            const face = piece.bold ? bold : regular
+            draw(face, piece.text, x, B.y + (w.lines.length === 1 ? 4.6 : 2.9 + i * 3.3), 8)
+            x += widthMm(face, piece.text, 8)
+          }
+        })
       }
 
       // --- answer grid ---
@@ -261,6 +270,36 @@ export async function renderSheetsPdf(o: RenderOptions): Promise<RenderResult> {
         if (pencil) circle(b.x, b.y, g.bubbleRadius * 0.92, 0.18)
         circle(b.x, b.y, g.bubbleRadius, null)
         if (!pencil && spec.bubbleLabels === 'inside') draw(regular, g.choiceLabels[b.c], b.x, b.y + 0.8, 6.5, 'center', 0.55)
+      }
+
+      // --- marking guide: an instruction only, in paper the grid leaves free (never read, never moves the grid) ---
+      const guide = spec.show.markingGuide ? markingGuideFor(g, gp) : null
+      if (spec.show.markingGuide && !guide) shortened.add('ตัวอย่างการฝน (ไม่มีพื้นที่ว่างพอ จึงไม่ได้พิมพ์)')
+      if (guide) {
+        const origin = P(0, 0)
+        const svg = (path: string, opts: { color?: ReturnType<typeof grayscale>; borderColor?: ReturnType<typeof grayscale>; borderWidth?: number }) => pg.drawSvgPath(path, { x: origin.x, y: origin.y, scale: mmToPt(1), ...opts })
+        const line = (a: [number, number], b: [number, number], mm: number) => pg.drawLine({ start: P(a[0], a[1]), end: P(b[0], b[1]), thickness: mmToPt(mm), color: black, lineCap: LineCapStyle.Round })
+        const { box: bx } = guide
+        const rr = 1.4 * guide.scale
+        svg(`M ${bx.x + rr} ${bx.y} H ${bx.x + bx.w - rr} A ${rr} ${rr} 0 0 1 ${bx.x + bx.w} ${bx.y + rr} V ${bx.y + bx.h - rr} A ${rr} ${rr} 0 0 1 ${bx.x + bx.w - rr} ${bx.y + bx.h} H ${bx.x + rr} A ${rr} ${rr} 0 0 1 ${bx.x} ${bx.y + bx.h - rr} V ${bx.y + rr} A ${rr} ${rr} 0 0 1 ${bx.x + rr} ${bx.y} Z`, { borderColor: grayscale(0.3), borderWidth: 0.2 })
+        draw(bold, guide.title.text, guide.title.x, guide.title.y, guide.title.sizePt, 'center')
+        pg.drawLine({ start: P(guide.rule.x1, guide.rule.y), end: P(guide.rule.x2, guide.rule.y), thickness: mmToPt(0.12), color: grayscale(0.55) })
+        for (const row of guide.rows) {
+          for (const c of row.circles) {
+            if (c.mark === 'correct') circle(c.x, c.y, c.r, 0)
+            else if (c.mark === 'half') svg(halfDiscPath(c.x, c.y, c.r), { color: black })
+            if (c.mark !== 'correct') circle(c.x, c.y, c.r, null, 0.6)
+            if (c.mark === 'cross') for (const [a, b] of crossLines(c.x, c.y, c.r)) line(a, b, 0.32 * guide.scale)
+            if (c.mark === 'tick') { const t = tickPoints(c.x, c.y, c.r); line(t[0], t[1], 0.3 * guide.scale); line(t[1], t[2], 0.3 * guide.scale) }
+            if (c.label) draw(regular, c.label, c.x, c.y + 0.6 * guide.scale, 4.8 * guide.scale, 'center', 0.5)
+          }
+          const a = row.arrow
+          if (a) {
+            line([a.tipX + a.head * 0.6, a.y], [a.tailX, a.y], 0.18 * guide.scale)
+            svg(`M ${a.tipX} ${a.y} L ${a.tipX + a.head} ${a.y - a.head * 0.55} L ${a.tipX + a.head} ${a.y + a.head * 0.55} Z`, { color: black })
+          }
+          draw(row.label.bold ? bold : regular, row.label.text, row.label.x, row.label.y, row.label.sizePt)
+        }
       }
 
       // --- foot line (between the bottom marks, clear of their quiet zone) ---

@@ -15,7 +15,7 @@ export interface OmrSpec {
   headerStyle: 'full' | 'compact'
   instructions: string
   /** parts a teacher may hide; none of them is read by the scanner */
-  show: { school: boolean; subject: boolean; term: boolean; score: boolean; studentCode: boolean; instructions: boolean }
+  show: { school: boolean; subject: boolean; term: boolean; score: boolean; studentCode: boolean; instructions: boolean; /** the small "ตัวอย่างการฝน" box (an instruction graphic; never read by the scanner) */ markingGuide: boolean }
   /** choice letter inside every bubble (light grey) or only above each column */
   bubbleLabels: 'inside' | 'header'
   /** printed at the top of the sheet */
@@ -23,14 +23,16 @@ export interface OmrSpec {
 }
 
 export const DEFAULT_SCHOOL = 'โรงเรียนสักงามวิทยา'
-export const DEFAULT_INSTRUCTIONS = 'ใช้ดินสอ 2B ฝนวงกลมให้เต็มวง ข้อละ 1 คำตอบ หากเปลี่ยนคำตอบให้ลบให้สะอาด'
+export const DEFAULT_INSTRUCTIONS = 'ใช้ดินสอ 2B ฝนวงกลมให้เต็มวงและทึบ เลือกเพียง 1 คำตอบ'
+/** the instruction of sheets saved before the marking guide existed (kept as they were printed) */
+export const PREVIOUS_INSTRUCTIONS = 'ใช้ดินสอ 2B ฝนวงกลมให้เต็มวง ข้อละ 1 คำตอบ หากเปลี่ยนคำตอบให้ลบให้สะอาด'
 
 export const defaultSpec = (base: Pick<OmrSpec, 'questionCount' | 'choiceCount' | 'choiceStyle' | 'setLabels'>): OmrSpec => ({
   ...base,
   columns: 'auto',
   headerStyle: 'full',
   instructions: DEFAULT_INSTRUCTIONS,
-  show: { school: true, subject: true, term: true, score: true, studentCode: true, instructions: true },
+  show: { school: true, subject: true, term: true, score: true, studentCode: true, instructions: true, markingGuide: true },
   bubbleLabels: 'inside',
   schoolName: DEFAULT_SCHOOL,
 })
@@ -58,7 +60,8 @@ export const layoutInputOf = (s: OmrSpec): OmrLayoutInput => ({ questionCount: s
 /** fills gaps of a stored spec (older versions) with today's defaults */
 export function normalizeSpec(raw: Partial<OmrSpec> & Pick<OmrSpec, 'questionCount' | 'choiceCount' | 'choiceStyle'>): OmrSpec {
   const base = defaultSpec({ questionCount: raw.questionCount, choiceCount: raw.choiceCount, choiceStyle: raw.choiceStyle, setLabels: raw.setLabels ?? [] })
-  return { ...base, ...raw, setLabels: raw.setLabels ?? [], show: { ...base.show, ...(raw.show ?? {}) } }
+  // a version saved before the guide existed is reprinted exactly as it was: no guide unless the teacher turns it on (a new version)
+  return { ...base, ...raw, setLabels: raw.setLabels ?? [], show: { ...base.show, markingGuide: false, ...(raw.show ?? {}) } }
 }
 
 export interface ExamFacts {
