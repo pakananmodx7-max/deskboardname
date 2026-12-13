@@ -249,4 +249,5 @@ rectified second pass สำหรับ A4 สองชุด และ `readPa
 - ห้ามลบ: เคยเผยแพร่คะแนน / เคยบันทึกลงสมุดคะแนน (ยังไม่มีขั้นอนุมัติพิเศษ)
 - บันทึกการลบ `exam_deletion_log` (ไม่มีเนื้อหา/คะแนน/ข้อมูลนักเรียน, แก้หรือลบไม่ได้)
 - `exam-delete-it.mjs` 68/68 บนฐานข้อมูลทดสอบในเครื่อง · `up.sh` ตั้ง `storage.allow_delete_query` ให้ Storage API ในเครื่อง
+- Regression: exam-studio 57/57, exam-scan 144/144, exam-written 142/142, exam-review 197/197, exam-acceptance 108/108 · CI `f885ab9` 6/6
 - **0057 ยังไม่ติดตั้งบน Production · ยังไม่ Deploy** · SQL: `sql/0057_precheck.sql`, migration, `sql/0057_postcheck.sql`
