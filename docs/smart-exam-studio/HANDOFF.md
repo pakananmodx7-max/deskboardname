@@ -267,3 +267,15 @@ rectified second pass สำหรับ A4 สองชุด และ `readPa
 - `omr/marking-guide.ts` (+test 10 ข้อ รวม raster 200 dpi), `sheet-pdf.ts`, `sheet-preview.tsx`, `spec.ts` (`show.markingGuide`, คำชี้แจงใหม่), `exam-sheets-page.tsx`
 - แม่แบบรุ่นเก่า = ปิดกล่อง (พิมพ์ซ้ำเหมือนเดิม); เปิด = บันทึกเป็นเวอร์ชันใหม่
 - พิมพ์จริง = NOT TESTED · ยังไม่ Deploy
+
+## 18. ช่องคะแนนอัตโนมัติ + เผยแพร่ในขั้นตอนเดียว — Migration 0058 (13 ธ.ค. 2569)
+
+รายละเอียด: `GRADEBOOK_CHANNELS.md`, `UX_WORKFLOW_AUDIT.md`
+- Migration ใหม่ `0058_exam_gradebook_channels.sql` (ต้องมี 0055): 2 ตาราง + `exam_gradebook_channels` / `resolve_exam_gradebook_channels`
+  ติดตั้งแล้วเฉพาะ test DB ในเครื่อง · **Production ยังไม่ได้ติดตั้ง — รออนุมัติ**
+  SQL: `sql/0058_precheck.sql` → migration → `sql/0058_postcheck.sql`; ตรวจสาเหตุช่องไม่ขึ้น: `sql/gradebook_channels_diagnostics.sql` (อ่านอย่างเดียว)
+- หน้าเว็บ: `publication/quick-publish.ts` (+test), `publication/quick-publish-dialog.tsx`, `services/exam-gradebook-channel-service.ts`
+  ปุ่มเปิด popup: รายการเผยแพร่ (`publist-quick`), หน้าเผยแพร่ (`pub-quick`), หน้าจัดการคะแนน (`center-quick-publish`), หน้าบันทึกลงสมุด (`gb-quick`, ไม่เผยแพร่)
+  ปุ่มเลือกนักเรียนเองในหน้าเผยแพร่เปลี่ยนข้อความเป็น "เผยแพร่ที่เลือก (n)" (testid เดิม `pub-publish`)
+- ชุดทดสอบ: `exam-channels-it.mjs` 119/119
+- Deploy หน้าเว็บก่อน 0058 ได้: popup จะบอกให้เลือกช่องเองแทน · ยังไม่ Deploy
