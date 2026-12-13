@@ -818,6 +818,81 @@ try {
     await c.close()
   }
 
+  if (photoOk) {
+    head('browser: camera refused, choosing a picture, upload failure, network loss')
+    // console errors are EXPECTED here (requests are made to fail on purpose), so only script errors are watched
+    const c = await browser.newContext({ storageState: signedIn, viewport: { width: 1440, height: 900 } })
+    // a refused / missing / busy camera is simulated by making the browser's camera call fail with that error name
+    await c.addInitScript(() => { const k = new URLSearchParams(location.search).get('cam'); if (k && navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('simulated', k)) })
+    const p = await c.newPage()
+    p.on('pageerror', (e) => errors.push(`fail: ${e.message.slice(0, 200)}`))
+    const settled = () => p.waitForFunction(() => { const s = document.querySelector('[data-testid="sds-review"]')?.getAttribute('data-status'); return s && s !== 'checking' }, null, { timeout: 90000 })
+    for (const [name, words] of [['NotFoundError', 'ไม่พบกล้อง'], ['NotReadableError', 'ถูกใช้'], ['NotAllowedError', 'อนุญาต']]) {
+      await p.goto(`${WEB}/teacher/exams/scan?exam=${UB}&cam=${name}`)
+      await tid(p, 'scan-results').waitFor({ timeout: 30000 })
+      await tid(p, 'scan-open-camera').click()
+      await tid(p, 'scan-camera-error').waitFor({ timeout: 10000 })
+      const said = await tid(p, 'scan-camera-error').innerText()
+      check(said.includes(words) && await tid(p, 'sds-gallery').count() === 1, `camera ${name} (simulated): the reason is shown in Thai and "choose a picture" is still offered`, said.slice(0, 80))
+      if (name !== 'NotAllowedError') await tid(p, 'sds-exit').click()
+    }
+    // still without a camera: a picture chosen from the device goes through the same review
+    await tid(p, 'sds-exit').click()
+    await p.locator('button', { hasText: 'ปากกาน้ำเงิน' }).click()
+    await p.locator('button', { hasText: 'กล้องมือถือ' }).click()
+    await tid(p, 'scan-open-camera').click()
+    const before = dbRows(UB).length
+    await tid(p, 'sds-gallery-input').setInputFiles(bluePng)
+    await tid(p, 'sds-review').waitFor({ timeout: 10000 }); await settled()
+    const picked = await tid(p, 'sds-review').getAttribute('data-status')
+    check(['ready', 'review'].includes(picked) && await tid(p, 'sds-confirm').isEnabled() && dbRows(UB).length === before, 'a chosen picture (simulated phone photo, blue pen) is read and judged before anything is stored', String(picked))
+    // the storage upload is made to fail: nothing may be reported as stored
+    await p.route('**/storage/v1/object/**', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()))
+    await tid(p, 'sds-confirm').click()
+    await tid(p, 'sds-sent').waitFor({ timeout: 10000 })
+    await p.getByRole('button', { name: 'เสร็จ' }).click()
+    await queueDone(p, 1)
+    const failedState = await tid(p, 'scan-queue-item').last().getAttribute('data-state')
+    check(failedState === 'error' && dbRows(UB).length === before, 'upload failure: the picture is marked as failed and NO result is stored', `${failedState}, rows ${dbRows(UB).length - before}`)
+    await p.unroute('**/storage/v1/object/**')
+    await tid(p, 'scan-retry').click()
+    await queueDone(p, 1)
+    const afterRetry = dbRows(UB)
+    check(afterRetry.length === before + 1 && afterRetry.at(-1).student === B[0] && !!afterRetry.at(-1).image, 'retry after the failure stores the sheet once, with its picture, for the right student', JSON.stringify(afterRetry.at(-1)))
+    // the same file chosen again in this session is refused before it is read
+    await tid(p, 'scan-open-camera').click()
+    await tid(p, 'sds-gallery-input').setInputFiles(bluePng)
+    await tid(p, 'sds-notice').waitFor({ timeout: 5000 })
+    check(await tid(p, 'sds-review').count() === 0 && dbRows(UB).length === before + 1, 'the same file chosen again is refused with a notice; nothing is read or stored twice')
+    // network loss while sending: failed, nothing stored; back online, retry stores it
+    const copy = join(FILES, 'simulated-phone-photo-blue-pen-copy.png'); writeFileSync(copy, readFileSync(bluePng))
+    await tid(p, 'sds-gallery-input').setInputFiles(copy)
+    await tid(p, 'sds-review').waitFor({ timeout: 10000 }); await settled()
+    await c.setOffline(true)
+    await tid(p, 'sds-confirm').click()
+    await tid(p, 'sds-sent').waitFor({ timeout: 10000 })
+    await p.getByRole('button', { name: 'เสร็จ' }).click()
+    await queueDone(p, 2)
+    const offlineState = await tid(p, 'scan-queue-item').last().getAttribute('data-state')
+    check(offlineState === 'error' && dbRows(UB).length === before + 1, 'network lost while sending: marked as failed, no result stored, nothing reported as done', `${offlineState}, rows ${dbRows(UB).length - before}`)
+    await c.setOffline(false)
+    await tid(p, 'scan-retry').click()
+    await queueDone(p, 2)
+    const online = dbRows(UB)
+    check(online.length === before + 2 && online.at(-1).student === B[0], 'back online, retry stores it (a second scan of the same sheet: kept and left to the duplicate check)', JSON.stringify(online.at(-1)))
+    // the save-original button gives the capture and its report to the device, uploading nothing
+    await tid(p, 'scan-open-camera').click()
+    const copy2 = join(FILES, 'simulated-phone-photo-blue-pen-copy2.png'); writeFileSync(copy2, readFileSync(bluePng))
+    await tid(p, 'sds-gallery-input').setInputFiles(copy2)
+    await tid(p, 'sds-review').waitFor({ timeout: 10000 }); await settled()
+    const downloads = []
+    p.on('download', (d) => downloads.push(d.suggestedFilename()))
+    await tid(p, 'sds-save-original').click()
+    await sleep(2500)
+    check(downloads.some((n) => n.endsWith('-original.jpg')) && downloads.some((n) => n.endsWith('-report.json')) && dbRows(UB).length === before + 2, 'save original: the picture as captured and its report are saved to the device; nothing is stored on the server', downloads.join(', '))
+    await c.close()
+  }
+
   if (BENCH > 0) {
     head(`browser: long run (${BENCH} sheets, same 24-student PDF repeated)`)
     const times = Math.ceil(BENCH / 24)
