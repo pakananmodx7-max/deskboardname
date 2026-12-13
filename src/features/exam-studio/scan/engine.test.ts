@@ -79,7 +79,7 @@ describe('what the reader refuses', () => {
   it('an image too small to measure bubbles: refused, not guessed', () => {
     const { read } = runCase(cv, one({ pxPerMm: 3 }))
     expect(read.sheets.every((s) => s.problem !== null)).toBe(true)
-  })
+  }, 30000) // same limit as the other image reads: a busy runner took 6 s, the check itself is unchanged
   it('a page with no answer sheet on it: nothing found', () => {
     const blank = { data: new Uint8ClampedArray(800 * 600 * 4).fill(255), width: 800, height: 600 }
     expect(readPage(cv, blank, () => g, p).sheets).toHaveLength(0)
