@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Archive, ArchiveRestore, CalendarDays, CheckCircle2, FilePlus2, LayoutTemplate, Pencil, Search, Undo2 } from 'lucide-react'
+import { Archive, ArchiveRestore, CalendarDays, CheckCircle2, FilePlus2, LayoutTemplate, Pencil, Search, Trash2, Undo2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
+import { DeleteExamDialog } from '@/features/exam-studio/delete-exam-dialog'
 import { ExamNotInstalled, ExamStatusPill } from '@/features/exam-studio/exam-ui'
 import { describeSections, EXAM_FORMAT_LABEL, EXAM_STATUS_LABEL, EXAM_TYPE_LABEL, formatScore, type ExamStatus } from '@/features/exam-studio/model'
 import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
@@ -18,7 +19,7 @@ import { listExamSessions, setExamSessionStatus, type ExamSession } from '@/serv
 
 type Filter = 'live' | ExamStatus
 
-/** รายการสอบ — the teacher's own exams: search, filter, mark ready, archive (never deleted). */
+/** รายการสอบ — the teacher's own exams: search, filter, mark ready, archive / restore, and permanent delete (0057, after a preview). */
 export function ExamListPage() {
   const list = useLoad(listExamSessions)
   const { toast } = useToast()
@@ -26,6 +27,7 @@ export function ExamListPage() {
   const [query, setQuery] = useState('')
   const [subjectId, setSubjectId] = useState('all')
   const [archiving, setArchiving] = useState<ExamSession | null>(null)
+  const [deleting, setDeleting] = useState<ExamSession | null>(null)
 
   if (list.loading) return <SkeletonRows rows={5} />
   if (list.error) return <ErrorState message={list.error} onRetry={list.reload} />
@@ -116,6 +118,7 @@ export function ExamListPage() {
                 {e.status !== 'archived'
                   ? <Button type="button" size="sm" variant="ghost" onClick={() => setArchiving(e)} data-testid="exam-archive"><Archive />เก็บถาวร</Button>
                   : <Button type="button" size="sm" variant="ghost" onClick={() => change(e, 'draft', 'นำกลับมาเป็นฉบับร่างแล้ว')} data-testid="exam-restore"><ArchiveRestore />นำกลับมาใช้</Button>}
+                <Button type="button" size="sm" variant="outline-destructive" onClick={() => setDeleting(e)} data-testid="exam-delete"><Trash2 />ลบถาวร</Button>
               </div>
             </li>
           ))}
@@ -129,6 +132,16 @@ export function ExamListPage() {
         description={`"${archiving?.title ?? ''}" จะไม่แสดงในรายการปกติ ข้อมูลไม่ถูกลบ และนำกลับมาใช้ได้ภายหลัง`}
         confirmLabel="เก็บถาวร"
         onConfirm={async () => { if (archiving) await change(archiving, 'archived', 'เก็บถาวรแล้ว'); setArchiving(null) }}
+      />
+
+      <DeleteExamDialog
+        exam={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={(r) => {
+          setDeleting(null)
+          list.reload()
+          toast(r.left.length === 0 ? `ลบ "${r.title}" ถาวรแล้ว` : `ลบ "${r.title}" แล้ว ยังเหลือไฟล์ภาพ ${r.left.length} ไฟล์ที่ลบไม่สำเร็จ`, r.left.length === 0 ? undefined : 'error')
+        }}
       />
     </div>
   )

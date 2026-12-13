@@ -241,3 +241,12 @@ rectified second pass สำหรับ A4 สองชุด และ `readPa
 - ไม่แก้ Engine อ่านวง / Geometry Gate / เกณฑ์หมึก / ฐานข้อมูล / Storage
 - PDF อ้างอิงและภาพหน้าจอกล้องไม่ได้แนบมา → ขั้นอ่านพิกัด Vector = BLOCKED
 - Production ตอนนี้ = `0265a39` (ผู้ใช้สั่ง push main ก่อนรอบนี้) — งานรอบนี้อยู่บน feature branch เท่านั้น
+
+## 15. ลบรายการสอบถาวร — Migration 0057 (13 ธ.ค. 2569)
+
+รายละเอียด: `PERMANENT_DELETE.md`
+- ดูก่อนลบ → พิมพ์ชื่อหรือ DELETE → ลบใน transaction เดียว (ลบทีละตาราง ไม่ใช้ CASCADE เหมารวม) → เบราว์เซอร์ลบไฟล์ของรายการนั้น → เซิร์ฟเวอร์นับไฟล์ที่เหลือ
+- ห้ามลบ: เคยเผยแพร่คะแนน / เคยบันทึกลงสมุดคะแนน (ยังไม่มีขั้นอนุมัติพิเศษ)
+- บันทึกการลบ `exam_deletion_log` (ไม่มีเนื้อหา/คะแนน/ข้อมูลนักเรียน, แก้หรือลบไม่ได้)
+- `exam-delete-it.mjs` 68/68 บนฐานข้อมูลทดสอบในเครื่อง · `up.sh` ตั้ง `storage.allow_delete_query` ให้ Storage API ในเครื่อง
+- **0057 ยังไม่ติดตั้งบน Production · ยังไม่ Deploy** · SQL: `sql/0057_precheck.sql`, migration, `sql/0057_postcheck.sql`
