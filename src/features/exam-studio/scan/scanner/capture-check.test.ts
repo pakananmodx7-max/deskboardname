@@ -11,7 +11,7 @@ import { codeOf, geometryOf, truthSheet, type TruthSheet } from '../dataset'
 import { nodeCv } from '../node-cv'
 import { profileFor, type InkMode } from '../profiles'
 import { capture, drawSheet, type Effects, type Ink } from '../synth'
-import { captureCheck, disagreements, SentLedger, startCorners, summarise, type SheetSummary } from './capture-check'
+import { captureCheck, crossCheck, disagreements, mergeDiffers, SentLedger, startCorners, summarise, type CaptureCheck, type SheetSummary } from './capture-check'
 import { backgroundMap } from './enhance'
 import { warpQuad } from './manual'
 import { renderMode, rotateQuarter } from './modes'
@@ -144,6 +144,47 @@ describe('two readings of one paper', () => {
   })
   it('sheets are matched by their code; unnamed or unmatched sheets are not compared', () => {
     expect(disagreements([s('A', [1]), s('B', [2])], [s('B', [3]), s(null, [9]), s('C', [1])])).toEqual([{ code: 'B', questions: [1] }])
+  })
+})
+
+describe('the picture as it is, and the same picture evenly lit', () => {
+  const s = (code: string | null, answers: number[]): SheetSummary => ({ corners: [], code, problem: null, pxPerMm: 9, warnings: [], geometry: null, questions: answers.length, reviewQuestions: 0, answers })
+  const ready = (sheets: SheetSummary[]): CaptureCheck => ({ status: 'ready', reasons: ['อ่านได้ครบทุกข้อ'], canConfirm: true, sheets, gate: [] })
+  it('both agree: the check is unchanged, and the comparison is recorded', () => {
+    const c = crossCheck(ready([s('A', [1, 2, 0, 3])]), [s('A', [1, 2, 0, 3])])
+    expect(c.status).toBe('ready')
+    expect(c.cross).toEqual({ differs: [], onlyLit: 0, onlyRaw: 0, compared: 4 })
+  })
+  it('both decided a question differently: the sheet goes to the teacher — neither reading is preferred', () => {
+    const c = crossCheck(ready([s('A', [1, 2, 0, 3])]), [s('A', [1, 4, 0, 3])])
+    expect(c.status).toBe('review')
+    expect(c.canConfirm).toBe(true)
+    expect(c.cross!.differs).toEqual([{ code: 'A', questions: [2] }])
+    expect(c.reasons.join(' ')).toContain('ไม่ตรงกัน 1 ข้อ')
+    // the answers of the check are still the first reading's: nothing was swapped in
+    expect(c.sheets[0].answers).toEqual([1, 2, 0, 3])
+  })
+  it('a question only the evenly lit picture could decide is counted as evidence, and changes nothing', () => {
+    const c = crossCheck(ready([s('A', [1, -2, 0, 3])]), [s('A', [1, 2, -2, 3])])
+    expect(c.status).toBe('ready')
+    expect(c.cross).toEqual({ differs: [], onlyLit: 1, onlyRaw: 1, compared: 4 })
+    expect(c.sheets[0].answers).toEqual([1, -2, 0, 3])
+  })
+  it('a picture that may not be confirmed stays that way', () => {
+    const blocked: CaptureCheck = { status: 'retake', reasons: ['x'], canConfirm: false, sheets: [s('A', [1])], gate: [] }
+    const c = crossCheck(blocked, [s('A', [2])])
+    expect(c.status).toBe('retake'); expect(c.canConfirm).toBe(false); expect(c.reasons).toEqual(['x'])
+  })
+  it('disagreements from re-framing and from lighting are joined per sheet', () => {
+    expect(mergeDiffers([{ code: 'A', questions: [2, 5] }], [{ code: 'A', questions: [5, 1] }, { code: 'B', questions: [3] }])).toEqual([{ code: 'A', questions: [1, 2, 5] }, { code: 'B', questions: [3] }])
+  })
+  it('a bowed sheet that was followed says so in the gate line', () => {
+    const { image, ts } = photo('blue', { ...phone, curl: 1.5 })
+    const check = captureCheck(read(image, ts, 'blue_pen'))
+    expect(check.canConfirm).toBe(true)
+    expect(check.sheets[0].geometry?.movedMm).toBeGreaterThan(1)
+    expect(check.gate.find((g) => g.key === 'bubbles')?.detail).toContain('ย้ายวงวัด')
+    expect(wrong(check.sheets[0], ts[0])).toBe(0)
   })
 })
 

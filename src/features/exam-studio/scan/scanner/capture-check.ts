@@ -32,7 +32,7 @@ export interface SheetSummary {
   problem: SheetRead['problem']
   pxPerMm: number
   warnings: string[]
-  geometry: { verdict: 'ok' | 'review' | 'retake'; maxMm: number | null } | null
+  geometry: { verdict: 'ok' | 'review' | 'retake'; maxMm: number | null; /** set when the measuring circles followed bowed paper: how far, mm */ movedMm?: number } | null
   questions: number
   reviewQuestions: number
   /** per question, the same encoding the scan stores: 1…5 choice, 0 blank, −1 multiple, −2 unclear */
@@ -46,13 +46,21 @@ export interface CaptureCheck {
   canConfirm: boolean
   sheets: SheetSummary[]
   gate: GateLine[]
+  /** the same picture read a second time after its lighting was evened out (see crossCheck) */
+  cross?: CrossRead
 }
+/**
+ * Two readings of the SAME picture: as it is, and after its lighting was evened out (colour kept).
+ * Neither is preferred: a question both decided differently goes to the teacher. `onlyLit` and
+ * `onlyRaw` count questions only one of the two could decide — kept as evidence, not acted on.
+ */
+export interface CrossRead { differs: { code: string; questions: number[] }[]; onlyLit: number; onlyRaw: number; compared: number }
 
 export function summarise(sheet: SheetRead): SheetSummary {
   const answers = sheet.questions.map((q) => { const m = markOf(q); return typeof m === 'number' ? m : MARK[m] })
   return {
     corners: sheet.corners, code: sheet.code, problem: sheet.problem, pxPerMm: sheet.quality.pxPerMm, warnings: sheet.quality.warnings,
-    geometry: sheet.geometry ? { verdict: sheet.geometry.verdict, maxMm: sheet.geometry.maxMm } : null,
+    geometry: sheet.geometry ? { verdict: sheet.geometry.verdict, maxMm: sheet.geometry.maxMm, ...(sheet.geometry.correction ? { movedMm: sheet.geometry.correction.maxShiftMm } : {}) } : null,
     questions: sheet.questions.length, reviewQuestions: sheet.questions.filter((q) => q.level === 'review').length, answers,
   }
 }
@@ -94,7 +102,7 @@ export function captureCheck(read: PageRead): CaptureCheck {
   const geo = sheets.map((s) => s.geometry).filter((g): g is NonNullable<SheetSummary['geometry']> => g !== null)
   const worst = geo.reduce<number | null>((m, g) => (g.maxMm === null ? m : m === null ? g.maxMm : Math.max(m, g.maxMm)), null)
   const geoBad = geo.some((g) => g.verdict === 'retake'); const geoSome = geo.some((g) => g.verdict === 'review')
-  gate.push({ key: 'bubbles', label: 'ตำแหน่งวงคำตอบเทียบแม่แบบ', ok: geo.length === 0 ? null : !geoBad && !geoSome, detail: geo.length === 0 ? 'ยังไม่ได้ตรวจ (ไม่รู้แม่แบบ)' : worst === null ? 'หาเส้นขอบวงไม่พบ' : `คลาดสูงสุด ${worst.toFixed(2)} มม.` })
+  gate.push({ key: 'bubbles', label: 'ตำแหน่งวงคำตอบเทียบแม่แบบ', ok: geo.length === 0 ? null : !geoBad && !geoSome, detail: geo.length === 0 ? 'ยังไม่ได้ตรวจ (ไม่รู้แม่แบบ)' : worst === null ? 'หาเส้นขอบวงไม่พบ' : `คลาดสูงสุด ${worst.toFixed(2)} มม.${geo.some((g) => g.movedMm !== undefined) ? ` (กระดาษไม่เรียบ ย้ายวงวัดตามวงที่พิมพ์ ${Math.max(...geo.map((g) => g.movedMm ?? 0)).toFixed(1)} มม.)` : ''}` })
 
   // ── the picture is the problem ────────────────────────────────────────────
   if (geoBad) reasons.push('วงคำตอบในภาพไม่ตรงตำแหน่งแม่แบบ กระดาษอาจโค้งหรืองอ วางกระดาษให้เรียบแล้วถ่ายใหม่')
@@ -135,6 +143,33 @@ export function disagreements(asCaptured: SheetSummary[], adjusted: SheetSummary
   return out
 }
 
+/** joins two lists of disagreeing questions, per sheet */
+export function mergeDiffers(a: { code: string; questions: number[] }[], b: { code: string; questions: number[] }[]): { code: string; questions: number[] }[] {
+  const by = new Map<string, Set<number>>()
+  for (const d of [...a, ...b]) { const set = by.get(d.code) ?? new Set<number>(); d.questions.forEach((q) => set.add(q)); by.set(d.code, set) }
+  return [...by.entries()].map(([code, set]) => ({ code, questions: [...set].sort((x, y) => x - y) }))
+}
+
+/** compares the reading of a picture with the reading of its evenly lit version, and adds the outcome to the check */
+export function crossCheck(check: CaptureCheck, lit: SheetSummary[]): CaptureCheck {
+  let onlyLit = 0; let onlyRaw = 0; let compared = 0
+  for (const a of check.sheets) {
+    const b = a.code ? lit.find((s) => s.code === a.code) : undefined
+    if (!b) continue
+    for (let i = 0; i < Math.min(a.answers.length, b.answers.length); i++) {
+      compared++
+      if (a.answers[i] < 0 && b.answers[i] >= 0) onlyLit++
+      if (a.answers[i] >= 0 && b.answers[i] < 0) onlyRaw++
+    }
+  }
+  const differs = disagreements(check.sheets, lit)
+  const cross: CrossRead = { differs, onlyLit, onlyRaw, compared }
+  if (differs.length === 0 || !check.canConfirm) return { ...check, cross }
+  const n = differs.reduce((t, d) => t + d.questions.length, 0)
+  const reason = `ภาพเดิมกับภาพที่ปรับแสงแล้วอ่านคำตอบไม่ตรงกัน ${n} ข้อ ข้อเหล่านั้นจะส่งให้ครูตรวจทาน เครื่องไม่เลือกเอง`
+  return { ...check, cross, status: check.status === 'ready' ? 'review' : check.status, reasons: check.status === 'ready' ? [reason] : [...check.reasons, reason] }
+}
+
 /** where the corner editor starts: the page corners estimated from the sheet's corner marks (one sheet only), as shares 0–1 */
 export function startCorners(sheets: SheetSummary[], width: number, height: number): Pt[] | null {
   if (sheets.length !== 1 || sheets[0].corners.length !== 4) return null
@@ -154,8 +189,10 @@ export interface CaptureNote {
   /** the teacher framed the page by hand */
   framed: boolean
   gate: CaptureStatus
-  /** sheets whose two readings (as captured / after adjusting) disagreed */
+  /** sheets whose readings disagreed (as captured / after adjusting, or as it is / evenly lit) */
   differs: { code: string; questions: number[] }[]
+  /** evidence from the evenly-lit reading: questions only one of the two readings could decide */
+  lit?: { onlyLit: number; onlyRaw: number; compared: number }
 }
 
 /**

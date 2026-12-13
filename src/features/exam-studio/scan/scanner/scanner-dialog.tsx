@@ -25,15 +25,19 @@ const FRAME_NAME = { ready: 'พร้อมถ่าย', adjust: 'ปรับ
  *   C · sent          the confirmed picture is in the ordinary scan queue; take the next sheet
  * Nothing is read into the results, and nothing leaves the device, before the teacher confirms.
  */
-export function ScannerDialog({ open, onOpenChange, onConfirm, context, profile, counts, examTitle }: {
+export function ScannerDialog({ open, onOpenChange, onConfirm, context, profile, counts, examTitle, sent }: {
   open: boolean; onOpenChange: (o: boolean) => void; onConfirm: (file: File, note: CaptureNote) => void
   context: ScanContext | null; profile: ScanProfile; counts: ScanCounts; examTitle: string
+  /** what was already sent from this page (optional): survives closing the scanner */
+  sent?: { current: SentLedger }
 }) {
   const [stage, setStage] = useState<'live' | 'review' | 'sent'>('live')
   const [capture, setCapture] = useState<Capture | null>(null)
   const [shots, setShots] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
-  const ledger = useRef(new SentLedger())
+  // kept by the page when it passes one, so closing and reopening the scanner does not forget what was sent
+  const own = useRef(new SentLedger())
+  const ledger = sent ?? own
   const gallery = useRef<HTMLInputElement>(null)
 
   const onShot = useCallback((shot: Shot) => {
@@ -66,13 +70,13 @@ export function ScannerDialog({ open, onOpenChange, onConfirm, context, profile,
       if (!image) throw new Error('empty')
       setCapture({ id: key, image, via: 'gallery', auto: false, name: file.name }); setNotice(null); setStage('review')
     } catch { setNotice('เปิดภาพนี้ไม่ได้ ไฟล์อาจเสียหาย ลองเลือกภาพอื่น') }
-  }, [])
+  }, [ledger])
 
   const confirm = useCallback((file: File, note: CaptureNote) => {
     if (!capture || !ledger.current.mark(capture.id)) return // a second tap never sends the same picture twice
     onConfirm(file, note)
     setCapture(null); setStage('sent')
-  }, [capture, onConfirm])
+  }, [capture, ledger, onConfirm])
 
   const v = state.verdict
   const status = v?.status ?? 'searching'

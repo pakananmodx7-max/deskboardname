@@ -26,7 +26,7 @@ const answersOf = (questions: QuestionRead[]) => {
 /** what is kept of a reading: every measurement, small enough to store for each sheet */
 function rawOf(sheet: SheetRead, profile: ScanProfile, ms: number, note?: CaptureNote) {
   return {
-    ...(note ? { capture: { via: note.via, auto: note.auto, rotated: note.rotated, framed: note.framed, gate: note.gate, differs: note.differs.find((d) => d.code === sheet.code)?.questions ?? [] } } : {}),
+    ...(note ? { capture: { via: note.via, auto: note.auto, rotated: note.rotated, framed: note.framed, gate: note.gate, differs: note.differs.find((d) => d.code === sheet.code)?.questions ?? [], ...(note.lit ? { lit: note.lit } : {}) } } : {}),
     schema: 'classn-scan/1', profile: profile.id, ms, quality: sheet.quality, corners: sheet.corners.map((p) => [Math.round(p.x), Math.round(p.y)]), set: sheet.set,
     geometry: rawGeometry(sheet.geometry),
     questions: rawQuestions(sheet.questions),

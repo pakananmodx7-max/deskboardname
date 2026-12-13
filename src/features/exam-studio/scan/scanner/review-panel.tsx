@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Columns2, Crop, Minus, Plus, RefreshCcw, RotateCw, ScanLine, SlidersHorizontal, Undo2, XCircle } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Columns2, Crop, Download, Minus, Plus, RefreshCcw, RotateCw, ScanLine, SlidersHorizontal, Undo2, XCircle } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import type { Pt, RgbaImage } from '../engine'
 import { toJpeg } from '../input'
-import { disagreements, startCorners, STATUS_LABEL, type CaptureNote, type CaptureStatus, type SheetSummary } from './capture-check'
+import { disagreements, mergeDiffers, startCorners, STATUS_LABEL, type CaptureNote, type CaptureStatus, type SheetSummary } from './capture-check'
 import { NO_ADJUST, renderMode, rotateQuarter, shrink, VIEW_MODES, type Adjust, type ViewMode } from './modes'
 import type { Inspection } from './use-doc-scanner'
 
@@ -110,10 +110,25 @@ export function ReviewPanel({ capture, examTitle, inspect, engine, restartEngine
       const adjusted = changes.framed || changes.rotated !== 0
       const note: CaptureNote = {
         via: capture.via, auto: capture.auto, rotated: changes.rotated, framed: changes.framed, gate: check.status,
-        differs: adjusted && first ? disagreements(first, check.sheets) : [],
+        differs: mergeDiffers(adjusted && first ? disagreements(first, check.sheets) : [], check.cross?.differs ?? []),
+        ...(check.cross ? { lit: { onlyLit: check.cross.onlyLit, onlyRaw: check.cross.onlyRaw, compared: check.cross.compared } } : {}),
       }
       onConfirm(new File([blob], capture.name.replace(/\.(png|jpe?g)$/i, '') + '.jpg', { type: 'image/jpeg' }), note)
     } catch { setError('เตรียมภาพเพื่อส่งไม่สำเร็จ ลองอีกครั้ง'); setSending(false) }
+  }
+
+  /**
+   * For testing with real paper: saves the picture exactly as captured (full size) and what the
+   * reader found, to THIS device. Nothing is uploaded; the files are the teacher's to keep or share.
+   */
+  const saveOriginal = async () => {
+    try {
+      const stem = capture.name.replace(/\.(png|jpe?g)$/i, '')
+      const give = (blob: Blob, name: string) => { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000) }
+      give(await toJpeg(capture.image, Math.max(capture.image.width, capture.image.height), 0.95), `${stem}-original.jpg`)
+      const report = { schema: 'classn-capture-report/1', savedAt: new Date().toISOString(), via: capture.via, auto: capture.auto, width: capture.image.width, height: capture.image.height, rotated: changes.rotated, framed: changes.framed, status: check?.status ?? null, reasons: check?.reasons ?? [], gate: check?.gate ?? [], cross: check?.cross ?? null, sheets: (check?.sheets ?? []).map((x) => ({ problem: x.problem, pxPerMm: x.pxPerMm, warnings: x.warnings, geometry: x.geometry, questions: x.questions, reviewQuestions: x.reviewQuestions, answers: x.answers })) }
+      give(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }), `${stem}-report.json`)
+    } catch { setError('บันทึกภาพต้นฉบับไม่สำเร็จ ลองอีกครั้ง') }
   }
 
   const status = check?.status ?? null
@@ -225,6 +240,7 @@ export function ReviewPanel({ capture, examTitle, inspect, engine, restartEngine
           <Button variant="outline" size="sm" className="h-11 shrink-0" onClick={turn} disabled={busy} data-testid="sds-rotate"><RotateCw className="size-4" />หมุน</Button>
           <Button variant="outline" size="sm" className="h-11 shrink-0" onClick={() => setCropping(true)} disabled={busy} data-testid="sds-crop"><Crop className="size-4" />ครอป</Button>
           <Button variant={compare ? 'default' : 'outline'} size="sm" className="h-11 shrink-0" onClick={() => setCompare((c) => !c)} aria-pressed={compare} data-testid="sds-compare"><Columns2 className="size-4" />เปรียบเทียบ</Button>
+          <Button variant="outline" size="sm" className="h-11 shrink-0" onClick={() => void saveOriginal()} disabled={busy} title="บันทึกภาพที่ถ่ายและผลตรวจภาพลงเครื่องนี้ สำหรับทดสอบกับกระดาษจริง (ไม่อัปโหลด)" data-testid="sds-save-original"><Download className="size-4" />บันทึกต้นฉบับ</Button>
           {changes.framed || changes.rotated !== 0 ? <Button variant="ghost" size="sm" className="h-11 shrink-0" onClick={reset} disabled={busy} data-testid="sds-reset"><RefreshCcw className="size-4" />คืนค่า</Button> : null}
           </div>
           <Button className="h-12 w-full shrink-0 px-4 text-base sm:ml-auto sm:h-11 sm:w-auto sm:text-sm" onClick={() => void send()} disabled={!check?.canConfirm || busy || sending} data-testid="sds-confirm">

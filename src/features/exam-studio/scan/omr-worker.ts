@@ -6,7 +6,8 @@
 import { parseGeometry, type SheetGeometry } from '../omr/geometry'
 import { loadCv, newPageTrace, readPage, rereadSheet, type PageRead, type Pt, type RgbaImage, type SheetReread } from './engine'
 import type { ScanProfile } from './profiles'
-import { captureCheck, type CaptureCheck } from './scanner/capture-check'
+import { captureCheck, crossCheck, summarise, type CaptureCheck } from './scanner/capture-check'
+import { NO_ADJUST, renderMode } from './scanner/modes'
 import { warpQuad } from './scanner/manual'
 import { frameVerdict, type FrameVerdict } from './scanner/verdict'
 
@@ -58,9 +59,19 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
       // a hand-framed picture is straightened ONCE from the captured pixels, then read like any other
       // picture: the reader still has to find the corner marks, the QR and the template on it
       const framed = m.corners ? warpQuad(cv, m.image, m.corners) : null
-      const read = readPage(cv, framed ? { data: new Uint8ClampedArray(framed.data), width: framed.width, height: framed.height } : m.image, (code) => geometries.get(codes[code] ?? '') ?? null, m.profile)
+      const lookup = (code: string) => geometries.get(codes[code] ?? '') ?? null
+      const picture = framed ? { data: new Uint8ClampedArray(framed.data), width: framed.width, height: framed.height } : m.image
+      const read = readPage(cv, picture, lookup, m.profile)
+      let check = captureCheck(read)
+      // A second reading of the same picture with its lighting evened out (colour kept, nothing drawn
+      // or sharpened). It never replaces the first: where the two decide a question differently the
+      // question goes to the teacher. The sheets that are stored and scored are still the first reading's.
+      if (read.sheets.some((s) => s.code && !s.problem)) {
+        const lit = readPage(cv, renderMode(picture, 'omr_safe', NO_ADJUST).pixels, lookup, m.profile)
+        check = crossCheck(check, lit.sheets.map(summarise))
+      }
       const sheets = read.sheets.map((s) => s.image)
-      post({ type: 'inspect', id: m.id, check: captureCheck(read), sheets, framed, ms: Math.round(performance.now() - t0) }, [...sheets.map((s) => s.data.buffer), ...(framed ? [framed.data.buffer] : [])])
+      post({ type: 'inspect', id: m.id, check, sheets, framed, ms: Math.round(performance.now() - t0) }, [...sheets.map((s) => s.data.buffer), ...(framed ? [framed.data.buffer] : [])])
       return
     }
     const read = readPage(cv, m.image, (code) => geometries.get(codes[code] ?? '') ?? null, m.profile)
