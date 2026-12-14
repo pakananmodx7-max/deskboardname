@@ -6,10 +6,11 @@
 
 | | |
 |---|---|
-| Production | `568b56b` บน branch `claude/classroom-management-ui-prototype-m8jk44` (repo ไม่มี `main` — เมื่อผู้ใช้พูดว่า main หมายถึง branch นี้) |
+| Production | `08e71fb` บน branch `claude/classroom-management-ui-prototype-m8jk44` (repo ไม่มี `main` — เมื่อผู้ใช้พูดว่า main หมายถึง branch นี้) |
 | Branch งาน | `feature/ux-redesign-phase12` (แตกจาก `568b56b`, fast-forward ได้) |
 | Phase 12.1 | Design Review อนุมัติแล้วทั้ง 5 ข้อ |
-| Phase 12.2 Smart Exam Studio | โค้ดเสร็จและผ่านชุดทดสอบ **เสนอปิด รอผู้ใช้ยืนยัน** — ยังไม่ deploy |
+| Phase 12.2 Smart Exam Studio | deploy ขึ้น Production แล้ว (`42ab64e`) |
+| ยกเลิกการเช็คชื่อรายคน | รวมจาก `feature/attendance-unmark` ใน branch `feature/attendance-unmark-merge` และ deploy แล้ว (`08e71fb`) · Migration 0046 ติดตั้งบน Production แล้ว (ผลตรวจ 6/6 true) · ครูยืนยันว่าเมนูขึ้นบนมือถือจริง |
 | Phase 12.3–12.8 | ยังไม่เริ่ม |
 | Migration | ไม่มีใน Phase 12 (ไม่มีไฟล์ใต้ `supabase/` เปลี่ยน) |
 | Deploy | ไม่มี ต้องขออนุมัติทุกครั้ง |
@@ -42,24 +43,18 @@ Commit ของ Phase 12.2: `6dd0c40` (พื้นที่ทำงานต�
 
 `[data-testid="exam-studio-nav"] a` ต้องมี 13 ลิงก์ ลำดับและชื่อเดิม, มี `aria-current="page"` หนึ่งตัว, ลิงก์สุดท้ายเลื่อนถึงได้บนจอ 390, ลิงก์ในเมนูพา `?exam=` ไปด้วยเฉพาะเมื่อ URL ปัจจุบันระบุรายการสอบ (ชุดทดสอบกดเมนูจากหน้ารายการแล้วคาดว่าเจอหน้าเลือกรายการสอบ), ขั้นทั้ง 5 เป็น `<button>` ไม่ใช่ลิงก์, ข้อความ "Smart Exam Studio" ต้องมองเห็น
 
-## `feature/attendance-unmark` (ตรวจแล้ว ยังไม่รวม)
+## ยกเลิกการเช็คชื่อรายคน
 
-- ปลาย branch `a790eb4` (commit `f6d328a` + merge 1 ครั้ง) ตามหลัง Production 85 commit
-- 18 ไฟล์ และ migration `0046_attendance_clear_records.sql` — เลข 0046 ยังไม่ถูกใช้บนสายหลัก
-- ทดลองรวมเข้ากับ branch Phase 12 แบบไม่เขียนจริง (merge-tree): ไม่มี conflict
-- **ไม่ทราบ** ว่า 0046 ติดตั้งบน Production แล้วหรือยัง (จากที่นี่เข้าฐานข้อมูล Production ไม่ได้ — ต้องรันไฟล์ตรวจแบบอ่านอย่างเดียวของ branch นั้นใน SQL Editor)
-- ต้องตัดสินใจก่อน Phase 12.4 ห้ามนำเข้าโดยอัตโนมัติ
+เมนู ⋮ ของนักเรียนแสดง "ยกเลิกการเช็คชื่อ" เฉพาะนักเรียนที่ถูกเช็คแล้ว (คนที่ยังไม่เช็คไม่มีอะไรให้ยกเลิก) · เรียก `clear_attendance_records` (0046) ซึ่งตรวจความเป็นเจ้าของและลบได้เฉพาะนักเรียนที่ระบุในคาบนั้น · ไม่มี DELETE policy บน `attendance_records` · ชุดทดสอบ `attendance-unmark-it.mjs` 19/19 · ย้อนกลับฝั่งเว็บ: เลื่อน branch Production กลับไป `42ab64e`
 
 ## เรื่องที่ค้างตัดสินใจ
 
-1. ปิด Phase 12.2 และ deploy `feature/ux-redesign-phase12` ขึ้น Production หรือไม่ (ต้องอนุมัติชัดเจน)
-2. อนุญาตให้แก้สคริปต์ `exam-acceptance` ให้รอรายการชุดสแกนขึ้นก่อนนับหรือไม่ (ไม่เปลี่ยนเกณฑ์ ≥ 3) — ตอนนี้ข้อนี้ขึ้นกับจังหวะเวลา ทั้งบน Production และ branch นี้
-3. ตัดหัวเรื่องซ้ำในแต่ละเครื่องมือเพื่อลดความสูงมือถือให้ใกล้ 202 px เดิม (กระทบ testid ที่ชุดทดสอบใช้)
-4. `feature/attendance-unmark` ก่อน Phase 12.4
+1. อนุญาตให้แก้สคริปต์ `exam-acceptance` ให้รอรายการชุดสแกนขึ้นก่อนนับหรือไม่ (ไม่เปลี่ยนเกณฑ์ ≥ 3) — ตอนนี้ข้อนี้ขึ้นกับจังหวะเวลา ทั้งบน Production และ branch นี้
+2. ตัดหัวเรื่องซ้ำในแต่ละเครื่องมือเพื่อลดความสูงมือถือให้ใกล้ 202 px เดิม (กระทบ testid ที่ชุดทดสอบใช้)
 
 ## ขั้นถัดไป
 
-Phase 12.3 ตาม Roadmap ใน `PHASE_12_1_DESIGN_REVIEW.md` บน branch เดิม ใช้ scope `.theme-workspace` และ tokens `--cn-*` ใน `src/index.css` ที่มีแล้ว ไม่สร้างชุดสีใหม่
+Phase 12.3 ตาม Roadmap ใน `PHASE_12_1_DESIGN_REVIEW.md` บน branch ใหม่ที่แตกจาก Production (`08e71fb`) ใช้ scope `.theme-workspace` และ tokens `--cn-*` ใน `src/index.css` ที่มีแล้ว ไม่สร้างชุดสีใหม่
 
 ## ข้อห้าม
 
