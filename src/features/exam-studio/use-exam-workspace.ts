@@ -26,7 +26,9 @@ export function useExamWorkspace() {
   const last = useMemo(() => remembered(), [pathname, search]) // eslint-disable-line react-hooks/exhaustive-deps
   const examId = fromUrl ?? (keepsRememberedExam(pathname) ? last : null)
 
-  const exams = useLoad(listExamSessions)
+  // read again on every move inside the Studio, so an exam that was just created, edited or archived shows at once;
+  // the page under the header asks for the same list at the same moment and the two share one request
+  const exams = useLoad(listExamSessions, [pathname])
   const items = useMemo(() => exams.data?.items ?? [], [exams.data])
   const exam: ExamSession | null = examId ? items.find((e) => e.id === examId) ?? null : null
   const lastExam = !exam && last ? items.find((e) => e.id === last && e.status !== 'archived') ?? null : null

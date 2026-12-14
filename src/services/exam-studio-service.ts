@@ -76,7 +76,24 @@ function toSession(r: Row): ExamSession {
   }
 }
 
-export async function listExamSessions(): Promise<{ installed: boolean; items: ExamSession[] }> {
+let listInFlight: { at: number; promise: Promise<{ installed: boolean; items: ExamSession[] }> } | null = null
+
+/**
+ * The Studio header and the page under it ask for the same list at the same moment: they share one
+ * request. Only calls that start within a moment of each other are shared, so a list read after a
+ * save is always a fresh one.
+ */
+export function listExamSessions(): Promise<{ installed: boolean; items: ExamSession[] }> {
+  const now = Date.now()
+  if (listInFlight && now - listInFlight.at < 150) return listInFlight.promise
+  const mine = { at: now, promise: readExamSessions() }
+  listInFlight = mine
+  const clear = () => { if (listInFlight === mine) listInFlight = null }
+  mine.promise.then(clear, clear)
+  return mine.promise
+}
+
+async function readExamSessions(): Promise<{ installed: boolean; items: ExamSession[] }> {
   const res = await getSupabaseClient().from('exam_sessions').select(SELECT).order('created_at', { ascending: false })
   if (res.error) {
     if (isOptionalTableMissingError(res.error)) return { installed: false, items: [] }

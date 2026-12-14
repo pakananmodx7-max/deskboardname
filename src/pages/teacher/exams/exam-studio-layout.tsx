@@ -74,15 +74,15 @@ export function ExamStudioLayout() {
 
   return (
     <ThemeScope className={STUDIO_THEME}>
-      <div className={cn(STUDIO_THEME, 'space-y-3')} data-testid="exam-studio">
-        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-2xl)] border border-border bg-card px-3 py-2 sm:px-4 sm:py-2.5" data-testid="exam-context">
-          <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
+      <div className={cn(STUDIO_THEME, 'space-y-2 sm:space-y-3')} data-testid="exam-studio">
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[var(--radius-2xl)] border border-border bg-card px-3 py-1.5 sm:gap-y-2 sm:px-4 sm:py-2.5" data-testid="exam-context">
+          <div className="flex min-w-0 flex-1 basis-0 items-center gap-3 sm:basis-72">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius)] bg-primary-light text-primary max-sm:hidden" aria-hidden="true"><ScanLine className="size-5" /></span>
             <div className="min-w-0">
               {exam ? (
                 <>
-                  <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-base font-semibold leading-snug text-foreground sm:text-lg" data-testid="exam-context-title">
-                    <span className="min-w-0 break-words max-sm:line-clamp-1">{exam.title}</span><ExamStatusPill status={exam.status} />
+                  <p className="flex items-center gap-x-2 gap-y-0.5 text-base font-semibold leading-snug text-foreground sm:flex-wrap sm:text-lg" data-testid="exam-context-title">
+                    <span className="min-w-0 break-words max-sm:truncate" title={exam.title}>{exam.title}</span><span className="shrink-0"><ExamStatusPill status={exam.status} /></span>
                   </p>
                   <p className="break-words text-xs leading-relaxed text-muted-foreground max-sm:line-clamp-1 sm:text-sm" data-testid="exam-context-meta" title={exam.rooms.map((r) => r.classroomName).join(', ')}>
                     <span className="font-medium">Smart Exam Studio</span>{ws.progress ? <span className="tabular-nums" data-testid="exam-context-progress"> · เสร็จ {ws.progress.done}/{ws.progress.of} ขั้น</span> : null}
@@ -95,22 +95,22 @@ export function ExamStudioLayout() {
                 </>
               ) : (
                 <>
-                  <p className="text-xs font-medium leading-4 text-muted-foreground">Smart Exam Studio</p>
-                  <p className="text-base font-semibold leading-snug text-foreground sm:text-lg">ออกแบบกระดาษคำตอบ ตรวจข้อสอบ และจัดการคะแนนสอบ</p>
+                  <p className="text-base font-semibold leading-snug text-foreground sm:text-xs sm:font-medium sm:leading-4 sm:text-muted-foreground">Smart Exam Studio</p>
+                  <p className="text-xs leading-4 text-muted-foreground max-sm:line-clamp-1 sm:text-lg sm:font-semibold sm:leading-snug sm:text-foreground">ออกแบบกระดาษคำตอบ ตรวจข้อสอบ และจัดการคะแนนสอบ</p>
                 </>
               )}
             </div>
           </div>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          <div className="max-sm:contents sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end sm:gap-2">
             {exam && ws.next && nextHref && nextHref !== here && (
-              <Button asChild size="sm" className="max-sm:h-10 max-sm:flex-1" variant={active === 'overview' ? 'default' : 'outline'}><Link to={nextHref} data-testid="exam-next-action">{ws.next.label}<ArrowRight className="size-4" /></Link></Button>
+              <Button asChild size="sm" className="max-sm:order-3 max-sm:h-10 max-sm:basis-full" variant={active === 'overview' ? 'default' : 'outline'}><Link to={nextHref} data-testid="exam-next-action">{ws.next.label}<ArrowRight className="size-4" /></Link></Button>
             )}
             {!exam && ws.lastExam && (
-              <Button asChild size="sm" variant="outline" className="max-sm:h-10"><Link to={toolHref(['list', 'new', 'templates'].includes(active) ? 'overview' : active, ws.lastExam.id)} data-testid="exam-context-resume"><ArrowRight className="size-4" />ทำต่อ: <span className="max-w-40 truncate">{ws.lastExam.title}</span></Link></Button>
+              <Button asChild size="sm" variant="outline" className="max-sm:order-3 max-sm:h-10 max-sm:basis-full"><Link to={toolHref(['list', 'new', 'templates'].includes(active) ? 'overview' : active, ws.lastExam.id)} data-testid="exam-context-resume"><ArrowRight className="size-4" />ทำต่อ: <span className="max-w-40 truncate">{ws.lastExam.title}</span></Link></Button>
             )}
             {ws.exams.length > 0 && (
               <NativeSelect
-                aria-label={exam ? 'เปลี่ยนรายการสอบ' : 'เลือกรายการสอบที่จะทำงาน'} className="h-10 w-auto min-w-0 max-w-full flex-1 text-sm sm:h-9 sm:max-w-56 sm:flex-none" data-testid="exam-context-switch"
+                aria-label={exam ? 'เปลี่ยนรายการสอบ' : 'เลือกรายการสอบที่จะทำงาน'} className="h-10 w-32 min-w-0 flex-none text-sm sm:h-9 sm:w-auto sm:max-w-56" data-testid="exam-context-switch"
                 value={exam?.id ?? ''}
                 onChange={(e) => {
                   const id = e.target.value
@@ -126,7 +126,7 @@ export function ExamStudioLayout() {
           </div>
         </header>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1 sm:space-y-1.5">
           <ol className="grid grid-cols-5 gap-1 sm:gap-2" aria-label="ขั้นตอนของรายการสอบ" data-testid="exam-steps-bar">
             {WORKFLOW_STEPS.map((step, i) => {
               const state: StepState | undefined = ws.steps?.find((s) => s.key === step.key)
@@ -135,9 +135,9 @@ export function ExamStudioLayout() {
               return (
                 <li key={step.key} data-testid="exam-step" data-step={step.key} data-step-status={state ? status : ''} aria-current={current ? 'step' : undefined} className="min-w-0">
                   <button type="button" onClick={() => navigate(toolHref(stepTool(step.key), exam?.id ?? null))} title={state?.detail || undefined}
-                    className={cn('flex h-full w-full items-center gap-2 rounded-[var(--radius)] border bg-card px-1.5 py-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 max-sm:flex-col max-sm:gap-0.5 max-sm:px-0.5 max-sm:py-1 max-sm:text-center sm:px-2.5',
+                    className={cn('flex h-full w-full items-center gap-2 rounded-[var(--radius)] border bg-card px-1.5 py-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 max-sm:min-h-10 max-sm:flex-col max-sm:justify-center max-sm:gap-0 max-sm:px-0.5 max-sm:py-0.5 max-sm:text-center sm:px-2.5',
                       current ? 'border-primary ring-1 ring-primary' : 'border-border')}>
-                    <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums', DOT[state ? status : 'unknown'])} aria-hidden="true">
+                    <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums max-sm:size-[18px] max-sm:text-[10px]', DOT[state ? status : 'unknown'])} aria-hidden="true">
                       {status === 'done' ? <Check className="size-3.5" /> : status === 'fix' ? <AlertTriangle className="size-3.5" /> : i + 1}
                     </span>
                     <span className="min-w-0 max-sm:w-full">
