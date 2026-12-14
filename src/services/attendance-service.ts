@@ -322,6 +322,60 @@ export async function saveAttendance(
   return mapSession(data as AttendanceSessionRow)
 }
 
+/** The database has no `clear_attendance_records` yet (0046 not installed). */
+export class AttendanceClearUnavailableError extends Error {
+  constructor() {
+    super('ระบบยังไม่รองรับการยกเลิกการเช็คชื่อ (ผู้ดูแลยังไม่ได้ติดตั้งส่วนนี้) — เปลี่ยนเป็นสถานะอื่นแทนได้')
+    this.name = 'AttendanceClearUnavailableError'
+  }
+}
+
+/**
+ * True when PostgREST cannot find `clear_attendance_records` (PGRST202):
+ * migration 0046 is not installed.
+ */
+export function isClearAttendanceMissing(error: unknown): boolean {
+  const e = error as { code?: string; message?: string } | null
+  const message = e?.message ?? ''
+  return e?.code === 'PGRST202' || (/clear_attendance_records/.test(message) && /could not find/i.test(message))
+}
+
+/**
+ * ยกเลิกการเช็คชื่อ — removes the records of `studentIds` from the ONE
+ * existing session for classroom + date (+ subject + คาบ), so those students
+ * are back to "ยังไม่เช็ค". Goes through the ownership-checked
+ * `clear_attendance_records` RPC (0046): there is no delete policy on
+ * attendance_records, and this never creates a session. Returns how many
+ * records were removed (0 when there was nothing to undo).
+ */
+export async function clearAttendanceRecords(
+  classroomId: string,
+  attendanceDate: string,
+  studentIds: string[],
+  subjectId: string | null = null,
+  periodNumber: number | null = null,
+): Promise<number> {
+  if (studentIds.length === 0) return 0
+  const supabase = getSupabaseClient()
+
+  const { data, error, status } = await supabase.rpc('clear_attendance_records', {
+    p_classroom_id: classroomId,
+    p_attendance_date: attendanceDate,
+    p_student_ids: studentIds,
+    p_subject_id: subjectId,
+    p_period_number: periodNumber,
+  })
+
+  if (error) {
+    logAttendanceError('clearAttendanceRecords: clear_attendance_records RPC', error, status)
+    if (isClearAttendanceMissing(error)) {
+      throw new AttendanceClearUnavailableError()
+    }
+    throw error
+  }
+  return typeof data === 'number' ? data : 0
+}
+
 /**
  * Client-side default for a NEW (never-saved) session: every active
  * student defaults to "มา" (present), matching the demo page's behavior.

@@ -22,6 +22,7 @@ import {
   studentInitials,
   summarizeBoard,
   UNCHECKED_ENTRY,
+  withCleared,
   withNote,
   withStatus,
   type BoardEntries,
@@ -126,6 +127,9 @@ export function AttendanceBoard({ students, entries, baseline, loading, lockedRe
   function setStatus(studentId: string, status: BoardStatus) {
     onChange(withStatus(entries, studentId, status), [studentId])
   }
+  function clearMark(studentId: string) {
+    onChange(withCleared(entries, studentId), [studentId])
+  }
   function cycle(studentId: string) {
     if (!interactive) return
     setStatus(studentId, nextBoardStatus((entries[studentId] ?? UNCHECKED_ENTRY).status))
@@ -164,6 +168,20 @@ export function AttendanceBoard({ students, entries, baseline, loading, lockedRe
         disabled: !interactive,
         separatorBefore: true,
       },
+      // ยกเลิกการเช็คชื่อ — a mistaken mark goes back to "ยังไม่เช็ค" (the
+      // saved record is removed through 0046's ownership-checked RPC).
+      ...(current === 'unchecked'
+        ? []
+        : [
+            {
+              key: 'clear',
+              label: 'ยกเลิกการเช็คชื่อ',
+              onSelect: () => clearMark(student.id),
+              disabled: !interactive,
+              destructive: true,
+              separatorBefore: true,
+            },
+          ]),
     ]
   }
 

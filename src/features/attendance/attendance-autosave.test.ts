@@ -3,27 +3,30 @@ import { describe, expect, it } from 'vitest'
 import type { AttendanceRecord } from '@/types/attendance'
 
 import { AttendanceAutoSaver, type AutoSaveSnapshot } from './attendance-autosave'
-import { markAllPresent, UNCHECKED_ENTRY, withNote, withStatus, type BoardEntries, type BoardStatus } from './attendance-board-model'
+import { markAllPresent, UNCHECKED_ENTRY, withCleared, withNote, withStatus, type BoardEntries, type BoardStatus } from './attendance-board-model'
 
 /** A fake server: each save() call is a request the test resolves/rejects by hand. */
 function harness(initial: BoardEntries = {}, ids = ['a', 'b', 'c']) {
-  const requests: { records: AttendanceRecord[]; resolve: () => void; reject: (e: unknown) => void }[] = []
+  const requests: { records: AttendanceRecord[]; clearIds: string[]; resolve: () => void; reject: (e: unknown) => void }[] = []
   /** What the database holds, applied in the order requests complete. */
   const db: Record<string, string> = {}
   const timers: { fn: () => void; ms: number }[] = []
   const snapshots: AutoSaveSnapshot[] = []
   const saved: AttendanceRecord[][] = []
+  const cleared: string[][] = []
   let inFlight = 0
   let maxInFlight = 0
   const saver = new AttendanceAutoSaver({
-    save: (records) =>
+    save: (records, clearIds) =>
       new Promise<void>((resolve, reject) => {
         inFlight += 1
         maxInFlight = Math.max(maxInFlight, inFlight)
         requests.push({
           records,
+          clearIds,
           resolve: () => {
             for (const r of records) db[r.studentId] = r.status + (r.note ? `:${r.note}` : '')
+            for (const id of clearIds) delete db[id]
             inFlight -= 1
             resolve()
           },
@@ -34,7 +37,10 @@ function harness(initial: BoardEntries = {}, ids = ['a', 'b', 'c']) {
         })
       }),
     onChange: (s) => snapshots.push(s),
-    onSaved: (r) => saved.push(r),
+    onSaved: (r, c) => {
+      saved.push(r)
+      cleared.push(c)
+    },
     errorMessage: (e) => `ERR:${String((e as Error).message)}`,
     setTimer: (fn, ms) => {
       const t = { fn, ms }
@@ -58,6 +64,7 @@ function harness(initial: BoardEntries = {}, ids = ['a', 'b', 'c']) {
     requests,
     db,
     saved,
+    cleared,
     snap: () => saver.snapshot(),
     get maxInFlight() {
       return maxInFlight
@@ -68,6 +75,10 @@ function harness(initial: BoardEntries = {}, ids = ['a', 'b', 'c']) {
     },
     note: (id: string, note: string) => {
       entries = withNote(entries, id, note)
+      saver.update(entries)
+    },
+    clear: (id: string) => {
+      entries = withCleared(entries, id)
       saver.update(entries)
     },
     all: (list: string[]) => {
@@ -283,5 +294,112 @@ describe('AttendanceAutoSaver', () => {
     h.set('a', 'unchecked')
     h.tick()
     expect(h.requests).toHaveLength(0)
+  })
+})
+
+describe('AttendanceAutoSaver — ยกเลิกการเช็คชื่อ (undo a mark, 0046)', () => {
+  const saved = (status: BoardStatus, note = ''): BoardEntries => ({ a: { status, note }, b: { status: 'present', note: '' }, c: UNCHECKED_ENTRY })
+
+  it('clearing a saved mark sends only that student as a clear, and confirms "ยังไม่เช็ค"', async () => {
+    const h = harness(saved('absent', 'ผิดคน'))
+    h.db.a = 'absent:ผิดคน'
+    h.db.b = 'present'
+    h.clear('a')
+    expect(h.snap().desired.a).toEqual(UNCHECKED_ENTRY)
+    expect(h.snap().pendingIds.has('a')).toBe(true)
+    h.tick()
+    expect(h.requests).toHaveLength(1)
+    expect(h.requests[0].records).toEqual([])
+    expect(h.requests[0].clearIds).toEqual(['a'])
+    h.requests[0].resolve()
+    await h.settle()
+    expect(h.db).toEqual({ b: 'present' })
+    expect(h.snap().confirmed.a).toEqual(UNCHECKED_ENTRY)
+    expect(h.snap().hasUnsaved).toBe(false)
+    expect(h.snap().status).toBe('saved')
+    expect(h.cleared).toEqual([['a']])
+  })
+
+  it('a student unchecked on both sides is never sent (nothing to undo)', () => {
+    const h = harness(saved('present'))
+    h.clear('c')
+    h.tick()
+    expect(h.requests).toHaveLength(0)
+    expect(h.snap().hasUnsaved).toBe(false)
+  })
+
+  it('mark then clear before the debounce: nothing is sent for a never-saved student', () => {
+    const h = harness(saved('present'))
+    h.set('c', 'late')
+    h.clear('c')
+    h.tick()
+    expect(h.requests).toHaveLength(0)
+  })
+
+  it('clear then re-mark before the debounce: one save, no clear', () => {
+    const h = harness(saved('absent'))
+    h.clear('a')
+    h.set('a', 'present')
+    h.tick()
+    expect(h.requests).toHaveLength(1)
+    expect(h.requests[0].clearIds).toEqual([])
+    expect(h.requests[0].records).toEqual([{ studentId: 'a', status: 'present', note: null }])
+  })
+
+  it('saves and clears in the same batch go in one call', () => {
+    const h = harness(saved('absent'))
+    h.clear('a')
+    h.set('c', 'late')
+    h.tick()
+    expect(h.requests).toHaveLength(1)
+    expect(h.requests[0].records).toEqual([{ studentId: 'c', status: 'late', note: null }])
+    expect(h.requests[0].clearIds).toEqual(['a'])
+  })
+
+  it('a clear made while a save is in flight is sent next, in click order (latest wins)', async () => {
+    const h = harness(saved('present'))
+    h.set('a', 'late')
+    h.tick()
+    h.clear('a') // while request 1 (late) is in flight
+    h.tick()
+    expect(h.requests).toHaveLength(1)
+    h.requests[0].resolve()
+    await h.settle()
+    expect(h.requests).toHaveLength(2)
+    expect(h.requests[1].clearIds).toEqual(['a'])
+    h.requests[1].resolve()
+    await h.settle()
+    expect(h.db.a).toBeUndefined()
+    expect(h.maxInFlight).toBe(1)
+  })
+
+  it('a failed clear stays pending and failed; nothing is shown as saved; retry sends it again', async () => {
+    const h = harness(saved('absent'))
+    h.clear('a')
+    h.tick()
+    h.requests[0].reject(new Error('not installed'))
+    await h.settle()
+    const snap = h.snap()
+    expect(snap.status).toBe('error')
+    expect(snap.error).toBe('ERR:not installed')
+    expect(snap.failedIds.has('a')).toBe(true)
+    expect(snap.confirmed.a.status).toBe('absent')
+    expect(snap.desired.a).toEqual(UNCHECKED_ENTRY)
+    h.saver.retry()
+    expect(h.requests).toHaveLength(2)
+    expect(h.requests[1].clearIds).toEqual(['a'])
+  })
+
+  it('dispose (leaving the page) still sends a pending clear', async () => {
+    const h = harness(saved('absent'))
+    h.clear('a')
+    h.saver.dispose()
+    await h.settle()
+    expect(h.requests).toHaveLength(1)
+    expect(h.requests[0].clearIds).toEqual(['a'])
+  })
+
+  it('withCleared drops the note with the mark (the note lives on the removed record)', () => {
+    expect(withCleared(saved('leave', 'ป่วย'), 'a').a).toEqual(UNCHECKED_ENTRY)
   })
 })

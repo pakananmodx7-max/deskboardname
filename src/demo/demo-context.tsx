@@ -164,7 +164,7 @@ interface DemoClassroomContextValue extends DemoClassroomState {
   saveSubjectAttendance: (subjectId: string, classroomId: string, date: string) => void
   /** Writes several students' status + note for one subject/classroom/date
    * in one update (only the entries passed; others are left as they are). */
-  saveSubjectAttendanceEntries: (subjectId: string, classroomId: string, date: string, entries: DemoSubjectAttendanceEntry[]) => void
+  saveSubjectAttendanceEntries: (subjectId: string, classroomId: string, date: string, entries: DemoSubjectAttendanceEntry[], clearIds?: string[]) => void
   /** Whether this subject+classroom has ever recorded attendance —
    * mirrors the real hasSubjectClassroomAttendance safeguard check
    * (subject-service.ts) for the demo EditSubjectDialog's unlink warning. */
@@ -523,7 +523,7 @@ export function DemoClassroomProvider({ children }: { children: ReactNode }) {
     )
   }
 
-  function saveSubjectAttendanceEntries(subjectId: string, classroomId: string, date: string, entries: DemoSubjectAttendanceEntry[]) {
+  function saveSubjectAttendanceEntries(subjectId: string, classroomId: string, date: string, entries: DemoSubjectAttendanceEntry[], clearIds: string[] = []) {
     setState((prev) => {
       const statusBySubject = prev.subjectAttendance[subjectId] ?? {}
       const statusByClassroom = statusBySubject[classroomId] ?? {}
@@ -535,6 +535,11 @@ export function DemoClassroomProvider({ children }: { children: ReactNode }) {
         statuses[entry.studentId] = entry.status
         if (entry.note) notes[entry.studentId] = entry.note
         else delete notes[entry.studentId]
+      }
+      // ยกเลิกการเช็คชื่อ: back to "not checked" (no status, no note).
+      for (const id of clearIds) {
+        delete statuses[id]
+        delete notes[id]
       }
       return {
         ...prev,

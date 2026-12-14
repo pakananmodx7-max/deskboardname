@@ -49,8 +49,8 @@ export function AttendanceTab({ subject, classroomId, onDirtyChange }: Attendanc
   }, [subjectAttendance, subjectAttendanceNotes, subject.id, classroomId, date, ids])
 
   const sessionKey = `${subject.id}|${classroomId}|${date}`
-  const autosave = useAttendanceAutoSave(sessionKey, async (records) => {
-    saveSubjectAttendanceEntries(subject.id, classroomId, date, records)
+  const autosave = useAttendanceAutoSave(sessionKey, async (records, clearIds) => {
+    saveSubjectAttendanceEntries(subject.id, classroomId, date, records, clearIds)
   })
   const { reset: resetAutosave } = autosave
 
