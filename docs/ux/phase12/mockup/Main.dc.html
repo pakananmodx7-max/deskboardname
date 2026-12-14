@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Exam workspace — ตรวจข้อสอบ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f4f5f7}
+a{color:#1f5fa8}a:hover{color:#194d89}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: 'Noto Sans Thai', Inter, system-ui, sans-serif; color: #1f2933; background: #f4f5f7; min-height: 1080px; display: flex; flex-wrap: wrap; line-height: 1.6">
+
+<aside aria-label="เมนูหลัก" style="flex: 1 1 232px; max-width: 232px; min-width: 200px; background: #ffffff; border-right: 1px solid #dde1e6; display: flex; flex-direction: column; padding: 14px 10px; gap: 14px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px">
+<span style="width: 32px; height: 32px; border-radius: 8px; background: #1f5fa8; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">N</span>
+<span style="font-weight: 600; font-size: 15px">Class N</span>
+</div>
+<nav style="display: flex; flex-direction: column; gap: 14px; flex: 1">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; color: #555f6b; padding: 0 10px; font-weight: 600">การสอน</span>
+<a href="#" style="text-decoration: none; color: #1f2933; padding: 7px 10px; border-radius: 6px; font-size: 14px">ภาพรวม</a>
+<a href="#" style="text-decoration: none; color: #1f2933; padding: 7px 10px; border-radius: 6px; font-size: 14px">รายวิชาและห้องเรียน</a>
+<a href="#" style="text-decoration: none; color: #1f2933; padding: 7px 10px; border-radius: 6px; font-size: 14px">งานและสื่อการสอน</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; color: #555f6b; padding: 0 10px; font-weight: 600">วัดและประเมินผล</span>
+<a href="#" aria-current="page" style="text-decoration: none; color: #1f5fa8; background: #e8eef7; padding: 7px 10px; border-radius: 6px; font-size: 14px; font-weight: 600">ตรวจข้อสอบ</a>
+<a href="#" style="text-decoration: none; color: #1f2933; padding: 7px 10px; border-radius: 6px; font-size: 14px">รายงาน</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; color: #555f6b; padding: 0 10px; font-weight: 600">สื่อและเอกสาร</span>
+<a href="#" style="text-decoration: none; color: #1f2933; padding: 7px 10px; border-radius: 6px; font-size: 14px">สื่อการเรียนรู้</a>
+<a href="#" style="text-decoration: none; color: #1f2933; padding: 7px 10px; border-radius: 6px; font-size: 14px">ระบบเอกสาร</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; color: #555f6b; padding: 0 10px; font-weight: 600">ของฉัน</span>
+<a href="#" style="text-decoration: none; color: #1f2933; padding: 7px 10px; border-radius: 6px; font-size: 14px">พื้นที่ทำงาน</a>
+<a href="#" style="text-decoration: none; color: #1f2933; padding: 7px 10px; border-radius: 6px; font-size: 14px">ตั้งค่า</a>
+</div>
+</nav>
+<button type="button" style="border: 1px solid #dde1e6; background: #fff; border-radius: 6px; padding: 8px 10px; font-size: 13px; color: #555f6b; text-align: left; cursor: pointer">« ย่อเมนู</button>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<header style="height: 56px; background: #fff; border-bottom: 1px solid #dde1e6; display: flex; align-items: center; gap: 12px; padding: 0 24px; box-sizing: border-box">
+<label style="flex: 1; max-width: 420px; display: flex; align-items: center; gap: 8px; border: 1px solid #dde1e6; border-radius: 6px; padding: 6px 10px; font-size: 13px; color: #555f6b">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<input type="search" placeholder="ค้นหานักเรียน ห้องเรียน รายการสอบ" style="border: 0; outline: 0; font: inherit; flex: 1; min-width: 0">
+</label>
+<span style="margin-left: auto; font-size: 13px; color: #555f6b">ภาคเรียนที่ 2/2569</span>
+<span style="width: 32px; height: 32px; border-radius: 50%; background: #e8eef7; color: #1f5fa8; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">ครู</span>
+</header>
+
+<div style="padding: 20px 24px 32px; display: flex; flex-direction: column; gap: 16px; max-width: 1240px; box-sizing: border-box; width: 100%">
+
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #555f6b; flex-wrap: wrap">
+<a href="ExamList.dc.html" style="text-decoration: none">ตรวจข้อสอบ</a><span aria-hidden="true">/</span><span>สอบกลางภาค วิทยาศาสตร์ ม.2</span>
+<button type="button" style="margin-left: auto; border: 1px solid #dde1e6; background: #fff; border-radius: 6px; padding: 5px 10px; font-size: 13px; color: #1f2933">เครื่องมือ ▾</button>
+</div>
+
+<section aria-label="รายการสอบนี้" style="background: #fff; border: 1px solid #dde1e6; border-radius: 10px; padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center">
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4">สอบกลางภาค วิทยาศาสตร์ ม.2</h1>
+<span style="font-size: 12px; background: #e7f4ec; color: #1e6b44; border-radius: 6px; padding: 1px 8px">พร้อมใช้งาน</span>
+</div>
+<p style="margin: 0; font-size: 13px; color: #555f6b">ว22102 วิทยาศาสตร์ · ม.2/1 ม.2/2 ม.2/3 · นักเรียน 120 คน · เต็ม 30 (ปรนัย 20 + อัตนัย 10) · สอบ 18 ธ.ค. 69</p>
+</div>
+<div style="flex: 0 1 220px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #555f6b"><span>ความคืบหน้า</span><span style="color: #1f2933; font-weight: 600">2 จาก 5 ขั้น</span></div>
+<div style="height: 6px; background: #eef1f4; border-radius: 3px"><div style="width: 48%; height: 6px; background: #1f5fa8; border-radius: 3px"></div></div>
+</div>
+<button type="button" style="border: 1px solid #c6cdd5; background: #fff; border-radius: 6px; padding: 8px 12px; font-size: 13px; color: #1f2933; min-height: 40px">เปลี่ยนรายการสอบ ▾</button>
+</section>
+
+<nav aria-label="ขั้นตอนของรายการสอบ" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; background: #fff; border: 1px solid #dde1e6; border-radius: 10px; overflow: hidden">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+<a href="#" aria-current="{{s.current}}" style="{{s.cellStyle}}">
+<span style="{{s.dotStyle}}">{{s.mark}}</span>
+<span style="display: flex; flex-direction: column; min-width: 0">
+<span style="font-size: 14px; font-weight: 600; color: #1f2933">{{s.n}}. {{s.label}}</span>
+<span style="{{s.statusStyle}}">{{s.status}}</span>
+</span>
+</a>
+</sc-for>
+</nav>
+
+<section aria-label="ขั้นถัดไป" style="background: #e8eef7; border: 1px solid #c9d8ec; border-radius: 10px; padding: 14px 18px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+<div style="flex: 1 1 360px; min-width: 0">
+<p style="margin: 0; font-size: 12px; color: #1b4f8c; font-weight: 600">ขั้นถัดไปที่แนะนำ</p>
+<p style="margin: 0; font-size: 16px; font-weight: 600">ตรวจทาน 5 แผ่นที่ระบบอ่านไม่มั่นใจ</p>
+<p style="margin: 0; font-size: 13px; color: #555f6b">เปิดหน้าต่างตรวจทานด่วนในหน้านี้ ตรวจเฉพาะข้อที่ไม่ชัด ไม่ต้องเปลี่ยนหน้า</p>
+</div>
+<button type="button" style="background: #1f5fa8; color: #fff; border: 0; border-radius: 6px; padding: 10px 18px; font-size: 14px; font-weight: 600; min-height: 44px; cursor: pointer">ตรวจทานตอนนี้ (5)</button>
+</section>
+
+<div role="tablist" aria-label="เครื่องมือในขั้นตรวจข้อสอบ" style="display: flex; gap: 4px; border-bottom: 1px solid #dde1e6; flex-wrap: wrap">
+<button type="button" role="tab" aria-selected="true" style="border: 0; background: none; padding: 8px 12px; font-size: 14px; font-weight: 600; color: #1f5fa8; border-bottom: 2px solid #1f5fa8; margin-bottom: -1px">สแกนข้อสอบ</button>
+<button type="button" role="tab" aria-selected="false" style="border: 0; background: none; padding: 8px 12px; font-size: 14px; color: #555f6b">ตรวจทานผล <span style="background: #fdf1dc; color: #8a5300; border-radius: 6px; padding: 0 6px; font-size: 12px">5</span></button>
+<button type="button" role="tab" aria-selected="false" style="border: 0; background: none; padding: 8px 12px; font-size: 14px; color: #555f6b">ตรวจข้อเขียน <span style="font-size: 12px">0/120</span></button>
+<button type="button" role="tab" aria-selected="false" style="border: 0; background: none; padding: 8px 12px; font-size: 14px; color: #555f6b">ประวัติการตรวจ</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section aria-label="สแกนกระดาษคำตอบ" style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: #fff; border: 1px solid #dde1e6; border-radius: 10px">
+<sc-for list="{{counts}}" as="c" hint-placeholder-count="5">
+<div style="padding: 12px 14px; border-right: 1px solid #eef1f4; display: flex; flex-direction: column">
+<span style="font-size: 12px; color: #555f6b">{{c.label}}</span>
+<span style="{{c.valueStyle}}">{{c.value}}</span>
+</div>
+</sc-for>
+</div>
+
+<div style="background: #fff; border: 1px dashed #c6cdd5; border-radius: 10px; padding: 22px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+<p style="margin: 0; font-size: 14px; color: #555f6b">ลากไฟล์ JPG, PNG หรือ PDF มาวาง หรือเลือกวิธีด้านล่าง</p>
+<div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center">
+<button type="button" style="border: 1px solid #1f5fa8; background: #fff; color: #1f5fa8; border-radius: 6px; padding: 10px 16px; font-size: 14px; font-weight: 600; min-height: 44px">อัปโหลดกระดาษ</button>
+<button type="button" style="border: 1px solid #1f5fa8; background: #fff; color: #1f5fa8; border-radius: 6px; padding: 10px 16px; font-size: 14px; font-weight: 600; min-height: 44px">เปิดกล้องสแกน</button>
+</div>
+<div role="radiogroup" aria-label="นักเรียนฝนด้วย" style="display: flex; gap: 0; border: 1px solid #dde1e6; border-radius: 6px; font-size: 13px; overflow: hidden">
+<span style="padding: 4px 10px; color: #555f6b">ฝนด้วย</span>
+<button type="button" role="radio" aria-checked="true" style="border: 0; border-left: 1px solid #dde1e6; background: #e8eef7; color: #1b4f8c; padding: 4px 10px; font-weight: 600">ดินสอ 2B</button>
+<button type="button" role="radio" aria-checked="false" style="border: 0; border-left: 1px solid #dde1e6; background: #fff; color: #1f2933; padding: 4px 10px">ปากกาน้ำเงิน</button>
+</div>
+</div>
+
+<details style="background: #fff; border: 1px solid #dde1e6; border-radius: 10px; padding: 10px 14px; font-size: 13px">
+<summary style="cursor: pointer; color: #1f2933">คำแนะนำการถ่ายภาพให้อ่านได้แม่น (กดเพื่อเปิด)</summary>
+<p style="margin: 8px 0 0; color: #555f6b">วางกระดาษบนพื้นเรียบสีเข้ม แสงสม่ำเสมอ เห็นมุมดำครบ 4 มุม</p>
+</details>
+<p style="margin: 0; font-size: 12px; color: #555f6b; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>คะแนนในขั้นนี้เห็นเฉพาะครู นักเรียนยังมองไม่เห็นจนกว่าจะกดเผยแพร่</p>
+</section>
+
+<aside aria-label="ความครบถ้วนรายห้อง" style="flex: 1 1 260px; min-width: 0; background: #fff; border: 1px solid #dde1e6; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; align-self: flex-start">
+<p style="margin: 0; font-size: 14px; font-weight: 600">สแกนครบหรือยัง (รายห้อง)</p>
+<sc-for list="{{rooms}}" as="r" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span>{{r.name}}</span><span style="{{r.noteStyle}}">{{r.note}}</span></div>
+<div style="height: 6px; background: #eef1f4; border-radius: 3px"><div style="{{r.barStyle}}"></div></div>
+</div>
+</sc-for>
+<a href="#" style="font-size: 13px; text-decoration: none">ดูรายชื่อที่ยังไม่สแกน (24)</a>
+</aside>
+</div>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = 'display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; text-decoration: none; border-right: 1px solid #eef1f4; min-width: 0;';
+    const dot = 'flex: none; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;';
+    const kinds = {
+      done: { dot: dot + 'background: #1e7a4c; color: #fff;', status: 'font-size: 12px; color: #1e6b44;', mark: '✓' },
+      fix: { dot: dot + 'background: #b76e00; color: #fff;', status: 'font-size: 12px; color: #8a5300; font-weight: 600;', mark: '!' },
+      todo: { dot: dot + 'background: #fff; color: #555f6b; border: 1.5px solid #c6cdd5;', status: 'font-size: 12px; color: #555f6b;', mark: '' }
+    };
+    const rows = [
+      ['เตรียมสอบ', 'เสร็จแล้ว · 3 ห้อง', 'done'],
+      ['กระดาษคำตอบ', 'เสร็จแล้ว · 120 ใบ · เฉลยชุด A', 'done'],
+      ['ตรวจข้อสอบ', 'ต้องแก้ไข 5 แผ่น · สแกน 96/120', 'fix', true],
+      ['จัดการคะแนน', 'ยังไม่เริ่ม', 'todo'],
+      ['เผยแพร่', 'ยังไม่เริ่ม', 'todo']
+    ];
+    const steps = rows.map((r, i) => {
+      const k = kinds[r[2]];
+      return { n: i + 1, label: r[0], status: r[1], mark: k.mark || String(i + 1), dotStyle: k.dot, statusStyle: k.status,
+        current: r[3] ? 'step' : 'false',
+        cellStyle: base + (r[3] ? 'background: #f5f8fc; box-shadow: inset 0 -3px 0 #1f5fa8;' : '') };
+    });
+    const v = 'font-size: 22px; font-weight: 600; font-family: Inter, sans-serif;';
+    const counts = [
+      { label: 'กระดาษทั้งหมด', value: '120', valueStyle: v },
+      { label: 'สแกนแล้ว', value: '96', valueStyle: v + 'color: #1e6b44;' },
+      { label: 'ต้องตรวจทาน', value: '5', valueStyle: v + 'color: #8a5300;' },
+      { label: 'ยังไม่สแกน', value: '24', valueStyle: v + 'color: #555f6b;' },
+      { label: 'อ่านไม่ได้', value: '2', valueStyle: v + 'color: #b42318;' }
+    ];
+    const bar = (p, c) => 'width: ' + p + '%; height: 6px; border-radius: 3px; background: ' + c + ';';
+    const rooms = [
+      { name: 'ม.2/1', note: 'ครบ 40/40', noteStyle: 'color: #1e6b44;', barStyle: bar(100, '#1e7a4c') },
+      { name: 'ม.2/2', note: '38/40', noteStyle: 'color: #555f6b;', barStyle: bar(95, '#1f5fa8') },
+      { name: 'ม.2/3', note: '18/40', noteStyle: 'color: #555f6b;', barStyle: bar(45, '#1f5fa8') }
+    ];
+    return { steps, counts, rooms };
+  }
+}
+</script>
+</body>
+</html>

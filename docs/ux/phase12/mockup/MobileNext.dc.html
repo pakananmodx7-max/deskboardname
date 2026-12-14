@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>มือถือ — เผยแพร่คะแนน</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&amp;family=Inter:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; font-family: 'Noto Sans Thai', Inter, sans-serif; color: #1f2933; background: #f4f5f7; display: flex; flex-direction: column; line-height: 1.55; position: relative; overflow: hidden">
+
+<header style="height: 48px; flex: none; background: #fff; border-bottom: 1px solid #dde1e6; display: flex; align-items: center; padding: 0 12px">
+<p style="margin: 0; font-size: 14px; font-weight: 600">สอบกลางภาค วิทยาศาสตร์ ม.2</p>
+</header>
+<div style="padding: 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #fff; border: 1px solid #dde1e6; border-radius: 10px; height: 70px"></div>
+<div style="background: #fff; border: 1px solid #dde1e6; border-radius: 10px; height: 150px"></div>
+</div>
+
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(15, 23, 42, 0.45)"></div>
+
+<section role="dialog" aria-modal="true" aria-label="เผยแพร่คะแนน" style="position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 14px 14px 0 0; padding: 10px 16px 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.18)">
+<span aria-hidden="true" style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #c6cdd5"></span>
+<div style="display: flex; align-items: center; justify-content: space-between">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">บันทึกและเผยแพร่คะแนน</h2>
+<button type="button" aria-label="ปิด" style="width: 40px; height: 40px; border: 0; background: none; font-size: 18px; color: #555f6b">×</button>
+</div>
+
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="4">
+<li style="display: flex; gap: 10px; align-items: flex-start; font-size: 13px">
+<span style="{{c.dot}}">{{c.mark}}</span>
+<span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600">{{c.title}}</span><span style="color: #555f6b; font-size: 12px">{{c.detail}}</span></span>
+</li>
+</sc-for>
+</ul>
+
+<div style="background: #f7f8fa; border: 1px solid #eef1f4; border-radius: 8px; padding: 10px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between"><span>บันทึกลงสมุดคะแนน</span><span style="font-weight: 600">117 คน</span></div>
+<div style="display: flex; justify-content: space-between"><span>ขาดสอบ (ไม่บันทึกเป็น 0)</span><span style="font-weight: 600">3 คน</span></div>
+<div style="display: flex; justify-content: space-between"><span>เผยแพร่ให้นักเรียนเห็น</span><span style="font-weight: 600">3 ห้อง</span></div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #555f6b">นักเรียนจะได้รับแจ้งเตือนหลังเผยแพร่สำเร็จเท่านั้น ถอนการเผยแพร่ได้ภายหลัง</p>
+
+<button type="button" style="background: #1f5fa8; color: #fff; border: 0; border-radius: 6px; padding: 12px; font-size: 15px; font-weight: 600; min-height: 48px">บันทึกและเผยแพร่ 117 คน</button>
+<button type="button" style="background: #fff; color: #1f2933; border: 1px solid #c6cdd5; border-radius: 6px; padding: 10px; font-size: 14px; min-height: 44px">ยังไม่เผยแพร่ บันทึกอย่างเดียว</button>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dot = 'flex: none; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; margin-top: 1px;';
+    const ok = dot + 'background: #1e7a4c; color: #fff;';
+    const warn = dot + 'background: #b76e00; color: #fff;';
+    const checks = [
+      { mark: '✓', dot: ok, title: 'คะแนนครบและยืนยันแล้ว', detail: '117 จาก 120 คน' },
+      { mark: '!', dot: warn, title: 'ขาดสอบ 3 คน', detail: 'ม.2/3 เลขที่ 4, 17, 30 · ระบบจะไม่ใส่ 0 ให้' },
+      { mark: '✓', dot: ok, title: 'ช่องคะแนนในสมุดคะแนน', detail: 'ใช้ช่องเดิม "สอบกลางภาค (30)" ทั้ง 3 ห้อง' },
+      { mark: '✓', dot: ok, title: 'ไม่มีคะแนนเดิมถูกเขียนทับ', detail: 'ช่องยังว่างทุกห้อง' }
+    ];
+    return { checks };
+  }
+}
+</script>
+</body>
+</html>
