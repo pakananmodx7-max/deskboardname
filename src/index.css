@@ -810,6 +810,88 @@
   --info-foreground: oklch(0.17 0.02 250);
   --shadow-overlay: 0 2px 4px 0 rgb(0 0 0 / 0.3), 0 24px 48px -12px rgb(0 0 0 / 0.55);
 }
+/* ---- Modern Academic Workspace (Phase 12) --------------------------------------------------
+   The platform tokens (--cn-*) and the scope that applies them. A module joins the redesign by
+   wearing .theme-workspace (through ThemeScope, so its dialogs follow); modules that have not been
+   redesigned yet are untouched — there is no global override. The scope only retunes the shared
+   variables the components already read.
+   Contrast (WCAG AA): text #0f172a on white 17.8:1, muted #64748b on white 4.8:1, white on primary
+   #2563eb 5.2:1. --cn-success / --cn-warning are for icons, dots and bars (3:1); text and filled
+   badges use the darker --success / --warning below (white on them 5.0:1). */
+:root {
+  --cn-primary: #2563eb;
+  --cn-primary-hover: #1d4ed8;
+  --cn-bg: #f8fafc;
+  --cn-surface: #ffffff;
+  --cn-text: #0f172a;
+  --cn-muted: #64748b;
+  --cn-border: #e2e8f0;
+  --cn-success: #16a34a;
+  --cn-warning: #d97706;
+  --cn-error: #dc2626;
+  --cn-success-text: #15803d;
+  --cn-warning-text: #b45309;
+  --cn-error-text: #b91c1c;
+  --cn-radius-sm: 6px;
+  --cn-radius-md: 10px;
+  --cn-radius-lg: 14px;
+  --cn-space-1: 4px;
+  --cn-space-2: 8px;
+  --cn-space-3: 12px;
+  --cn-space-4: 16px;
+  --cn-space-5: 24px;
+  --cn-space-6: 32px;
+  --cn-content-max: 1600px;
+}
+.theme-workspace {
+  --background: var(--cn-bg);
+  --foreground: var(--cn-text);
+  --card: var(--cn-surface);
+  --card-foreground: var(--cn-text);
+  --popover: var(--cn-surface);
+  --popover-foreground: var(--cn-text);
+  --primary: var(--cn-primary);
+  --primary-foreground: #ffffff;
+  --primary-hover: var(--cn-primary-hover);
+  --primary-light: #eff6ff;
+  --secondary: #eff6ff;
+  --secondary-foreground: #1d4ed8;
+  --muted: #f1f5f9;
+  --muted-foreground: var(--cn-muted);
+  --accent: #f1f5f9;
+  --accent-foreground: var(--cn-text);
+  --border: var(--cn-border);
+  --input: #cbd5e1;
+  --ring: var(--cn-primary);
+  --info: var(--cn-primary);
+  --info-foreground: #ffffff;
+  --success: var(--cn-success-text);
+  --success-foreground: #ffffff;
+  --warning: var(--cn-warning-text);
+  --warning-foreground: #ffffff;
+  --destructive: var(--cn-error);
+  --destructive-foreground: #ffffff;
+  --radius: var(--cn-radius-md);
+  --radius-2xl: var(--cn-radius-lg);
+  --radius-control: var(--cn-radius-md);
+  --radius-chip: var(--cn-radius-sm);
+  --shadow-card: 0 0 0 0 transparent;
+  --shadow-overlay: 0 1px 2px 0 rgb(15 23 42 / 0.08), 0 16px 40px -16px rgb(15 23 42 / 0.28);
+  color: var(--foreground);
+  line-height: var(--leading-thai);
+}
+/* dark mode keeps the dark palette of .theme-academic (worn together); status colours follow the app's dark values */
+:root[data-theme='dark'] .theme-workspace {
+  --success: oklch(0.72 0.12 152);
+  --success-foreground: oklch(0.16 0.03 152);
+  --warning: oklch(0.8 0.13 75);
+  --warning-foreground: oklch(0.22 0.04 75);
+  --destructive: oklch(0.7 0.14 21);
+  --destructive-foreground: oklch(0.16 0.02 21);
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-workspace *, .theme-workspace *::before, .theme-workspace *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
 /* Thai labels in tiles and table heads: wrap between whole words, balanced over the lines */
 @layer components {
   .kc-label {

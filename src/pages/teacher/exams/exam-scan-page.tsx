@@ -139,13 +139,25 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
 
   return (
     <div className="space-y-4 sm:space-y-5" data-testid="scan-page">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-base font-semibold leading-snug sm:text-lg">สแกนข้อสอบ · {exam.title}</h1>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">{exam.subjectName}{exam.subjectCode ? ` (${exam.subjectCode})` : ''} · ปรนัย {sec.questionCount} ข้อ · {formatScore(sec.maxScore)} คะแนน · กระดาษที่ออกแล้ว {ctx.data?.activeSheets ?? 0} ใบ</p>
-        </div>
-        <Button variant="outline" size="sm" className="shrink-0" onClick={onBack} disabled={busy} data-testid="scan-change-exam">เปลี่ยนรายการสอบ</Button>
+      {/* the exam itself is named in the Studio header; this strip is the state of the scanning job */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="mr-auto text-base font-semibold leading-snug sm:text-lg">สแกนข้อสอบ <span className="text-sm font-normal text-muted-foreground">· ปรนัย {sec.questionCount} ข้อ · {formatScore(sec.maxScore)} คะแนน</span></h1>
+        <Button variant="ghost" size="sm" className="shrink-0" onClick={onBack} disabled={busy} data-testid="scan-change-exam">เปลี่ยนรายการสอบ</Button>
       </div>
+      <dl className="grid grid-cols-5 divide-x divide-border overflow-hidden rounded-[var(--radius-2xl)] border border-border bg-card text-center" aria-label="ความคืบหน้าการสแกน" data-testid="scan-workspace">
+        {([
+          ['sheets', 'กระดาษที่ออก', ctx.data?.activeSheets ?? 0, ''],
+          ['scanned', 'สแกนแล้ว', sum.students, 'text-success'],
+          ['review', 'ต้องตรวจทาน', sum.needsReview, sum.needsReview > 0 ? 'text-warning' : ''],
+          ['left', 'ยังไม่สแกน', Math.max((ctx.data?.activeSheets ?? 0) - sum.students, 0), ''],
+          ['unreadable', 'อ่านไม่ได้', sum.unreadable, sum.unreadable > 0 ? 'text-destructive' : ''],
+        ] as const).map(([key, label, value, tone]) => (
+          <div key={key} className="min-w-0 px-1 py-2 sm:px-3" data-testid={`scan-workspace-${key}`}>
+            <dd className={`text-lg font-semibold tabular-nums leading-6 sm:text-2xl sm:leading-8 ${tone}`}>{results.data ? value : '–'}</dd>
+            <dt className="kc-label text-[11px] leading-4 text-muted-foreground sm:text-xs">{label}</dt>
+          </div>
+        ))}
+      </dl>
 
       <Notice tone="private" compact testId="scan-private-note">
         คะแนนในหน้านี้เป็น<strong>ผลเบื้องต้น</strong> เห็นเฉพาะคุณครูเจ้าของรายการสอบ ยังไม่ถูกบันทึกลงสมุดคะแนน ไม่แจ้งเตือนนักเรียน และนักเรียนมองไม่เห็น ข้อที่ระบบไม่มั่นใจจะไม่ถูกเดา แต่ส่งให้คุณครูตรวจทาน
@@ -178,8 +190,8 @@ function Scanner({ exam, onBack }: { exam: ExamSession; onBack: () => void }) {
             <p className="text-xs text-muted-foreground sm:text-sm sm:text-foreground">ลากไฟล์มาวาง หรือเลือกไฟล์ JPG, PNG, PDF (หลายไฟล์และ PDF หลายหน้าได้)</p>
             {/* the main action follows the chosen source: camera photos → ถ่ายด้วยกล้อง, scanner / PDF → เลือกไฟล์ */}
             <div className={`grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-center ${source === 'camera' ? '[&>*:first-child]:order-2' : ''}`}>
-              <Button variant={source === 'camera' ? 'outline' : 'default'} className="max-sm:h-11" onClick={() => picker.current?.click()} data-testid="scan-pick"><Upload className="size-4" />เลือกไฟล์</Button>
-              <Button variant={source === 'camera' ? 'default' : 'outline'} className="max-sm:h-11" onClick={() => { setSource('camera'); setCamera(true) }} disabled={queue.state === 'paused'} data-testid="scan-open-camera"><Camera className="size-4" />ถ่ายด้วยกล้อง</Button>
+              <Button variant={source === 'camera' ? 'outline' : 'default'} className="max-sm:h-11" onClick={() => picker.current?.click()} data-testid="scan-pick"><Upload className="size-4" />อัปโหลดกระดาษ</Button>
+              <Button variant={source === 'camera' ? 'default' : 'outline'} className="max-sm:h-11" onClick={() => { setSource('camera'); setCamera(true) }} disabled={queue.state === 'paused'} data-testid="scan-open-camera"><Camera className="size-4" />เปิดกล้องสแกน</Button>
             </div>
             <input ref={picker} type="file" accept={ACCEPT} multiple hidden data-testid="scan-file-input" onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
           </div>

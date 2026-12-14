@@ -52,7 +52,7 @@ export function ExamOverviewPage() {
               <ul className="divide-y divide-border">
                 {live.slice(0, 5).map((e) => (
                   <li key={e.id}>
-                    <Link to={`${STUDIO_BASE}/${e.id}/edit`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-1 py-3 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                    <Link to={`${STUDIO_BASE}?exam=${e.id}`} data-testid="exam-recent-open" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-1 py-3 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                       <span className="min-w-0 flex-1">
                         <span className="block break-words text-sm font-medium">{e.title}</span>
                         <span className="block break-words text-xs text-muted-foreground">
