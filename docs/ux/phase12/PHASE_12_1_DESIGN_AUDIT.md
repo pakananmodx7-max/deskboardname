@@ -2,7 +2,7 @@
 
 สถานะ: **รออนุมัติดีไซน์** · ยังไม่มีการแก้โค้ดของแอปในรอบนี้
 ฐาน: Production commit `568b56b` · branch งาน: `feature/ux-redesign-phase12`
-Mockup (ดีไซน์แคนวาส): https://claude.ai/artifact/W2aLEH9gdgMxcjE5mb9AfP — ไฟล์ต้นฉบับอยู่ใน `docs/ux/phase12/mockup/`
+Mockup (ดีไซน์แคนวาส): https://claude.ai/artifact/W2aLEH9gdgMxcjE5mb9AfP — ไฟล์ต้นฉบับอยู่ใน `docs/ux/phase12/mockup/` · ภาพรวมทั้งแพลตฟอร์มอยู่ใน `PHASE_12_1_DESIGN_REVIEW.md` (สีใน Mockup ปรับเป็นชุด `--cn-*` แล้ว)
 ภาพหน้าจอก่อนแก้: `docs/ux/phase12/before/` (ข้อมูลทดสอบในเครื่อง ไม่ใช่ข้อมูลโรงเรียน)
 
 ข้อมูลในภาพและใน Mockup เป็นข้อมูลสมมติทั้งหมด

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>หน้าหลักครู</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&amp;family=Inter:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f8fafc}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: 'Noto Sans Thai', Inter, sans-serif; color: #0f172a; background: #f8fafc; min-height: 1000px; line-height: 1.6">
+<header style="height: 56px; background: #fff; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; padding: 0 24px; gap: 12px">
+<span style="font-size: 13px; color: #64748b">เมนูด้านข้างดูในภาพ Navigation</span>
+<span style="margin-left: auto; font-size: 13px; color: #64748b">ภาคเรียนที่ 2/2569</span>
+</header>
+<div style="max-width: 1240px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+<div style="flex: 1 1 300px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 600">วันนี้มี 4 เรื่องที่รอครู</h1>
+<p style="margin: 0; font-size: 13px; color: #64748b">จันทร์ 14 ธ.ค. 2569 · กดที่รายการเพื่อทำต่อได้ทันที</p>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{quick}}" as="q" hint-placeholder-count="4">
+<a href="#" style="border: 1px solid #cbd5e1; background: #fff; color: #0f172a; text-decoration: none; border-radius: 6px; padding: 8px 12px; font-size: 13px; min-height: 40px; box-sizing: border-box; display: flex; align-items: center">{{q}}</a>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-label="งานที่รอ" style="flex: 999 1 560px; min-width: 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px">
+<h2 style="margin: 0; padding: 12px 16px; font-size: 15px; font-weight: 600; border-bottom: 1px solid #f1f5f9">งานที่รอ</h2>
+<ul style="list-style: none; margin: 0; padding: 0">
+<sc-for list="{{tasks}}" as="t" hint-placeholder-count="5">
+<li style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border-bottom: 1px solid #f1f5f9">
+<span style="{{t.tag}}">{{t.kind}}</span>
+<div style="flex: 1 1 260px; min-width: 0">
+<p style="margin: 0; font-size: 14px; font-weight: 600">{{t.title}}</p>
+<p style="margin: 0; font-size: 12px; color: #64748b">{{t.detail}}</p>
+</div>
+<a href="#" style="{{t.btn}}">{{t.action}}</a>
+</li>
+</sc-for>
+</ul>
+</section>
+
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section aria-label="เช็คชื่อวันนี้" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">เช็คชื่อวันนี้</h2>
+<sc-for list="{{rooms}}" as="r" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px">
+<span style="flex: 1; min-width: 0">{{r.name}}</span>
+<span style="{{r.pill}}">{{r.state}}</span>
+</div>
+</sc-for>
+<p style="margin: 0; font-size: 12px; color: #64748b">ห้องที่ยังไม่เช็คจะไม่ถูกนับว่าขาด</p>
+</section>
+<section aria-label="นักเรียนที่ควรติดตาม" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">นักเรียนที่ควรติดตาม</h2>
+<sc-for list="{{follow}}" as="f" hint-placeholder-count="3">
+<a href="#" style="display: flex; gap: 8px; font-size: 13px; text-decoration: none; color: #0f172a; padding: 4px 0"><span style="flex: 1; min-width: 0">{{f.name}}</span><span style="color: #64748b">{{f.why}}</span></a>
+</sc-for>
+<a href="#" style="font-size: 13px; text-decoration: none">ดูทั้งหมด 7 คน</a>
+</section>
+</div>
+</div>
+
+<section aria-label="สรุปการเข้าเรียนสัปดาห์นี้" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr))">
+<sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+<div style="padding: 12px 16px; border-right: 1px solid #f1f5f9">
+<p style="margin: 0; font-size: 12px; color: #64748b">{{s.label}}</p>
+<p style="margin: 0; font-size: 22px; font-weight: 600; font-family: Inter, sans-serif">{{s.value}}</p>
+</div>
+</sc-for>
+</section>
+<p style="margin: 0; font-size: 12px; color: #64748b">ทุกตัวเลขมาจากข้อมูลที่ระบบมีอยู่แล้ว · ระบบยังไม่มีตารางสอน จึงไม่แสดง "คาบเรียนวันนี้" แต่แสดงสถานะเช็คชื่อรายห้องแทน</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tag = 'flex: 0 0 96px; font-size: 12px; border-radius: 6px; padding: 2px 8px; text-align: center;';
+    const tone = { warn: 'background: #fffbeb; color: #b45309;', info: 'background: #eff6ff; color: #1d4ed8;', muted: 'background: #f1f5f9; color: #64748b;' };
+    const ghost = 'flex: 0 0 auto; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid #2563eb; color: #2563eb; border-radius: 6px; padding: 7px 12px; min-width: 132px; text-align: center; box-sizing: border-box;';
+    const solid = ghost + 'background: #2563eb; color: #fff;';
+    const tasks = [
+      ['ตรวจข้อสอบ', 'warn', 'สอบกลางภาค วิทยาศาสตร์ ม.2', '5 แผ่นที่ระบบอ่านไม่มั่นใจ รอตรวจทาน', 'ตรวจทาน 5 แผ่น', true],
+      ['เช็คชื่อ', 'info', 'ม.2/3 วิทยาศาสตร์', 'วันนี้ยังไม่ได้เช็คชื่อ', 'เช็คชื่อ'],
+      ['ตรวจงาน', 'info', 'ใบงานที่ 4 แรงและการเคลื่อนที่', 'ส่งแล้วยังไม่ตรวจ 23 คน ใน 3 ห้อง', 'ตรวจต่อ'],
+      ['เผยแพร่คะแนน', 'info', 'สอบย่อย บทที่ 3 ม.2', 'คะแนนพร้อม 118 จาก 120 คน', 'เผยแพร่คะแนน'],
+      ['คำขอ', 'muted', 'คำขอเชื่อมบัญชีนักเรียน', 'รออนุมัติ 2 คน', 'ดูคำขอ']
+    ].map((t) => ({ kind: t[0], tag: tag + tone[t[1]], title: t[2], detail: t[3], action: t[4], btn: t[5] ? solid : ghost }));
+    const pill = 'font-size: 12px; border-radius: 6px; padding: 1px 8px;';
+    const rooms = [['ม.2/1 วิทยาศาสตร์', 'เช็คแล้ว 40/40', 'background: #f0fdf4; color: #15803d;'], ['ม.2/2 วิทยาศาสตร์', 'เช็คแล้ว 38/40', 'background: #f0fdf4; color: #15803d;'], ['ม.2/3 วิทยาศาสตร์', 'ยังไม่เช็ค', 'background: #fffbeb; color: #b45309;'], ['ม.5/1 ฟิสิกส์', 'ยังไม่เช็ค', 'background: #fffbeb; color: #b45309;']].map((r) => ({ name: r[0], state: r[1], pill: pill + r[2] }));
+    const follow = [['นักเรียนตัวอย่าง 12 · ม.2/1', 'ขาด 3 ครั้งติดกัน'], ['นักเรียนตัวอย่าง 47 · ม.2/2', 'ค้างส่ง 4 งาน'], ['นักเรียนตัวอย่าง 85 · ม.2/3', 'ขาด 4 ครั้งในเดือนนี้']].map((f) => ({ name: f[0], why: f[1] }));
+    const stats = [['มาเรียน', '94.2%'], ['ขาด', '11 ครั้ง'], ['ลา', '6 ครั้ง'], ['มาสาย', '9 ครั้ง']].map((s) => ({ label: s[0], value: s[1] }));
+    return { quick: ['เช็คชื่อ', 'สร้างงาน', 'สร้างรายการสอบ', 'เพิ่มสื่อ'], tasks, rooms, follow, stats };
+  }
+}
+</script>
+</body>
+</html>

@@ -13,21 +13,21 @@
 body{margin:0}
 </style>
 </helmet>
-<div style="width: 1440px; height: 1000px; box-sizing: border-box; padding: 48px 56px; font-family: 'Noto Sans Thai', Inter, sans-serif; color: #1f2933; background: #ffffff; display: flex; flex-direction: column; gap: 28px; line-height: 1.55">
+<div style="width: 1440px; height: 1000px; box-sizing: border-box; padding: 48px 56px; font-family: 'Noto Sans Thai', Inter, sans-serif; color: #0f172a; background: #ffffff; display: flex; flex-direction: column; gap: 28px; line-height: 1.55">
 
 <div>
 <h1 style="margin: 0; font-size: 28px; font-weight: 600">ทำรายการสอบ 1 รายการจนเผยแพร่: ก่อน และ หลัง</h1>
-<p style="margin: 4px 0 0; font-size: 15px; color: #555f6b">นับเฉพาะคลิกเพื่อไปยังเครื่องมือ ไม่นับงานภายในแต่ละเครื่องมือ · "ก่อน" วัดในเบราว์เซอร์บน commit 568b56b · "หลัง" เป็นเป้าหมายของดีไซน์ จะวัดจริงหลังพัฒนา 12.2</p>
+<p style="margin: 4px 0 0; font-size: 15px; color: #64748b">นับเฉพาะคลิกเพื่อไปยังเครื่องมือ ไม่นับงานภายในแต่ละเครื่องมือ · "ก่อน" วัดในเบราว์เซอร์บน commit 568b56b · "หลัง" เป็นเป้าหมายของดีไซน์ จะวัดจริงหลังพัฒนา 12.2</p>
 </div>
 
 <section aria-label="ก่อน" style="display: flex; flex-direction: column; gap: 10px">
 <p style="margin: 0; font-size: 16px; font-weight: 600">ก่อน: เมนู 13 ปุ่ม · ทุกเครื่องมือต้องเลือกรายการสอบใหม่</p>
 <div style="display: flex; gap: 8px; align-items: stretch">
 <sc-for list="{{before}}" as="b" hint-placeholder-count="7">
-<div style="flex: 1; min-width: 0; border: 1px solid #dde1e6; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; background: #f7f8fa">
+<div style="flex: 1; min-width: 0; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; background: #f8fafc">
 <span style="font-size: 14px; font-weight: 600">{{b.tool}}</span>
-<span style="font-size: 12px; color: #555f6b">กดเมนู 1</span>
-<span style="font-size: 12px; background: #fdf1dc; color: #8a5300; border-radius: 6px; padding: 2px 6px; align-self: flex-start">เลือกรายการสอบซ้ำ 1</span>
+<span style="font-size: 12px; color: #64748b">กดเมนู 1</span>
+<span style="font-size: 12px; background: #fffbeb; color: #b45309; border-radius: 6px; padding: 2px 6px; align-self: flex-start">เลือกรายการสอบซ้ำ 1</span>
 </div>
 </sc-for>
 </div>
@@ -37,16 +37,16 @@ body{margin:0}
 <section aria-label="หลัง" style="display: flex; flex-direction: column; gap: 10px">
 <p style="margin: 0; font-size: 16px; font-weight: 600">หลัง: เปิดรายการสอบครั้งเดียว แล้วเดินตาม 5 ขั้น</p>
 <div style="display: flex; gap: 0; align-items: stretch">
-<div style="flex: 0 0 150px; border: 1px solid #1f5fa8; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 4px; background: #e8eef7">
+<div style="flex: 0 0 150px; border: 1px solid #2563eb; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 4px; background: #eff6ff">
 <span style="font-size: 14px; font-weight: 600">เปิดรายการสอบ</span>
-<span style="font-size: 12px; color: #1b4f8c">1 คลิก · ครั้งเดียว</span>
+<span style="font-size: 12px; color: #1d4ed8">1 คลิก · ครั้งเดียว</span>
 </div>
 <sc-for list="{{after}}" as="a" hint-placeholder-count="5">
-<span aria-hidden="true" style="flex: 0 0 28px; display: flex; align-items: center; justify-content: center; color: #555f6b; font-size: 18px">→</span>
-<div style="flex: 1; min-width: 0; border: 1px solid #dde1e6; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 4px">
+<span aria-hidden="true" style="flex: 0 0 28px; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 18px">→</span>
+<div style="flex: 1; min-width: 0; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 4px">
 <span style="font-size: 14px; font-weight: 600">{{a.n}}. {{a.step}}</span>
-<span style="font-size: 12px; color: #555f6b">{{a.tools}}</span>
-<span style="font-size: 12px; color: #1b4f8c">{{a.clicks}}</span>
+<span style="font-size: 12px; color: #64748b">{{a.tools}}</span>
+<span style="font-size: 12px; color: #1d4ed8">{{a.clicks}}</span>
 </div>
 </sc-for>
 </div>
@@ -56,12 +56,12 @@ body{margin:0}
 <section aria-label="ตัวชี้วัด" style="display: flex; flex-direction: column; gap: 8px">
 <p style="margin: 0; font-size: 16px; font-weight: 600">ตัวชี้วัดของ Smart Exam Studio</p>
 <table style="border-collapse: collapse; font-size: 14px; width: 100%">
-<thead><tr style="background: #f7f8fa; text-align: left; color: #555f6b">
+<thead><tr style="background: #f8fafc; text-align: left; color: #64748b">
 <th style="padding: 8px 12px; font-weight: 600">เรื่อง</th><th style="padding: 8px 12px; font-weight: 600">ก่อน (วัดจริง)</th><th style="padding: 8px 12px; font-weight: 600">หลัง (เป้าหมาย)</th>
 </tr></thead>
 <tbody>
 <sc-for list="{{metrics}}" as="m" hint-placeholder-count="6">
-<tr style="border-top: 1px solid #eef1f4"><td style="padding: 8px 12px">{{m.what}}</td><td style="padding: 8px 12px">{{m.before}}</td><td style="padding: 8px 12px; font-weight: 600">{{m.after}}</td></tr>
+<tr style="border-top: 1px solid #f1f5f9"><td style="padding: 8px 12px">{{m.what}}</td><td style="padding: 8px 12px">{{m.before}}</td><td style="padding: 8px 12px; font-weight: 600">{{m.after}}</td></tr>
 </sc-for>
 </tbody>
 </table>

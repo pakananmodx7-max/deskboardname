@@ -11,52 +11,52 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0}
-a{color:#1f5fa8}a:hover{color:#194d89}
+a{color:#2563eb}a:hover{color:#1d4ed8}
 button{font-family:inherit}
 </style>
 </helmet>
-<div style="width: 820px; height: 1180px; box-sizing: border-box; font-family: 'Noto Sans Thai', Inter, sans-serif; color: #1f2933; background: #f4f5f7; display: flex; line-height: 1.6; overflow: hidden">
+<div style="width: 820px; height: 1180px; box-sizing: border-box; font-family: 'Noto Sans Thai', Inter, sans-serif; color: #0f172a; background: #f8fafc; display: flex; line-height: 1.6; overflow: hidden">
 
-<nav aria-label="เมนูหลัก (ย่อ)" style="width: 60px; flex: none; background: #fff; border-right: 1px solid #dde1e6; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0">
-<span style="width: 32px; height: 32px; border-radius: 8px; background: #1f5fa8; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; margin-bottom: 10px">N</span>
+<nav aria-label="เมนูหลัก (ย่อ)" style="width: 60px; flex: none; background: #fff; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0">
+<span style="width: 32px; height: 32px; border-radius: 8px; background: #2563eb; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; margin-bottom: 10px">N</span>
 <sc-for list="{{rail}}" as="r" hint-placeholder-count="7">
 <a href="#" aria-label="{{r.label}}" style="{{r.style}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect></svg></a>
 </sc-for>
 </nav>
 
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
-<header style="height: 52px; flex: none; background: #fff; border-bottom: 1px solid #dde1e6; display: flex; align-items: center; gap: 10px; padding: 0 16px">
+<header style="height: 52px; flex: none; background: #fff; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; padding: 0 16px">
 <span style="font-size: 14px; font-weight: 600">ตรวจข้อสอบ</span>
-<button type="button" style="margin-left: auto; border: 1px solid #dde1e6; background: #fff; border-radius: 6px; padding: 5px 10px; font-size: 13px; color: #1f2933">ผู้ช่วย AI</button>
-<span style="width: 30px; height: 30px; border-radius: 50%; background: #e8eef7; color: #1f5fa8; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">ครู</span>
+<button type="button" style="margin-left: auto; border: 1px solid #e2e8f0; background: #fff; border-radius: 6px; padding: 5px 10px; font-size: 13px; color: #0f172a">ผู้ช่วย AI</button>
+<span style="width: 30px; height: 30px; border-radius: 50%; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">ครู</span>
 </header>
 
 <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0">
-<section aria-label="รายการสอบนี้" style="background: #fff; border: 1px solid #dde1e6; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+<section aria-label="รายการสอบนี้" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
 <div style="flex: 1; min-width: 0">
 <h1 style="margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4">สอบกลางภาค วิทยาศาสตร์ ม.2</h1>
-<p style="margin: 0; font-size: 12px; color: #555f6b">ว22102 · 3 ห้อง · 120 คน · เต็ม 30 · 3 จาก 5 ขั้น</p>
+<p style="margin: 0; font-size: 12px; color: #64748b">ว22102 · 3 ห้อง · 120 คน · เต็ม 30 · 3 จาก 5 ขั้น</p>
 </div>
-<button type="button" style="border: 1px solid #c6cdd5; background: #fff; border-radius: 6px; padding: 8px 10px; font-size: 13px; min-height: 40px">เปลี่ยน ▾</button>
+<button type="button" style="border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 8px 10px; font-size: 13px; min-height: 40px">เปลี่ยน ▾</button>
 </section>
 
-<nav aria-label="ขั้นตอน" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: #fff; border: 1px solid #dde1e6; border-radius: 10px; overflow: hidden">
+<nav aria-label="ขั้นตอน" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden">
 <sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
-<a href="#" style="{{s.cell}}"><span style="{{s.dot}}">{{s.mark}}</span><span style="font-size: 12px; font-weight: 600; color: #1f2933; white-space: nowrap">{{s.label}}</span></a>
+<a href="#" style="{{s.cell}}"><span style="{{s.dot}}">{{s.mark}}</span><span style="font-size: 12px; font-weight: 600; color: #0f172a; white-space: nowrap">{{s.label}}</span></a>
 </sc-for>
 </nav>
 
-<section aria-label="ขั้นถัดไป" style="background: #e8eef7; border: 1px solid #c9d8ec; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+<section aria-label="ขั้นถัดไป" style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
 <div style="flex: 1; min-width: 0">
 <p style="margin: 0; font-size: 15px; font-weight: 600">ยืนยันคะแนน 112 คนที่ครบแล้ว</p>
-<p style="margin: 0; font-size: 12px; color: #555f6b">อีก 8 คนยังต้องแก้ไข จะไม่ถูกยืนยัน</p>
+<p style="margin: 0; font-size: 12px; color: #64748b">อีก 8 คนยังต้องแก้ไข จะไม่ถูกยืนยัน</p>
 </div>
-<button type="button" style="background: #1f5fa8; color: #fff; border: 0; border-radius: 6px; padding: 10px 14px; font-size: 14px; font-weight: 600; min-height: 44px">ยืนยัน 112 คน</button>
+<button type="button" style="background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 10px 14px; font-size: 14px; font-weight: 600; min-height: 44px">ยืนยัน 112 คน</button>
 </section>
 
-<div role="tablist" aria-label="เครื่องมือในขั้นจัดการคะแนน" style="display: flex; gap: 4px; border-bottom: 1px solid #dde1e6">
-<button type="button" role="tab" aria-selected="true" style="border: 0; background: none; padding: 8px 10px; font-size: 14px; font-weight: 600; color: #1f5fa8; border-bottom: 2px solid #1f5fa8; margin-bottom: -1px">คะแนนรวม</button>
-<button type="button" role="tab" aria-selected="false" style="border: 0; background: none; padding: 8px 10px; font-size: 14px; color: #555f6b">บันทึกลงสมุดคะแนน</button>
+<div role="tablist" aria-label="เครื่องมือในขั้นจัดการคะแนน" style="display: flex; gap: 4px; border-bottom: 1px solid #e2e8f0">
+<button type="button" role="tab" aria-selected="true" style="border: 0; background: none; padding: 8px 10px; font-size: 14px; font-weight: 600; color: #2563eb; border-bottom: 2px solid #2563eb; margin-bottom: -1px">คะแนนรวม</button>
+<button type="button" role="tab" aria-selected="false" style="border: 0; background: none; padding: 8px 10px; font-size: 14px; color: #64748b">บันทึกลงสมุดคะแนน</button>
 </div>
 
 <div style="display: flex; gap: 6px; flex-wrap: wrap">
@@ -65,14 +65,14 @@ button{font-family:inherit}
 </sc-for>
 </div>
 
-<div style="background: #fff; border: 1px solid #dde1e6; border-radius: 10px; overflow-x: auto">
+<div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; overflow-x: auto">
 <table style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 640px">
-<thead><tr style="background: #f7f8fa; color: #555f6b; text-align: left">
+<thead><tr style="background: #f8fafc; color: #64748b; text-align: left">
 <th style="padding: 8px 10px; font-weight: 600">เลขที่</th><th style="padding: 8px 10px; font-weight: 600">ชื่อ-นามสกุล</th><th style="padding: 8px 10px; font-weight: 600">ห้อง</th><th style="padding: 8px 10px; font-weight: 600; text-align: right">ปรนัย /20</th><th style="padding: 8px 10px; font-weight: 600; text-align: right">อัตนัย /10</th><th style="padding: 8px 10px; font-weight: 600; text-align: right">รวม /30</th><th style="padding: 8px 10px; font-weight: 600">สถานะ</th>
 </tr></thead>
 <tbody>
 <sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
-<tr style="border-top: 1px solid #eef1f4">
+<tr style="border-top: 1px solid #f1f5f9">
 <td style="padding: 7px 10px; font-family: Inter, sans-serif">{{r.no}}</td><td style="padding: 7px 10px">{{r.name}}</td><td style="padding: 7px 10px">{{r.room}}</td>
 <td style="padding: 7px 10px; text-align: right; font-family: Inter, sans-serif">{{r.obj}}</td><td style="padding: 7px 10px; text-align: right; font-family: Inter, sans-serif">{{r.wr}}</td><td style="padding: 7px 10px; text-align: right; font-weight: 600; font-family: Inter, sans-serif">{{r.total}}</td>
 <td style="padding: 7px 10px"><span style="{{r.pill}}">{{r.status}}</span></td>
@@ -81,7 +81,7 @@ button{font-family:inherit}
 </tbody>
 </table>
 </div>
-<p style="margin: 0; font-size: 12px; color: #555f6b">แสดงตัวอย่าง 12 จาก 120 คน · ตารางเลื่อนซ้ายขวาได้ในกรอบนี้</p>
+<p style="margin: 0; font-size: 12px; color: #64748b">แสดงตัวอย่าง 12 จาก 120 คน · ตารางเลื่อนซ้ายขวาได้ในกรอบนี้</p>
 </div>
 </div>
 </div>
@@ -89,18 +89,18 @@ button{font-family:inherit}
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":820,"height":1180}}'>
 class Component extends DCLogic {
   renderVals() {
-    const railBase = 'width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #555f6b;';
-    const rail = ['ภาพรวม', 'รายวิชาและห้องเรียน', 'งานและสื่อการสอน', 'ตรวจข้อสอบ', 'รายงาน', 'สื่อการเรียนรู้', 'ระบบเอกสาร'].map((label, i) => ({ label, style: railBase + (i === 3 ? 'background: #e8eef7; color: #1f5fa8;' : '') }));
+    const railBase = 'width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #64748b;';
+    const rail = ['ภาพรวม', 'รายวิชาและห้องเรียน', 'งานและสื่อการสอน', 'ตรวจข้อสอบ', 'รายงาน', 'สื่อการเรียนรู้', 'ระบบเอกสาร'].map((label, i) => ({ label, style: railBase + (i === 3 ? 'background: #eff6ff; color: #2563eb;' : '') }));
     const dot = 'width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;';
-    const kinds = { done: dot + 'background: #1e7a4c; color: #fff;', now: dot + 'background: #1f5fa8; color: #fff;', todo: dot + 'border: 1.5px solid #c6cdd5; color: #555f6b; background: #fff;' };
-    const cell = 'display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; text-decoration: none; border-right: 1px solid #eef1f4;';
+    const kinds = { done: dot + 'background: #16a34a; color: #fff;', now: dot + 'background: #2563eb; color: #fff;', todo: dot + 'border: 1.5px solid #cbd5e1; color: #64748b; background: #fff;' };
+    const cell = 'display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; text-decoration: none; border-right: 1px solid #f1f5f9;';
     const steps = [['เตรียมสอบ', 'done'], ['กระดาษคำตอบ', 'done'], ['ตรวจข้อสอบ', 'done'], ['จัดการคะแนน', 'now'], ['เผยแพร่', 'todo']].map((s, i) => ({
-      label: s[0], dot: kinds[s[1]], mark: s[1] === 'done' ? '✓' : String(i + 1), cell: cell + (s[1] === 'now' ? 'background: #f5f8fc; box-shadow: inset 0 -3px 0 #1f5fa8;' : '') }));
+      label: s[0], dot: kinds[s[1]], mark: s[1] === 'done' ? '✓' : String(i + 1), cell: cell + (s[1] === 'now' ? 'background: #eff6ff; box-shadow: inset 0 -3px 0 #2563eb;' : '') }));
     const chipBase = 'border-radius: 6px; padding: 5px 10px; font-size: 13px; min-height: 36px;';
     const chips = [['ทั้งหมด', 120, true], ['ต้องแก้ไข', 3], ['ข้อเขียนยังไม่ครบ', 5], ['พร้อมยืนยัน', 112], ['ยืนยันแล้ว', 0]].map((c) => ({
       label: c[0], n: c[1], on: c[2] ? 'true' : 'false',
-      style: chipBase + (c[2] ? 'border: 1px solid #1f5fa8; background: #e8eef7; color: #1b4f8c; font-weight: 600;' : 'border: 1px solid #dde1e6; background: #fff; color: #1f2933;') }));
-    const pill = { ok: 'font-size: 12px; background: #e8eef7; color: #1b4f8c; border-radius: 6px; padding: 1px 8px;', fix: 'font-size: 12px; background: #fdf1dc; color: #8a5300; border-radius: 6px; padding: 1px 8px;', wr: 'font-size: 12px; background: #f1f3f5; color: #555f6b; border-radius: 6px; padding: 1px 8px;' };
+      style: chipBase + (c[2] ? 'border: 1px solid #2563eb; background: #eff6ff; color: #1d4ed8; font-weight: 600;' : 'border: 1px solid #e2e8f0; background: #fff; color: #0f172a;') }));
+    const pill = { ok: 'font-size: 12px; background: #eff6ff; color: #1d4ed8; border-radius: 6px; padding: 1px 8px;', fix: 'font-size: 12px; background: #fffbeb; color: #b45309; border-radius: 6px; padding: 1px 8px;', wr: 'font-size: 12px; background: #f1f5f9; color: #64748b; border-radius: 6px; padding: 1px 8px;' };
     const data = [
       [1, 'นักเรียนตัวอย่าง 01', 'ม.2/1', '18', '8.5', '26.5', 'ok'], [2, 'นักเรียนตัวอย่าง 02', 'ม.2/1', '15', '7', '22', 'ok'],
       [3, 'นักเรียนตัวอย่าง 03', 'ม.2/1', '—', '6', '—', 'fix'], [4, 'นักเรียนตัวอย่าง 04', 'ม.2/1', '19', '9', '28', 'ok'],

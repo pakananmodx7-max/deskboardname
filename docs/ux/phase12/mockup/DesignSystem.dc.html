@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Design System</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&amp;family=Inter:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; height: 980px; box-sizing: border-box; padding: 40px 48px; font-family: 'Noto Sans Thai', Inter, sans-serif; color: #0f172a; background: #ffffff; display: flex; flex-direction: column; gap: 24px; line-height: 1.55">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Modern Academic Workspace: tokens และ components</h1>
+
+<div style="display: flex; gap: 40px">
+<section aria-label="สี" style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">สี (--cn-*)</h2>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{colors}}" as="c" hint-placeholder-count="10">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="{{c.sw}}"></span>
+<span style="font-size: 12px; font-weight: 600">{{c.name}}</span>
+<span style="font-size: 11px; color: #64748b; font-family: Inter, sans-serif">{{c.hex}}</span>
+</div>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 12px; color: #64748b">ตัวอักษรบนพื้นสี: ขาวบน Primary 5.2:1 · Muted บนพื้นขาว 4.8:1 · ข้อความสถานะใช้เฉดเข้ม (#15803d, #b45309, #b91c1c) บนพื้นอ่อน เพราะ Success/Warning ตรง ๆ กับตัวอักษรขาวไม่ผ่าน 4.5:1</p>
+</section>
+
+<section aria-label="ตัวอักษรและระยะ" style="flex: 1; display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">ตัวอักษร · ระยะ · มุม</h2>
+<p style="margin: 0; font-size: 22px; font-weight: 600">หัวข้อหน้า 22 / 600</p>
+<p style="margin: 0; font-size: 16px; font-weight: 600">หัวข้อส่วน 16 / 600</p>
+<p style="margin: 0; font-size: 14px">เนื้อหา 14 / 400 · line-height 1.6 สำหรับภาษาไทย</p>
+<p style="margin: 0; font-size: 12px; color: #64748b">คำอธิบาย 12 · Noto Sans Thai + Inter (ตัวเลข)</p>
+<div style="display: flex; gap: 6px; align-items: flex-end; margin-top: 4px">
+<sc-for list="{{spaces}}" as="s" hint-placeholder-count="6">
+<span style="display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #64748b; font-family: Inter, sans-serif"><span style="{{s.box}}"></span>{{s.px}}</span>
+</sc-for>
+<span style="margin-left: 24px; width: 56px; height: 36px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 11px; display: flex; align-items: center; justify-content: center; color: #64748b">6</span>
+<span style="width: 56px; height: 36px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 11px; display: flex; align-items: center; justify-content: center; color: #64748b">10</span>
+<span style="width: 56px; height: 36px; border: 1px solid #cbd5e1; border-radius: 14px; font-size: 11px; display: flex; align-items: center; justify-content: center; color: #64748b">14</span>
+</div>
+</section>
+</div>
+
+<section aria-label="Components" style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Components (ใช้ของเดิมใน src/components/ui ปรับ token ไม่สร้างซ้ำ)</h2>
+<div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center">
+<button type="button" style="background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 9px 16px; font-size: 14px; font-weight: 600; min-height: 40px">ปุ่มหลัก</button>
+<button type="button" style="background: #fff; color: #2563eb; border: 1px solid #2563eb; border-radius: 6px; padding: 9px 16px; font-size: 14px; font-weight: 600; min-height: 40px">ปุ่มรอง</button>
+<button type="button" style="background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px 16px; font-size: 14px; min-height: 40px">ปุ่มทั่วไป</button>
+<button type="button" style="background: #fff; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; padding: 9px 16px; font-size: 14px; min-height: 40px">ลบ</button>
+<button type="button" disabled style="background: #f1f5f9; color: #94a3b8; border: 1px solid #e2e8f0; border-radius: 6px; padding: 9px 16px; font-size: 14px; min-height: 40px">ปิดใช้งาน</button>
+<button type="button" style="background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px 16px; font-size: 14px; min-height: 40px; outline: 2px solid #2563eb; outline-offset: 2px">โฟกัส</button>
+<label style="display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #64748b">ช่องกรอก<input type="text" value="สอบกลางภาค" style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; font-size: 14px; color: #0f172a; min-height: 40px; box-sizing: border-box; width: 170px"></label>
+<label style="display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #b91c1c">คะแนน (เกินคะแนนเต็ม 30)<input type="text" value="35" aria-invalid="true" style="border: 1px solid #dc2626; border-radius: 6px; padding: 8px 10px; font-size: 14px; color: #0f172a; min-height: 40px; box-sizing: border-box; width: 170px"></label>
+</div>
+
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<span style="font-size: 12px; background: #f0fdf4; color: #15803d; border-radius: 6px; padding: 2px 8px">เสร็จแล้ว</span>
+<span style="font-size: 12px; background: #eff6ff; color: #1d4ed8; border-radius: 6px; padding: 2px 8px">กำลังดำเนินการ</span>
+<span style="font-size: 12px; background: #fffbeb; color: #b45309; border-radius: 6px; padding: 2px 8px">ต้องแก้ไข</span>
+<span style="font-size: 12px; background: #fef2f2; color: #b91c1c; border-radius: 6px; padding: 2px 8px">ผิดพลาด</span>
+<span style="font-size: 12px; background: #f1f5f9; color: #64748b; border-radius: 6px; padding: 2px 8px">ยังไม่เริ่ม</span>
+<span role="tablist" style="display: flex; border-bottom: 1px solid #e2e8f0; margin-left: 24px">
+<button type="button" role="tab" aria-selected="true" style="border: 0; background: none; padding: 8px 12px; font-size: 14px; font-weight: 600; color: #2563eb; border-bottom: 2px solid #2563eb; margin-bottom: -1px">แท็บที่เลือก</button>
+<button type="button" role="tab" aria-selected="false" style="border: 0; background: none; padding: 8px 12px; font-size: 14px; color: #64748b">แท็บ</button>
+</span>
+<span role="status" style="margin-left: 24px; background: #0f172a; color: #fff; border-radius: 8px; padding: 8px 14px; font-size: 13px">บันทึกแล้ว 40 คน · <u>เลิกทำ</u></span>
+</div>
+
+<div style="display: flex; gap: 20px; align-items: stretch">
+<div style="flex: 1; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px">
+<p style="margin: 0; font-size: 14px; font-weight: 600">Card</p>
+<p style="margin: 0; font-size: 13px; color: #64748b">พื้นขาว เส้นขอบ 1 px ไม่มีเงา ไม่ซ้อนการ์ดในการ์ด</p>
+</div>
+<div style="flex: 1; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; font-size: 13px">
+<div style="background: #f8fafc; color: #64748b; padding: 7px 12px; font-weight: 600; display: flex"><span style="flex: 1">Table · ชื่อ</span><span>คะแนน</span></div>
+<div style="padding: 7px 12px; border-top: 1px solid #f1f5f9; display: flex"><span style="flex: 1">นักเรียนตัวอย่าง 01</span><span style="font-family: Inter, sans-serif">26.5</span></div>
+<div style="padding: 7px 12px; border-top: 1px solid #f1f5f9; display: flex"><span style="flex: 1">นักเรียนตัวอย่าง 02</span><span style="font-family: Inter, sans-serif">22</span></div>
+</div>
+<div style="flex: 1; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; box-shadow: 0 16px 40px -16px rgba(15, 23, 42, 0.28)">
+<p style="margin: 0; font-size: 14px; font-weight: 600">Modal / Drawer / Bottom Sheet</p>
+<p style="margin: 0; font-size: 13px; color: #64748b">เงาเฉพาะชั้นที่ลอย · จอใหญ่เป็น Modal หรือ Drawer · มือถือเป็น Bottom Sheet · ไม่ซ้อนสองชั้น</p>
+</div>
+<div style="flex: 1; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 14px 16px; text-align: center">
+<p style="margin: 0; font-size: 14px; font-weight: 600">Empty State</p>
+<p style="margin: 0; font-size: 13px; color: #64748b">บอกว่ายังไม่มีอะไร และมีปุ่มเดียวให้เริ่ม</p>
+</div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sw = 'height: 44px; border-radius: 8px; border: 1px solid #e2e8f0;';
+    const colors = [['Primary', '#2563eb'], ['Primary hover', '#1d4ed8'], ['Background', '#f8fafc'], ['Surface', '#ffffff'], ['Border', '#e2e8f0'], ['Text', '#0f172a'], ['Muted', '#64748b'], ['Success', '#16a34a'], ['Warning', '#d97706'], ['Error', '#dc2626']].map((c) => ({ name: c[0], hex: c[1], sw: sw + 'background: ' + c[1] + ';' }));
+    const spaces = [4, 8, 12, 16, 24, 32].map((px) => ({ px, box: 'width: ' + px + 'px; height: ' + px + 'px; background: #bfdbfe; border-radius: 2px;' }));
+    return { colors, spaces };
+  }
+}
+</script>
+</body>
+</html>

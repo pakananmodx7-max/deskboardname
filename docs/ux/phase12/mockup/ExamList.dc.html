@@ -10,23 +10,23 @@
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&amp;family=Inter:wght@400;600&amp;display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#f4f5f7}
-a{color:#1f5fa8}a:hover{color:#194d89}
+body{margin:0;background:#f8fafc}
+a{color:#2563eb}a:hover{color:#1d4ed8}
 button{font-family:inherit}
 </style>
 </helmet>
-<div style="font-family: 'Noto Sans Thai', Inter, sans-serif; color: #1f2933; background: #f4f5f7; min-height: 900px; line-height: 1.6">
-<header style="height: 56px; background: #fff; border-bottom: 1px solid #dde1e6; display: flex; align-items: center; padding: 0 24px; gap: 12px">
-<span style="font-size: 13px; color: #555f6b">เมนูด้านข้างเหมือนหน้าพื้นที่ทำงาน</span>
+<div style="font-family: 'Noto Sans Thai', Inter, sans-serif; color: #0f172a; background: #f8fafc; min-height: 900px; line-height: 1.6">
+<header style="height: 56px; background: #fff; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; padding: 0 24px; gap: 12px">
+<span style="font-size: 13px; color: #64748b">เมนูด้านข้างเหมือนหน้าพื้นที่ทำงาน</span>
 </header>
 <div style="max-width: 1180px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap">
 <div style="flex: 1 1 300px">
 <h1 style="margin: 0; font-size: 22px; font-weight: 600">ตรวจข้อสอบ</h1>
-<p style="margin: 0; font-size: 13px; color: #555f6b">เลือกรายการสอบเพื่อทำต่อจากขั้นที่ค้างไว้</p>
+<p style="margin: 0; font-size: 13px; color: #64748b">เลือกรายการสอบเพื่อทำต่อจากขั้นที่ค้างไว้</p>
 </div>
-<button type="button" style="border: 1px solid #c6cdd5; background: #fff; border-radius: 6px; padding: 9px 14px; font-size: 14px; min-height: 40px">เครื่องมือ ▾</button>
-<button type="button" style="background: #1f5fa8; color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font-size: 14px; font-weight: 600; min-height: 44px">+ สร้างรายการสอบ</button>
+<button type="button" style="border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 9px 14px; font-size: 14px; min-height: 40px">เครื่องมือ ▾</button>
+<button type="button" style="background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font-size: 14px; font-weight: 600; min-height: 44px">+ สร้างรายการสอบ</button>
 </div>
 
 <div style="display: flex; gap: 6px; flex-wrap: wrap">
@@ -35,12 +35,12 @@ button{font-family:inherit}
 </sc-for>
 </div>
 
-<ul style="list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid #dde1e6; border-radius: 10px">
+<ul style="list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px">
 <sc-for list="{{exams}}" as="e" hint-placeholder-count="5">
-<li style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 14px 18px; border-bottom: 1px solid #eef1f4">
+<li style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 14px 18px; border-bottom: 1px solid #f1f5f9">
 <div style="flex: 1 1 320px; min-width: 0">
-<a href="Main.dc.html" style="font-size: 15px; font-weight: 600; color: #1f2933; text-decoration: none">{{e.title}}</a>
-<p style="margin: 0; font-size: 12px; color: #555f6b">{{e.meta}}</p>
+<a href="Main.dc.html" style="font-size: 15px; font-weight: 600; color: #0f172a; text-decoration: none">{{e.title}}</a>
+<p style="margin: 0; font-size: 12px; color: #64748b">{{e.meta}}</p>
 </div>
 <div aria-label="{{e.aria}}" style="display: flex; gap: 4px; align-items: center; flex: 0 0 auto">
 <sc-for list="{{e.dots}}" as="d" hint-placeholder-count="5"><span style="{{d}}"></span></sc-for>
@@ -50,7 +50,7 @@ button{font-family:inherit}
 </li>
 </sc-for>
 </ul>
-<p style="margin: 0; font-size: 12px; color: #555f6b">จุด 5 จุด = 5 ขั้น (เขียว เสร็จ · ส้ม ต้องแก้ไข · น้ำเงิน กำลังทำ · เทา ยังไม่เริ่ม) — ปุ่มด้านขวาพาไปขั้นที่ต้องทำต่อทันที</p>
+<p style="margin: 0; font-size: 12px; color: #64748b">จุด 5 จุด = 5 ขั้น (เขียว เสร็จ · ส้ม ต้องแก้ไข · น้ำเงิน กำลังทำ · เทา ยังไม่เริ่ม) — ปุ่มด้านขวาพาไปขั้นที่ต้องทำต่อทันที</p>
 </div>
 </div>
 </x-dc>
@@ -59,11 +59,11 @@ class Component extends DCLogic {
   renderVals() {
     const fb = 'border-radius: 6px; padding: 5px 12px; font-size: 13px; min-height: 36px;';
     const filters = [['ทั้งหมด', 5, true], ['กำลังดำเนินการ', 3], ['รอเผยแพร่', 1], ['เผยแพร่แล้ว', 1], ['เก็บถาวร', 0]].map((f) => ({ label: f[0], n: f[1], on: f[2] ? 'true' : 'false',
-      style: fb + (f[2] ? 'border: 1px solid #1f5fa8; background: #e8eef7; color: #1b4f8c; font-weight: 600;' : 'border: 1px solid #dde1e6; background: #fff; color: #1f2933;') }));
+      style: fb + (f[2] ? 'border: 1px solid #2563eb; background: #eff6ff; color: #1d4ed8; font-weight: 600;' : 'border: 1px solid #e2e8f0; background: #fff; color: #0f172a;') }));
     const d = 'width: 22px; height: 6px; border-radius: 3px;';
-    const c = { g: d + 'background: #1e7a4c;', o: d + 'background: #b76e00;', b: d + 'background: #1f5fa8;', n: d + 'background: #dde1e6;' };
+    const c = { g: d + 'background: #16a34a;', o: d + 'background: #d97706;', b: d + 'background: #2563eb;', n: d + 'background: #e2e8f0;' };
     const pill = 'font-size: 12px; border-radius: 6px; padding: 1px 8px; flex: 0 0 auto;';
-    const act = 'flex: 0 0 auto; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid #1f5fa8; border-radius: 6px; padding: 6px 12px; color: #1f5fa8; min-width: 150px; text-align: center;';
+    const act = 'flex: 0 0 auto; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid #2563eb; border-radius: 6px; padding: 6px 12px; color: #2563eb; min-width: 150px; text-align: center;';
     const rows = [
       ['สอบกลางภาค วิทยาศาสตร์ ม.2', 'ว22102 · 3 ห้อง · 120 คน · เต็ม 30', 'ggonn', 'ต้องแก้ไข 5 แผ่น', 'warn', 'ตรวจทาน 5 แผ่น'],
       ['สอบย่อย บทที่ 3 ม.2', 'ว22102 · 3 ห้อง · 120 คน · เต็ม 10', 'gggbn', 'คะแนนพร้อม 118/120', 'info', 'เผยแพร่คะแนน'],
@@ -71,7 +71,7 @@ class Component extends DCLogic {
       ['สอบปลายภาค เคมี ม.4', 'ว31221 · 1 ห้อง · 40 คน · เต็ม 50', 'bnnnn', 'ฉบับร่าง', 'muted', 'ทำต่อ: เตรียมสอบ'],
       ['สอบย่อย บทที่ 2 ม.2', 'ว22102 · 3 ห้อง · 120 คน · เต็ม 10', 'ggggg', 'เผยแพร่แล้ว 3 ห้อง', 'ok', 'ดูผลวิเคราะห์']
     ];
-    const tone = { warn: 'background: #fdf1dc; color: #8a5300;', info: 'background: #e8eef7; color: #1b4f8c;', muted: 'background: #f1f3f5; color: #555f6b;', ok: 'background: #e7f4ec; color: #1e6b44;' };
+    const tone = { warn: 'background: #fffbeb; color: #b45309;', info: 'background: #eff6ff; color: #1d4ed8;', muted: 'background: #f1f5f9; color: #64748b;', ok: 'background: #f0fdf4; color: #15803d;' };
     const exams = rows.map((r) => ({ title: r[0], meta: r[1], dots: r[2].split('').map((k) => c[k]), aria: 'ความคืบหน้า 5 ขั้น', status: r[3], statusStyle: pill + tone[r[4]], action: r[5], actionStyle: act }));
     return { filters, exams };
   }

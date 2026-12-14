@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Navigation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&amp;family=Inter:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1180px; height: 844px; box-sizing: border-box; padding: 32px; font-family: 'Noto Sans Thai', Inter, sans-serif; color: #0f172a; background: #f8fafc; display: flex; gap: 40px; line-height: 1.55">
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 14px; font-weight: 600">จอใหญ่: ขยาย (240 px)</p>
+<aside aria-label="เมนูหลัก แบบขยาย" style="width: 240px; height: 730px; box-sizing: border-box; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 10px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px 6px">
+<span style="width: 30px; height: 30px; border-radius: 8px; background: #2563eb; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">N</span>
+<span style="font-weight: 600; font-size: 15px">Class N</span>
+</div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 12px; color: #64748b; padding: 0 10px; font-weight: 600">{{g.label}}</span>
+<sc-for list="{{g.items}}" as="i" hint-placeholder-count="2">
+<a href="#" style="{{i.style}}">{{i.label}}<span style="{{i.badgeStyle}}">{{i.badge}}</span></a>
+</sc-for>
+</div>
+</sc-for>
+<button type="button" style="margin-top: auto; border: 1px solid #e2e8f0; background: #fff; border-radius: 6px; padding: 8px 10px; font-size: 13px; color: #64748b; text-align: left; min-height: 40px">« ย่อเมนู</button>
+</aside>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 14px; font-weight: 600">ย่อ / iPad (60 px)</p>
+<nav aria-label="เมนูหลัก แบบย่อ" style="width: 60px; height: 730px; box-sizing: border-box; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<span style="width: 30px; height: 30px; border-radius: 8px; background: #2563eb; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; margin-bottom: 8px">N</span>
+<sc-for list="{{rail}}" as="r" hint-placeholder-count="9">
+<a href="#" aria-label="{{r.label}}" style="{{r.style}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"></rect></svg></a>
+</sc-for>
+<button type="button" aria-label="ขยายเมนู" style="margin-top: auto; width: 40px; height: 40px; border: 1px solid #e2e8f0; background: #fff; border-radius: 6px; color: #64748b">»</button>
+</nav>
+<p style="margin: 0; font-size: 12px; color: #64748b; width: 120px">ชี้หรือโฟกัสไอคอนแล้วเห็นชื่อเมนู</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 14px; font-weight: 600">มือถือ: แถบล่าง 5 ปุ่ม + "เพิ่มเติม"</p>
+<div style="width: 360px; height: 730px; box-sizing: border-box; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; position: relative">
+<div style="flex: 1; background: #f8fafc"></div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(15, 23, 42, 0.4)"></div>
+<section role="dialog" aria-label="เมนูเพิ่มเติม" style="position: absolute; left: 0; right: 0; bottom: 62px; background: #fff; border-radius: 14px 14px 0 0; padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 4px">
+<span aria-hidden="true" style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #cbd5e1; margin-bottom: 6px"></span>
+<sc-for list="{{more}}" as="m" hint-placeholder-count="6">
+<a href="#" style="text-decoration: none; color: #0f172a; font-size: 15px; padding: 10px 8px; border-radius: 6px; min-height: 44px; box-sizing: border-box; display: flex; align-items: center; border-bottom: 1px solid #f1f5f9">{{m}}</a>
+</sc-for>
+</section>
+<nav aria-label="เมนูหลัก มือถือ" style="position: relative; flex: none; background: #fff; border-top: 1px solid #e2e8f0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px 4px 8px">
+<sc-for list="{{tabs}}" as="b" hint-placeholder-count="5">
+<a href="#" style="{{b.style}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"></rect></svg>{{b.label}}</a>
+</sc-for>
+</nav>
+</div>
+</div>
+
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13px">
+<p style="margin: 0; font-size: 14px; font-weight: 600">หลักการ</p>
+<p style="margin: 0">ทุกเมนูและทุก URL เดิมยังอยู่ สิทธิ์เดิมไม่เปลี่ยน</p>
+<p style="margin: 0">6 กลุ่มตามงานของครู แทนกลุ่มเดียว + ลิงก์เดี่ยว 5 รายการ</p>
+<p style="margin: 0">ตัวเลขข้างเมนู = งานที่รอ จากข้อมูลจริง</p>
+<p style="margin: 0">ระบบจำค่าย่อ/ขยายไว้ในเครื่อง</p>
+<p style="margin: 0">ผู้ช่วย AI ย้ายไปอยู่บนแถบหัว ไม่ลอยบังปุ่ม</p>
+<p style="margin: 0; color: #64748b">เช็คชื่อและคะแนน SGS ยังอยู่ในหน้ารายวิชาเหมือนเดิม และเข้าได้เร็วขึ้นจากหน้าหลัก</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const link = 'display: flex; align-items: center; text-decoration: none; padding: 7px 10px; border-radius: 6px; font-size: 14px; min-height: 36px; box-sizing: border-box;';
+    const badge = 'margin-left: auto; font-size: 12px; font-family: Inter, sans-serif; border-radius: 6px; padding: 0 6px;';
+    const mk = (label, b, on) => ({ label, badge: b || '', badgeStyle: b ? badge + 'background: #fffbeb; color: #b45309;' : 'display: none;', style: link + (on ? 'background: #eff6ff; color: #1d4ed8; font-weight: 600;' : 'color: #0f172a;') });
+    const groups = [
+      { label: 'ภาพรวม', items: [mk('หน้าหลัก', '4', true), mk('พื้นที่ทำงาน')] },
+      { label: 'ชั้นเรียน', items: [mk('รายวิชาและห้องเรียน'), mk('งานและสื่อการสอน', '23')] },
+      { label: 'วัดและประเมินผล', items: [mk('ตรวจข้อสอบ', '5')] },
+      { label: 'การเรียนรู้', items: [mk('สื่อการเรียนรู้')] },
+      { label: 'เอกสารและรายงาน', items: [mk('ระบบเอกสาร'), mk('รายงาน')] },
+      { label: 'ตั้งค่า', items: [mk('ตั้งค่า')] }
+    ];
+    const rb = 'width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center;';
+    const rail = ['หน้าหลัก', 'พื้นที่ทำงาน', 'รายวิชาและห้องเรียน', 'งานและสื่อการสอน', 'ตรวจข้อสอบ', 'สื่อการเรียนรู้', 'ระบบเอกสาร', 'รายงาน', 'ตั้งค่า'].map((label, i) => ({ label, style: rb + (i === 0 ? 'background: #eff6ff; color: #2563eb;' : 'color: #64748b;') }));
+    const tab = 'display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; text-decoration: none; padding: 4px 0; min-height: 48px; box-sizing: border-box;';
+    const tabs = ['หน้าหลัก', 'ชั้นเรียน', 'ตรวจข้อสอบ', 'สื่อ', 'เพิ่มเติม'].map((label, i) => ({ label, style: tab + (i === 4 ? 'color: #2563eb; font-weight: 600;' : 'color: #64748b;') }));
+    return { groups, rail, tabs, more: ['งานและสื่อการสอน', 'ระบบเอกสาร', 'รายงาน', 'พื้นที่ทำงาน', 'ตั้งค่า', 'ออกจากระบบ'] };
+  }
+}
+</script>
+</body>
+</html>
