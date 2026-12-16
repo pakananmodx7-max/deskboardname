@@ -1,4 +1,4 @@
-import { FileInput, FilePlus2, FileText, HelpCircle, Search, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react'
+import { FileInput, FilePlus2, FileText, HelpCircle, Search, ShieldCheck, ShieldQuestion, Sparkles, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -104,6 +104,8 @@ export function DocumentCenter({
   inMenu,
   simple,
   onExport,
+  onDelete,
+  canDelete,
 }: {
   categories: DocumentCategory[]
   templates: TemplateEntry[]
@@ -137,6 +139,10 @@ export function DocumentCenter({
   simple?: boolean
   /** export a saved document again from its latest data, without opening it */
   onExport?: (document: SmartDocument, format: 'docx' | 'pdf') => void
+  /** เอกสารของฉัน → delete a draft (the server allows only the owner, and only drafts) */
+  onDelete?: (document: SmartDocument) => void
+  /** whether the row offers delete (drafts the user owns) */
+  canDelete?: (document: SmartDocument) => boolean
 }) {
   const [view, setView] = useState<View>(initialView ?? 'new')
   const [filter, setFilter] = useState<Filter>('recent')
@@ -319,6 +325,12 @@ export function DocumentCenter({
                     <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={busy} onClick={() => onExport(d, 'docx')} data-testid="row-export-docx">Word</Button>
                     <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={busy} onClick={() => onExport(d, 'pdf')} data-testid="row-export-pdf">PDF</Button>
                   </span>
+                )}
+                {onDelete && (canDelete?.(d) ?? d.status === 'draft') && (
+                  <Button type="button" size="sm" variant="ghost" className="h-7 w-7 shrink-0 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" disabled={busy}
+                    onClick={() => onDelete(d)} aria-label={`ลบ ${d.title}`} title="ลบฉบับร่าง" data-testid="row-delete">
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
                 )}
               </li>
             ))}

@@ -116,8 +116,10 @@ function verificationOf(version: TemplateVersion | null): TemplateEntry['verific
   return version.status === 'verified' ? 'partially_verified' : 'unverified'
 }
 
-export function DocumentStudio({ api, demo, registry, importHref = '/teacher/documents/import', renderToken, directory }: {
+export function DocumentStudio({ api, demo, registry, importHref = '/teacher/documents/import', renderToken, directory, currentUserId }: {
   api: DocumentApi
+  /** the signed-in teacher: the list offers delete only on drafts they own (the server checks again) */
+  currentUserId?: string | null
   demo: boolean
   registry?: DataSourceRegistry
   /** the staff directory: a school template's file can add the people it names (checked for duplicates first) */
@@ -432,6 +434,15 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
       .catch((err: unknown) => toast((err as Error).message || 'ส่งออกไม่สำเร็จ', 'error'))
       .finally(() => setBusy(false))
   }
+  /** เอกสารของฉัน → delete a draft from the list (the same server rule as the editor: owner only, drafts only) */
+  const canDeleteSaved = (d: SmartDocument) => d.status === 'draft' && (!currentUserId || d.ownerId === currentUserId)
+  const deleteSaved = (d: SmartDocument) => {
+    if (!window.confirm(`ลบฉบับร่าง “${d.title}”?\nประวัติของฉบับร่างจะถูกลบด้วย และกู้คืนไม่ได้`)) return
+    void run(async () => {
+      await api.deleteDraft(d.id)
+      if (selectedId === d.id) clearSelection()
+    }, 'ลบฉบับร่างแล้ว')
+  }
   const schoolTemplates = SCHOOL_TEMPLATES.map((item) => ({ ...item, entry: entries.find((e) => schoolTemplateId(e.version?.fieldSchema) === item.id) ?? null }))
   const install = (file: File) => {
     const item = SCHOOL_TEMPLATES.find((t) => t.id === installing)
@@ -524,7 +535,7 @@ export function DocumentStudio({ api, demo, registry, importHref = '/teacher/doc
         {header}
         <DocumentCenter
           categories={categories} templates={entries} documents={documents} starters={starters}
-          schoolTemplates={schoolTemplates} inMenu={(e) => offeredInMenu(e.template)} simple onExport={exportSaved}
+          schoolTemplates={schoolTemplates} inMenu={(e) => offeredInMenu(e.template)} simple onExport={exportSaved} onDelete={deleteSaved} canDelete={canDeleteSaved}
           onInstall={(id) => { setInstalling(id); installInput.current?.click() }}
           onOpen={(d) => void openDocument(d.id).catch((err: unknown) => toast((err as Error).message, 'error'))}
           onCreate={createFrom}
