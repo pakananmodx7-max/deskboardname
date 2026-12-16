@@ -1,4 +1,4 @@
-import { ArrowLeft, BookCheck, Download, FileSpreadsheet, Megaphone, RefreshCw, Search } from 'lucide-react'
+import { ArrowLeft, BookCheck, Download, FileSpreadsheet, FileText, Megaphone, RefreshCw, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
@@ -16,6 +16,8 @@ import {
   NO_FILTER, SORT_LABEL, STATUS_LABEL, STATUS_ORDER, applyFilter, buildCsv, countByStatus, readyToReview,
   writtenLink, type CenterFilter, type CenterStudent, type ScoreCenter, type SortKey,
 } from '@/features/exam-studio/score-center/model'
+import { createScoreReportPdf } from '@/features/exam-studio/score-center/report-pdf'
+import { useReportTeacherName } from '@/features/reports-missing/use-report-teacher-name'
 import { QuickPublishDialog } from '@/features/exam-studio/publication/quick-publish-dialog'
 import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
 import { formatCents } from '@/features/exam-studio/written-scores/model'
@@ -25,7 +27,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '@/features/student-portal-
 import { useLoad } from '@/features/student-portal-v2/use-load'
 import { downloadBlob } from '@/lib/export/download-blob'
 import { cn } from '@/lib/utils'
-import { listExamSessions } from '@/services/exam-studio-service'
+import { getExamSession, listExamSessions } from '@/services/exam-studio-service'
 import { getScoreCenter, logScoreExport, reviewScores, withdrawReviews } from '@/services/exam-score-center-service'
 
 /** จัดการคะแนน — pick an exam (Phase 11.8: the score centre; gradebook and publishing come later) */
@@ -86,6 +88,7 @@ export function ExamScoreCenterPage() {
 
 function Center({ center, back, reload, loading }: { center: ScoreCenter; back: React.ReactNode; reload: () => void; loading: boolean }) {
   const { toast } = useToast()
+  const teacherName = useReportTeacherName()
   const narrow = useNarrow()
   const [filter, setFilter] = useState<CenterFilter>(NO_FILTER)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -133,6 +136,25 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
       downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `คะแนน-${center.title.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60)}.csv`)
       toast(`ส่งออก ${rows.length} คนแล้ว`, 'success')
     } catch (e) { toast(learningErrorMessage(e, 'ส่งออกไม่สำเร็จ'), 'error') } finally { setBusy(false) }
+  }
+
+  const exportPdf = async () => {
+    setBusy(true)
+    try {
+      const scope = ['pdf', filter.room !== 'all' ? `room:${center.rooms.find((r) => r.classroomId === filter.room)?.name ?? ''}` : 'all rooms', filter.status, filter.query ? 'search' : ''].filter(Boolean).join(', ')
+      // subject, type and date for the report head; the report still downloads if this read fails
+      const exam = await getExamSession(center.examId).then((r) => r.item, () => null)
+      const term = exam?.semester || exam?.academicYear ? `ภาคเรียนที่ ${[exam?.semester, exam?.academicYear].filter(Boolean).join('/')}` : null
+      const blob = await createScoreReportPdf(rows, {
+        title: center.title, subjectName: exam?.subjectName ?? null, subjectCode: exam?.subjectCode ?? null,
+        examTypeLabel: exam ? EXAM_TYPE_LABEL[exam.examType] : null, termLabel: term, examDate: exam?.examDate ?? null,
+        maxScore: center.maxScore, objectiveMax: center.objectiveMax, writtenMax: center.writtenMax, teacherName, generatedOn: new Date(),
+      })
+      await logScoreExport(center.examId, rows.length, scope).catch(() => {})
+      const room = filter.room !== 'all' ? ` ห้อง ${center.rooms.find((r) => r.classroomId === filter.room)?.name ?? ''}` : ''
+      downloadBlob(blob, `รายงานคะแนน-${`${center.title}${room}`.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80)}.pdf`)
+      toast(`ดาวน์โหลด PDF ${rows.length} คนแล้ว`, 'success')
+    } catch (e) { toast(learningErrorMessage(e, 'สร้าง PDF ไม่สำเร็จ'), 'error') } finally { setBusy(false) }
   }
 
   return (
@@ -206,6 +228,7 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
           </NativeSelect>
         </label>
         <Button variant="outline" onClick={exportCsv} disabled={busy || rows.length === 0} data-testid="center-export"><Download className="size-4" />ส่งออก CSV</Button>
+        <Button variant="outline" onClick={exportPdf} disabled={busy || rows.length === 0} data-testid="center-export-pdf"><FileText className="size-4" />ดาวน์โหลด PDF</Button>
         {!readOnly && <Button onClick={() => setConfirmAll(true)} disabled={busy || ready.length === 0} data-testid="center-review-all">ยืนยันคะแนนที่พร้อม ({ready.length})</Button>}
       </div>
       {readOnly && <p className="text-sm text-muted-foreground" data-testid="center-readonly">รายการสอบนี้เก็บเข้าคลังแล้ว ดูคะแนนได้อย่างเดียว</p>}
