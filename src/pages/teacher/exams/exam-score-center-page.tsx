@@ -17,6 +17,8 @@ import {
   writtenLink, type CenterFilter, type CenterStudent, type ScoreCenter, type SortKey,
 } from '@/features/exam-studio/score-center/model'
 import { createScoreReportPdf } from '@/features/exam-studio/score-center/report-pdf'
+import { ReportPdfDialog } from '@/features/exam-studio/score-center/report-pdf-dialog'
+import { initialOptions, loadSavedOptions, saveOptions, type ReportPdfOptions } from '@/features/exam-studio/score-center/report-pdf-options'
 import { useReportTeacherName } from '@/features/reports-missing/use-report-teacher-name'
 import { QuickPublishDialog } from '@/features/exam-studio/publication/quick-publish-dialog'
 import { STUDIO_BASE } from '@/features/exam-studio/studio-nav'
@@ -95,6 +97,8 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
   const [confirmAll, setConfirmAll] = useState(false)
   const [busy, setBusy] = useState(false)
   const [quick, setQuick] = useState(false)
+  const [pdfInitial, setPdfInitial] = useState<ReportPdfOptions | null>(null)
+  const [pdfExam, setPdfExam] = useState<Awaited<ReturnType<typeof getExamSession>>['item'] | null>(null)
   const rows = useMemo(() => applyFilter(center.students, filter), [center.students, filter])
   const counts = useMemo(() => countByStatus(center.students), [center.students])
   const ready = useMemo(() => readyToReview(center.students), [center.students])
@@ -138,22 +142,40 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
     } catch (e) { toast(learningErrorMessage(e, 'ส่งออกไม่สำเร็จ'), 'error') } finally { setBusy(false) }
   }
 
-  const exportPdf = async () => {
+  // rows for the PDF ignore the page's room filter: the teacher picks rooms in the dialog
+  const pdfRows = useMemo(() => applyFilter(center.students, { ...filter, room: 'all' }), [center.students, filter])
+  const pdfCount = (ids: string[]) => pdfRows.filter((s) => ids.includes(s.classroomId)).length
+
+  const openPdf = async () => {
+    setBusy(true)
+    // subject, type and date fill the form; the teacher can type over them, and the form opens even if this read fails
+    const exam = await getExamSession(center.examId).then((r) => r.item, () => null)
+    setBusy(false)
+    const term = exam?.semester || exam?.academicYear ? `ภาคเรียนที่ ${[exam?.semester, exam?.academicYear].filter(Boolean).join('/')}` : null
+    setPdfExam(exam)
+    setPdfInitial(initialOptions(center, filter.room, { subjectName: exam?.subjectName ?? null, subjectCode: exam?.subjectCode ?? null, termLabel: term, teacherName }, loadSavedOptions(center.examId)))
+  }
+
+  const exportPdf = async (o: ReportPdfOptions) => {
     setBusy(true)
     try {
-      const scope = ['pdf', filter.room !== 'all' ? `room:${center.rooms.find((r) => r.classroomId === filter.room)?.name ?? ''}` : 'all rooms', filter.status, filter.query ? 'search' : ''].filter(Boolean).join(', ')
-      // subject, type and date for the report head; the report still downloads if this read fails
-      const exam = await getExamSession(center.examId).then((r) => r.item, () => null)
-      const term = exam?.semester || exam?.academicYear ? `ภาคเรียนที่ ${[exam?.semester, exam?.academicYear].filter(Boolean).join('/')}` : null
-      const blob = await createScoreReportPdf(rows, {
-        title: center.title, subjectName: exam?.subjectName ?? null, subjectCode: exam?.subjectCode ?? null,
-        examTypeLabel: exam ? EXAM_TYPE_LABEL[exam.examType] : null, termLabel: term, examDate: exam?.examDate ?? null,
-        maxScore: center.maxScore, objectiveMax: center.objectiveMax, writtenMax: center.writtenMax, teacherName, generatedOn: new Date(),
+      const ids = Object.keys(o.rooms)
+      // printed room name is the teacher's text; the scores themselves are untouched
+      const list = pdfRows.filter((s) => ids.includes(s.classroomId)).map((s) => ({ ...s, classroomName: o.rooms[s.classroomId]?.trim() || s.classroomName }))
+      const blob = await createScoreReportPdf(list, {
+        title: center.title, subjectName: o.subjectName.trim() || null, subjectCode: o.subjectCode.trim() || null,
+        examTypeLabel: pdfExam ? EXAM_TYPE_LABEL[pdfExam.examType] : null, termLabel: o.termLabel.trim() || null, examDate: pdfExam?.examDate ?? null,
+        maxScore: center.maxScore, objectiveMax: center.objectiveMax, writtenMax: center.writtenMax, teacherName: o.teacherName.trim() || null, generatedOn: new Date(),
       })
-      await logScoreExport(center.examId, rows.length, scope).catch(() => {})
-      const room = filter.room !== 'all' ? ` ห้อง ${center.rooms.find((r) => r.classroomId === filter.room)?.name ?? ''}` : ''
-      downloadBlob(blob, `รายงานคะแนน-${`${center.title}${room}`.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80)}.pdf`)
-      toast(`ดาวน์โหลด PDF ${rows.length} คนแล้ว`, 'success')
+      saveOptions(center.examId, o)
+      const names = ids.map((id) => o.rooms[id]?.trim()).filter(Boolean)
+      const scope = ['pdf', `rooms:${names.join('|')}`, filter.status, filter.query ? 'search' : ''].filter(Boolean).join(', ')
+      await logScoreExport(center.examId, list.length, scope).catch(() => {})
+      const room = names.length === 1 ? ` ห้อง ${names[0]}` : ''
+      const head = o.subjectName.trim() || center.title
+      downloadBlob(blob, `รายงานคะแนน-${`${head}${room}`.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80)}.pdf`)
+      toast(`ดาวน์โหลด PDF ${list.length} คนแล้ว`, 'success')
+      setPdfInitial(null)
     } catch (e) { toast(learningErrorMessage(e, 'สร้าง PDF ไม่สำเร็จ'), 'error') } finally { setBusy(false) }
   }
 
@@ -228,7 +250,7 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
           </NativeSelect>
         </label>
         <Button variant="outline" onClick={exportCsv} disabled={busy || rows.length === 0} data-testid="center-export"><Download className="size-4" />ส่งออก CSV</Button>
-        <Button variant="outline" onClick={exportPdf} disabled={busy || rows.length === 0} data-testid="center-export-pdf"><FileText className="size-4" />ดาวน์โหลด PDF</Button>
+        <Button variant="outline" onClick={openPdf} disabled={busy || center.students.length === 0} data-testid="center-export-pdf"><FileText className="size-4" />ดาวน์โหลด PDF</Button>
         {!readOnly && <Button onClick={() => setConfirmAll(true)} disabled={busy || ready.length === 0} data-testid="center-review-all">ยืนยันคะแนนที่พร้อม ({ready.length})</Button>}
       </div>
       {readOnly && <p className="text-sm text-muted-foreground" data-testid="center-readonly">รายการสอบนี้เก็บเข้าคลังแล้ว ดูคะแนนได้อย่างเดียว</p>}
@@ -241,6 +263,10 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
       <p className="text-xs text-muted-foreground">แสดง {rows.length} จาก {center.students.length} คน · "เบื้องต้น" คือผลรวมเฉพาะส่วนที่ตรวจแล้ว ยังไม่ใช่คะแนนรวม และไม่นับช่องที่ยังไม่ตรวจเป็น 0</p>
 
       <StudentDialog s={open} center={center} onClose={() => setOpenId(null)} onReview={(s) => review([s])} onWithdraw={withdraw} busy={busy} readOnly={readOnly} />
+
+      {pdfInitial && (
+        <ReportPdfDialog open onOpenChange={(v) => { if (!v) setPdfInitial(null) }} initial={pdfInitial} allRooms={center.rooms} countFor={pdfCount} busy={busy} onSubmit={exportPdf} />
+      )}
 
       <Dialog open={confirmAll} onOpenChange={setConfirmAll}>
         <DialogContent data-testid="center-review-dialog">
