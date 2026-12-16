@@ -17,7 +17,7 @@ import { learningErrorMessage } from '@/features/learning/errors'
 import { Chips, EmptyState, ErrorState, SkeletonRows } from '@/features/student-portal-v2/ui'
 import { useLoad } from '@/features/student-portal-v2/use-load'
 import { cn } from '@/lib/utils'
-import { getExamOptions, getExamSession, saveExamSession, setExamSessionStatus, toDraft } from '@/services/exam-studio-service'
+import { getExamOptions, getExamSession, getMyRoomOptions, saveExamSession, setExamSessionStatus, toDraft } from '@/services/exam-studio-service'
 
 /**
  * สร้าง / แก้ไขรายการสอบ. The teacher sets counts and marks only — no question text. The summary
@@ -29,6 +29,8 @@ export function ExamEditorPage() {
   const navigate = useNavigate()
   const { toast } = useToast()
   const options = useLoad(getExamOptions)
+  // every room the teacher owns, offered when the subject is typed in
+  const myRooms = useLoad(getMyRoomOptions)
   const existing = useLoad(() => (examId ? getExamSession(examId) : Promise.resolve({ installed: true, item: null })), [examId])
   // the form state for the exam being edited is kept per loaded exam (no effect needed):
   // `edited` holds the teacher's changes, and until there are any the loaded exam is shown
@@ -38,29 +40,35 @@ export function ExamEditorPage() {
 
   const loaded = existing.data?.item ?? null
   const key = loaded ? `${loaded.id}:${loaded.updatedAt}` : 'new'
-  const base = useMemo(() => (loaded ? toDraft(loaded) : emptyDraft()), [loaded])
+  const noSubjects = (options.data ?? []).length === 0
+  const base = useMemo(() => (loaded ? toDraft(loaded) : { ...emptyDraft(), subjectMode: noSubjects ? 'typed' as const : 'system' as const }), [loaded, noSubjects])
   const draft = edited?.key === key ? edited.draft : base
   const setDraft = (next: (d: ExamDraft) => ExamDraft) => setEdited((e) => ({ key, draft: next(e?.key === key ? e.draft : base) }))
 
-  const subject = options.data?.find((s) => s.id === draft.subjectId) ?? null
+  const typed = draft.subjectMode === 'typed'
+  const subject = typed ? null : options.data?.find((s) => s.id === draft.subjectId) ?? null
   const columnsByRoom = useMemo(() => new Map<string, RoomColumn[]>((subject?.rooms ?? []).map((r) => [r.classroomId, r.columns])), [subject])
   const check = checkExam(draft, columnsByRoom)
   const problemAt = (at: string) => (touched ? check.problems.find((p) => p.at === at)?.message : undefined)
   const set = (patch: Partial<ExamDraft>) => setDraft((d) => ({ ...d, ...patch }))
   const setSection = (i: number, patch: Partial<ExamSectionDraft>) => setDraft((d) => ({ ...d, sections: d.sections.map((s, j) => (j === i ? { ...s, ...patch } : s)) }))
 
-  if (options.loading || existing.loading) return <SkeletonRows rows={6} />
+  if (options.loading || existing.loading || myRooms.loading) return <SkeletonRows rows={6} />
   if (options.error) return <ErrorState message={options.error} onRetry={options.reload} />
+  if (myRooms.error) return <ErrorState message={myRooms.error} onRetry={myRooms.reload} />
   if (existing.error) return <ErrorState message={existing.error} onRetry={existing.reload} />
   if (!existing.data?.installed) return <ExamNotInstalled />
   if (examId && !loaded) return <EmptyState title="ไม่พบรายการสอบนี้" testId="exam-missing"><Button asChild variant="outline" className="mt-2"><Link to={`${STUDIO_BASE}/list`}>กลับรายการสอบ</Link></Button></EmptyState>
   if (loaded?.status === 'archived') return <EmptyState title="รายการสอบนี้ถูกเก็บถาวรแล้ว" testId="exam-archived"><p className="text-sm text-muted-foreground">นำกลับมาใช้จากหน้ารายการสอบก่อนจึงจะแก้ไขได้</p><Button asChild variant="outline" className="mt-2"><Link to={`${STUDIO_BASE}/list`}>กลับรายการสอบ</Link></Button></EmptyState>
-  if ((options.data ?? []).length === 0) return <EmptyState icon={School} title="ยังไม่มีรายวิชา" testId="exam-no-subject"><p className="text-sm text-muted-foreground">สร้างรายวิชาและผูกห้องเรียนก่อน จึงจะสร้างรายการสอบได้</p><Button asChild className="mt-2"><Link to="/teacher/subjects">ไปที่รายวิชา</Link></Button></EmptyState>
+  if (noSubjects && (myRooms.data ?? []).length === 0) return <EmptyState icon={School} title="ยังไม่มีห้องเรียน" testId="exam-no-subject"><p className="text-sm text-muted-foreground">สร้างห้องเรียนและเพิ่มนักเรียนก่อน จึงจะสร้างรายการสอบได้ (รายชื่อบนใบคำตอบมาจากห้องเรียน)</p><Button asChild className="mt-2"><Link to="/teacher/classrooms">ไปที่ห้องเรียน</Link></Button></EmptyState>
 
   const pickSubject = (id: string) => {
     const s = options.data?.find((o) => o.id === id)
     set({ subjectId: id, rooms: [], academicYear: draft.academicYear || s?.academicYear || '', semester: draft.semester || s?.semester || '' })
   }
+  // switching between a system subject and a typed one clears the rooms: each offers different rooms
+  const pickMode = (mode: ExamDraft['subjectMode']) => { if (mode !== draft.subjectMode) set({ subjectMode: mode, rooms: [] }) }
+  const roomList = typed ? myRooms.data ?? [] : subject?.rooms ?? []
   const toggleRoom = (classroomId: string) => set({
     rooms: draft.rooms.some((r) => r.classroomId === classroomId) ? draft.rooms.filter((r) => r.classroomId !== classroomId) : [...draft.rooms, { classroomId, sgsColumnId: '' }],
   })
@@ -109,12 +117,32 @@ export function ExamEditorPage() {
                   {EXAM_TYPES.map((t) => <option key={t} value={t}>{EXAM_TYPE_LABEL[t]}</option>)}
                 </NativeSelect>
               </Field>
-              <Field label="รายวิชา" required error={problemAt('subjectId')} hint={examId ? 'เปลี่ยนรายวิชาจะล้างห้องเรียนที่เลือกไว้' : undefined}>
-                <NativeSelect value={draft.subjectId} onChange={(e) => pickSubject(e.target.value)} data-testid="exam-subject">
-                  <option value="">เลือกรายวิชา</option>
-                  {(options.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}{s.subjectCode ? ` (${s.subjectCode})` : ''}</option>)}
-                </NativeSelect>
-              </Field>
+              <div className="space-y-2 sm:col-span-2" data-testid="exam-subject-block">
+                <p className="text-sm font-medium">รายวิชา<span className="text-destructive" aria-hidden="true"> *</span></p>
+                <Chips<ExamDraft['subjectMode']> label="รายวิชา" value={draft.subjectMode} onChange={pickMode} options={[
+                  { key: 'system', label: 'วิชาของฉันในระบบ' },
+                  { key: 'typed', label: 'พิมพ์ชื่อวิชาเอง' },
+                ]} />
+                {typed ? (
+                  <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
+                    <Field label="ชื่อวิชา" required error={problemAt('subjectLabel')} hint="สำหรับวิชาที่ไม่ได้อยู่ในรายวิชาของคุณ เช่น สอนแทน ชื่อนี้พิมพ์บนใบคำตอบและรายงาน">
+                      <Input value={draft.subjectLabel} onChange={(e) => set({ subjectLabel: e.target.value })} maxLength={200} placeholder="เช่น ภาษาอังกฤษเพิ่มเติม" data-testid="exam-subject-label" />
+                    </Field>
+                    <Field label="รหัสวิชา (ถ้ามี)">
+                      <Input value={draft.subjectCodeLabel} onChange={(e) => set({ subjectCodeLabel: e.target.value })} maxLength={30} placeholder="เช่น อ31201" data-testid="exam-subject-code-label" />
+                    </Field>
+                  </div>
+                ) : noSubjects ? (
+                  <p className="text-sm text-muted-foreground" data-testid="exam-no-system-subject">คุณยังไม่มีรายวิชาในระบบ เลือก "พิมพ์ชื่อวิชาเอง" หรือ <Link to="/teacher/subjects" className="text-primary underline">สร้างรายวิชา</Link></p>
+                ) : (
+                  <Field label="เลือกรายวิชา" required error={problemAt('subjectId')} hint={examId ? 'เปลี่ยนรายวิชาจะล้างห้องเรียนที่เลือกไว้' : undefined}>
+                    <NativeSelect value={draft.subjectId} onChange={(e) => pickSubject(e.target.value)} data-testid="exam-subject">
+                      <option value="">เลือกรายวิชา</option>
+                      {(options.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}{s.subjectCode ? ` (${s.subjectCode})` : ''}</option>)}
+                    </NativeSelect>
+                  </Field>
+                )}
+              </div>
               <Field label="ภาคเรียน"><Input value={draft.semester} onChange={(e) => set({ semester: e.target.value })} maxLength={10} inputMode="numeric" placeholder="เช่น 2" data-testid="exam-semester" /></Field>
               <Field label="ปีการศึกษา"><Input value={draft.academicYear} onChange={(e) => set({ academicYear: e.target.value })} maxLength={10} inputMode="numeric" placeholder="เช่น 2569" data-testid="exam-year" /></Field>
               <Field label="วันที่สอบ" error={problemAt('examDate')}><Input type="date" value={draft.examDate} onChange={(e) => set({ examDate: e.target.value })} data-testid="exam-date" /></Field>
@@ -195,12 +223,15 @@ export function ExamEditorPage() {
             </fieldset>
           </Panel>
 
-          <Panel title="3. ห้องเรียนและช่องคะแนนปลายทาง" note="เลือกได้หลายห้อง ช่องคะแนนปลายทางคือช่องในสมุดคะแนนของห้องนั้น (เลือกภายหลังได้) การเลือกตรงนี้ยังไม่เขียนคะแนนใด ๆ">
-            {!subject ? <p className="text-sm text-muted-foreground">เลือกรายวิชาก่อน</p>
-              : subject.rooms.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="exam-no-rooms">รายวิชานี้ยังไม่ได้ผูกกับห้องเรียน</p>
+          <Panel title={typed ? '3. ห้องเรียน' : '3. ห้องเรียนและช่องคะแนนปลายทาง'} note={typed
+            ? 'เลือกได้ทุกห้องที่คุณดูแลในระบบ รายชื่อนักเรียนบนใบคำตอบมาจากห้องที่เลือก'
+            : 'เลือกได้หลายห้อง ช่องคะแนนปลายทางคือช่องในสมุดคะแนนของห้องนั้น (เลือกภายหลังได้) การเลือกตรงนี้ยังไม่เขียนคะแนนใด ๆ'}>
+            {typed && <p className="mb-3 rounded-xl border border-[color-mix(in_srgb,var(--warning)_45%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] p-2.5 text-sm" data-testid="exam-typed-note">วิชาที่พิมพ์เองไม่มีสมุดคะแนนในระบบ จึงบันทึกลงสมุดคะแนนและเผยแพร่ให้นักเรียนไม่ได้ · สร้างใบคำตอบ สแกน ตรวจข้อเขียน และดาวน์โหลด PDF / CSV ได้ตามปกติ</p>}
+            {!typed && !subject ? <p className="text-sm text-muted-foreground">เลือกรายวิชาก่อน</p>
+              : roomList.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="exam-no-rooms">{typed ? 'คุณยังไม่มีห้องเรียนในระบบ' : 'รายวิชานี้ยังไม่ได้ผูกกับห้องเรียน'}</p>
                 : (
                   <ul className="space-y-2" data-testid="exam-rooms">
-                    {subject.rooms.map((r) => {
+                    {roomList.map((r) => {
                       const picked = draft.rooms.find((x) => x.classroomId === r.classroomId)
                       const roomIssue = [...check.problems, ...check.warnings].find((p) => p.at === `room:${r.classroomId}`)
                       return (
@@ -211,7 +242,7 @@ export function ExamEditorPage() {
                               <span className="break-words">{r.name}</span>
                               <span className="shrink-0 font-normal text-muted-foreground">{r.studentCount} คน</span>
                             </label>
-                            {picked && (
+                            {picked && !typed && (
                               <NativeSelect value={picked.sgsColumnId} aria-label={`ช่องคะแนนปลายทางของ ${r.name}`} className="w-full sm:w-64" data-testid="exam-room-column"
                                 onChange={(e) => set({ rooms: draft.rooms.map((x) => (x.classroomId === r.classroomId ? { ...x, sgsColumnId: e.target.value } : x)) })}>
                                 <option value="">ยังไม่เลือกช่องคะแนน</option>
@@ -219,7 +250,7 @@ export function ExamEditorPage() {
                               </NativeSelect>
                             )}
                           </div>
-                          {picked && r.columns.length === 0 && <p className="mt-1 text-xs text-muted-foreground">ห้องนี้ยังไม่มีช่องคะแนนในสมุดคะแนน สร้างได้ที่แท็บคะแนนของรายวิชา</p>}
+                          {picked && !typed && r.columns.length === 0 && <p className="mt-1 text-xs text-muted-foreground">ห้องนี้ยังไม่มีช่องคะแนนในสมุดคะแนน สร้างได้ที่แท็บคะแนนของรายวิชา</p>}
                           {picked && roomIssue && r.columns.length > 0 && <p className="mt-1 text-xs text-muted-foreground" data-testid="exam-room-note">{roomIssue.message}</p>}
                         </li>
                       )

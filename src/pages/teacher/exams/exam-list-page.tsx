@@ -35,11 +35,11 @@ export function ExamListPage() {
 
   const items = list.data.items
   const count = (s: ExamStatus) => items.filter((e) => e.status === s).length
-  const subjects = [...new Map(items.map((e) => [e.subjectId, e.subjectName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'th'))
+  const subjects = [...new Map(items.map((e) => [subjectKey(e), e.subjectName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'th'))
   const q = query.trim().toLowerCase()
   const shown = items.filter((e) =>
     (filter === 'live' ? e.status !== 'archived' : e.status === filter) &&
-    (subjectId === 'all' || e.subjectId === subjectId) &&
+    (subjectId === 'all' || subjectKey(e) === subjectId) &&
     (q === '' || [e.title, e.subjectName, e.subjectCode ?? '', ...e.rooms.map((r) => r.classroomName)].join(' ').toLowerCase().includes(q)))
 
   const change = async (e: ExamSession, status: ExamStatus, done: string) => {
@@ -147,3 +147,6 @@ export function ExamListPage() {
     </div>
   )
 }
+
+/** typed subjects (no subject id) group by their typed name */
+const subjectKey = (e: { subjectId: string | null; subjectName: string }) => e.subjectId ?? `typed:${e.subjectName}`

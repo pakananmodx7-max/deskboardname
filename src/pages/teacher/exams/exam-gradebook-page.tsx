@@ -22,11 +22,17 @@ import { useNarrow } from '@/features/exam-studio/written-scores/use-narrow'
 import { learningErrorMessage } from '@/features/learning/errors'
 import { EmptyState, ErrorState, SkeletonRows } from '@/features/student-portal-v2/ui'
 import { useLoad } from '@/features/student-portal-v2/use-load'
+import { TypedSubjectGate } from '@/features/exam-studio/typed-subject-gate'
 import { cn } from '@/lib/utils'
 import { getGradebookPreview, setGradebookColumn, syncToGradebook } from '@/services/exam-gradebook-service'
 
 /** บันทึกลงสมุดคะแนน — /teacher/exams/:examId/gradebook (Phase 11.9; still private, nothing is published) */
 export function ExamGradebookPage() {
+  const { examId = '' } = useParams()
+  return <TypedSubjectGate examId={examId} what="การบันทึกลงสมุดคะแนน"><ExamGradebookPageInner /></TypedSubjectGate>
+}
+
+function ExamGradebookPageInner() {
   const { examId = '' } = useParams()
   const state = useLoad(() => getGradebookPreview(examId), [examId])
   const back = <Button asChild variant="ghost" size="sm" className="-ml-2"><Link to={`${STUDIO_BASE}/${examId}/scores`} data-testid="gb-back"><ArrowLeft className="size-4" />กลับไปหน้าจัดการคะแนน</Link></Button>

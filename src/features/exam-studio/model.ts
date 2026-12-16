@@ -43,7 +43,11 @@ export interface ExamRoomDraft {
 
 export interface ExamDraft {
   id: string | null
+  /** 'typed' = a subject the teacher types in (not theirs in the system): no gradebook, no publishing */
+  subjectMode: 'system' | 'typed'
   subjectId: string
+  subjectLabel: string
+  subjectCodeLabel: string
   title: string
   examType: ExamType
   format: ExamFormat
@@ -62,7 +66,7 @@ export const newSection = (kind: SectionKind): ExamSectionDraft => ({
 })
 
 export const emptyDraft = (): ExamDraft => ({
-  id: null, subjectId: '', title: '', examType: 'midterm', format: 'mixed', academicYear: '', semester: '', examDate: '',
+  id: null, subjectMode: 'system', subjectId: '', subjectLabel: '', subjectCodeLabel: '', title: '', examType: 'midterm', format: 'mixed', academicYear: '', semester: '', examDate: '',
   maxScore: '', setLabels: [], note: '', sections: [newSection('objective'), newSection('written')], rooms: [],
 })
 
@@ -127,7 +131,11 @@ export interface RoomColumn { id: string; label: string; maxScore: number }
 export function checkExam(d: ExamDraft, columnsByRoom: Map<string, RoomColumn[]> = new Map()): ExamCheck {
   const problems: ExamProblem[] = []
   const warnings: ExamProblem[] = []
-  if (!d.subjectId) problems.push({ at: 'subjectId', message: 'เลือกรายวิชา' })
+  if (d.subjectMode === 'typed') {
+    if (!d.subjectLabel.trim()) problems.push({ at: 'subjectLabel', message: 'พิมพ์ชื่อวิชา' })
+    else if (d.subjectLabel.trim().length > 200) problems.push({ at: 'subjectLabel', message: 'ชื่อวิชายาวเกิน 200 ตัวอักษร' })
+    if (d.subjectCodeLabel.trim().length > 30) problems.push({ at: 'subjectLabel', message: 'รหัสวิชายาวเกิน 30 ตัวอักษร' })
+  } else if (!d.subjectId) problems.push({ at: 'subjectId', message: 'เลือกรายวิชา' })
   if (!d.title.trim()) problems.push({ at: 'title', message: 'กรอกชื่อการสอบ' })
   else if (d.title.trim().length > 200) problems.push({ at: 'title', message: 'ชื่อการสอบยาวเกิน 200 ตัวอักษร' })
   if (d.examDate && !/^\d{4}-\d{2}-\d{2}$/.test(d.examDate)) problems.push({ at: 'examDate', message: 'วันที่สอบไม่ถูกต้อง' })
@@ -182,7 +190,9 @@ export function checkExam(d: ExamDraft, columnsByRoom: Map<string, RoomColumn[]>
 export function toSavePayload(d: ExamDraft) {
   return {
     id: d.id,
-    subject_id: d.subjectId,
+    ...(d.subjectMode === 'typed'
+      ? { subject_id: null, subject_label: d.subjectLabel.trim(), subject_code_label: d.subjectCodeLabel.trim() }
+      : { subject_id: d.subjectId }),
     title: d.title.trim(),
     exam_type: d.examType,
     format: d.format,
@@ -200,7 +210,7 @@ export function toSavePayload(d: ExamDraft) {
       ...(s.kind === 'objective' ? { choice_count: s.choiceCount, choice_style: s.choiceStyle } : {}),
       ...(s.questionScores ? { question_scores: s.questionScores.map(parseScore) } : {}),
     })),
-    classrooms: d.rooms.map((r) => ({ classroom_id: r.classroomId, sgs_column_id: r.sgsColumnId || null })),
+    classrooms: d.rooms.map((r) => ({ classroom_id: r.classroomId, sgs_column_id: d.subjectMode === 'typed' ? null : r.sgsColumnId || null })),
   }
 }
 

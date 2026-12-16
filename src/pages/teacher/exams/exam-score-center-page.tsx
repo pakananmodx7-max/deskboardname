@@ -91,6 +91,9 @@ export function ExamScoreCenterPage() {
 function Center({ center, back, reload, loading }: { center: ScoreCenter; back: React.ReactNode; reload: () => void; loading: boolean }) {
   const { toast } = useToast()
   const teacherName = useReportTeacherName()
+  // a typed subject (0059) has no gradebook: hide the gradebook and publish buttons
+  const examInfo = useLoad(() => getExamSession(center.examId).then((r) => r.item, () => null), [center.examId])
+  const typedSubject = Boolean(examInfo.data?.typedSubject)
   const narrow = useNarrow()
   const [filter, setFilter] = useState<CenterFilter>(NO_FILTER)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -195,8 +198,10 @@ function Center({ center, back, reload, loading }: { center: ScoreCenter; back: 
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={reload} disabled={loading} data-testid="center-reload"><RefreshCw className={cn('size-4', loading && 'animate-spin')} />โหลดล่าสุด</Button>
+          {typedSubject ? <span className="self-center text-xs text-muted-foreground" data-testid="center-typed-subject">วิชาที่พิมพ์เอง · ใช้ PDF / CSV แทนสมุดคะแนน</span> : <>
           <Button asChild size="sm" variant="outline" data-testid="center-to-gradebook"><Link to={`${STUDIO_BASE}/${center.examId}/gradebook`}><BookCheck className="size-4" />บันทึกลงสมุดคะแนน</Link></Button>
           {!readOnly && <Button size="sm" variant={ready.length > 0 ? 'outline' : 'default'} onClick={() => setQuick(true)} data-testid="center-quick-publish"><Megaphone className="size-4" />บันทึกและเผยแพร่</Button>}
+          </>}
         </div>
       </div>
       {quick && <QuickPublishDialog examId={center.examId} onOpenChange={setQuick} onDone={reload} />}

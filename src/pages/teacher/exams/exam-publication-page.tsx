@@ -23,6 +23,7 @@ import { useNarrow } from '@/features/exam-studio/written-scores/use-narrow'
 import { learningErrorMessage } from '@/features/learning/errors'
 import { EmptyState, ErrorState, SkeletonRows } from '@/features/student-portal-v2/ui'
 import { useLoad } from '@/features/student-portal-v2/use-load'
+import { TypedSubjectGate } from '@/features/exam-studio/typed-subject-gate'
 import { cn } from '@/lib/utils'
 import {
   deliverExamScoreNotices, getPublicationDetail, publishExamScores, revokeExamScores,
@@ -31,6 +32,11 @@ import {
 
 /** เผยแพร่คะแนนสอบ — /teacher/exams/:examId/publication (Phase 11.10; the only way students see an exam score) */
 export function ExamPublicationPage() {
+  const { examId = '' } = useParams()
+  return <TypedSubjectGate examId={examId} what="การเผยแพร่คะแนน"><ExamPublicationPageInner /></TypedSubjectGate>
+}
+
+function ExamPublicationPageInner() {
   const { examId = '' } = useParams()
   const state = useLoad(() => getPublicationDetail(examId), [examId])
   const back = <Button asChild variant="ghost" size="sm" className="-ml-2"><Link to={`${STUDIO_BASE}/publication`} data-testid="pub-back"><ArrowLeft className="size-4" />กลับไปรายการเผยแพร่คะแนน</Link></Button>

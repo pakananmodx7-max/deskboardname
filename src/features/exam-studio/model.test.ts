@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { checkExam, describeSections, emptyDraft, equalQuestionScore, parseCount, parseScore, sectionsForFormat, sumScores, toSavePayload, type ExamDraft } from './model'
+import { checkExam, describeSections, emptyDraft, equalQuestionScore, newSection, parseCount, parseScore, sectionsForFormat, sumScores, toSavePayload, type ExamDraft } from './model'
 
 const valid = (): ExamDraft => ({
   ...emptyDraft(), subjectId: 's1', title: 'สอบกลางภาค', maxScore: '30',
@@ -92,5 +92,26 @@ describe('exam studio model', () => {
   it('describes the parts in one line', () => {
     expect(describeSections([{ kind: 'objective', questionCount: 40, maxScore: 20 }, { kind: 'written', questionCount: 2, maxScore: 10 }]))
       .toBe('ปรนัย 40 ข้อ 20 คะแนน · อัตนัย 2 ข้อ 10 คะแนน')
+  })
+})
+
+describe('typed subject (0059)', () => {
+  const typedDraft = () => ({ ...emptyDraft(), subjectMode: 'typed' as const, subjectLabel: '  ภาษาอังกฤษเพิ่มเติม ', subjectCodeLabel: 'อ31201', title: 'กลางภาค', maxScore: '10',
+    format: 'objective' as const, sections: [{ ...newSection('objective'), questionCount: '10', maxScore: '10' }], rooms: [{ classroomId: 'r1', sgsColumnId: 'c1' }] })
+  it('needs a typed name instead of a chosen subject', () => {
+    const d = typedDraft()
+    expect(checkExam(d).problems.map((p) => p.at)).not.toContain('subjectId')
+    expect(checkExam({ ...d, subjectLabel: '  ' }).problems.map((p) => p.at)).toContain('subjectLabel')
+  })
+  it('sends no subject id, the trimmed name, and never a gradebook column', () => {
+    const p = toSavePayload(typedDraft())
+    expect(p).toMatchObject({ subject_id: null, subject_label: 'ภาษาอังกฤษเพิ่มเติม', subject_code_label: 'อ31201' })
+    expect(p.classrooms).toEqual([{ classroom_id: 'r1', sgs_column_id: null }])
+  })
+  it('a system subject still sends its id and no typed name', () => {
+    const p = toSavePayload({ ...typedDraft(), subjectMode: 'system', subjectId: 's1' })
+    expect(p).toMatchObject({ subject_id: 's1' })
+    expect(p).not.toHaveProperty('subject_label')
+    expect(p.classrooms).toEqual([{ classroom_id: 'r1', sgs_column_id: 'c1' }])
   })
 })

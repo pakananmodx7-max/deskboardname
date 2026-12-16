@@ -25,7 +25,9 @@ export interface ExamRoomRow { classroomId: string; classroomName: string; sgsCo
 
 export interface ExamSession {
   id: string
-  subjectId: string
+  /** null for a typed subject (0059): then subjectName/subjectCode are what the teacher typed */
+  subjectId: string | null
+  typedSubject: boolean
   subjectName: string
   subjectCode: string | null
   title: string
@@ -44,16 +46,23 @@ export interface ExamSession {
   rooms: ExamRoomRow[]
 }
 
-const SELECT = 'id, subject_id, title, exam_type, format, academic_year, semester, exam_date, max_score, set_labels, status, note, created_at, updated_at, '
+const BASE = 'id, subject_id, title, exam_type, format, academic_year, semester, exam_date, max_score, set_labels, status, note, created_at, updated_at, '
   + 'subjects(name, subject_code), '
   + 'exam_sections(kind, position, title, question_count, max_score, choice_count, choice_style, question_scores), '
   + 'exam_classrooms(classroom_id, sgs_column_id, classrooms(name), sgs_score_columns(label))'
+// 0059 adds the typed subject; before it runs, the same read without those two columns still works
+const SELECT = `${BASE}, subject_label, subject_code_label`
+const missingColumn = (e: { code?: string; message?: string }) => e.code === '42703' || e.code === 'PGRST204' || /subject_label|subject_code_label/.test(e.message ?? '')
+async function readExams<T>(run: (select: string) => PromiseLike<{ data: T; error: { code?: string; message?: string } | null }>) {
+  const res = await run(SELECT)
+  return res.error && missingColumn(res.error) ? run(BASE) : res
+}
 
 type One<T> = T | T[] | null
 const one = <T,>(v: One<T>): T | null => (Array.isArray(v) ? v[0] ?? null : v)
 
 interface Row {
-  id: string; subject_id: string; title: string; exam_type: ExamType; format: ExamFormat; academic_year: string | null; semester: string | null
+  id: string; subject_id: string | null; subject_label?: string | null; subject_code_label?: string | null; title: string; exam_type: ExamType; format: ExamFormat; academic_year: string | null; semester: string | null
   exam_date: string | null; max_score: number | string; set_labels: string[] | null; status: ExamStatus; note: string | null; created_at: string; updated_at: string
   subjects: One<{ name: string; subject_code: string | null }>
   exam_sections: { kind: SectionKind; position: number; title: string | null; question_count: number; max_score: number | string; choice_count: number | null; choice_style: ChoiceStyle | null; question_scores: (number | string)[] | null }[] | null
@@ -63,7 +72,8 @@ interface Row {
 function toSession(r: Row): ExamSession {
   const subject = one(r.subjects)
   return {
-    id: r.id, subjectId: r.subject_id, subjectName: subject?.name ?? 'รายวิชา', subjectCode: subject?.subject_code ?? null,
+    id: r.id, subjectId: r.subject_id, typedSubject: r.subject_id === null,
+    subjectName: subject?.name ?? r.subject_label ?? 'รายวิชา', subjectCode: subject?.subject_code ?? r.subject_code_label ?? null,
     title: r.title, examType: r.exam_type, format: r.format, academicYear: r.academic_year, semester: r.semester, examDate: r.exam_date,
     maxScore: Number(r.max_score), setLabels: r.set_labels ?? [], status: r.status, note: r.note, createdAt: r.created_at, updatedAt: r.updated_at,
     sections: (r.exam_sections ?? []).map((s) => ({
@@ -94,7 +104,7 @@ export function listExamSessions(): Promise<{ installed: boolean; items: ExamSes
 }
 
 async function readExamSessions(): Promise<{ installed: boolean; items: ExamSession[] }> {
-  const res = await getSupabaseClient().from('exam_sessions').select(SELECT).order('created_at', { ascending: false })
+  const res = await readExams((sel) => getSupabaseClient().from('exam_sessions').select(sel).order('created_at', { ascending: false }))
   if (res.error) {
     if (isOptionalTableMissingError(res.error)) return { installed: false, items: [] }
     throw res.error
@@ -103,7 +113,7 @@ async function readExamSessions(): Promise<{ installed: boolean; items: ExamSess
 }
 
 export async function getExamSession(examId: string): Promise<{ installed: boolean; item: ExamSession | null }> {
-  const res = await getSupabaseClient().from('exam_sessions').select(SELECT).eq('id', examId).maybeSingle()
+  const res = await readExams((sel) => getSupabaseClient().from('exam_sessions').select(sel).eq('id', examId).maybeSingle())
   if (res.error) {
     if (isOptionalTableMissingError(res.error)) return { installed: false, item: null }
     if ((res.error as { code?: string }).code === '22P02') return { installed: true, item: null }
@@ -153,6 +163,26 @@ export async function getExamOptions(): Promise<ExamSubjectOption[]> {
   }))
 }
 
+/** Every room the teacher owns and has not archived, for an exam with a typed subject. */
+export async function getMyRoomOptions(): Promise<ExamRoomOption[]> {
+  const supabase = getSupabaseClient()
+  const { data: auth } = await supabase.auth.getUser()
+  const uid = auth.user?.id
+  if (!uid) return []
+  const rooms = await supabase.from('classrooms').select('id, name').eq('teacher_id', uid).is('archived_at', null)
+  if (rooms.error) throw rooms.error
+  const ids = (rooms.data ?? []).map((r) => r.id as string)
+  const counts = new Map<string, number>()
+  if (ids.length) {
+    const members = await supabase.from('classroom_students').select('classroom_id').in('classroom_id', ids)
+    if (members.error) throw members.error
+    for (const m of members.data ?? []) counts.set(m.classroom_id as string, (counts.get(m.classroom_id as string) ?? 0) + 1)
+  }
+  return (rooms.data ?? [])
+    .map((r) => ({ classroomId: r.id as string, name: r.name as string, studentCount: counts.get(r.id as string) ?? 0, columns: [] }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'th', { numeric: true }))
+}
+
 /** Create or update; returns the exam id. The database re-checks everything and saves all or nothing. */
 export async function saveExamSession(draft: ExamDraft): Promise<string> {
   const { data, error } = await getSupabaseClient().rpc('save_exam_session', { p_exam: toSavePayload(draft) })
@@ -168,7 +198,8 @@ export async function setExamSessionStatus(examId: string, status: ExamStatus): 
 /** An existing exam → the editable form state. */
 export function toDraft(e: ExamSession): ExamDraft {
   return {
-    id: e.id, subjectId: e.subjectId, title: e.title, examType: e.examType, format: e.format,
+    id: e.id, subjectMode: e.typedSubject ? 'typed' : 'system', subjectId: e.subjectId ?? '',
+    subjectLabel: e.typedSubject ? e.subjectName : '', subjectCodeLabel: e.typedSubject ? e.subjectCode ?? '' : '', title: e.title, examType: e.examType, format: e.format,
     academicYear: e.academicYear ?? '', semester: e.semester ?? '', examDate: e.examDate ?? '', maxScore: formatScore(e.maxScore),
     setLabels: e.setLabels, note: e.note ?? '',
     sections: e.sections.map((s) => ({
