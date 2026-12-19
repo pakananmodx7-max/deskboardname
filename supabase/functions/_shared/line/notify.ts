@@ -45,9 +45,24 @@ export function classifyPush(status: number): PushResult {
   return { ok: false, error: `http_${status}`, retryable: false }
 }
 
-export async function dispatchNotices(deps: NotifyDeps, limit = 20): Promise<DispatchSummary> {
+/**
+ * Up to `maxBatches` claims of `limit` notices per call (default 5 × 20 = 100), stopping early when the
+ * queue is empty or `budgetMs` has passed, so one scheduled call handles a whole class.
+ */
+export async function dispatchNotices(deps: NotifyDeps, limit = 20, maxBatches = 5, budgetMs = 40_000): Promise<DispatchSummary> {
+  const summary: DispatchSummary = { claimed: 0, sent: 0, retry: 0, failed: 0 }
+  const started = Date.now()
+  for (let batch = 0; batch < maxBatches && Date.now() - started < budgetMs; batch++) {
+    const got = await dispatchBatch(deps, limit, summary)
+    if (got < limit) break
+  }
+  if (summary.claimed) deps.log(`line notices: claimed=${summary.claimed} sent=${summary.sent} retry=${summary.retry} failed=${summary.failed}`)
+  return summary
+}
+
+async function dispatchBatch(deps: NotifyDeps, limit: number, summary: DispatchSummary): Promise<number> {
   const claimed = ((await deps.rpc('line_outbox_claim', { p_limit: limit })) as ClaimedNotice[]) ?? []
-  const summary: DispatchSummary = { claimed: claimed.length, sent: 0, retry: 0, failed: 0 }
+  summary.claimed += claimed.length
   for (const n of claimed) {
     let result: PushResult
     try {
@@ -65,6 +80,5 @@ export async function dispatchNotices(deps: NotifyDeps, limit = 20): Promise<Dis
     else if (status === 'pending') summary.retry += 1
     else if (status === 'failed') summary.failed += 1
   }
-  if (claimed.length) deps.log(`line notices: claimed=${summary.claimed} sent=${summary.sent} retry=${summary.retry} failed=${summary.failed}`)
-  return summary
+  return claimed.length
 }

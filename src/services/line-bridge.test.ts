@@ -323,6 +323,15 @@ describe('webhook: AI routing', () => {
     expect(g.forwarded).toHaveLength(0)
   })
 
+  it('a linked student typing a number (e.g. another student\'s code) never reaches the AI', async () => {
+    const f = fakeDeps({ linked: true, forward: true })
+    await handleEvent(text('69060002'), f.deps)
+    await handleEvent(text('6906 0002'), f.deps)
+    expect(f.forwarded).toHaveLength(0)
+    expect(f.replies[0].texts[0]).toBe(TEXT.alreadyLinked)
+    expect(f.calls.some((c) => c.fn === 'line_link_student')).toBe(false)
+  })
+
   it('AI not configured → says so; Hermes unreachable → apologises', async () => {
     const f = fakeDeps({ linked: true })
     await handleEvent(text('ช่วยอธิบายการสังเคราะห์แสง'), f.deps)
@@ -383,6 +392,38 @@ describe('score notices', () => {
     expect(pushes[0].text).toContain('41 / 50')
     expect(results[1]).toMatchObject({ p_ok: false, p_error: 'http_503', p_retryable: true })
     expect(results[2]).toMatchObject({ p_ok: false, p_error: 'network', p_retryable: true })
+  })
+})
+
+describe('score notices: batching', () => {
+  it('claims again while full batches come back, stops at a short batch, never loops on retries', async () => {
+    const queue = Array.from({ length: 45 }, (_, i) => ({ outbox_id: `o${i}`, line_user_id: USER_A, attempt: 1, title: 't', subject_name: 's', score: 1, max_score: 2, version: 1 }))
+    let claims = 0
+    const summary = await dispatchNotices({
+      rpc: async (fn, args) => {
+        if (fn === 'line_outbox_claim') { claims += 1; return queue.splice(0, Number(args.p_limit)) }
+        return 'sent'
+      },
+      push: async () => classifyPush(200),
+      includeScore: true,
+      log: () => undefined,
+    })
+    expect(claims).toBe(3)
+    expect(summary).toEqual({ claimed: 45, sent: 45, retry: 0, failed: 0 })
+  })
+
+  it('at most maxBatches claims per call', async () => {
+    let claims = 0
+    await dispatchNotices({
+      rpc: async (fn) => {
+        if (fn === 'line_outbox_claim') { claims += 1; return Array.from({ length: 20 }, (_, i) => ({ outbox_id: `x${claims}-${i}`, line_user_id: USER_A, attempt: 1, title: 't', subject_name: 's', score: 1, max_score: 2, version: 1 })) }
+        return 'pending'
+      },
+      push: async () => classifyPush(503),
+      includeScore: true,
+      log: () => undefined,
+    })
+    expect(claims).toBe(5)
   })
 })
 

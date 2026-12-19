@@ -36,19 +36,37 @@ LINE_SLOW_RESPONSE_THRESHOLD=45
 `LINE_ALLOW_ALL_USERS=true` ปลอดภัยในโครงสร้างนี้เพราะ LINE ไม่ได้ส่งเข้ามาที่ Hermes โดยตรงแล้ว: มีแต่ `line-webhook`
 ที่ส่งต่อ และส่งเฉพาะนักเรียนที่ผูกบัญชีแล้ว — adapter ตรวจลายเซ็นด้วย Channel Secret ทุกคำขอ คนที่ไม่มี secret ส่งเข้าไม่ได้
 
-เปิด LINE ใน config ของ profile (`gateway.platforms.line.enabled: true`) และให้ URL สาธารณะผ่าน tunnel เดิม (เช่น Cloudflare)
-ปลายทาง adapter คือ `/line/webhook` (โหมด multiplex อาจเป็น `/p/classn-students/line/webhook` — ดู log ตอนเริ่ม gateway)
+เปิด LINE ใน config ของ profile (`gateway.platforms.line.enabled: true`)
 
 การ reload/restart Hermes ต้องได้รับอนุมัติ (ห้าม restart container ที่ใช้งานโดยไม่แจ้ง)
 
-## 3. เชื่อมกับ ClassN
+## 3. หา HERMES_LINE_FORWARD_URL จากระบบจริง (ห้ามเดา)
 
-Supabase secret: `HERMES_LINE_FORWARD_URL=https://<tunnel>/<path>/line/webhook` (ต้องเป็น https)
+ClassN ไม่รู้และไม่เดา URL นี้ — เจ้าของระบบหาจาก VPS แล้วตรวจด้วยสคริปต์ก่อนตั้งค่า
+
+1. ดู log ของ gateway หลังเปิด LINE ใน profile นักเรียน (อ่านอย่างเดียว):
+   ```bash
+   docker exec <hermes-container> sh -c 'grep "LINE: webhook listening" ~/.hermes/logs/gateway.log | tail -n 3'
+   ```
+   - gateway แยกต่อ profile: บรรทัดจะบอก `... /line/webhook (public: https://...)` → URL = ค่า `public` + `/line/webhook`
+   - โหมด multiplex (profile รองใช้ listener ของ profile หลัก): ตามตารางในเอกสาร Hermes
+     (multi-profile-gateways, "Inbound-port platforms under the multiplexer") คือ `https://<host สาธารณะของ listener หลัก>/p/classn-students/line/webhook`
+     — `<host>` คือ hostname ของ tunnel ที่ชี้ไปยัง listener หลักจริง ตรวจจากค่า tunnel/`LINE_PUBLIC_URL` บน VPS
+2. ตรวจแบบอ่านอย่างเดียว (GET `/health` ครั้งเดียว — ไม่ส่ง event, Hermes ไม่เรียกโมเดล ไม่ส่งอะไรถึง LINE):
+   ```bash
+   sh scripts/line-bridge/check-forward-url.sh https://<host>/<path>/line/webhook
+   ```
+   ต้องได้ `ALL PASS` (https · ลงท้าย `/line/webhook` · ไม่ใช่ address ภายใน · `/health` ตอบ `{"status":"ok","platform":"line"}`)
+3. ห้ามใช้ URL ของ profile หลัก (ที่มี MCP ClassN ของครู) — ตรวจว่า path มีชื่อ profile นักเรียน หรือเป็น gateway ของ profile นักเรียนเท่านั้น
+
+## 4. เชื่อมกับ ClassN
+
+Supabase secret: `HERMES_LINE_FORWARD_URL=<URL ที่ผ่านข้อ 3>` (ต้องเป็น https — `line-webhook` ไม่ส่งต่อไป http)
 
 ตรวจ: นักเรียนที่ผูกแล้วพิมพ์ "ช่วยอธิบายการสังเคราะห์แสง" → Hermes ตอบ · พิมพ์ "คะแนนของฉัน" → ClassN ตอบ (ไม่ผ่าน AI)
 · บัญชีที่ยังไม่ผูก → ถูกขอรหัสนักเรียน (ไม่ถึง AI)
 
-## 4. ปุ่ม "Get answer" ของ Hermes
+## 5. ปุ่ม "Get answer" ของ Hermes
 
 เมื่อโมเดลตอบช้าเกิน 45 วินาที adapter ส่งปุ่ม postback ให้นักเรียนกดรับคำตอบ — postback นั้นกลับมาที่ `line-webhook`
 ซึ่งส่งต่อให้ Hermes โดยอัตโนมัติ (เฉพาะนักเรียนที่ผูกแล้ว)

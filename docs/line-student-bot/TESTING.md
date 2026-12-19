@@ -16,19 +16,36 @@ PGHOST=/var/run/postgresql node scripts/hermes-local-stack/line-bridge-it.mjs
 deno check supabase/functions/line-webhook/index.ts supabase/functions/line-notify/index.ts
 ```
 
-## ผล (2026-12-19, ในเครื่องพัฒนา)
+## ผล (รอบที่ 2, 2026-12-19, ในเครื่องพัฒนา — branch feature/line-student-linking)
 
 | Gate | ผล |
 |---|---|
 | TypeScript (`npx tsc -b`) | ผ่าน |
 | Lint (`npm run lint`) | ผ่าน (ไม่มีคำเตือนในไฟล์ใหม่) |
-| Unit tests (`npm test`) | 4,365 ผ่าน (รวม 49 ข้อของ LINE) |
+| Unit tests (`npm test`) | 4,368 ผ่าน (รวม 52 ข้อของ LINE) |
 | Build (`npm run build`) | ผ่าน |
 | Deno check ทั้งสอง function | ผ่าน |
 | SQL tests 0060 | 18/18 ผ่าน ทั้ง scenario full และ prod-shaped |
 | Regression SQL (0034–0046 ใน verify script) | ผ่านทั้งหมดเหมือนเดิม |
 | 0060 precheck/postcheck/rollback | baseline P9 = B1, rollback คืนสภาพเดิม, re-apply ได้ |
-| End to end | 52/52 ผ่าน |
+| End to end LINE (`line-bridge-it.mjs`) | 53/53 ผ่าน |
+
+Regression แบบ integration ของ ClassN เดิม (stack เต็ม: GoTrue + PostgREST + Edge Functions จริง, มี 0060 ติดตั้งอยู่)
+
+| Suite | ผล |
+|---|---|
+| `it.mjs` (Hermes gateway) | 71 ok, 0 fail |
+| `exam-publication-it.mjs` (การเผยแพร่คะแนน — ผ่าน trigger ใหม่ของ 0060) | 82/82 |
+| `exam-gradebook-it.mjs` | 99/99 |
+| `exam-channels-it.mjs` | 82/82 |
+| `exam-score-center-it.mjs` | 65/65 |
+| `exam-written-scores-it.mjs` | 89/89 |
+| `student-portal-it.mjs` | 38 ok, 0 fail |
+| `portal-qa-it.mjs` | 89 ok, 0 fail |
+| `learning-it.mjs` | 104 ok, 0 fail |
+| `attendance-unmark-it.mjs` | 19/19 |
+| `assistant-it.mjs` (web assistant, browser) | 83/83 บน stack ใหม่ — ทั้ง branch นี้และ base branch (รอบแรกที่รันต่อจากชุดอื่นบน stack เดิมล้ม 3 ข้อจากสถานะค้าง; รันบน stack ใหม่ผ่านครบทั้งสอง branch) |
+| `exam-delete-it.mjs` | **ไม่ได้รัน** — ต้องใช้ Storage image ซึ่ง Docker Hub จำกัดการดึง (429) |
 
 ครอบคลุมตามข้อกำหนด
 - **A Linking:** รหัสถูก/ผิด/ว่าง/รูปแบบผิด/ซ้ำหลายคน, LINE ซ้ำ, นักเรียนที่ผูกแล้ว, ผูกสำเร็จ, ครั้งต่อไปไม่ถามรหัส
@@ -43,6 +60,6 @@ deno check supabase/functions/line-webhook/index.ts supabase/functions/line-noti
 - **LINE Messaging API เป็นตัวจำลองในเครื่อง** — ยังไม่ได้ส่งข้อความถึง LINE จริง (ต้องมี Channel Secret/Token และอนุมัติ)
 - **Hermes LINE Adapter เป็นตัวจำลอง** — ยังไม่ได้ทดสอบกับ Hermes จริงบน VPS, Kob AI, profile นักเรียน
 - **Supabase hosted** (Edge Runtime, `EdgeRuntime.waitUntil`, pg_cron/pg_net) — ยังไม่ได้ทดสอบ
-- **GoTrue ไม่ได้รันใน E2E** (Docker Hub จำกัดการดึง image) — ใช้ JWT ที่เซ็นเองกับ PostgREST จริงแทน
-- **Regression แบบ integration ของระบบสอบ/Student Portal** (`exam-*-it.mjs`, `student-portal-it.mjs`) ต้องใช้ GoTrue จึงยังไม่ได้รันรอบนี้
-  — ส่วนที่แตะระบบสอบ (trigger บน `exam_score_publication_items`) ถูกเรียกผ่าน `publish_exam_scores` จริงใน E2E และ SQL test แล้ว
+- `line-bridge-it.mjs` ใช้ JWT ที่เซ็นเองกับ PostgREST จริง (ไม่ใช้ GoTrue) — ชุด regression ด้านบนใช้ GoTrue จริง
+- `exam-delete-it.mjs` (ต้องใช้ Storage) ยังไม่ได้รัน
+- `HERMES_LINE_FORWARD_URL` ของจริงยังไม่ได้ตรวจ — ใช้ `scripts/line-bridge/check-forward-url.sh` บน URL จริงก่อนตั้งค่า (ดู VPS.md ข้อ 3)

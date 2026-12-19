@@ -97,6 +97,7 @@ export const TEXT = {
   notLinkedNothingToUnlink: 'บัญชี LINE นี้ยังไม่ได้เชื่อมต่อกับนักเรียนคนใดครับ',
   error: 'ขออภัยครับ ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง',
   nonText: 'ขณะนี้รองรับเฉพาะข้อความครับ เลือกจากเมนูได้เลย',
+  alreadyLinked: 'บัญชี LINE นี้เชื่อมต่อกับนักเรียนแล้วครับ ไม่ต้องกรอกรหัสอีก\nถ้าต้องการเปลี่ยนบัญชี พิมพ์ "ยกเลิกการเชื่อมต่อ" ก่อน',
 }
 
 export function welcomeBack(firstName: string): LineTextMessage {

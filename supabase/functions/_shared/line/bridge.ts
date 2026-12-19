@@ -114,6 +114,11 @@ export async function handleEvent(event: LineEvent, deps: BridgeDeps): Promise<O
 
     const intent = detectIntent(text)
     const today = bangkokToday(deps.now())
+    // a number typed by an already linked student (often a student code): never sent to the AI
+    if (intent === 'general' && /^[0-9\s-]{4,}$/.test(text.trim())) {
+      await send([withMenu(TEXT.alreadyLinked)])
+      return 'answered:menu'
+    }
     switch (intent) {
       case 'menu':
         await send([withMenu(`สวัสดีครับ คุณ${me.first_name} 👋\n${TEXT.menu}`)])
