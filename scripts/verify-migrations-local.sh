@@ -287,6 +287,16 @@ SQL
   out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0046_attendance_clear_records.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
   [ "$(printf '%s\n' "$out" | grep -c 'PASS ')" = "10" ] || { printf '%s\n' "$out" | tail -20; exit 1; }
   echo "  ok 0046: re-apply, owner clears one student only, refusals (other teacher, other room, unlinked subject, agent, anon), no DELETE policy; 10 SQL assertions"
+
+  # 0060: LINE student bridge — applied by the loop; rollback → precheck → apply → postcheck (baseline) → test
+  psql_db -f supabase/checks/0060_rollback.sql >/dev/null
+  pre="$(assert_checks supabase/checks/0060_precheck.sql)"
+  psql_db -f supabase/migrations/0060_line_student_bridge.sql >/dev/null
+  post="$(assert_checks supabase/checks/0060_postcheck.sql)"
+  [ "$(printf '%s\n' "$pre" | awk -F'|' '$1=="B1"{print $5}')" = "$(printf '%s\n' "$post" | awk -F'|' '$1=="P9"{print $5}')" ] || { echo "  FAIL 0060 baseline differs" >&2; exit 1; }
+  out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0060_line_student_bridge.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
+  [ "$(printf '%s\n' "$out" | grep -c 'PASS ')" = "18" ] || { printf '%s\n' "$out" | tail -20; exit 1; }
+  echo "  ok 0060: rollback, precheck, apply, postcheck (baseline equal), 18 SQL assertions (linking, limits, isolation, published-only, outbox)"
 }
 
 run_scenario full ""
