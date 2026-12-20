@@ -73,3 +73,27 @@ Important: Supabase's function list column showing values such as 42, 30, 40, 17
 - No Edge Function was disabled or redeployed.
 - No Production deployment was performed.
 - No runtime code has been changed in this audit commit; this file is an audit report only.
+
+
+## Additional source inspection (20 Dec 2026)
+
+### Browser-side Hermes usage
+- `src/services/hermes-gateway-client.ts` defines the browser invocation helper for `hermes-gateway`; its `invoke()` function is called for explicit approval/rejection/self-test actions, not from a visible interval in this file.
+- `getHermesGatewayStatus()` uses the database RPC `hermes_status`, not an Edge Function invocation.
+- `src/features/hermes/agent-connections.tsx` loads connections and status once on component mount; no polling interval is present in that component.
+- `src/features/hermes/hermes-status.ts` is static metadata and makes no network calls.
+- No `setInterval`, `setTimeout`, or query polling was found in the inspected Hermes browser files listed above.
+
+### Important discrepancy
+The Logs Explorer screenshot shows `POST /functions/v1/hermes-agent` every ~5 minutes, followed by `agent_authenticate` and `agent_heartbeat` RPC calls. But the checked-in current bridge:
+- `mcp-bridge/src/index.ts` calls heartbeat at startup (and in the explicit `probe` command), not on a five-minute timer.
+- `mcp-bridge/src/agent-client.ts` routes its heartbeat action to `hermes-gateway`, not `hermes-agent`.
+- The current `hermes-agent` function still supports a legacy `heartbeat` action.
+
+This points to a deployed/legacy bridge or another external caller that differs from the current source snapshot. It does not establish how many invocations it contributes to the quota.
+
+### What has been changed on this branch
+- Added this audit report only.
+- No runtime, frontend, Edge Function, migration, or configuration file has been changed.
+- No test/build was run because no executable code was changed.
+- No Supabase or Production action was taken.
