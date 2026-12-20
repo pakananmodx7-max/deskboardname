@@ -177,3 +177,24 @@ Combined theoretical idle traffic:
 - These are theoretical rates. Actual reduction depends on worker state, idle time, network behavior, and how Supabase counts requests.
 
 No lease renewal, job claim, job result, cancellation, or permission behavior was changed. No production runtime has been updated.
+
+
+## Final time-box assessment (20 Dec 2026)
+
+### Verified
+- GitHub Actions run `50573433506` completed successfully for head `65eb7a320ea938a03a5c8cbc19ed38baffac1c17`.
+- All six jobs succeeded: disposable Postgres migration/release rehearsal; Hermes gateway integration (ES256); standalone Worker typecheck/test/build; standalone MCP Bridge typecheck/test/build; main app lint/test/build; Hermes gateway integration (HS256).
+- Live VPS old worker was restored to `classn-hermes-worker:bd109be`, is running, and uses the current Hermes container network namespace after the failed attempt. User supplied `docker stats` showed it running at low CPU/memory.
+- New image `usage-fix-65eb7a3` built successfully, offline smoke test passed, token/state read-only test passed, Hermes API health returned 200, and `probe` returned gateway reachable/registered/jobsEnabled plus runtime reachable.
+- No database, student records, production Edge Function, or Supabase secrets were changed.
+
+### Explicit blockers to full completion
+- `hermes-worker/src/handoff.ts` writes `current-job.json`, but repository docs/ADR and source state that the Hermes MCP bridge-side job-mode reader is not implemented. Existing MCP servers in the live Hermes config use a persistent bridge credential. Therefore a new Worker must NOT be promoted as fully safe for multi-teacher/tool calls until per-job identity is enforced in the bridge/runtime.
+- Live Hermes data mount is `/docker/hermes-agent-hw1t/data -> /opt/data`; worker state is a separate bind mount `/opt/classn-worker/state -> /run/hermes-worker`. They are not shared. Do not solve this by exposing the worker token/state directory broadly to the Hermes process.
+- The live Hermes API and MCP configuration confirm the runtime is configured with existing `classn` and `classn_documents` MCP servers; this does not itself prove they can safely consume per-job worker tokens.
+- The original worker image was restored and is running. The failed switch occurred because a stale Hermes container ID was used in `--network container:<id>`; the worker was recovered using the current Hermes ID. Do not repeat this deployment command without resolving network lifecycle.
+- The current PR #2 targets `claude/classroom-management-ui-prototype-m8jk44`, not verified `main`. It is open and not merged. Do not merge to main or deploy solely to meet a time deadline.
+- Project/organization usage of 654,617 Edge Function invocations and 1.377 GB Log Ingestion has not been fully attributed. Current worker idle-loop estimates are theoretical and do not prove they account for those totals. The observed legacy `hermes-agent` calls every five minutes are a separate caller requiring attribution.
+
+### Safe conclusion
+The original service is restored. The candidate polling optimization is built and CI-verified but not deployed. Full production completion cannot be claimed until the per-job MCP identity/handoff is implemented and tested against the real Hermes runtime, the correct PR base is confirmed, and usage is attributed per project/function. Keep the current worker running; no further production changes are authorized by this report.
