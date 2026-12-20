@@ -159,3 +159,21 @@ Based on the confirmed idle loop, a narrowly scoped candidate optimization has b
 ## Remaining blocker
 
 The actual VPS diagnostic has not yet established whether the worker is usually idle, disabled, or unbound. The worker container output did not expose process command arguments or scheduled jobs because Python was unavailable and the fallback command was intentionally limited. The separate Hermes Agent container still needs caller/version inspection. The project-level 654,617 invocation and 1.377 GB log totals remain unexplained in full.
+
+
+## Additional idle-loop optimization prepared (branch only)
+
+A second narrowly scoped change is now prepared on the same feature branch:
+- Keep a successful worker heartbeat cached for 60 seconds, while continuing to call `worker_claim` on each 10-second idle poll.
+- The database marks a worker online when `last_heartbeat_at > now() - interval '2 minutes'` (migration 0040), so a 60-second heartbeat refresh leaves a one-minute margin.
+- This removes the redundant heartbeat RPC from most idle polls without delaying job claims.
+- If heartbeat fails, the cache is cleared immediately so the next tick retries.
+- Added a regression test that two immediate idle ticks make one heartbeat while still making both claim checks (via the existing fake gateway path).
+
+Combined theoretical idle traffic:
+- Before: heartbeat + claim every 3 seconds = 40 requests/minute.
+- After first change: heartbeat + claim every 10 seconds = 12 requests/minute.
+- After heartbeat caching: one heartbeat per 60 seconds plus one claim every 10 seconds = approximately 6.5 requests/minute, about 83.75% fewer requests during continuous idle time than the original 40/minute.
+- These are theoretical rates. Actual reduction depends on worker state, idle time, network behavior, and how Supabase counts requests.
+
+No lease renewal, job claim, job result, cancellation, or permission behavior was changed. No production runtime has been updated.
