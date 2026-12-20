@@ -25,6 +25,7 @@ class FakeGateway implements GatewayPort {
   failed: { jobId: string; code: string; message: string; retryable: boolean }[] = []
   toolCalls: { token: string; tool: string; args: unknown }[] = []
   renewals = 0
+  claimCalls = 0
   heartbeats: { platform: string; version: string; adapter: string }[] = []
 
   private guard() {
@@ -37,6 +38,7 @@ class FakeGateway implements GatewayPort {
   }
   claim() {
     this.guard()
+    this.claimCalls += 1
     if (!this.authorized) return Promise.resolve({ ok: false, code: 'unauthorized', job: null })
     if (!this.enabled) return Promise.resolve({ ok: true, enabled: false, job: null })
     if (this.running) return Promise.resolve({ ok: false, code: 'busy', job: null })
@@ -138,6 +140,7 @@ describe('worker loop', () => {
     expect(await worker.tick()).toBe('idle')
     expect(await worker.tick()).toBe('idle')
     expect(gateway.heartbeats).toHaveLength(1)
+    expect(gateway.claimCalls).toBe(2)
   })
 
   it('stops for good when the gateway does not know it (not registered or revoked)', async () => {
