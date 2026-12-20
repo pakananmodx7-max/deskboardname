@@ -97,3 +97,50 @@ This points to a deployed/legacy bridge or another external caller that differs 
 - No runtime, frontend, Edge Function, migration, or configuration file has been changed.
 - No test/build was run because no executable code was changed.
 - No Supabase or Production action was taken.
+
+
+## Critical finding: ClassN Hermes Worker is actually deployed
+
+The owner provided VPS output confirming:
+- Container `classn-hermes-worker` is running (uptime shown as 2 weeks).
+- It runs Node.js v22.3.5.
+- Environment variable names include `HERMES_GATEWAY_URL`, `HERMES_API_BASE_URL`, `HERMES_ADAPTER`, `HERMES_WORKER_STATE_DIR`, and `HERMES_WORKER_HISTORY`.
+- No secret values were exposed in the supplied output.
+
+This contradicts the repository README's stale status text that says the worker is only a local prototype and not approved for real-machine installation. The README should be reconciled with the actual deployment after confirming the deployment owner and configuration.
+
+### Exact idle-loop behavior found in source
+
+In `hermes-worker/src/worker.ts`:
+- Each `tick()` calls `gateway.heartbeat(...)` and then `gateway.claim()`.
+- When the result is `idle`, `runForever()` waits 3,000 ms before the next tick.
+- Therefore an idle worker can make up to 2 gateway Edge Function requests per 3-second loop: approximately 40 requests/minute, 2,400/hour, or 57,600/day if continuously idle.
+- When the result is `disabled` or `unbound`, it waits 30 seconds instead.
+- When offline, exponential backoff applies (up to 60 seconds).
+- While a job runs, it renews its lease at roughly one-third of the lease duration; this is expected job lifecycle traffic.
+
+The gateway client confirms these requests are to the single `hermes-gateway` Edge Function:
+- `worker_heartbeat`
+- `worker_claim`
+- `worker_renew` while a job runs
+- `worker_complete` / `worker_fail` after a job
+
+This makes the ClassN Worker a credible candidate contributor to Edge Function usage and logs. It is not yet proven to account for the full 654,617 project/organization usage figure.
+
+### Reconciliation against supplied metrics
+
+- `hermes-gateway` showed 11,603 invocations since deploy (about 20 days), despite 0 in the selected last hour.
+- The worker container uptime was shown as 2 weeks.
+- These figures are substantially lower than the theoretical continuous idle-loop rate, suggesting the worker may not have been continuously polling in idle mode, may often have been disabled/unbound, or the dashboard's metric window/aggregation differs. Do not infer actual worker request counts from the theoretical maximum.
+- `hermes-agent` calls every ~5 minutes remain a separate discrepancy: current checked-in MCP bridge sends heartbeat at startup to `hermes-gateway`, while logs show calls to the legacy `hermes-agent` endpoint. Inspect the separate Hermes Agent container/runtime caller too.
+
+### Safe recommendation (not yet implemented)
+
+1. Do not stop the worker or change production config yet.
+2. Measure actual worker request cadence using container logs or gateway logs for the same time period.
+3. Consider changing idle behavior to a longer adaptive backoff or server-supported long polling, while preserving prompt pickup of jobs, worker heartbeat freshness, lease renewals, cancellation, and shutdown behavior.
+4. Do not combine heartbeat and claim into a single request unless the gateway API and tests are deliberately redesigned; they have distinct semantics.
+5. Add tests proving no duplicate concurrent ticks and correct heartbeat/claim cadence.
+6. Confirm the worker's actual deployment mode and update stale README deployment status.
+
+No runtime code, migration, database, Supabase secret, Edge Function deployment, or production configuration was changed by this finding.
