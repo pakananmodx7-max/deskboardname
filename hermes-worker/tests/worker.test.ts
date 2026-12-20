@@ -133,6 +133,13 @@ describe('worker loop', () => {
     expect(gateway.heartbeats).toEqual([{ platform: 'test-x64', version: '0.1.0', adapter: 'mock' }])
   })
 
+  it('reuses a fresh heartbeat across idle checks but still claims on every poll', async () => {
+    const { gateway, worker } = setup()
+    expect(await worker.tick()).toBe('idle')
+    expect(await worker.tick()).toBe('idle')
+    expect(gateway.heartbeats).toHaveLength(1)
+  })
+
   it('stops for good when the gateway does not know it (not registered or revoked)', async () => {
     const { gateway, worker } = setup()
     gateway.authorized = false
