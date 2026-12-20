@@ -308,6 +308,22 @@ describe('worker loop', () => {
     expect(await worker.tick()).toBe('idle')
   })
 
+
+
+  it('backs off to a bounded 10-second interval when idle to reduce empty gateway requests', async () => {
+    const { gateway, worker } = setup()
+    const stop = new AbortController()
+    const waits: number[] = []
+    const result = await worker.runForever(stop.signal, async (ms) => {
+      waits.push(ms)
+      stop.abort()
+    })
+    expect(result).toBe('idle')
+    expect(waits).toEqual([10_000])
+    // One heartbeat and one claim are still performed per idle check.
+    expect(gateway.heartbeats).toHaveLength(1)
+  })
+
   it('one job at a time, in order, and the loop ends when told to', async () => {
     const order: string[] = []
     const { gateway, worker } = setup((job) => {
