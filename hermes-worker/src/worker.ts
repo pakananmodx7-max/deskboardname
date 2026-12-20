@@ -143,6 +143,7 @@ export class Worker {
     }
   }
 
+  /** Idle polling is deliberately bounded to one check every 10 seconds to reduce empty gateway traffic while keeping job pickup responsive. */
   /** Runs until the signal aborts or the gateway says this worker is not known. */
   async runForever(signal: AbortSignal, sleep: (ms: number) => Promise<void>): Promise<TickResult> {
     let offlineStreak = 0
@@ -150,7 +151,7 @@ export class Worker {
       const result = await this.tick()
       if (result === 'unauthorized') return result
       offlineStreak = result === 'offline' ? offlineStreak + 1 : 0
-      const wait = result === 'offline' ? Math.min(60_000, 2000 * 2 ** Math.min(offlineStreak, 5)) : result === 'disabled' || result === 'unbound' ? 30_000 : result === 'idle' ? 3000 : 250
+      const wait = result === 'offline' ? Math.min(60_000, 2000 * 2 ** Math.min(offlineStreak, 5)) : result === 'disabled' || result === 'unbound' ? 30_000 : result === 'idle' ? 10_000 : 250
       await sleep(wait)
     }
     return 'idle'
