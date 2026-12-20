@@ -144,3 +144,18 @@ This makes the ClassN Worker a credible candidate contributor to Edge Function u
 6. Confirm the worker's actual deployment mode and update stale README deployment status.
 
 No runtime code, migration, database, Supabase secret, Edge Function deployment, or production configuration was changed by this finding.
+
+
+## Isolated code change prepared on the audit branch
+
+Based on the confirmed idle loop, a narrowly scoped candidate optimization has been committed on `fix/classn-supabase-usage-audit`:
+- `hermes-worker/src/worker.ts`: changed only the idle wait from 3 seconds to 10 seconds.
+- `hermes-worker/tests/worker.test.ts`: added a test asserting the idle wait is 10,000 ms and that an idle check still sends its heartbeat.
+- This reduces the theoretical idle polling rate from 40 requests/minute to 12 requests/minute (one heartbeat + one claim every 10 seconds), a 70% reduction in idle gateway requests. This is a theoretical rate; actual savings depend on the worker's real idle/disabled/unbound periods.
+- Active-job lease renewal timing, job claim semantics, completion/failure reporting, cancellation, authorization, and database functions were not changed.
+- No tests or build have been executed in this environment; CI verification is still required.
+- This is source code only on the isolated feature branch. It has not been merged, deployed, or installed into the running VPS container. Production behavior is unchanged.
+
+## Remaining blocker
+
+The actual VPS diagnostic has not yet established whether the worker is usually idle, disabled, or unbound. The worker container output did not expose process command arguments or scheduled jobs because Python was unavailable and the fallback command was intentionally limited. The separate Hermes Agent container still needs caller/version inspection. The project-level 654,617 invocation and 1.377 GB log totals remain unexplained in full.
