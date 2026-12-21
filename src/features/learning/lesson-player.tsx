@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleDot, ClipboardList, FileText, ListTree } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { cn } from '@/lib/utils'
-import type { LessonView, UnitWithLessons } from '@/services/learning-content-service'
+import { getLearningFileUrl, type LessonView, type UnitWithLessons } from '@/services/learning-content-service'
 
 import { LessonContent, type AssignmentRef } from './lesson-content'
 import { BLOCK_LABEL, progressSummary, type LessonProgress } from './model'
@@ -31,6 +31,18 @@ export interface PlayerCourse {
   rootHref?: string
 }
 
+/** Signed URL of the unit's cover (ภาพปก), or null while loading, when there is none, or when it cannot be read. */
+function useUnitCover(coverPath: string | null): string | null {
+  const [loaded, setLoaded] = useState<{ path: string; url: string | null } | null>(null)
+  useEffect(() => {
+    if (!coverPath) return
+    let live = true
+    getLearningFileUrl(coverPath).then((url) => live && setLoaded({ path: coverPath, url }), () => live && setLoaded({ path: coverPath, url: null }))
+    return () => { live = false }
+  }, [coverPath])
+  return coverPath && loaded?.path === coverPath ? loaded.url : null
+}
+
 export function LessonPlayer({ view, units, progress, go, resolveAssignment, actions, banner, course, mobileBar }: {
   view: LessonView
   units: UnitWithLessons[]
@@ -45,6 +57,9 @@ export function LessonPlayer({ view, units, progress, go, resolveAssignment, act
   mobileBar?: ReactNode
 }) {
   const order = units.flatMap((u) => u.lessons)
+  const cover = useUnitCover(view.unit.coverPath)
+  const [coverFailed, setCoverFailed] = useState<string | null>(null)
+  const showCover = cover !== null && coverFailed !== cover
   const at = order.findIndex((l) => l.id === view.lesson.id)
   const prev = at > 0 ? order[at - 1] : null
   const next = at >= 0 && at < order.length - 1 ? order[at + 1] : null
@@ -124,10 +139,21 @@ export function LessonPlayer({ view, units, progress, go, resolveAssignment, act
             </div>
           </div>
         )}
-        <header className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">หน่วยที่ {unitNo || '-'} · {view.unit.title}</p>
-          <h1 className="break-words text-xl font-semibold leading-snug sm:text-2xl" data-testid="lesson-title">{view.lesson.title}</h1>
-          {view.lesson.summary && <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{view.lesson.summary}</p>}
+        <header className="flex items-start gap-3 sm:gap-4">
+          {showCover && (
+            <img
+              src={cover}
+              alt={`ภาพปกหน่วยที่ ${unitNo || '-'}`}
+              onError={() => setCoverFailed(cover)}
+              className="aspect-[2/1] w-28 shrink-0 rounded-xl border border-border bg-muted object-cover sm:w-44"
+              data-testid="lesson-unit-cover"
+            />
+          )}
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">หน่วยที่ {unitNo || '-'} · {view.unit.title}</p>
+            <h1 className="break-words text-xl font-semibold leading-snug sm:text-2xl" data-testid="lesson-title">{view.lesson.title}</h1>
+            {view.lesson.summary && <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{view.lesson.summary}</p>}
+          </div>
         </header>
 
         <details className="rounded-2xl border border-border bg-card lg:hidden">
