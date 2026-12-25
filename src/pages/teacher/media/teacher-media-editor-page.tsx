@@ -18,6 +18,8 @@ import { thaiDate } from '@/features/student-portal-v2/derive'
 import { ErrorState, Pill, SkeletonRows, type Tone } from '@/features/student-portal-v2/ui'
 import { useLoad } from '@/features/student-portal-v2/use-load'
 import { useAuth } from '@/lib/auth-context'
+import { trackLabel, type GuestTrack } from '@/features/guest-media/model'
+import { getGuestTracks, getMediaGuestTracks, isGuestLibraryInstalled, setMediaGuestTracks } from '@/services/guest-media-service'
 import { cn } from '@/lib/utils'
 import {
   getEmbedHosts, getMediaItem, getMediaScope, getMediaTargets, saveMedia, setMediaCover, setMediaStatus, setMediaTargets, uploadMediaCover,
@@ -40,8 +42,18 @@ export function TeacherMediaEditorPage() {
   const scope = useLoad(getMediaScope)
   const hosts = useLoad(getEmbedHosts)
   const existing = useLoad(async () => (mediaId ? { ...(await getMediaItem(mediaId)), targets: await getMediaTargets(mediaId) } : null), [mediaId])
+  // the guest library (0060) is optional: if it is missing or fails, the editor works as before
+  const guest = useLoad(async (): Promise<GuestSetup> => {
+    try {
+      const tracks = await getGuestTracks()
+      const own = mediaId ? await getMediaGuestTracks(mediaId) : { installed: await isGuestLibraryInstalled(), codes: [] }
+      return { tracks, ...own }
+    } catch {
+      return { tracks: [], installed: false, codes: [] }
+    }
+  }, [mediaId])
 
-  if (scope.loading || hosts.loading || existing.loading) return <SkeletonRows rows={6} />
+  if (scope.loading || hosts.loading || existing.loading || guest.loading) return <SkeletonRows rows={6} />
   if (scope.error) return <ErrorState message={scope.error} onRetry={scope.reload} />
   if (hosts.error) return <ErrorState message={hosts.error} onRetry={hosts.reload} />
   if (existing.error) return <ErrorState message={existing.error} onRetry={existing.reload} />
@@ -56,11 +68,18 @@ export function TeacherMediaEditorPage() {
       hosts={hosts.data ?? new Set()}
       isAdmin={profile?.role === 'admin'}
       reload={existing.reload}
+      guest={guest.data ?? { tracks: [], installed: false, codes: [] }}
     />
   )
 }
 
-function MediaForm({ mediaId, item, initialTargets, scope: s, hosts, isAdmin, reload }: {
+interface GuestSetup {
+  tracks: GuestTrack[]
+  installed: boolean
+  codes: string[]
+}
+
+function MediaForm({ mediaId, item, initialTargets, scope: s, hosts, isAdmin, reload, guest }: {
   mediaId: string | undefined
   item: MediaWithCover | null
   initialTargets: MediaTargets
@@ -68,6 +87,7 @@ function MediaForm({ mediaId, item, initialTargets, scope: s, hosts, isAdmin, re
   hosts: Set<string>
   isAdmin: boolean
   reload: () => void
+  guest: GuestSetup
 }) {
   const navigate = useNavigate()
   const { toast } = useToast()
@@ -76,6 +96,7 @@ function MediaForm({ mediaId, item, initialTargets, scope: s, hosts, isAdmin, re
     : EMPTY)
   const [objectivesText, setObjectivesText] = useState(() => item?.objectives.join('\n') ?? '')
   const [targets, setTargets] = useState<MediaTargets>(initialTargets)
+  const [guestCodes, setGuestCodes] = useState<string[]>(guest.codes)
   const [status, setStatus] = useState<MediaStatus>(item?.status ?? 'draft')
   const [coverPath, setCoverPath] = useState<string | null>(item?.coverPath ?? null)
   const [coverPreview, setCoverPreview] = useState<string | null>(item?.coverUrl ?? null)
@@ -116,6 +137,7 @@ function MediaForm({ mediaId, item, initialTargets, scope: s, hosts, isAdmin, re
       setCoverFile(null)
     }
     await setMediaTargets(saved.id, targets)
+    if (guest.installed) await setMediaGuestTracks(saved.id, guestCodes)
     return saved.id
   }
 
@@ -245,6 +267,20 @@ function MediaForm({ mediaId, item, initialTargets, scope: s, hosts, isAdmin, re
                   ))}
                 </div>
               </details>
+            )}
+          </Card>
+
+          <Card title="คลังสื่อแบบเยี่ยมชม">
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              นักเรียนเปิดดูได้จากหน้าแรก ปุ่ม “เยี่ยมชมคลังสื่อ” โดยเลือกรายวิชาแล้วใส่เลขประจำตัวอย่างเดียว ไม่ต้องใส่รหัสผ่านหรืออีเมล
+              สื่อจะแสดงเมื่อเผยแพร่แล้วเท่านั้น
+            </p>
+            {guest.installed ? (
+              <CheckGroup title="แสดงในคลังสื่อของรายวิชา" testId="media-guest-tracks" empty="ยังไม่มีรายวิชาในคลังสื่อแบบเยี่ยมชม"
+                options={guest.tracks.map((t) => ({ id: t.code, label: trackLabel(t) }))}
+                selected={guestCodes} onToggle={(code) => setGuestCodes((c) => (c.includes(code) ? c.filter((x) => x !== code) : [...c, code]))} />
+            ) : (
+              <p className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground" data-testid="media-guest-missing">ยังเลือกไม่ได้ เพราะฐานข้อมูลยังไม่ได้ติดตั้งคลังสื่อแบบเยี่ยมชม (0060)</p>
             )}
           </Card>
         </div>

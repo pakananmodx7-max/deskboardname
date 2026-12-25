@@ -287,6 +287,12 @@ SQL
   out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0046_attendance_clear_records.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
   [ "$(printf '%s\n' "$out" | grep -c 'PASS ')" = "10" ] || { printf '%s\n' "$out" | tail -20; exit 1; }
   echo "  ok 0046: re-apply, owner clears one student only, refusals (other teacher, other room, unlinked subject, agent, anon), no DELETE policy; 10 SQL assertions"
+
+  # 0060: คลังสื่อแบบเยี่ยมชม — applied by the loop above; re-applied here (re-runnable), then the behaviour test.
+  psql_db -f supabase/migrations/0060_guest_media_library.sql >/dev/null
+  out="$(PGOPTIONS="-c client_min_messages=notice" psql_db -f supabase/tests/0060_guest_media_library.sql 2>&1)" || { printf '%s\n' "$out" | tail -20; exit 1; }
+  printf '%s\n' "$out" | grep -q 'ALL 0060 GUEST LIBRARY TESTS PASSED' || { printf '%s\n' "$out" | tail -20; exit 1; }
+  echo "  ok 0060: re-apply, leading zero kept, refusals (no zero, inactive, malformed, unknown subject), media only, anon has no table access, rate limit, owner-only ticks; $(printf '%s\n' "$out" | grep -c 'PASS ') SQL assertions"
 }
 
 run_scenario full ""
