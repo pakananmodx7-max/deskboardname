@@ -176,7 +176,7 @@ export function ClassroomAnalyticsDashboard(props: ClassroomAnalyticsDashboardPr
             👋
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl font-extrabold tracking-tight text-foreground max-sm:whitespace-normal sm:text-3xl">สวัสดี, {props.teacherName}</h1>
+            <h1 className="truncate text-2xl font-bold text-foreground max-sm:whitespace-normal sm:text-3xl">สวัสดี, {props.teacherName}</h1>
             <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">
               ภาพรวมห้องเรียน การเข้าเรียน และการส่งงานของคุณ{scope ? ` ${scopePhrase(scope)}` : ''}
             </p>
@@ -310,7 +310,7 @@ function SemesterInfoCard({
   return (
     <section aria-label="ภาคเรียนที่เลือก" className="relative overflow-hidden rounded-3xl border border-border/80 bg-card p-4 shadow-soft sm:p-5">
       <div className="flex items-center gap-4">
-        <span className="kc-tone-blue kc-tone-chip flex size-12 shrink-0 items-center justify-center rounded-2xl sm:size-16">
+        <span className="kc-tone-butter kc-tone-chip flex size-12 shrink-0 items-center justify-center rounded-2xl sm:size-16">
           <CalendarDays className="size-6 sm:size-8" />
         </span>
         <div className="min-w-0 flex-1">

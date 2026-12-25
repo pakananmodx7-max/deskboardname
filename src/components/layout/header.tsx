@@ -72,7 +72,7 @@ function DemoHeader({ onOpenMobileMenu }: HeaderProps) {
   }
 
   return (
-    <header className="flex h-16 items-center gap-3 border-b border-border bg-card px-4 max-sm:gap-1 max-sm:px-2.5 sm:px-6">
+    <header className="flex h-16 items-center gap-3 border-b border-sidebar-border bg-sidebar px-4 max-sm:gap-1 max-sm:px-2.5 sm:px-6">
       <MenuButton onOpenMobileMenu={onOpenMobileMenu} />
 
       <div className="flex flex-1 items-center gap-3 max-sm:min-w-0 max-sm:gap-2 sm:gap-4">
@@ -145,7 +145,7 @@ function RealHeader({ onOpenMobileMenu }: HeaderProps) {
   }
 
   return (
-    <header className="flex h-16 items-center gap-3 border-b border-border bg-card px-4 max-sm:gap-1 max-sm:px-2.5 sm:px-6">
+    <header className="flex h-16 items-center gap-3 border-b border-sidebar-border bg-sidebar px-4 max-sm:gap-1 max-sm:px-2.5 sm:px-6">
       <MenuButton onOpenMobileMenu={onOpenMobileMenu} />
 
       <div className="flex flex-1 items-center gap-3 max-sm:min-w-0 max-sm:gap-2 sm:gap-4">
