@@ -320,6 +320,11 @@
       -4.8rem 0 0 -0.04rem var(--tone-lavender);
   }
 
+  /* An organic, hand-drawn-looking blob for icon chips. */
+  .kc-blob {
+    border-radius: 58% 42% 52% 48% / 46% 56% 44% 54%;
+  }
+
   /* Page canvas behind the dashboard: a faint lavender top fading into
      the cream page. */
   .kc-dashboard-backdrop {

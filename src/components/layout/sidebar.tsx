@@ -1,8 +1,9 @@
-import { ChevronDown, GraduationCap, X } from 'lucide-react'
+import { ChevronDown, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
-import { isGroupActive, isLinkActive, navItems, resolveGroupExpanded, type NavEntry, type NavGroup, type NavLink as NavLinkItem } from '@/components/layout/nav-items'
+import { ClassNBlobMark } from '@/components/brand/doodles'
+import { isGroupActive, isLinkActive, navItems, resolveGroupExpanded, type NavEntry, type NavGroup, type NavLink as NavLinkItem, type NavTone } from '@/components/layout/nav-items'
 import { SemesterSelect } from '@/features/semester/semester-select'
 import { cn } from '@/lib/utils'
 
@@ -12,7 +13,7 @@ interface SidebarProps {
 }
 
 const LINK_CLASSES =
-  'group flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-[color,background-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
+  'group flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-medium transition-[color,background-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50'
 /** A fully filled pill (not just a tint) — the strongest, most obvious
  * "you are here" signal in the nav, matching the same solid-primary
  * pill language used by the segmented filters elsewhere in the app. */
@@ -20,8 +21,19 @@ const LINK_ACTIVE = 'bg-sidebar-active text-sidebar-active-foreground shadow-sm'
 const LINK_INACTIVE = 'text-sidebar-foreground/80 hover:bg-sidebar-active/10 hover:text-sidebar-foreground'
 /** Gradient + soft glow layered on the solid active pill (index.css). */
 const ACTIVE_ACCENT = 'kc-nav-active'
-/** Inactive icons pick up the primary color on hover. */
-const ICON_INACTIVE = 'text-muted-foreground transition-colors group-hover:text-primary'
+/** The entry's icon in a small pastel chip (its tone from nav-items). */
+function ToneIcon({ icon: Icon, tone, active }: { icon: LucideIcon; tone?: NavTone; active?: boolean }) {
+  return (
+    <span
+      className={cn(
+        `kc-tone-${tone ?? 'lavender'} kc-tone-chip flex size-8 shrink-0 items-center justify-center rounded-xl transition-transform duration-200`,
+        active && 'ring-2 ring-[color-mix(in_oklab,var(--tone)_35%,transparent)]',
+      )}
+    >
+      <Icon className="size-[17px]" />
+    </span>
+  )
+}
 
 function NavLeafRow({ item, onNavigate }: { item: NavLinkItem; onNavigate?: () => void }) {
   const { pathname } = useLocation()
@@ -35,7 +47,7 @@ function NavLeafRow({ item, onNavigate }: { item: NavLinkItem; onNavigate?: () =
       aria-current={active ? 'page' : undefined}
       className={cn(LINK_CLASSES, active ? cn(LINK_ACTIVE, ACTIVE_ACCENT) : LINK_INACTIVE)}
     >
-      <item.icon className={cn('size-[18px] shrink-0', !active && ICON_INACTIVE)} />
+      <ToneIcon icon={item.icon} tone={item.tone} active={active} />
       <span className="truncate">{item.label}</span>
       {item.badge && (
         <span className="ml-auto shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
@@ -102,12 +114,12 @@ function NavGroupRow({ group, onNavigate }: { group: NavGroup; onNavigate?: () =
           active ? 'font-semibold text-sidebar-foreground hover:bg-sidebar-active/10' : LINK_INACTIVE,
         )}
       >
-        <group.icon className={cn('size-[18px] shrink-0', active ? 'text-primary' : ICON_INACTIVE)} />
+        <ToneIcon icon={group.icon} tone={group.tone} />
         <span className="min-w-0 flex-1 truncate">{group.label}</span>
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !expanded && '-rotate-90')} aria-hidden="true" />
       </button>
       {expanded && (
-        <ul id={listId} aria-label={group.label} className="ml-5 mt-0.5 space-y-0.5 border-l border-sidebar-border pl-2">
+        <ul id={listId} aria-label={group.label} className="ml-6 mt-0.5 space-y-0.5 border-l-2 border-dashed border-sidebar-border pl-2">
           {group.children.map((child) => (
             <li key={child.to}>
               <NavLeafRow item={child} onNavigate={onNavigate} />
@@ -138,11 +150,9 @@ function SidebarContent({ onNavigate, mobile = false }: { onNavigate?: () => voi
   return (
     <div className="kc-sidebar-surface flex h-full flex-col text-sidebar-foreground">
       <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-5">
-        <div className="kc-nav-active flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <GraduationCap className="size-5" />
-        </div>
+        <ClassNBlobMark className="size-10" />
         <div className="min-w-0 leading-tight">
-          <p className="truncate text-sm font-bold tracking-tight text-foreground">Class N</p>
+          <p className="truncate font-display text-base font-bold text-foreground">Class N</p>
           <p className="truncate text-xs text-muted-foreground">ระบบจัดการห้องเรียน</p>
         </div>
       </div>
@@ -176,11 +186,11 @@ function CompactRailLink({ item, pathname }: { item: NavLinkItem; pathname: stri
       title={item.label}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex size-10 items-center justify-center rounded-full transition-[color,background-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-        active ? cn('bg-sidebar-active text-sidebar-active-foreground', ACTIVE_ACCENT) : 'text-sidebar-foreground/80 hover:bg-sidebar-active/10 hover:text-primary',
+        'flex size-11 items-center justify-center rounded-2xl transition-[color,background-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+        active ? cn('bg-sidebar-active', ACTIVE_ACCENT) : 'hover:bg-sidebar-active/40',
       )}
     >
-      <item.icon className="size-5" />
+      <ToneIcon icon={item.icon} tone={item.tone} active={active} />
       <span className="sr-only">{item.label}</span>
     </Link>
   )
@@ -195,9 +205,7 @@ function CompactSidebarContent() {
   return (
     <div className="kc-sidebar-surface flex h-full flex-col items-center text-sidebar-foreground">
       <div className="flex h-16 w-full items-center justify-center border-b border-sidebar-border">
-        <div className="kc-nav-active flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <GraduationCap className="size-5" />
-        </div>
+        <ClassNBlobMark className="size-10" />
       </div>
 
       <nav aria-label="เมนูหลัก" className="flex flex-1 flex-col items-center gap-1.5 overflow-y-auto py-4">
