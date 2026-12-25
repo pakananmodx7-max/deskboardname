@@ -1,5 +1,5 @@
-import { Archive, ArchiveRestore, ArrowLeft, Copy, ExternalLink, FileText, Pin, PinOff, Plus, Search, StickyNote, Trash2 } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Archive, ArchiveRestore, ArrowLeft, Copy, ExternalLink, FileText, Pin, PinOff, Plus, Redo2, Search, StickyNote, Trash2, Undo2 } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 
 import { useWorkspaceState, useWorkspaceStore } from './workspace-hooks'
 import { formatThaiDateTime } from './workspace-dates'
+import { BIG_DELETE_CHARS, canRedo, canUndo, createHistory, deletedChars, record, redo, undo, type NoteFields, type NoteHistory } from './note-history'
 import { hostLabel } from './workspace-links-model'
 import {
   DEFAULT_NOTE_CATEGORIES,
@@ -155,6 +156,56 @@ function NoteEditor({ note, categories, onClose }: { note: WorkspaceNote; catego
   const draft = state.recoverableDrafts[note.id]
   const links = useMemo(() => extractLinks(body), [body])
 
+  // Undo / redo while the note is open (note-history.ts): every edit is recorded,
+  // and undoing puts the text back and saves it again like any other edit.
+  const [history, setHistory] = useState<NoteHistory>(() => createHistory({ title: note.title, body: note.body, category: note.category ?? '', tags: formatTags(note.tags) }))
+  const historyRef = useRef(history)
+  const commitHistory = (h: NoteHistory) => {
+    historyRef.current = h
+    setHistory(h)
+  }
+  const applyFields = useCallback(
+    (f: NoteFields) => {
+      setTitle(f.title)
+      setBody(f.body)
+      setCategory(f.category)
+      setTags(f.tags)
+      store.editNote(note.id, { title: f.title, body: f.body, category: f.category.trim() || null, tags: parseTags(f.tags) }, { immediate: false })
+    },
+    [store, note.id],
+  )
+  const undoEdit = useCallback(() => {
+    const h = undo(historyRef.current)
+    if (h === historyRef.current) return
+    historyRef.current = h
+    setHistory(h)
+    applyFields(h.present)
+  }, [applyFields])
+  const redoEdit = useCallback(() => {
+    const h = redo(historyRef.current)
+    if (h === historyRef.current) return
+    historyRef.current = h
+    setHistory(h)
+    applyFields(h.present)
+  }, [applyFields])
+  const track = (patch: Partial<NoteFields>) => {
+    const prev = historyRef.current.present
+    const next = { ...prev, ...patch }
+    commitHistory(record(historyRef.current, next, Date.now()))
+    if (deletedChars(prev, next) >= BIG_DELETE_CHARS) toast('ลบข้อความแล้ว', 'info', { action: { label: 'ย้อนกลับ', onClick: undoEdit } })
+  }
+  const onEditorKeyDown = (e: React.KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+    const key = e.key.toLowerCase()
+    if (key === 'z' && !e.shiftKey) {
+      e.preventDefault()
+      undoEdit()
+    } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+      e.preventDefault()
+      redoEdit()
+    }
+  }
+
   // Leaving the note (another note, another tab, unmount) saves right away.
   useEffect(() => () => void store.flushNote(note.id), [store, note.id])
 
@@ -172,10 +223,11 @@ function NoteEditor({ note, categories, onClose }: { note: WorkspaceNote; catego
     setBody(n.body)
     setCategory(n.category ?? '')
     setTags(formatTags(n.tags))
+    track({ title: n.title, body: n.body, category: n.category ?? '', tags: formatTags(n.tags) })
   }
 
   return (
-    <div className="flex h-full flex-col" data-testid="note-editor">
+    <div className="flex h-full flex-col" data-testid="note-editor" onKeyDown={onEditorKeyDown}>
       <div className="flex flex-wrap items-center gap-1 border-b border-border px-3 py-2 sm:px-4">
         <Button type="button" variant="ghost" size="sm" onClick={onClose} className="lg:hidden" aria-label="กลับไปรายการบันทึก">
           <ArrowLeft />
@@ -183,6 +235,13 @@ function NoteEditor({ note, categories, onClose }: { note: WorkspaceNote; catego
         </Button>
         <SaveIndicator status={status} />
         <span className="ml-auto flex items-center gap-0.5">
+          <IconAction label="ย้อนกลับ (Ctrl+Z)" onClick={undoEdit} disabled={!canUndo(history)} testId="note-undo">
+            <Undo2 />
+          </IconAction>
+          <IconAction label="ทำซ้ำ (Ctrl+Shift+Z)" onClick={redoEdit} disabled={!canRedo(history)} testId="note-redo">
+            <Redo2 />
+          </IconAction>
+          <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
           <IconAction label={note.pinned ? 'เลิกปักหมุด' : 'ปักหมุด'} onClick={() => edit({ pinned: !note.pinned }, true)} pressed={note.pinned}>
             {note.pinned ? <PinOff /> : <Pin />}
           </IconAction>
@@ -268,6 +327,7 @@ function NoteEditor({ note, categories, onClose }: { note: WorkspaceNote; catego
           onChange={(e) => {
             setTitle(e.target.value)
             edit({ title: e.target.value })
+            track({ title: e.target.value })
           }}
           placeholder="ชื่อบันทึก"
           className="w-full rounded-lg bg-transparent px-1 text-xl font-bold text-foreground outline-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-primary/30"
@@ -285,6 +345,7 @@ function NoteEditor({ note, categories, onClose }: { note: WorkspaceNote; catego
               onChange={(v) => {
                 setCategory(v)
                 edit({ category: v.trim() || null })
+                track({ category: v })
               }}
             />
           </div>
@@ -298,6 +359,7 @@ function NoteEditor({ note, categories, onClose }: { note: WorkspaceNote; catego
               onChange={(e) => {
                 setTags(e.target.value)
                 edit({ tags: parseTags(e.target.value) })
+                track({ tags: e.target.value })
               }}
               placeholder="เช่น ม.2, กิจกรรม"
             />
@@ -313,6 +375,7 @@ function NoteEditor({ note, categories, onClose }: { note: WorkspaceNote; catego
           onChange={(e) => {
             setBody(e.target.value)
             edit({ body: e.target.value })
+            track({ body: e.target.value })
           }}
           placeholder="เริ่มพิมพ์บันทึก… วางลิงก์ http(s) ได้ ระบบจะแสดงไว้ด้านล่าง"
           className="min-h-60 w-full flex-1 resize-none rounded-xl border border-input bg-background px-3.5 py-3 text-[15px] leading-relaxed shadow-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30"
@@ -356,7 +419,7 @@ function NoteEditor({ note, categories, onClose }: { note: WorkspaceNote; catego
   )
 }
 
-function IconAction({ label, onClick, children, pressed, destructive }: { label: string; onClick: () => void; children: React.ReactNode; pressed?: boolean; destructive?: boolean }) {
+function IconAction({ label, onClick, children, pressed, destructive, disabled, testId }: { label: string; onClick: () => void; children: React.ReactNode; pressed?: boolean; destructive?: boolean; disabled?: boolean; testId?: string }) {
   return (
     <button
       type="button"
@@ -364,7 +427,9 @@ function IconAction({ label, onClick, children, pressed, destructive }: { label:
       aria-label={label}
       aria-pressed={pressed}
       title={label}
-      className={cn('rounded-full p-2 text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&_svg]:size-4', destructive ? 'hover:text-destructive' : 'hover:text-foreground', pressed && 'text-amber-500')}
+      disabled={disabled}
+      data-testid={testId}
+      className={cn('rounded-full p-2 text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4', destructive ? 'hover:text-destructive' : 'hover:text-foreground', pressed && 'text-amber-500')}
     >
       {children}
     </button>
