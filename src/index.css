@@ -2,6 +2,8 @@
 
 @theme inline {
   --font-sans: "Noto Sans Thai", "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* Rounded, hand-written feel for headings and big numbers only. */
+  --font-display: "Mali", "Noto Sans Thai", ui-rounded, system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -59,71 +61,81 @@
      range this design pass asks for (rounded-lg = 16px, rounded-xl =
      20px); pill controls (buttons, badges, segmented filters) use
      Tailwind's own `rounded-full` directly, independent of this scale. */
-  --radius: 1rem;
+  --radius: 1.25rem;
 
-  /* Modern Minimal Blue & White — one blue for every accent, white
-     cards on a faint blue-grey canvas, a single text navy. Status colours
-     (success / warning / destructive) stay for status only. */
-  --background: #f5f8fc;
-  --foreground: #172b4d;
+  /* Soft Pastel Classroom — warm cream paper, one periwinkle accent, a
+     family of pastel tones (lavender, mint, peach, butter, sky, pink) for
+     icon chips and decoration only. Low glare for long days at the desk.
+     Contrast (WCAG AA, measured): text #3d3756 on the canvas 10.5:1,
+     muted #6e6784 on the canvas 5.0:1, white on primary #5b6acb 4.8:1,
+     secondary text #4a57b0 on #eceefc 5.5:1. Status colours stay for status. */
+  --background: #fbf7f2;
+  --foreground: #3d3756;
 
   --card: #ffffff;
-  --card-foreground: #172b4d;
+  --card-foreground: #3d3756;
 
   --popover: #ffffff;
-  --popover-foreground: #172b4d;
+  --popover-foreground: #3d3756;
 
-  --primary: #3b82c4;
+  --primary: #5b6acb;
   --primary-foreground: #ffffff;
-  --primary-hover: #2d6da8;
+  --primary-hover: #4b59b8;
   /* Icon circles, selected chips, the banner wash. */
-  --primary-light: #eaf3fc;
+  --primary-light: #eef0fd;
 
-  /* Secondary buttons: light blue with blue text. */
-  --secondary: #eaf3fc;
-  --secondary-foreground: #2d6da8;
+  /* Secondary buttons: soft periwinkle with deeper text. */
+  --secondary: #eceefc;
+  --secondary-foreground: #4a57b0;
 
-  --muted: #f1f5fa;
-  --muted-foreground: #64748b;
+  --muted: #f6f1ea;
+  --muted-foreground: #6e6784;
 
   /* Hover background for ghost/outline controls and menu rows. */
-  --accent: #edf4fb;
-  --accent-foreground: #172b4d;
+  --accent: #f3effb;
+  --accent-foreground: #3d3756;
 
-  /* Soft red — clearly "danger" but not a harsh, saturated alarm red. */
-  --destructive: oklch(0.62 0.16 21);
-  --destructive-foreground: oklch(0.99 0.005 21);
+  /* Soft rose — clearly "danger" without an alarm-red glare. */
+  --destructive: #c2505d;
+  --destructive-foreground: #ffffff;
 
-  /* Soft green — the one and only "submitted/success" color. */
-  --success: oklch(0.64 0.12 152);
-  --success-foreground: oklch(0.99 0.005 152);
+  /* Soft mint green — the one and only "submitted/success" colour. */
+  --success: #3a8262;
+  --success-foreground: #ffffff;
 
-  --warning: oklch(0.78 0.14 75);
-  --warning-foreground: oklch(0.28 0.05 75);
+  --warning: #ecb95f;
+  --warning-foreground: #4a3412;
 
-  --border: #e2eaf3;
-  --input: #e2eaf3;
-  --ring: #3b82c4;
+  --border: #eee6db;
+  --input: #e4dacd;
+  --ring: #8f9be6;
 
-  /* Sidebar: white with a hint of blue, a step lighter than the canvas. */
-  --sidebar: #f8fafd;
-  --sidebar-foreground: #2b3a55;
-  --sidebar-border: #e2eaf3;
-  --sidebar-active: #3b82c4;
-  --sidebar-active-foreground: #ffffff;
+  /* Sidebar: a warm paper strip; the current item is a pastel pill. */
+  --sidebar: #fffaf4;
+  --sidebar-foreground: #3d3756;
+  --sidebar-border: #efe6da;
+  --sidebar-active: #e9ebfd;
+  --sidebar-active-foreground: #4a57b0;
 
   /* Accent hue for dashboard surfaces (icon chips, hover glow). */
   --tone-blue: var(--primary);
+  /* Pastel tones for icon chips and decoration (never for body text). */
+  --tone-lavender: #8a76d6;
+  --tone-mint: #3f9b78;
+  --tone-peach: #e0835a;
+  --tone-butter: #c9932a;
+  --tone-sky: #4f93cf;
+  --tone-pink: #d4689a;
 
   /* "Class N" (TechText) in the dashboard banner. */
-  --class-n-ink: #285a99;
-  --class-n-accent: #5685c2;
+  --class-n-ink: #5b6acb;
+  --class-n-accent: #e0835a;
 
   /* ---- Shared design tokens (docs/design-system/CSS_ARCHITECTURE.md) ------------------------
      Read by the shared components; a theme scope (.student-portal, .theme-academic) retunes them
      for its own subtree only. These defaults reproduce the app's existing look exactly. */
   /* informational notices (neutral, not a warning) */
-  --info: #2f6db0;
+  --info: #4f6fbf;
   --info-foreground: #ffffff;
   /* corners of controls: buttons (--radius-control) and chips / tags (--radius-chip) */
   --radius-control: 9999px;
@@ -132,8 +144,8 @@
   --border-width: 1px;
   --border-width-strong: 2px;
   /* elevation: cards (.shadow-soft) and overlays (.shadow-elevated) */
-  --shadow-card: 0 1px 2px 0 rgb(23 43 77 / 0.04), 0 8px 24px -12px rgb(23 43 77 / 0.1);
-  --shadow-overlay: 0 2px 4px 0 rgb(15 23 42 / 0.06), 0 24px 48px -12px rgb(15 23 42 / 0.22);
+  --shadow-card: 0 1px 2px 0 rgb(92 70 48 / 0.04), 0 10px 26px -14px rgb(92 70 120 / 0.16);
+  --shadow-overlay: 0 2px 4px 0 rgb(61 55 86 / 0.06), 0 24px 48px -12px rgb(61 55 86 / 0.24);
   /* Thai needs taller lines than Latin text so marks above and below never collide */
   --leading-thai: 1.6;
 }
@@ -205,6 +217,17 @@
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     transition: background-color 150ms ease, color 150ms ease;
+    /* Faint dot-grid "notebook paper" behind everything; cards sit on top. */
+    background-image: radial-gradient(color-mix(in oklab, var(--foreground) 7%, transparent) 1px, transparent 1.2px);
+    background-size: 22px 22px;
+  }
+
+  /* Headings in the rounded display face — friendly, still easy to read. */
+  h1,
+  h2,
+  [data-slot='card-title'] {
+    font-family: var(--font-display);
+    letter-spacing: 0;
   }
 }
 
@@ -237,25 +260,75 @@
      Dashboard (หน้าภาพรวม) surfaces — decoration only, never content.
      ------------------------------------------------------------------ */
   .kc-tone-blue { --tone: var(--tone-blue); }
+  .kc-tone-lavender { --tone: var(--tone-lavender); }
+  .kc-tone-mint { --tone: var(--tone-mint); }
+  .kc-tone-peach { --tone: var(--tone-peach); }
+  .kc-tone-butter { --tone: var(--tone-butter); }
+  .kc-tone-sky { --tone: var(--tone-sky); }
+  .kc-tone-pink { --tone: var(--tone-pink); }
 
   /* Soft icon chip in the element's tone. */
   .kc-tone-chip {
-    background: color-mix(in oklab, var(--tone) 12%, var(--card));
+    background: color-mix(in oklab, var(--tone) 14%, var(--card));
     color: var(--tone);
   }
-
-  /* Greeting banner: a light-blue wash fading to white. */
-  .kc-hero {
-    background:
-      radial-gradient(60% 120% at 100% 0%, color-mix(in oklab, var(--primary) 8%, transparent), transparent 70%),
-      linear-gradient(110deg, var(--primary-light) 0%, color-mix(in oklab, var(--primary-light) 45%, var(--card)) 55%, var(--card) 100%);
-    border-color: var(--border);
+  /* A card washed very lightly in its tone, with a soft tinted edge. */
+  .kc-tone-card {
+    background: linear-gradient(160deg, color-mix(in oklab, var(--tone) 9%, var(--card)) 0%, var(--card) 70%);
+    border-color: color-mix(in oklab, var(--tone) 18%, var(--border));
   }
 
-  /* Page canvas behind the dashboard: a faint blue top fading into the
-     page background. */
+  /* Greeting banner: a pastel sky (lavender, peach, mint) with soft
+     cloud blobs and little sparkles drawn in CSS. */
+  .kc-hero {
+    background:
+      radial-gradient(45% 90% at 100% 0%, color-mix(in oklab, var(--tone-peach) 16%, transparent), transparent 70%),
+      radial-gradient(40% 80% at 0% 100%, color-mix(in oklab, var(--tone-mint) 14%, transparent), transparent 70%),
+      linear-gradient(115deg, color-mix(in oklab, var(--tone-lavender) 14%, var(--card)) 0%, color-mix(in oklab, var(--primary-light) 70%, var(--card)) 50%, color-mix(in oklab, var(--tone-butter) 8%, var(--card)) 100%);
+    border-color: color-mix(in oklab, var(--tone-lavender) 18%, var(--border));
+  }
+  .kc-hero::before,
+  .kc-hero::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    border-radius: 9999px;
+  }
+  /* cloud puff, bottom right */
+  .kc-hero::before {
+    right: -2.5rem;
+    bottom: -3.25rem;
+    width: 11rem;
+    height: 6rem;
+    background: color-mix(in oklab, var(--card) 70%, transparent);
+    box-shadow:
+      -4.5rem 1.25rem 0 -0.5rem color-mix(in oklab, var(--card) 55%, transparent),
+      -8.5rem 2.25rem 0 -1rem color-mix(in oklab, var(--card) 45%, transparent);
+  }
+  /* a row of sparkle dots along the top edge, clear of the text */
+  .kc-hero::after {
+    top: 0.55rem;
+    right: 1.25rem;
+    width: 0.4rem;
+    height: 0.4rem;
+    background: var(--tone-pink);
+    opacity: 0.6;
+    box-shadow:
+      -1.1rem 0.15rem 0 -0.06rem var(--tone-butter),
+      -2.3rem -0.05rem 0 0.04rem var(--tone-sky),
+      -3.6rem 0.2rem 0 -0.1rem var(--tone-mint),
+      -4.8rem 0 0 -0.04rem var(--tone-lavender);
+  }
+
+  /* An organic, hand-drawn-looking blob for icon chips. */
+  .kc-blob {
+    border-radius: 58% 42% 52% 48% / 46% 56% 44% 54%;
+  }
+
+  /* Page canvas behind the dashboard: a faint lavender top fading into
+     the cream page. */
   .kc-dashboard-backdrop {
-    background: linear-gradient(180deg, color-mix(in oklab, var(--primary-light) 60%, var(--background)), var(--background) 32rem);
+    background: linear-gradient(180deg, color-mix(in oklab, var(--tone-lavender) 9%, var(--background)), transparent 30rem);
   }
 
   /* Gentle hover lift (transform only when motion is allowed). */
@@ -265,7 +338,7 @@
   .kc-lift:hover {
     box-shadow:
       0 2px 4px 0 rgb(15 23 42 / 0.05),
-      0 14px 30px -14px color-mix(in oklab, var(--primary) 35%, transparent);
+      0 16px 30px -16px color-mix(in oklab, var(--tone, var(--primary)) 40%, transparent);
   }
   @media (prefers-reduced-motion: no-preference) {
     .kc-lift {
@@ -276,9 +349,9 @@
     }
   }
 
-  /* Sidebar: the active item is solid blue with a soft blue glow. */
+  /* Sidebar: the active item is a pastel pill with a gentle glow. */
   .kc-nav-active {
-    box-shadow: 0 6px 16px -8px color-mix(in oklab, var(--sidebar-active) 70%, transparent);
+    box-shadow: 0 6px 16px -10px color-mix(in oklab, var(--primary) 55%, transparent);
   }
   .kc-sidebar-surface {
     background: var(--sidebar);
@@ -292,26 +365,26 @@
      ------------------------------------------------------------------ */
   .kc-role-page {
     background:
-      radial-gradient(60rem 40rem at 50% 45%, #ffffff 0%, transparent 70%),
-      linear-gradient(180deg, #f7faff 0%, #f3f7fd 100%);
-    color: #0f172a;
+      radial-gradient(60rem 40rem at 50% 45%, #fffdf9 0%, transparent 70%),
+      linear-gradient(180deg, #fbf6ff 0%, #fdf7f0 100%);
+    color: #3d3756;
     /* The "Class N" mark keeps its light colours here in either theme. */
-    --class-n-ink: #285a99;
-    --class-n-accent: #5685c2;
+    --class-n-ink: #5b6acb;
+    --class-n-accent: #e0835a;
   }
 
   .kc-role-blob-a {
-    background: linear-gradient(150deg, rgb(147 197 253 / 0.6) 0%, rgb(191 219 254 / 0.42) 45%, rgb(224 237 254 / 0.12) 100%);
+    background: linear-gradient(150deg, rgb(196 181 253 / 0.55) 0%, rgb(221 214 254 / 0.4) 45%, rgb(237 233 254 / 0.12) 100%);
     border-radius: 38% 62% 58% 42% / 40% 36% 64% 60%;
     animation: kc-role-drift-a 14s ease-in-out infinite alternate;
   }
   .kc-role-blob-b {
-    background: linear-gradient(200deg, rgb(219 234 254 / 0.7) 0%, rgb(191 219 254 / 0.3) 60%, rgb(239 246 255 / 0) 100%);
+    background: linear-gradient(200deg, rgb(254 215 196 / 0.6) 0%, rgb(253 230 213 / 0.3) 60%, rgb(255 247 237 / 0) 100%);
     border-radius: 62% 38% 46% 54% / 44% 58% 42% 56%;
     animation: kc-role-drift-b 16s ease-in-out infinite alternate;
   }
   .kc-role-blob-c {
-    background: radial-gradient(closest-side, rgb(214 230 250 / 0.75), rgb(232 241 253 / 0.4) 60%, transparent 100%);
+    background: radial-gradient(closest-side, rgb(200 240 222 / 0.7), rgb(225 247 236 / 0.4) 60%, transparent 100%);
     border-radius: 50%;
     animation: kc-role-drift-c 15s ease-in-out infinite alternate;
   }
@@ -352,13 +425,13 @@
   .kc-role-card {
     box-shadow:
       0 1px 2px 0 rgb(15 23 42 / 0.04),
-      0 14px 34px -16px rgb(30 64 175 / 0.22);
+      0 14px 34px -16px rgb(91 106 203 / 0.24);
     transition: box-shadow 300ms ease, border-color 300ms ease;
   }
   .kc-role-card:hover {
     box-shadow:
       0 2px 4px 0 rgb(15 23 42 / 0.05),
-      0 22px 44px -16px rgb(30 64 175 / 0.32);
+      0 22px 44px -16px rgb(91 106 203 / 0.34);
   }
   @media (prefers-reduced-motion: no-preference) {
     .kc-role-card {
@@ -407,7 +480,7 @@
     width: 75vw;
     height: 340px;
     border-radius: 0 0 65% 35%;
-    background: linear-gradient(135deg, #c4e3ff 0%, #e6f3ff 65%, rgb(230 243 255 / 0) 100%);
+    background: linear-gradient(135deg, #ddd6fe 0%, #f3efff 65%, rgb(243 239 255 / 0) 100%);
     transform: rotate(-13deg);
   }
   .kc-login-shape-right {
@@ -416,7 +489,7 @@
     width: 240px;
     height: 300px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #e0efff, #f3f9ff);
+    background: linear-gradient(135deg, #fde2d3, #fff5ec);
   }
   @media (max-width: 600px) {
     .kc-login-shape-top {
@@ -819,13 +892,13 @@
    #2563eb 5.2:1. --cn-success / --cn-warning are for icons, dots and bars (3:1); text and filled
    badges use the darker --success / --warning below (white on them 5.0:1). */
 :root {
-  --cn-primary: #2563eb;
-  --cn-primary-hover: #1d4ed8;
-  --cn-bg: #f8fafc;
+  --cn-primary: #5b6acb;
+  --cn-primary-hover: #4b59b8;
+  --cn-bg: #fbf7f2;
   --cn-surface: #ffffff;
-  --cn-text: #0f172a;
-  --cn-muted: #64748b;
-  --cn-border: #e2e8f0;
+  --cn-text: #3d3756;
+  --cn-muted: #6e6784;
+  --cn-border: #eee6db;
   --cn-success: #16a34a;
   --cn-warning: #d97706;
   --cn-error: #dc2626;
@@ -853,16 +926,16 @@
   --primary: var(--cn-primary);
   --primary-foreground: #ffffff;
   --primary-hover: var(--cn-primary-hover);
-  --primary-light: #eff6ff;
-  --secondary: #eff6ff;
-  --secondary-foreground: #1d4ed8;
-  --muted: #f1f5f9;
+  --primary-light: #eef0fd;
+  --secondary: #eceefc;
+  --secondary-foreground: #4a57b0;
+  --muted: #f6f1ea;
   --muted-foreground: var(--cn-muted);
-  --accent: #f1f5f9;
+  --accent: #f3effb;
   --accent-foreground: var(--cn-text);
   --border: var(--cn-border);
-  --input: #cbd5e1;
-  --ring: var(--cn-primary);
+  --input: #e4dacd;
+  --ring: #8f9be6;
   --info: var(--cn-primary);
   --info-foreground: #ffffff;
   --success: var(--cn-success-text);

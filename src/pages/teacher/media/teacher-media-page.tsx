@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
+import { PageBanner } from '@/components/layout/page-banner'
 import { learningErrorMessage } from '@/features/learning/errors'
 import { ReorderList } from '@/features/learning/studio/reorder-list'
 import { MediaCover } from '@/features/media/media-ui'
@@ -81,13 +82,13 @@ export function TeacherMediaPage() {
 
   return (
     <div className="space-y-5" data-testid="teacher-media-page">
-      <header className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[min(100%,16rem)] flex-1">
-          <h1 className="text-xl font-bold tracking-tight">จัดการสื่อการเรียนรู้</h1>
-          <p className="text-sm leading-relaxed text-muted-foreground">รวบรวมเกมการศึกษา เว็บแอป และสื่ออินเทอร์แอกทีฟจากภายนอก แล้วเผยแพร่ให้ห้องเรียนที่คุณสอน โดยไม่ต้องสร้างซ้ำทุกห้อง</p>
-        </div>
-        {list.data?.installed && <Button asChild size="lg"><Link to="/teacher/media/new" data-testid="media-new"><Plus />เพิ่มสื่อการเรียนรู้</Link></Button>}
-      </header>
+      <PageBanner
+        title="จัดการสื่อการเรียนรู้"
+        icon={Gamepad2}
+        tone="pink"
+        description="รวบรวมเกมการศึกษา เว็บแอป และสื่ออินเทอร์แอกทีฟจากภายนอก แล้วเผยแพร่ให้ห้องเรียนที่คุณสอน โดยไม่ต้องสร้างซ้ำทุกห้อง"
+        actions={list.data?.installed && <Button asChild size="lg"><Link to="/teacher/media/new" data-testid="media-new"><Plus />เพิ่มสื่อการเรียนรู้</Link></Button>}
+      />
 
       {!list.data?.installed ? (
         <EmptyState icon={Gamepad2} title="ยังไม่ได้ติดตั้งระบบสื่อการเรียนรู้">ต้องติดตั้ง Migration 0045 ก่อน (ผู้ดูแลระบบ) จากนั้นเมนูนี้จะใช้งานได้ทันที</EmptyState>

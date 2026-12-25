@@ -41,8 +41,8 @@ describe('RoleChoicePage (Class N)', () => {
 
   it('the heading is the shared interactive Class N mark, in light colours whatever the app theme', () => {
     const page = css.slice(css.indexOf('.kc-role-page {'))
-    expect(page.slice(0, page.indexOf('}'))).toContain('--class-n-ink: #285a99;')
-    expect(page.slice(0, page.indexOf('}'))).toContain('--class-n-accent: #5685c2;')
+    expect(page.slice(0, page.indexOf('}'))).toContain('--class-n-ink: #5b6acb;')
+    expect(page.slice(0, page.indexOf('}'))).toContain('--class-n-accent: #e0835a;')
     expect(css).not.toContain('kc-role-title')
   })
 

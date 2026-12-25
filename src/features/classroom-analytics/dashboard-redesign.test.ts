@@ -114,19 +114,19 @@ describe('attendance empty states', () => {
 describe('theme, motion and styling rules', () => {
   const css = read('../../index.css')
 
-  it('blue & white palette: the requested light tokens, defined again for dark mode', () => {
+  it('soft pastel palette: the requested light tokens, defined again for dark mode', () => {
     const light = css.slice(css.indexOf(':root {'), css.indexOf(":root[data-theme='dark']"))
     for (const [token, value] of [
-      ['--primary', '#3b82c4'],
-      ['--primary-hover', '#2d6da8'],
-      ['--primary-light', '#eaf3fc'],
-      ['--background', '#f5f8fc'],
-      ['--sidebar', '#f8fafd'],
+      ['--primary', '#5b6acb'],
+      ['--primary-hover', '#4b59b8'],
+      ['--primary-light', '#eef0fd'],
+      ['--background', '#fbf7f2'],
+      ['--sidebar', '#fffaf4'],
       ['--card', '#ffffff'],
-      ['--foreground', '#172b4d'],
-      ['--muted-foreground', '#64748b'],
-      ['--border', '#e2eaf3'],
-      ['--accent', '#edf4fb'],
+      ['--foreground', '#3d3756'],
+      ['--muted-foreground', '#6e6784'],
+      ['--border', '#eee6db'],
+      ['--accent', '#f3effb'],
     ])
       expect(light).toContain(`${token}: ${value};`)
     // Each token is defined once for light and once for dark (the role
@@ -136,15 +136,18 @@ describe('theme, motion and styling rules', () => {
     for (const token of ['--primary-hover', '--primary-light', '--tone-blue', '--class-n-ink', '--class-n-accent']) {
       expect(themes.match(new RegExp(`${token}:`, 'g'))?.length).toBe(2)
     }
-    // No second accent hue any more.
-    expect(css).not.toMatch(/--tone-(lavender|mint|orange)/)
+    // Pastel tones for icon chips and decoration, defined once (dark inherits them).
+    for (const tone of ['lavender', 'mint', 'peach', 'butter', 'sky', 'pink']) {
+      expect(light).toMatch(new RegExp(`--tone-${tone}: #[0-9a-f]{6};`))
+    }
   })
 
-  it('dashboard: one style for all four stat cards, blue icons, no off-palette Tailwind hues', () => {
+  it('dashboard: each stat card has its own pastel tone from the tokens, no off-palette Tailwind hues', () => {
     const cards = read('./components/summary-cards.tsx')
     expect(cards).toContain('bg-card')
-    expect(cards).toContain('bg-primary-light text-primary')
-    expect(cards).not.toMatch(/tone=|kc-pastel|kc-tone-/)
+    expect(cards).toContain('kc-tone-card')
+    expect(cards).toContain('kc-tone-chip')
+    for (const tone of ['lavender', 'mint', 'peach', 'sky']) expect(cards).toContain(`tone="${tone}"`)
     for (const path of ['./components/summary-cards.tsx', './components/analytics-card.tsx', './components/classroom-section.tsx', './components/attendance-sections.tsx', './components/assignment-insights.tsx', './components/dashboard-decor.tsx']) {
       expect(read(path)).not.toMatch(/\b(?:bg|text|from|to|stroke|ring)-(?:violet|purple|orange|amber|emerald|sky|teal|indigo|pink|fuchsia)-\d/)
     }
@@ -200,8 +203,8 @@ describe('greeting banner: interactive "Class N" (React Bits TechText)', () => {
     expect(hero).toContain('color="var(--class-n-ink)"')
     expect(hero).toContain('accentColor="var(--class-n-accent)"')
     const light = css.slice(css.indexOf(':root {'), css.indexOf(":root[data-theme='dark']"))
-    expect(light).toContain('--class-n-ink: #285a99;')
-    expect(light).toContain('--class-n-accent: #5685c2;')
+    expect(light).toContain('--class-n-ink: #5b6acb;')
+    expect(light).toContain('--class-n-accent: #e0835a;')
   })
 
   it('the TechText port keeps reduced motion, off-screen pause and full cleanup', () => {

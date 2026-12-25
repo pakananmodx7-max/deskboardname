@@ -1,6 +1,7 @@
 import { CalendarDays, ClipboardCheck, School } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { DeskDoodle } from '@/components/brand/doodles'
 import { Button } from '@/components/ui/button'
 import { SEMESTER_SELECT_ID, SemesterSelect } from '@/features/semester/semester-select'
 import { cn } from '@/lib/utils'
@@ -36,6 +37,7 @@ import { AttendanceOverviewCard, MostAbsencesCard, RiskCard, TopAttendanceCard, 
 import { ClassroomSection } from './classroom-section'
 import { DashboardBackdrop } from './dashboard-decor'
 import { HeroClassN } from './hero-class-n'
+import { QuickStart } from './quick-start'
 import { SummaryCards } from './summary-cards'
 import { WidgetBoundary } from './widget-boundary'
 
@@ -172,18 +174,22 @@ export function ClassroomAnalyticsDashboard(props: ClassroomAnalyticsDashboardPr
       <DashboardBackdrop />
       <div className="kc-hero relative overflow-hidden rounded-3xl border px-5 py-5 shadow-soft sm:px-7 sm:py-7">
         <div className="relative flex items-center gap-4 sm:gap-5">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-card/85 text-3xl shadow-sm ring-1 ring-border/60 sm:size-16" aria-hidden="true">
+          <span className="kc-blob flex size-14 shrink-0 items-center justify-center bg-card/85 text-3xl shadow-sm ring-1 ring-border/60 max-sm:hidden sm:size-16" aria-hidden="true">
             👋
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl font-extrabold tracking-tight text-foreground max-sm:whitespace-normal sm:text-3xl">สวัสดี, {props.teacherName}</h1>
+            <h1 className="truncate text-2xl font-bold text-foreground max-sm:whitespace-normal max-sm:text-[1.45rem] max-sm:leading-snug sm:text-3xl">สวัสดี, {props.teacherName}</h1>
             <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">
               ภาพรวมห้องเรียน การเข้าเรียน และการส่งงานของคุณ{scope ? ` ${scopePhrase(scope)}` : ''}
             </p>
           </div>
           <HeroClassN />
+          {/* phones: a hand-drawn desk doodle where the Class N mark is left out */}
+          <DeskDoodle className="-my-3 -mr-3 h-24 w-28 self-end md:hidden" />
         </div>
       </div>
+
+      <QuickStart />
 
       <SemesterInfoCard context={context} scope={scope} attendance={cleaned} />
 
@@ -310,7 +316,7 @@ function SemesterInfoCard({
   return (
     <section aria-label="ภาคเรียนที่เลือก" className="relative overflow-hidden rounded-3xl border border-border/80 bg-card p-4 shadow-soft sm:p-5">
       <div className="flex items-center gap-4">
-        <span className="kc-tone-blue kc-tone-chip flex size-12 shrink-0 items-center justify-center rounded-2xl sm:size-16">
+        <span className="kc-tone-butter kc-tone-chip flex size-12 shrink-0 items-center justify-center rounded-2xl sm:size-16">
           <CalendarDays className="size-6 sm:size-8" />
         </span>
         <div className="min-w-0 flex-1">

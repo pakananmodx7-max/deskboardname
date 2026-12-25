@@ -56,9 +56,10 @@ describe('Branding — one name, "Class N", everywhere it appears', () => {
     expect(occurrences).toBe(2)
   })
 
-  it('the teacher sidebar keeps the graduation-cap icon and does not widen the sidebar container', () => {
+  it('the teacher sidebar keeps a graduation-cap mark (now the doodled ClassNBlobMark) and does not widen the sidebar container', () => {
     const source = readSource('./sidebar.tsx')
-    expect(source).toContain('GraduationCap')
+    expect(source).toContain('<ClassNBlobMark')
+    expect(readSource('../brand/doodles.tsx')).toMatch(/graduation cap[\s\S]*export function ClassNBlobMark/)
     expect(source).toContain('w-64')
     expect(source).not.toMatch(/w-(72|80|96)\b/)
   })

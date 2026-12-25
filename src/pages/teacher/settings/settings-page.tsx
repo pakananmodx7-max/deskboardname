@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useToast } from '@/components/ui/toast'
+import { PageBanner } from '@/components/layout/page-banner'
 import { downloadBlob, buildZip } from '@/lib/export/zip-export'
 import { buildTeacherBackup } from '@/services/backup-service'
 
@@ -38,15 +39,7 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Settings className="size-5" />
-        </div>
-        <div>
-          <h1 className="text-lg font-semibold">ตั้งค่า</h1>
-          <p className="text-sm text-muted-foreground">การตั้งค่าบัญชี ห้องเรียน และระบบ</p>
-        </div>
-      </div>
+      <PageBanner title="ตั้งค่า" icon={Settings} tone="lavender" description="การตั้งค่าบัญชี ห้องเรียน และระบบ" />
 
       {/* Hermes Agent left the sidebar: its page (approvals, connections, usage) is opened from here */}
       <Link to="/teacher/hermes" className="block" data-testid="settings-hermes">
