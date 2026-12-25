@@ -2,7 +2,8 @@ import { TechText } from './tech-text'
 
 /**
  * The interactive "Class N" brand mark (React Bits TechText): hover turns
- * a letter into dashes, click makes it bounce, letters can be dragged and
+ * a letter into dashes (no selection frame or size label — they read as
+ * design-tool handles on the sign-in pages), click makes it bounce, letters can be dragged and
  * spring back, and an idle sweep runs when nobody is interacting (off
  * under prefers-reduced-motion). It fills its parent, so the caller sets
  * the size; colours come from --class-n-ink / --class-n-accent (light and
@@ -32,8 +33,8 @@ export function ClassNMark() {
       strokeWidth={1.5}
       speed={1}
       bounce={0.4}
-      selection
-      labels
+      selection={false}
+      labels={false}
       color="var(--class-n-ink)"
       align="center"
       draggable
