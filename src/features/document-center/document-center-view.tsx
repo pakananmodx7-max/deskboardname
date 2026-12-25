@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { PageBanner } from '@/components/layout/page-banner'
 import type { Resource } from '@/features/classroom-analytics/resource'
 import { cn } from '@/lib/utils'
 import type { DriveStorageItem } from '@/services/drive-storage-service'
@@ -405,28 +406,25 @@ export function DocumentCenterView({
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary" aria-hidden="true">
-            <FileText className="size-7" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">ระบบเอกสาร</h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">จัดเก็บและจัดการเอกสาร แบบฟอร์ม และไฟล์ต่าง ๆ ของคุณในที่เดียว</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <DriveButton drive={drive} onConnect={onConnectDrive} onManage={onManageDrive} />
-          <CreateMenu
-            onPick={(choice) => {
-              if (choice === 'template') scrollTo('document-templates')
-              else if (choice === 'upload') startUpload()
-              else if (choice === 'folder') startNewFolder(ui.filters.tab === 'drive' ? currentFolderId : null)
-              else setInfo({ kind: choice })
-            }}
-          />
-        </div>
-      </header>
+      <PageBanner
+        title="ระบบเอกสาร"
+        icon={FileText}
+        tone="sky"
+        description="จัดเก็บและจัดการเอกสาร แบบฟอร์ม และไฟล์ต่าง ๆ ของคุณในที่เดียว"
+        actions={
+          <>
+            <DriveButton drive={drive} onConnect={onConnectDrive} onManage={onManageDrive} />
+            <CreateMenu
+              onPick={(choice) => {
+                if (choice === 'template') scrollTo('document-templates')
+                else if (choice === 'upload') startUpload()
+                else if (choice === 'folder') startNewFolder(ui.filters.tab === 'drive' ? currentFolderId : null)
+                else setInfo({ kind: choice })
+              }}
+            />
+          </>
+        }
+      />
       {studioEntry}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_16.5rem]">

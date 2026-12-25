@@ -11,12 +11,16 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
+/** Pastel tone of an entry's icon chip (decoration only; see .kc-tone-* in index.css). */
+export type NavTone = 'lavender' | 'mint' | 'peach' | 'butter' | 'sky' | 'pink'
+
 /** A single, directly-navigable sidebar destination. */
 export interface NavLink {
   type: 'link'
   label: string
   to: string
   icon: LucideIcon
+  tone?: NavTone
   /** Shown as a small muted tag next to the label (e.g. "เร็ว ๆ นี้" for a
    * module that isn't built yet) — never affects navigation, purely a
    * visual hint set expectations before the teacher clicks through. */
@@ -39,6 +43,7 @@ export interface NavGroup {
   id: string
   label: string
   icon: LucideIcon
+  tone?: NavTone
   children: NavLink[]
 }
 
@@ -83,18 +88,19 @@ export const navItems: NavEntry[] = [
     id: CLASSROOM_GROUP_ID,
     label: 'ระบบจัดการชั้นเรียน',
     icon: School,
+    tone: 'lavender',
     children: [
-      { type: 'link', label: 'ภาพรวม', to: '/teacher/dashboard', icon: LayoutDashboard, activePrefixes: ['/teacher/classrooms'] },
-      { type: 'link', label: 'รายวิชา', to: '/teacher/subjects', icon: BookOpen },
-      { type: 'link', label: 'งานและสื่อการสอน', to: '/teacher/assignments', icon: ClipboardList },
-      { type: 'link', label: 'รายงาน', to: '/teacher/reports', icon: BarChart3 },
+      { type: 'link', label: 'ภาพรวม', to: '/teacher/dashboard', icon: LayoutDashboard, tone: 'lavender', activePrefixes: ['/teacher/classrooms'] },
+      { type: 'link', label: 'รายวิชา', to: '/teacher/subjects', icon: BookOpen, tone: 'peach' },
+      { type: 'link', label: 'งานและสื่อการสอน', to: '/teacher/assignments', icon: ClipboardList, tone: 'mint' },
+      { type: 'link', label: 'รายงาน', to: '/teacher/reports', icon: BarChart3, tone: 'sky' },
     ],
   },
-  { type: 'link', label: 'จัดการสื่อการเรียนรู้', to: '/teacher/media', icon: Gamepad2 },
-  { type: 'link', label: 'ตรวจข้อสอบ', to: '/teacher/exams', icon: ScanLine },
-  { type: 'link', label: 'ระบบเอกสาร', to: '/teacher/documents', icon: FileText },
-  { type: 'link', label: 'พื้นที่ทำงาน', to: '/teacher/workspace', icon: NotebookPen },
-  { type: 'link', label: 'ตั้งค่า', to: '/teacher/settings', icon: Settings, activePrefixes: ['/teacher/hermes'] },
+  { type: 'link', label: 'จัดการสื่อการเรียนรู้', to: '/teacher/media', icon: Gamepad2, tone: 'pink' },
+  { type: 'link', label: 'ตรวจข้อสอบ', to: '/teacher/exams', icon: ScanLine, tone: 'butter' },
+  { type: 'link', label: 'ระบบเอกสาร', to: '/teacher/documents', icon: FileText, tone: 'sky' },
+  { type: 'link', label: 'พื้นที่ทำงาน', to: '/teacher/workspace', icon: NotebookPen, tone: 'mint' },
+  { type: 'link', label: 'ตั้งค่า', to: '/teacher/settings', icon: Settings, tone: 'lavender', activePrefixes: ['/teacher/hermes'] },
 ]
 
 /** Every real, navigable `to` target across the whole tree, in a flat

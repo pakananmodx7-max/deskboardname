@@ -1,4 +1,5 @@
 import { APPLIED_EVENT } from '@/features/hermes-assistant/assistant-controller'
+import { PageBanner } from '@/components/layout/page-banner'
 import { useAssistantPageContext } from '@/features/hermes-assistant/page-selection'
 import { Briefcase, CalendarDays, Database, Home, KanbanSquare, Link2, ListTodo, StickyNote, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -139,15 +140,7 @@ function WorkspaceScreen() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5">
-      <header className="flex items-center gap-3 sm:gap-4">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[#285a99] text-white shadow-md sm:size-14" aria-hidden="true">
-          <Briefcase className="size-6 sm:size-7" />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-foreground sm:text-2xl">พื้นที่ทำงานของฉัน</h1>
-          <p className="text-sm text-muted-foreground">จัดการบันทึก ลิงก์ งาน และตารางเวลาในที่เดียว</p>
-        </div>
-      </header>
+      <PageBanner title="พื้นที่ทำงานของฉัน" icon={Briefcase} tone="mint" description="จัดการบันทึก ลิงก์ งาน และตารางเวลาในที่เดียว" />
 
       <div role="tablist" aria-label="ส่วนของพื้นที่ทำงาน" className="-mx-1 flex gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1.5 shadow-sm">
         {WORKSPACE_TABS.map((t, index) => {

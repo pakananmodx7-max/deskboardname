@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { NativeSelect } from '@/components/ui/select'
+import { PageBanner } from '@/components/layout/page-banner'
 import { useDemoClassroom } from '@/demo/demo-context'
 import { computeTotal } from '@/demo/grades'
 import { AttendanceReport } from '@/features/reports-attendance/attendance-report'
@@ -51,10 +52,7 @@ export function ReportsPageDemo() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-foreground">รายงาน</h1>
-        <p className="mt-1 text-sm text-muted-foreground">เลือกประเภทรายงานที่ต้องการสร้าง (เดโม — ยังไม่มีการสร้าง PDF จริง)</p>
-      </div>
+      <PageBanner title="รายงาน" icon={BarChart3} tone="sky" description="เลือกประเภทรายงานที่ต้องการสร้าง (เดโม — ยังไม่มีการสร้าง PDF จริง)" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {REPORT_TYPES.map((report) => (

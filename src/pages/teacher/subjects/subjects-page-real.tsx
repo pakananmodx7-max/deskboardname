@@ -9,6 +9,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Disclosure } from '@/components/ui/disclosure'
 import { RowActionsMenu } from '@/components/ui/row-actions-menu'
 import { useToast } from '@/components/ui/toast'
+import { PageBanner } from '@/components/layout/page-banner'
+import { toneAt } from '@/components/layout/tones'
 import { CreateSubjectDialog } from '@/features/subjects-real/create-subject-dialog'
 import { EditSubjectDialog } from '@/features/subjects-real/edit-subject-dialog'
 import { summarizeSubjectClassrooms } from '@/features/subjects-shared/subject-classroom-nav'
@@ -72,19 +74,24 @@ export function SubjectsPageReal() {
     refresh()
   }, [refresh])
 
-  function renderCard({ subject, links }: SubjectSummary) {
+  function renderCard({ subject, links }: SubjectSummary, index: number) {
     const summary = summarizeSubjectClassrooms(links)
     const classroomNames = links.map((link) => link.classroomName).filter((name): name is string => Boolean(name))
 
     return (
       <Card
         key={subject.id}
-        className="cursor-pointer transition-shadow hover:shadow-elevated"
+        className={`kc-tone-${toneAt(index)} kc-tone-card kc-lift cursor-pointer`}
         onClick={() => navigate(`/teacher/subjects/${subject.id}`)}
       >
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
-            <CardTitle className="text-base">{subject.name}</CardTitle>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="kc-tone-chip kc-blob flex size-10 shrink-0 items-center justify-center" aria-hidden="true">
+                <BookOpen className="size-5" />
+              </span>
+              <CardTitle className="truncate text-base">{subject.name}</CardTitle>
+            </div>
             <div className="flex items-center gap-1">
               {subject.subjectCode && <Badge variant="outline">{subject.subjectCode}</Badge>}
               <RowActionsMenu
@@ -191,18 +198,18 @@ export function SubjectsPageReal() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground">รายวิชา</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {loading ? 'กำลังโหลด...' : `${activeSummaries.length} รายวิชา`}
-          </p>
-        </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="size-4" />
-          สร้างรายวิชา
-        </Button>
-      </div>
+      <PageBanner
+        title="รายวิชา"
+        icon={BookOpen}
+        tone="peach"
+        description={loading ? 'กำลังโหลด...' : `${activeSummaries.length} รายวิชา`}
+        actions={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="size-4" />
+            สร้างรายวิชา
+          </Button>
+        }
+      />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 

@@ -5,6 +5,8 @@ import { useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { PageBanner } from '@/components/layout/page-banner'
+import { toneAt } from '@/components/layout/tones'
 import { useDemoClassroom } from '@/demo/demo-context'
 import { getStudentIdsForClassrooms } from '@/demo/subject-selectors'
 import { CreateSubjectDialog } from '@/features/demo-subjects/create-subject-dialog'
@@ -16,16 +18,18 @@ export function SubjectsPageDemo() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground">รายวิชา</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{subjects.length} รายวิชา</p>
-        </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="size-4" />
-          สร้างรายวิชา
-        </Button>
-      </div>
+      <PageBanner
+        title="รายวิชา"
+        icon={BookOpen}
+        tone="peach"
+        description={`${subjects.length} รายวิชา`}
+        actions={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="size-4" />
+            สร้างรายวิชา
+          </Button>
+        }
+      />
 
       {subjects.length === 0 ? (
         <Card className="border-dashed">
@@ -39,7 +43,7 @@ export function SubjectsPageDemo() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {subjects.map((subject) => {
+          {subjects.map((subject, index) => {
             const studentCount = getStudentIdsForClassrooms(subject.classroomIds, classrooms).length
             const assignmentCount = subjectAssignments.filter((a) => a.subjectId === subject.id).length
             const classroomNames = subject.classroomIds
@@ -49,12 +53,17 @@ export function SubjectsPageDemo() {
             return (
               <Card
                 key={subject.id}
-                className="cursor-pointer transition-shadow hover:shadow-elevated"
+                className={`kc-tone-${toneAt(index)} kc-tone-card kc-lift cursor-pointer`}
                 onClick={() => navigate(`/teacher/subjects/${subject.id}`)}
               >
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-base">{subject.name}</CardTitle>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="kc-tone-chip kc-blob flex size-10 shrink-0 items-center justify-center" aria-hidden="true">
+                        <BookOpen className="size-5" />
+                      </span>
+                      <CardTitle className="truncate text-base">{subject.name}</CardTitle>
+                    </div>
                     <Badge variant="outline">{subject.code}</Badge>
                   </div>
                 </CardHeader>

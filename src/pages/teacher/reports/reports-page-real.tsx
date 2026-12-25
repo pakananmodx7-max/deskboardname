@@ -1,3 +1,5 @@
+import { BarChart3 } from 'lucide-react'
+import { PageBanner } from '@/components/layout/page-banner'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -80,10 +82,7 @@ export function ReportsPageReal() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-foreground">รายงาน</h1>
-        <p className="mt-1 text-sm text-muted-foreground">รายงานจากข้อมูลจริงในระบบ — กรองตามห้องเรียน วิชา และช่วงวันที่</p>
-      </div>
+      <PageBanner title="รายงาน" icon={BarChart3} tone="sky" description="รายงานจากข้อมูลจริงในระบบ — กรองตามห้องเรียน วิชา และช่วงวันที่" />
 
       {optionsError && <p className="text-sm text-destructive">{optionsError}</p>}
 
