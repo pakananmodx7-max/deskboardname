@@ -1,3 +1,5 @@
+import { Users } from 'lucide-react'
+import { PageBanner } from '@/components/layout/page-banner'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
@@ -45,10 +47,7 @@ export function StudentsSectionLayout() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-foreground">นักเรียน</h1>
-        <p className="mt-1 text-sm text-muted-foreground">รายชื่อนักเรียนและคำขอเชื่อมบัญชีจากผู้ปกครอง/นักเรียน</p>
-      </div>
+      <PageBanner title="นักเรียน" icon={Users} tone="lavender" description="รายชื่อนักเรียนและคำขอเชื่อมบัญชีจากผู้ปกครอง/นักเรียน" />
 
       <div className="flex gap-1 border-b border-border">
         {TABS.map((tab) => (
