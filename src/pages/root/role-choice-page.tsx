@@ -1,4 +1,4 @@
-import { ArrowRight, GraduationCap, School, type LucideIcon } from 'lucide-react'
+import { ArrowRight, GraduationCap, Library, School, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { ClassNMark } from '@/components/brand/class-n-mark'
@@ -55,6 +55,23 @@ export function RoleChoicePage() {
               tone="mint"
             />
           </div>
+
+          <Link
+            to="/visit"
+            className={cn(
+              'kc-role-card group mx-auto mt-5 flex max-w-[34rem] items-center gap-3 rounded-full border border-violet-200/80 bg-white/90 py-2.5 pl-2.5 pr-4 text-left sm:mt-7',
+              'outline-none hover:border-violet-300 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-violet-600',
+            )}
+          >
+            <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-100 to-sky-100 text-violet-600">
+              <Library className="size-5" strokeWidth={1.9} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-bold text-slate-900">เยี่ยมชมคลังสื่อ</span>
+              <span className="block text-xs text-slate-500 sm:text-sm">ใช้แค่เลขประจำตัวนักเรียน ไม่ต้องเข้าสู่ระบบ</span>
+            </span>
+            <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-violet-500 transition-transform group-hover:translate-x-0.5" />
+          </Link>
         </div>
 
         <DeveloperCredit className="mt-12 md:hidden" />
@@ -125,7 +142,7 @@ const WAVE_TILE = (y: number, a: number) =>
   `M0,${y} C240,${y - a} 480,${y - a} 720,${y} C960,${y + a} 1200,${y + a} 1440,${y} ` +
   `C1680,${y - a} 1920,${y - a} 2160,${y} C2400,${y + a} 2640,${y + a} 2880,${y} L2880,320 L0,320 Z`
 
-function RoleBackdrop() {
+export function RoleBackdrop() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-0 overflow-hidden">
       {/* top-left: sky-blue flowing shapes */}

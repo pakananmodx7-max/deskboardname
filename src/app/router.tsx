@@ -16,6 +16,7 @@ import { ForgotPasswordPage } from '@/pages/auth/forgot-password-page'
 import { LoginPage } from '@/pages/auth/login-page'
 import { ResetPasswordPage } from '@/pages/auth/reset-password-page'
 import { SignupPage } from '@/pages/auth/signup-page'
+import { GuestMediaPage } from '@/pages/guest/guest-media-page'
 import { NotFoundPage } from '@/pages/not-found/not-found-page'
 import { RootPage } from '@/pages/root/root-page'
 import { StudentAttendancePage } from '@/pages/student/attendance/student-attendance-page'
@@ -140,6 +141,9 @@ const router = createBrowserRouter([
   { path: 'forgot-password', element: <ForgotPasswordPage /> },
   { path: 'reset-password', element: <ResetPasswordPage /> },
   { path: 'student/login', element: <StudentLoginPage /> },
+  // คลังสื่อแบบเยี่ยมชม (0060) — public on purpose: pick a subject, type a student number; the
+  // database returns only that subject's published media (see guest-media-service.ts).
+  { path: 'visit', element: <GuestMediaPage /> },
   { path: 'student/signup', element: <StudentSignupPage /> },
   // Student password recovery — public (no guard), so a recovery link is
   // never redirected away before the new password is saved.
