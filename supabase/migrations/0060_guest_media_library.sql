@@ -2,8 +2,8 @@
 -- without signing in — they pick the subject (with its grade) and type only their student number
 -- (เลขประจำตัว, kept exactly as stored, leading zeros included). No password, no email.
 --
--- NOT applied to Production. Run only with the owner's approval, after
--- supabase/checks/0060_precheck.sql. Requires 0045 (learning_media); stops with a clear message
+-- Applied on Production 2026-12-25 with the owner's approval, after
+-- supabase/checks/0060_precheck.sql (see docs/learning-media-center/GUEST_LIBRARY.md). Requires 0045 (learning_media); stops with a clear message
 -- if it is missing. Purely ADDITIVE: three new tables, three new functions; nothing existing is
 -- changed or dropped. Rollback: supabase/checks/0060_rollback.sql.
 --

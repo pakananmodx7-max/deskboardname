@@ -4,8 +4,8 @@
 
 | Item | State |
 |---|---|
-| Web build (`feature/guest-media-library`) | draft PR — **not deployed** |
-| Migration `0060_guest_media_library.sql` | **NOT applied** on Production. Needs the owner's approval. |
+| Web build (`feature/guest-media-library`) | PR #5, merged on the owner's approval (2026-12-25) |
+| Migration `0060_guest_media_library.sql` | **Applied** on Production on the owner's approval (2026-12-25): pre-check R1–R3 true; post-check P1, P3, P4 true; students and media counts unchanged (377 / 6), 3 new policies |
 
 ## Flow
 
