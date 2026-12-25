@@ -29,4 +29,11 @@ describe('course websites under /sites', () => {
     expect(existsSync(new URL('../../../public/sites/social-m2/index.html', import.meta.url))).toBe(true)
     expect(existsSync(new URL('../../../public/sites/social-m2/m3/offline.js', import.meta.url))).toBe(false)
   })
+
+  it('ม.2 reads its map images into a canvas with CORS, so the sandboxed page can still use them', () => {
+    // In the sandbox the page has an opaque origin, so an image loaded without crossOrigin taints the canvas
+    // and getImageData throws. The 3D map reads its height and id maps this way.
+    expect(read('../../../public/sites/social-m2/m3/app.js')).toContain('o.crossOrigin="anonymous"')
+    expect(read('../../../public/sites/social-m2/app.js')).toContain('im.crossOrigin = "anonymous"')
+  })
 })
