@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { COURSE_SITES, DEFAULT_GUEST_TRACKS, mergeGuestItems, normalizeStudentNumber, studentNumberInput, trackLabel, type GuestMediaItem } from './model'
+import { DEFAULT_GUEST_TRACKS, mergeGuestItems, normalizeStudentNumber, studentNumberInput, trackLabel, type GuestMediaItem } from './model'
 
 const item = (url: string, id = url): GuestMediaItem => ({ id, title: 't', description: null, howToUse: null, category: 'other', url, featured: false, publisherName: null })
 
@@ -29,9 +29,9 @@ describe('guest media library model', () => {
     expect(studentNumberInput('9'.repeat(20))).toHaveLength(15)
   })
 
-  it('puts the course site first, drops non-https links and repeats', () => {
-    const merged = mergeGuestItems('social_m5', [item('https://geolab-3d-m5.netlify.app'), item('http://x.example'), item('javascript:alert(1)'), item('https://wordwall.net/play/1')])
-    expect(merged.map((m) => m.url)).toEqual([COURSE_SITES.social_m5[0].url, 'https://wordwall.net/play/1'])
-    expect(mergeGuestItems('social_m2', [])).toEqual([])
+  it('shows only what the teacher chose, dropping non-https links and repeats', () => {
+    const merged = mergeGuestItems('social_m5', [item('https://wordwall.net/play/1'), item('http://x.example'), item('javascript:alert(1)'), item('https://wordwall.net/play/1/', 'dup')])
+    expect(merged.map((m) => m.url)).toEqual(['https://wordwall.net/play/1'])
+    expect(mergeGuestItems('social_m5', [])).toEqual([])
   })
 })
