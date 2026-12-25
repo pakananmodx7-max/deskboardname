@@ -78,6 +78,12 @@ describe('student registration is untouched', () => {
     expect(html).toContain('สมัครใช้งาน')
   })
 
+  it('the student login page links to the guest media library (no account needed)', () => {
+    const html = render(StudentLoginPage)
+    expect(html).toContain('href="/visit"')
+    expect(html).toContain('เยี่ยมชมคลังสื่อ (ใช้แค่เลขประจำตัว)')
+  })
+
   it('the student sign-up route and page do not depend on the teacher flag', () => {
     expect(readSource('../../app/router.tsx')).toContain("{ path: 'student/signup', element: <StudentSignupPage /> }")
     expect(readSource('../student/signup-page.tsx')).not.toContain('ENABLE_TEACHER_REGISTRATION')

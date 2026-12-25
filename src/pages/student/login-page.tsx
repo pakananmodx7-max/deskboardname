@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Library } from 'lucide-react'
 import { useStudentTheme } from '@/features/student-portal-v2/use-student-theme'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -112,6 +113,15 @@ export function StudentLoginPage() {
           {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
         </Button>
       </form>
+
+      {/* คลังสื่อแบบเยี่ยมชม (0060): no account needed, only the student number */}
+      <div className="mt-4 border-t border-border pt-4">
+        <Button asChild variant="outline" className="w-full">
+          <Link to="/visit" data-testid="student-login-visit">
+            <Library />เยี่ยมชมคลังสื่อ (ใช้แค่เลขประจำตัว)
+          </Link>
+        </Button>
+      </div>
     </AuthShell>
   )
 }
