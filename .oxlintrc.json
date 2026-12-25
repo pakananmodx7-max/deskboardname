@@ -15,6 +15,7 @@
     ]
   },
   "ignorePatterns": [
-    "mcp-bridge/release/**"
+    "mcp-bridge/release/**",
+    "public/sites/**"
   ]
 }
