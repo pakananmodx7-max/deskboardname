@@ -84,23 +84,10 @@ export interface GuestMediaItem {
 }
 
 /**
- * The teacher's own course sites, shown first in a subject's library (static, https only).
- * Every other item comes from the media manager ("จัดการสื่อการเรียนรู้" → คลังสื่อแบบเยี่ยมชม).
+ * Fixed course sites shown first in a subject's library (static, https only). Empty: the teacher
+ * chooses every item in the media manager ("จัดการสื่อการเรียนรู้" → คลังสื่อแบบเยี่ยมชม).
  */
-export const COURSE_SITES: Readonly<Record<string, readonly GuestMediaItem[]>> = {
-  social_m5: [
-    {
-      id: 'site:geolab-3d-m5',
-      title: 'GeoLab 3D · ห้องเรียนภูมิศาสตร์กายภาพ',
-      description: 'เว็บรายวิชาภูมิศาสตร์กายภาพ ม.5 ครบ 7 หน่วย พร้อมแบบจำลอง 3 มิติ ภาพประกอบ และคลังคำศัพท์',
-      howToUse: null,
-      category: 'learning_website',
-      url: 'https://geolab-3d-m5.netlify.app/',
-      featured: true,
-      publisherName: 'ครูเนม',
-    },
-  ],
-}
+export const COURSE_SITES: Readonly<Record<string, readonly GuestMediaItem[]>> = {}
 
 /** course sites first, then the database items; drops anything whose link is not plain https and repeats */
 export function mergeGuestItems(trackCode: string, items: readonly GuestMediaItem[]): GuestMediaItem[] {
