@@ -103,3 +103,24 @@ export function mergeGuestItems(trackCode: string, items: readonly GuestMediaIte
   }
   return out
 }
+
+/** the address students see; the vercel.app address serves the same app */
+export const CANONICAL_ORIGIN = 'https://www.krunameclass.com'
+const OWN_HOSTS: ReadonlySet<string> = new Set(['deskboardname.vercel.app', 'krunameclass.com', 'www.krunameclass.com'])
+
+/** a course site hosted in this app (/sites/…) always opens on the school domain; any other link is unchanged */
+export function siteOpenUrl(url: string): string {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return url
+  }
+  if (u.protocol !== 'https:' || !OWN_HOSTS.has(u.host) || !u.pathname.startsWith('/sites/')) return url
+  return `${CANONICAL_ORIGIN}${u.pathname}${u.search}${u.hash}`
+}
+
+/** a subject with exactly one medium opens it straight away, without the card page in between */
+export function directOpenUrl(items: readonly Pick<GuestMediaItem, 'url'>[]): string | null {
+  return items.length === 1 ? siteOpenUrl(items[0].url) : null
+}
