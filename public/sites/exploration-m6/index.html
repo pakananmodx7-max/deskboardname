@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><script src="classn-cors.js"></script>
+<title>ยุคแห่งการสำรวจทางทะเล 3 มิติ</title>
+<meta name="claude:search" content="สื่อการเรียนรู้ 3 มิติแบบโต้ตอบ เรื่องยุคแห่งการสำรวจทางทะเล (Age of Exploration) วิชาประวัติศาสตร์สากล ระดับมัธยมศึกษา ภาษาไทย 9 บท หน้าแรกเป็นภาพวาดลายเส้นการ์ตูนสีสด มีลูกโลกแผนที่โบราณ จำลองเส้นทางเดินเรือของดิอัช โคลัมบัส ดา กามา เวสปุชชี มาเจลลัน–เอลกาโน เรือคาราเวลแยกชิ้นส่วน เข็มทิศ แอสโทรเลบ การแลกเปลี่ยนโคลัมเบียน เกมกัปตันเรือ และแบบทดสอบ 20 ข้อ">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai+Looped:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="wob2" x="-4%" y="-4%" width="108%" height="108%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter></defs></svg>
+<header id="top">
+  <button type="button" id="homeb"><img src="img/school-logo.png" alt="ตราโรงเรียนสักงามวิทยา" width="213" height="264"><span>หน้าหลัก</span></button>
+  <strong id="ctitle">ยุคแห่งการสำรวจทางทะเล</strong>
+  <nav id="nums" aria-label="เลือกบทเรียน"></nav>
+  <div class="tr"><button type="button" class="b dk" id="prev" aria-label="บทก่อนหน้า"><svg viewBox="0 0 20 20" class="ic"><path d="M13 3v14L4 10z"/></svg></button><button type="button" class="b dk" id="next" aria-label="บทถัดไป"><svg viewBox="0 0 20 20" class="ic"><path d="M7 3v14l9-7z"/></svg></button><button type="button" class="b dk" id="hide" aria-pressed="false">ซ่อนเนื้อหา</button><button type="button" class="b dk" id="full" aria-pressed="false">หน้าชั้นเรียน</button></div>
+</header>
+<main>
+  <section id="stage" aria-label="ภาพจำลอง 3 มิติ">
+    <div id="view">
+      <canvas id="gl" aria-label="ภาพจำลอง 3 มิติที่หมุนและแตะได้"></canvas>
+      <div id="labels"></div>
+      <div id="tabs" role="group" aria-label="เลือกภาพจำลอง"></div>
+      <div id="card" class="card" role="status" hidden></div>
+      <div id="toast" role="status" hidden></div>
+      <div class="zm"><button type="button" id="zin" aria-label="ซูมเข้า">+</button><button type="button" id="zout" aria-label="ซูมออก">−</button></div>
+      <div id="load"><h1>ยุคแห่งการสำรวจทางทะเล</h1><p id="lp">กำลังโหลดแผนที่และโมเดล 3 มิติ</p></div>
+    </div>
+    <p id="hint"></p>
+    <div id="dock"></div>
+  </section>
+  <aside id="panel" aria-label="เนื้อหาบทเรียน"><article id="lesson"></article></aside>
+  <button type="button" id="rd" aria-pressed="false">อ่านเต็มจอ</button>
+</main>
+<footer id="tl" aria-label="เส้นเวลา"></footer>
+<script src="vendor/three.min.js"></script>
+<script src="tex/antique.js"></script>
+<script src="tex/elev.js"></script>
+<script src="js/core.js"></script>
+<script src="js/coast.js"></script>
+<script src="js/models.js"></script>
+<script src="js/data.js"></script>
+<script src="js/globe.js"></script>
+<script src="js/scenes1.js"></script>
+<script src="js/scenes2.js"></script>
+<script src="js/content.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/home.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
