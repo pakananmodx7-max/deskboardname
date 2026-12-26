@@ -52,4 +52,10 @@ describe('course websites under /sites', () => {
     expect(existsSync(new URL('../../../public/sites/history-m1/city.html', import.meta.url))).toBe(true)
     expect(read('../../../public/sites/history-m1/index.html')).not.toContain('claude.ai/artifact')
   })
+
+  it('ม.2 PDF download buttons work outside Claude, through the browser itself', () => {
+    const app = read('../../../public/sites/social-m2/app.js')
+    expect(app).toContain('const browserSaver')
+    expect(app).toContain('else useSaver(browserSaver)')
+  })
 })
