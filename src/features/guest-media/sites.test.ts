@@ -58,4 +58,15 @@ describe('course websites under /sites', () => {
     expect(app).toContain('const browserSaver')
     expect(app).toContain('else useSaver(browserSaver)')
   })
+
+  it.each([
+    ['geolab-m5', 'GeoLab 3D ม.5'],
+    ['exploration-m6', 'ยุคแห่งการสำรวจทางทะเล ม.6'],
+  ])('%s (%s) is there, asks its own pictures with CORS first, and leaves the file-only bundle out', (dir) => {
+    const index = read(`../../../public/sites/${dir}/index.html`)
+    expect(index).toContain('<meta charset="utf-8"><script src="classn-cors.js"></script>')
+    expect(read(`../../../public/sites/${dir}/classn-cors.js`)).toContain("this.crossOrigin = 'anonymous'")
+    expect(existsSync(new URL(`../../../public/sites/${dir}/offline-app.js`, import.meta.url))).toBe(false)
+    expect(index).not.toContain('claude.ai/artifact')
+  })
 })
