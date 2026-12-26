@@ -94,7 +94,11 @@ function papers(c, k) {
 // ดาวน์โหลด PDF: ปุ่มแสดงเฉพาะเมื่อหน้านี้บันทึกไฟล์ได้
 let saver = null;
 const dl = (k, label) => `<button class="btn y" data-dl="${k}" ${saver ? "" : "hidden"}>${ic("down")}<span>${label}</span></button>`;
-window.claude?.use?.("downloads").then(d => { if (d) { saver = d; document.querySelectorAll("[data-dl]").forEach(b => b.hidden = false); } }).catch(() => {});
+// นอก Claude (เช่นบน ClassN) ใช้การดาวน์โหลดของเบราว์เซอร์เอง
+const browserSaver = { save: async ({ filename, data }) => { const u = URL.createObjectURL(data), a = document.createElement("a"); a.href = u; a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); } };
+const useSaver = d => { saver = d; document.querySelectorAll("[data-dl]").forEach(b => b.hidden = false); };
+if (window.claude?.use) window.claude.use("downloads").then(d => useSaver(d || browserSaver)).catch(() => useSaver(browserSaver));
+else useSaver(browserSaver);
 async function jpeg(src) {
   const im = new Image(); im.crossOrigin = "anonymous"; im.src = src; await im.decode();
   const cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
