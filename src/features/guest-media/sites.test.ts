@@ -29,4 +29,27 @@ describe('course websites under /sites', () => {
     expect(existsSync(new URL('../../../public/sites/social-m2/index.html', import.meta.url))).toBe(true)
     expect(existsSync(new URL('../../../public/sites/social-m2/m3/offline.js', import.meta.url))).toBe(false)
   })
+
+  it('ม.2 reads its map images into a canvas with CORS, so the sandboxed page can still use them', () => {
+    // In the sandbox the page has an opaque origin, so an image loaded without crossOrigin taints the canvas
+    // and getImageData throws. The 3D map reads its height and id maps this way.
+    expect(read('../../../public/sites/social-m2/m3/app.js')).toContain('o.crossOrigin="anonymous"')
+    expect(read('../../../public/sites/social-m2/app.js')).toContain('im.crossOrigin = "anonymous"')
+  })
+
+  it('keep the ClassN-wide headers off /sites, so a course page can frame its own pages inside the sandbox', () => {
+    // A sandboxed page has an opaque origin, which never matches frame-ancestors 'self'. ประวัติศาสตร์ ม.1
+    // opens its Sukhothai city (city.html) in an iframe, so /sites must not get the app-wide frame-ancestors.
+    const global = vercel.headers.find((h) => h.source === '/((?!sites/).*)')
+    expect(global?.headers.find((h) => h.key === 'Content-Security-Policy')?.value).toContain("frame-ancestors 'self'")
+    expect(vercel.headers.some((h) => h.source === '/(.*)')).toBe(false)
+    const csp = sites?.headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? ''
+    expect(csp).not.toContain('frame-ancestors')
+  })
+
+  it('ประวัติศาสตร์ไทย ม.1 is there and no longer sends students to Claude', () => {
+    expect(existsSync(new URL('../../../public/sites/history-m1/index.html', import.meta.url))).toBe(true)
+    expect(existsSync(new URL('../../../public/sites/history-m1/city.html', import.meta.url))).toBe(true)
+    expect(read('../../../public/sites/history-m1/index.html')).not.toContain('claude.ai/artifact')
+  })
 })

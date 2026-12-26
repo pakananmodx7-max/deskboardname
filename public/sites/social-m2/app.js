@@ -96,7 +96,7 @@ let saver = null;
 const dl = (k, label) => `<button class="btn y" data-dl="${k}" ${saver ? "" : "hidden"}>${ic("down")}<span>${label}</span></button>`;
 window.claude?.use?.("downloads").then(d => { if (d) { saver = d; document.querySelectorAll("[data-dl]").forEach(b => b.hidden = false); } }).catch(() => {});
 async function jpeg(src) {
-  const im = new Image(); im.src = src; await im.decode();
+  const im = new Image(); im.crossOrigin = "anonymous"; im.src = src; await im.decode();
   const cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
   const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0);
   const b = await new Promise(r => cv.toBlob(r, "image/jpeg", .9));
