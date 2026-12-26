@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import { Pill } from '@/features/student-portal-v2/ui'
+import { siteOpenUrl } from '@/features/guest-media/model'
 import { cn } from '@/lib/utils'
 
 import { CATEGORY_LABEL, MEDIA_IFRAME_ALLOW, MEDIA_IFRAME_SANDBOX, mediaHost, type LearningMedia, type MediaCategory } from './model'
@@ -109,7 +110,8 @@ export function MediaCard({ item, coverUrl, to, actionLabel, testId }: { item: L
  * sandboxed (no top navigation), gets fullscreen only, and sends no referrer. "เปิดในแท็บใหม่" is
  * always there, because a site may refuse to be framed (X-Frame-Options / CSP) and the browser
  * hides that from the page — no proxy is used to get around it. External items open in a new tab
- * with noopener/noreferrer. The URL is used exactly as stored: no token or student detail is added.
+ * with noopener/noreferrer. A course site of our own opens on the
+ * school domain; any other URL is used exactly as stored. No token or student detail is added.
  */
 export function MediaStage({ item, coverUrl, embed, onOpen }: { item: LearningMedia; coverUrl: string | null; embed: boolean; onOpen?: () => void }) {
   const [started, setStarted] = useState(false)
@@ -131,7 +133,7 @@ export function MediaStage({ item, coverUrl, embed, onOpen }: { item: LearningMe
 
   const externalButton = (variant: 'default' | 'outline') => (
     <Button asChild variant={variant} size={variant === 'default' ? 'lg' : 'sm'}>
-      <a href={item.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" onClick={() => onOpen?.()} data-testid="media-open-external">
+      <a href={siteOpenUrl(item.url)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" onClick={() => onOpen?.()} data-testid="media-open-external">
         <ExternalLink />เปิดในแท็บใหม่
       </a>
     </Button>

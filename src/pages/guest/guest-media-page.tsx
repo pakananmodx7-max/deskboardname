@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import { CategoryPill, MediaCover } from '@/features/media/media-ui'
 import {
-  DEFAULT_GUEST_TRACKS, GUEST_ERROR_TEXT, studentNumberInput, trackLabel,
+  DEFAULT_GUEST_TRACKS, directOpenUrl, GUEST_ERROR_TEXT, siteOpenUrl, studentNumberInput, trackLabel,
   type GuestLibraryError, type GuestMediaItem, type GuestTrack,
 } from '@/features/guest-media/model'
 import { cn } from '@/lib/utils'
@@ -14,7 +14,7 @@ import { getGuestTracks, openGuestLibrary } from '@/services/guest-media-service
 /**
  * "/visit" — คลังสื่อแบบเยี่ยมชม (Guest Media Library, 0060). Public: no sign-in, no password, no
  * email. The visitor picks a subject (with its grade), types their student number (leading zeros
- * kept) and sees that subject's published media. The number lives only in this page's memory: it
+ * kept) and sees that subject's published media; a subject with a single medium opens it directly. The number lives only in this page's memory: it
  * is not stored, not put in the URL and not sent to any media site. `?subject=<code>` preselects a
  * subject, so a teacher can share one subject's link. Same light design as the role-choice page.
  */
@@ -35,6 +35,13 @@ export function GuestMediaPage() {
     return () => { active = false }
   }, [])
 
+  // Back from a directly opened site can restore this page as it was left (still "checking")
+  useEffect(() => {
+    const restored = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false) }
+    window.addEventListener('pageshow', restored)
+    return () => window.removeEventListener('pageshow', restored)
+  }, [])
+
   const track = tracks.find((t) => t.code === trackCode) ?? null
 
   const pick = (code: string) => {
@@ -48,14 +55,21 @@ export function GuestMediaPage() {
     if (!track || busy) return
     setBusy(true)
     setError(null)
+    let leaving = false
     try {
       const res = await openGuestLibrary(track.code, number)
-      if (res.ok) setLibrary({ track, items: res.items })
-      else setError(res.error)
+      if (!res.ok) setError(res.error)
+      else {
+        const direct = directOpenUrl(res.items)
+        if (direct) {
+          leaving = true
+          openHere(direct)
+        } else setLibrary({ track, items: res.items })
+      }
     } catch {
       setError('failed')
     } finally {
-      setBusy(false)
+      if (!leaving) setBusy(false)
     }
   }
 
@@ -172,6 +186,14 @@ export function GuestMediaPage() {
   )
 }
 
+/** same tab (a new one would be blocked after the check), and without a referrer like the card's link */
+function openHere(url: string) {
+  const a = document.createElement('a')
+  a.href = url
+  a.referrerPolicy = 'no-referrer'
+  a.click()
+}
+
 function LibraryView({ library, onChangeSubject, onLeave }: { library: { track: GuestTrack; items: GuestMediaItem[] }; onChangeSubject: () => void; onLeave: () => void }) {
   const { track, items } = library
   return (
@@ -215,7 +237,7 @@ function LibraryView({ library, onChangeSubject, onLeave }: { library: { track: 
                   {item.howToUse && <p className="line-clamp-2 text-xs leading-relaxed text-slate-500">วิธีใช้: {item.howToUse}</p>}
                   {item.publisherName && <p className="mt-auto truncate pt-1 text-xs text-slate-400">เผยแพร่โดย {item.publisherName}</p>}
                   <a
-                    href={item.url}
+                    href={siteOpenUrl(item.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     referrerPolicy="no-referrer"

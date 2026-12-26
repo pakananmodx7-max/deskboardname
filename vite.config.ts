@@ -56,7 +56,7 @@ export default defineConfig({
         // SPA routes (incl. /reset-password#… and OAuth return URLs) get
         // the precached shell; real files never do.
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/\/[^/?]+\.[^/?]+$/],
+        navigateFallbackDenylist: [/^\/sites\//, /\/[^/?]+\.[^/?]+$/],
         cleanupOutdatedCaches: true,
         clientsClaim: false,
         skipWaiting: false,
