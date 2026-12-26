@@ -114,19 +114,19 @@ describe('attendance empty states', () => {
 describe('theme, motion and styling rules', () => {
   const css = read('../../index.css')
 
-  it('soft pastel palette: the requested light tokens, defined again for dark mode', () => {
+  it('blue & white palette (restored Dec 26 on request): the requested light tokens, defined again for dark mode', () => {
     const light = css.slice(css.indexOf(':root {'), css.indexOf(":root[data-theme='dark']"))
     for (const [token, value] of [
-      ['--primary', '#5b6acb'],
-      ['--primary-hover', '#4b59b8'],
-      ['--primary-light', '#eef0fd'],
-      ['--background', '#fbf7f2'],
-      ['--sidebar', '#fffaf4'],
+      ['--primary', '#3b82c4'],
+      ['--primary-hover', '#2d6da8'],
+      ['--primary-light', '#eaf3fc'],
+      ['--background', '#f5f8fc'],
+      ['--sidebar', '#f8fafd'],
       ['--card', '#ffffff'],
-      ['--foreground', '#3d3756'],
-      ['--muted-foreground', '#6e6784'],
-      ['--border', '#eee6db'],
-      ['--accent', '#f3effb'],
+      ['--foreground', '#172b4d'],
+      ['--muted-foreground', '#64748b'],
+      ['--border', '#e2eaf3'],
+      ['--accent', '#edf4fb'],
     ])
       expect(light).toContain(`${token}: ${value};`)
     // Each token is defined once for light and once for dark (the role
@@ -136,9 +136,9 @@ describe('theme, motion and styling rules', () => {
     for (const token of ['--primary-hover', '--primary-light', '--tone-blue', '--class-n-ink', '--class-n-accent']) {
       expect(themes.match(new RegExp(`${token}:`, 'g'))?.length).toBe(2)
     }
-    // Pastel tones for icon chips and decoration, defined once (dark inherits them).
+    // One blue only: the chip / card tone names stay, but every one is the primary blue.
     for (const tone of ['lavender', 'mint', 'peach', 'butter', 'sky', 'pink']) {
-      expect(light).toMatch(new RegExp(`--tone-${tone}: #[0-9a-f]{6};`))
+      expect(light).toContain(`--tone-${tone}: var(--primary);`)
     }
   })
 
@@ -203,8 +203,8 @@ describe('greeting banner: interactive "Class N" (React Bits TechText)', () => {
     expect(hero).toContain('color="var(--class-n-ink)"')
     expect(hero).toContain('accentColor="var(--class-n-accent)"')
     const light = css.slice(css.indexOf(':root {'), css.indexOf(":root[data-theme='dark']"))
-    expect(light).toContain('--class-n-ink: #5b6acb;')
-    expect(light).toContain('--class-n-accent: #e0835a;')
+    expect(light).toContain('--class-n-ink: #285a99;')
+    expect(light).toContain('--class-n-accent: #5685c2;')
   })
 
   it('the TechText port keeps reduced motion, off-screen pause and full cleanup', () => {

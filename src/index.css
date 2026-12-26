@@ -63,79 +63,77 @@
      Tailwind's own `rounded-full` directly, independent of this scale. */
   --radius: 1.25rem;
 
-  /* Soft Pastel Classroom — warm cream paper, one periwinkle accent, a
-     family of pastel tones (lavender, mint, peach, butter, sky, pink) for
-     icon chips and decoration only. Low glare for long days at the desk.
-     Contrast (WCAG AA, measured): text #3d3756 on the canvas 10.5:1,
-     muted #6e6784 on the canvas 5.0:1, white on primary #5b6acb 4.8:1,
-     secondary text #4a57b0 on #eceefc 5.5:1. Status colours stay for status. */
-  --background: #fbf7f2;
-  --foreground: #3d3756;
+  /* Modern Minimal Blue & White — one blue for every accent, white
+     cards on a faint blue-grey canvas, a single text navy. Status colours
+     (success / warning / destructive) stay for status only. */
+  --background: #f5f8fc;
+  --foreground: #172b4d;
 
   --card: #ffffff;
-  --card-foreground: #3d3756;
+  --card-foreground: #172b4d;
 
   --popover: #ffffff;
-  --popover-foreground: #3d3756;
+  --popover-foreground: #172b4d;
 
-  --primary: #5b6acb;
+  --primary: #3b82c4;
   --primary-foreground: #ffffff;
-  --primary-hover: #4b59b8;
+  --primary-hover: #2d6da8;
   /* Icon circles, selected chips, the banner wash. */
-  --primary-light: #eef0fd;
+  --primary-light: #eaf3fc;
 
-  /* Secondary buttons: soft periwinkle with deeper text. */
-  --secondary: #eceefc;
-  --secondary-foreground: #4a57b0;
+  /* Secondary buttons: light blue with blue text. */
+  --secondary: #eaf3fc;
+  --secondary-foreground: #2d6da8;
 
-  --muted: #f6f1ea;
-  --muted-foreground: #6e6784;
+  --muted: #f1f5fa;
+  --muted-foreground: #64748b;
 
   /* Hover background for ghost/outline controls and menu rows. */
-  --accent: #f3effb;
-  --accent-foreground: #3d3756;
+  --accent: #edf4fb;
+  --accent-foreground: #172b4d;
 
-  /* Soft rose — clearly "danger" without an alarm-red glare. */
-  --destructive: #c2505d;
-  --destructive-foreground: #ffffff;
+  /* Soft red — clearly "danger" but not a harsh, saturated alarm red. */
+  --destructive: oklch(0.62 0.16 21);
+  --destructive-foreground: oklch(0.99 0.005 21);
 
-  /* Soft mint green — the one and only "submitted/success" colour. */
-  --success: #3a8262;
-  --success-foreground: #ffffff;
+  /* Soft green — the one and only "submitted/success" color. */
+  --success: oklch(0.64 0.12 152);
+  --success-foreground: oklch(0.99 0.005 152);
 
-  --warning: #ecb95f;
-  --warning-foreground: #4a3412;
+  --warning: oklch(0.78 0.14 75);
+  --warning-foreground: oklch(0.28 0.05 75);
 
-  --border: #eee6db;
-  --input: #e4dacd;
-  --ring: #8f9be6;
+  --border: #e2eaf3;
+  --input: #e2eaf3;
+  --ring: #3b82c4;
 
-  /* Sidebar: a warm paper strip; the current item is a pastel pill. */
-  --sidebar: #fffaf4;
-  --sidebar-foreground: #3d3756;
-  --sidebar-border: #efe6da;
-  --sidebar-active: #e9ebfd;
-  --sidebar-active-foreground: #4a57b0;
+  /* Sidebar: white with a hint of blue, a step lighter than the canvas. */
+  --sidebar: #f8fafd;
+  --sidebar-foreground: #2b3a55;
+  --sidebar-border: #e2eaf3;
+  --sidebar-active: #3b82c4;
+  --sidebar-active-foreground: #ffffff;
 
   /* Accent hue for dashboard surfaces (icon chips, hover glow). */
   --tone-blue: var(--primary);
-  /* Pastel tones for icon chips and decoration (never for body text). */
-  --tone-lavender: #8a76d6;
-  --tone-mint: #3f9b78;
-  --tone-peach: #e0835a;
-  --tone-butter: #c9932a;
-  --tone-sky: #4f93cf;
-  --tone-pink: #d4689a;
+  /* Icon chips and decoration use the same one blue (the pastel tones of
+     Dec 2026 were retired on request; the token names stay for the classes). */
+  --tone-lavender: var(--primary);
+  --tone-mint: var(--primary);
+  --tone-peach: var(--primary);
+  --tone-butter: var(--primary);
+  --tone-sky: var(--primary);
+  --tone-pink: var(--primary);
 
   /* "Class N" (TechText) in the dashboard banner. */
-  --class-n-ink: #5b6acb;
-  --class-n-accent: #e0835a;
+  --class-n-ink: #285a99;
+  --class-n-accent: #5685c2;
 
   /* ---- Shared design tokens (docs/design-system/CSS_ARCHITECTURE.md) ------------------------
      Read by the shared components; a theme scope (.student-portal, .theme-academic) retunes them
      for its own subtree only. These defaults reproduce the app's existing look exactly. */
   /* informational notices (neutral, not a warning) */
-  --info: #4f6fbf;
+  --info: #2f6db0;
   --info-foreground: #ffffff;
   /* corners of controls: buttons (--radius-control) and chips / tags (--radius-chip) */
   --radius-control: 9999px;
@@ -144,8 +142,8 @@
   --border-width: 1px;
   --border-width-strong: 2px;
   /* elevation: cards (.shadow-soft) and overlays (.shadow-elevated) */
-  --shadow-card: 0 1px 2px 0 rgb(92 70 48 / 0.04), 0 10px 26px -14px rgb(92 70 120 / 0.16);
-  --shadow-overlay: 0 2px 4px 0 rgb(61 55 86 / 0.06), 0 24px 48px -12px rgb(61 55 86 / 0.24);
+  --shadow-card: 0 1px 2px 0 rgb(23 43 77 / 0.04), 0 8px 24px -12px rgb(23 43 77 / 0.1);
+  --shadow-overlay: 0 2px 4px 0 rgb(15 23 42 / 0.06), 0 24px 48px -12px rgb(15 23 42 / 0.22);
   /* Thai needs taller lines than Latin text so marks above and below never collide */
   --leading-thai: 1.6;
 }
@@ -365,26 +363,26 @@
      ------------------------------------------------------------------ */
   .kc-role-page {
     background:
-      radial-gradient(60rem 40rem at 50% 45%, #fffdf9 0%, transparent 70%),
-      linear-gradient(180deg, #fbf6ff 0%, #fdf7f0 100%);
-    color: #3d3756;
+      radial-gradient(60rem 40rem at 50% 45%, #ffffff 0%, transparent 70%),
+      linear-gradient(180deg, #f7faff 0%, #f3f7fd 100%);
+    color: #0f172a;
     /* The "Class N" mark keeps its light colours here in either theme. */
-    --class-n-ink: #5b6acb;
-    --class-n-accent: #e0835a;
+    --class-n-ink: #285a99;
+    --class-n-accent: #5685c2;
   }
 
   .kc-role-blob-a {
-    background: linear-gradient(150deg, rgb(196 181 253 / 0.55) 0%, rgb(221 214 254 / 0.4) 45%, rgb(237 233 254 / 0.12) 100%);
+    background: linear-gradient(150deg, rgb(147 197 253 / 0.6) 0%, rgb(191 219 254 / 0.42) 45%, rgb(224 237 254 / 0.12) 100%);
     border-radius: 38% 62% 58% 42% / 40% 36% 64% 60%;
     animation: kc-role-drift-a 14s ease-in-out infinite alternate;
   }
   .kc-role-blob-b {
-    background: linear-gradient(200deg, rgb(254 215 196 / 0.6) 0%, rgb(253 230 213 / 0.3) 60%, rgb(255 247 237 / 0) 100%);
+    background: linear-gradient(200deg, rgb(219 234 254 / 0.7) 0%, rgb(191 219 254 / 0.3) 60%, rgb(239 246 255 / 0) 100%);
     border-radius: 62% 38% 46% 54% / 44% 58% 42% 56%;
     animation: kc-role-drift-b 16s ease-in-out infinite alternate;
   }
   .kc-role-blob-c {
-    background: radial-gradient(closest-side, rgb(200 240 222 / 0.7), rgb(225 247 236 / 0.4) 60%, transparent 100%);
+    background: radial-gradient(closest-side, rgb(214 230 250 / 0.75), rgb(232 241 253 / 0.4) 60%, transparent 100%);
     border-radius: 50%;
     animation: kc-role-drift-c 15s ease-in-out infinite alternate;
   }
@@ -425,13 +423,13 @@
   .kc-role-card {
     box-shadow:
       0 1px 2px 0 rgb(15 23 42 / 0.04),
-      0 14px 34px -16px rgb(91 106 203 / 0.24);
+      0 14px 34px -16px rgb(30 64 175 / 0.22);
     transition: box-shadow 300ms ease, border-color 300ms ease;
   }
   .kc-role-card:hover {
     box-shadow:
       0 2px 4px 0 rgb(15 23 42 / 0.05),
-      0 22px 44px -16px rgb(91 106 203 / 0.34);
+      0 22px 44px -16px rgb(30 64 175 / 0.32);
   }
   @media (prefers-reduced-motion: no-preference) {
     .kc-role-card {
@@ -480,7 +478,7 @@
     width: 75vw;
     height: 340px;
     border-radius: 0 0 65% 35%;
-    background: linear-gradient(135deg, #ddd6fe 0%, #f3efff 65%, rgb(243 239 255 / 0) 100%);
+    background: linear-gradient(135deg, #c4e3ff 0%, #e6f3ff 65%, rgb(230 243 255 / 0) 100%);
     transform: rotate(-13deg);
   }
   .kc-login-shape-right {
@@ -489,7 +487,7 @@
     width: 240px;
     height: 300px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #fde2d3, #fff5ec);
+    background: linear-gradient(135deg, #e0efff, #f3f9ff);
   }
   @media (max-width: 600px) {
     .kc-login-shape-top {
@@ -892,13 +890,13 @@
    #2563eb 5.2:1. --cn-success / --cn-warning are for icons, dots and bars (3:1); text and filled
    badges use the darker --success / --warning below (white on them 5.0:1). */
 :root {
-  --cn-primary: #5b6acb;
-  --cn-primary-hover: #4b59b8;
-  --cn-bg: #fbf7f2;
+  --cn-primary: #2563eb;
+  --cn-primary-hover: #1d4ed8;
+  --cn-bg: #f8fafc;
   --cn-surface: #ffffff;
-  --cn-text: #3d3756;
-  --cn-muted: #6e6784;
-  --cn-border: #eee6db;
+  --cn-text: #0f172a;
+  --cn-muted: #64748b;
+  --cn-border: #e2e8f0;
   --cn-success: #16a34a;
   --cn-warning: #d97706;
   --cn-error: #dc2626;
@@ -926,16 +924,16 @@
   --primary: var(--cn-primary);
   --primary-foreground: #ffffff;
   --primary-hover: var(--cn-primary-hover);
-  --primary-light: #eef0fd;
-  --secondary: #eceefc;
-  --secondary-foreground: #4a57b0;
-  --muted: #f6f1ea;
+  --primary-light: #eff6ff;
+  --secondary: #eff6ff;
+  --secondary-foreground: #1d4ed8;
+  --muted: #f1f5f9;
   --muted-foreground: var(--cn-muted);
-  --accent: #f3effb;
+  --accent: #f1f5f9;
   --accent-foreground: var(--cn-text);
   --border: var(--cn-border);
-  --input: #e4dacd;
-  --ring: #8f9be6;
+  --input: #cbd5e1;
+  --ring: var(--cn-primary);
   --info: var(--cn-primary);
   --info-foreground: #ffffff;
   --success: var(--cn-success-text);
