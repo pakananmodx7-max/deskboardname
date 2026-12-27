@@ -69,4 +69,17 @@ describe('course websites under /sites', () => {
     expect(existsSync(new URL(`../../../public/sites/${dir}/offline-app.js`, import.meta.url))).toBe(false)
     expect(index).not.toContain('claude.ai/artifact')
   })
+
+  it.each([
+    ['social-m2', 'social_m2'],
+    ['history-m1', 'thai_history_m1'],
+    ['geolab-m5', 'social_m5'],
+    ['exploration-m6', 'world_history_m6'],
+  ])('%s has an exit button back to the ClassN library for %s', (dir, track) => {
+    expect(read(`../../../public/sites/${dir}/index.html`)).toContain(`<script src="classn-exit.js" data-into=`)
+    expect(read(`../../../public/sites/${dir}/index.html`)).toContain(`data-track="${track}"`)
+    const exit = read(`../../../public/sites/${dir}/classn-exit.js`)
+    expect(exit).toContain("'/visit'")
+    expect(exit).toContain('>ออก<')
+  })
 })
