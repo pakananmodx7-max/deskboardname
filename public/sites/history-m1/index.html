@@ -108,4 +108,5 @@ function mark(){const h=location.hash.slice(1)||"home",k=h.startsWith("lesson")?
 document.addEventListener("click",e=>{if(e.target.closest("[data-city]"))return openCity();const s=e.target.closest("[data-story]");if(s){location.hash="story-"+(+s.dataset.story+1);return}const r=e.target.closest(".rd");if(r)r.classList.toggle("z")});
 cards();addEventListener("hashchange",route);route();
 }
-</script></body></html>
+</script><script src="../classn-back.js"></script>
+</body></html>
