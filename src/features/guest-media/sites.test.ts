@@ -86,4 +86,9 @@ describe('course websites under /sites', () => {
     expect(existsSync(new URL('../../../public/sites/reformation-m6/tex/natural.js', import.meta.url))).toBe(true)
     expect(existsSync(new URL('../../../public/sites/reformation-m6/pdf-teacher-only', import.meta.url))).toBe(false)
   })
+
+  it('GeoLab ม.5 opens the page named in ?go=, so QR codes in the slides keep their page', () => {
+    expect(read('../../../public/sites/geolab-m5/index.html')).toContain('<script src="classn-cors.js"></script><script src="classn-go.js"></script>')
+    expect(read('../../../public/sites/geolab-m5/classn-go.js')).toContain("history.replaceState(null, '', location.pathname + '#/' + page)")
+  })
 })
