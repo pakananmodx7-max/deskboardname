@@ -7,6 +7,7 @@ import { AuthShell } from '@/components/auth/auth-shell'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ClassPlayButton } from '@/features/classplay/classplay-link'
 import { LoginBackground, LoginCredit } from '@/features/login-decoration/login-decoration'
 import { useAuth } from '@/lib/auth-context'
 import { toFriendlyErrorMessage } from '@/lib/errors'
@@ -115,12 +116,13 @@ export function StudentLoginPage() {
       </form>
 
       {/* คลังสื่อแบบเยี่ยมชม (0060): no account needed, only the student number */}
-      <div className="mt-4 border-t border-border pt-4">
+      <div className="mt-4 space-y-2 border-t border-border pt-4">
         <Button asChild variant="outline" className="w-full">
           <Link to="/visit" data-testid="student-login-visit">
             <Library />เยี่ยมชมคลังสื่อ (ใช้แค่เลขประจำตัว)
           </Link>
         </Button>
+        <ClassPlayButton />
       </div>
     </AuthShell>
   )

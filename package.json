@@ -4,8 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/classplay-config.mjs",
     "dev": "vite",
-    "prebuild": "node scripts/check-deploy-env.mjs",
+    "prebuild": "node scripts/check-deploy-env.mjs && node scripts/classplay-config.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",

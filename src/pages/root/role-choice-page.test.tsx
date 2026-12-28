@@ -11,9 +11,9 @@ const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElemen
 const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf-8')
 
 describe('RoleChoicePage (Class N)', () => {
-  it('keeps the two sign-in destinations and adds the guest media library: teacher → /login, student → /student/login, visit → /visit', () => {
+  it('keeps the two sign-in destinations and adds the guest media library: teacher → /login, student → /student/login, visit → /visit, game → /classplay/', () => {
     const hrefs = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1])
-    expect(hrefs).toEqual(['/login', '/student/login', '/visit'])
+    expect(hrefs).toEqual(['/login', '/student/login', '/classplay/index.html', '/visit'])
     expect(html).toContain('เยี่ยมชมคลังสื่อ')
     expect(html).toContain('ใช้แค่เลขประจำตัวนักเรียน ไม่ต้องเข้าสู่ระบบ')
   })
