@@ -62,6 +62,7 @@ describe('course websites under /sites', () => {
   it.each([
     ['geolab-m5', 'GeoLab 3D ม.5'],
     ['exploration-m6', 'ยุคแห่งการสำรวจทางทะเล ม.6'],
+    ['reformation-m6', 'การปฏิรูปศาสนา ม.6'],
   ])('%s (%s) is there, asks its own pictures with CORS first, and leaves the file-only bundle out', (dir) => {
     const index = read(`../../../public/sites/${dir}/index.html`)
     expect(index).toContain('<meta charset="utf-8"><script src="classn-cors.js"></script>')
@@ -75,9 +76,15 @@ describe('course websites under /sites', () => {
     ['exploration-m6', 'world_history_m6'],
     ['social-m2', 'social_m2'],
     ['geolab-m5', 'social_m5'],
+    ['reformation-m6', 'world_history_m6'],
   ])('%s has a button back to its own subject in the library', (dir, subject) => {
     expect(read(`../../../public/sites/${dir}/index.html`)).toContain('<script src="../classn-back.js"></script>')
     expect(read('../../../public/sites/classn-back.js')).toContain(`'${dir}': { subject: '${subject}'`)
+  })
+
+  it('keeps the ม.6 Reformation answer key out of the public site', () => {
+    expect(existsSync(new URL('../../../public/sites/reformation-m6/tex/natural.js', import.meta.url))).toBe(true)
+    expect(existsSync(new URL('../../../public/sites/reformation-m6/pdf-teacher-only', import.meta.url))).toBe(false)
   })
 
   it('GeoLab ม.5 opens the page named in ?go=, so QR codes in the slides keep their page', () => {
