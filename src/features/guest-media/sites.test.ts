@@ -69,4 +69,14 @@ describe('course websites under /sites', () => {
     expect(existsSync(new URL(`../../../public/sites/${dir}/offline-app.js`, import.meta.url))).toBe(false)
     expect(index).not.toContain('claude.ai/artifact')
   })
+
+  it.each([
+    ['history-m1', 'thai_history_m1'],
+    ['exploration-m6', 'world_history_m6'],
+    ['social-m2', 'social_m2'],
+    ['geolab-m5', 'social_m5'],
+  ])('%s has a button back to its own subject in the library', (dir, subject) => {
+    expect(read(`../../../public/sites/${dir}/index.html`)).toContain('<script src="../classn-back.js"></script>')
+    expect(read('../../../public/sites/classn-back.js')).toContain(`'${dir}': { subject: '${subject}'`)
+  })
 })
