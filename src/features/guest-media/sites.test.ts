@@ -79,4 +79,9 @@ describe('course websites under /sites', () => {
     expect(read(`../../../public/sites/${dir}/index.html`)).toContain('<script src="../classn-back.js"></script>')
     expect(read('../../../public/sites/classn-back.js')).toContain(`'${dir}': { subject: '${subject}'`)
   })
+
+  it('GeoLab ม.5 opens the page named in ?go=, so QR codes in the slides keep their page', () => {
+    expect(read('../../../public/sites/geolab-m5/index.html')).toContain('<script src="classn-cors.js"></script><script src="classn-go.js"></script>')
+    expect(read('../../../public/sites/geolab-m5/classn-go.js')).toContain("history.replaceState(null, '', location.pathname + '#/' + page)")
+  })
 })
