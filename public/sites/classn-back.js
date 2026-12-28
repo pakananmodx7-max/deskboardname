@@ -8,6 +8,7 @@
     'history-m1': { subject: 'thai_history_m1', bar: 'header.top .wrap' },
     'geolab-m5': { subject: 'social_m5', bar: 'header.top', own: '#hBack' },
     'exploration-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle' },
+    'reformation-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle' },
   }
   const site = SITES[(/^\/sites\/([^/]+)\//.exec(location.pathname) || [])[1]]
   if (!site || window.top !== window) return
