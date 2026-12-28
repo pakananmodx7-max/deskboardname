@@ -25,6 +25,7 @@ class FakeGateway implements GatewayPort {
   failed: { jobId: string; code: string; message: string; retryable: boolean }[] = []
   toolCalls: { token: string; tool: string; args: unknown }[] = []
   renewals = 0
+  claimCalls = 0
   heartbeats: { platform: string; version: string; adapter: string }[] = []
 
   private guard() {
@@ -37,6 +38,7 @@ class FakeGateway implements GatewayPort {
   }
   claim() {
     this.guard()
+    this.claimCalls += 1
     if (!this.authorized) return Promise.resolve({ ok: false, code: 'unauthorized', job: null })
     if (!this.enabled) return Promise.resolve({ ok: true, enabled: false, job: null })
     if (this.running) return Promise.resolve({ ok: false, code: 'busy', job: null })
@@ -131,6 +133,14 @@ describe('worker loop', () => {
     const { gateway, worker } = setup()
     expect(await worker.tick()).toBe('idle')
     expect(gateway.heartbeats).toEqual([{ platform: 'test-x64', version: '0.1.0', adapter: 'mock' }])
+  })
+
+  it('reuses a fresh heartbeat across idle checks but still claims on every poll', async () => {
+    const { gateway, worker } = setup()
+    expect(await worker.tick()).toBe('idle')
+    expect(await worker.tick()).toBe('idle')
+    expect(gateway.heartbeats).toHaveLength(1)
+    expect(gateway.claimCalls).toBe(2)
   })
 
   it('stops for good when the gateway does not know it (not registered or revoked)', async () => {
@@ -306,6 +316,22 @@ describe('worker loop', () => {
     expect(await worker.tick()).toBe('offline')
     gateway.offline = false
     expect(await worker.tick()).toBe('idle')
+  })
+
+
+
+  it('backs off to a bounded 10-second interval when idle to reduce empty gateway requests', async () => {
+    const { gateway, worker } = setup()
+    const stop = new AbortController()
+    const waits: number[] = []
+    const result = await worker.runForever(stop.signal, async (ms) => {
+      waits.push(ms)
+      stop.abort()
+    })
+    expect(result).toBe('idle')
+    expect(waits).toEqual([10_000])
+    // One heartbeat and one claim are still performed per idle check.
+    expect(gateway.heartbeats).toHaveLength(1)
   })
 
   it('one job at a time, in order, and the loop ends when told to', async () => {

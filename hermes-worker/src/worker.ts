@@ -38,9 +38,13 @@ const defaultTimer = (fn: () => void, ms: number) => {
   return { stop: () => clearInterval(handle) }
 }
 
+const HEARTBEAT_INTERVAL_MS = 60_000
+
 export class Worker {
   private readonly now: () => number
   private readonly setTimer: (fn: () => void, ms: number) => { stop: () => void }
+  private lastHeartbeatAt = Number.NEGATIVE_INFINITY
+  private lastHeartbeat: Awaited<ReturnType<GatewayPort['heartbeat']>> | null = null
 
   constructor(private readonly deps: WorkerDeps) {
     this.now = deps.now ?? Date.now
@@ -51,10 +55,19 @@ export class Worker {
   async tick(): Promise<TickResult> {
     const { gateway, adapter, log } = this.deps
     try {
-      const beat = await gateway.heartbeat({ platform: this.deps.info.platform, version: this.deps.info.version, adapter: adapter.name })
-      if (!beat.ok) {
-        log(`heartbeat refused: ${beat.code ?? 'unknown'}`)
-        return beat.code === 'unauthorized' ? 'unauthorized' : 'offline'
+      // Keep the worker's online heartbeat fresh without repeating it for every empty queue check.
+      // The gateway considers a worker online for 2 minutes; 60 seconds leaves safe margin.
+      let beat = this.lastHeartbeat
+      if (!beat || this.now() - this.lastHeartbeatAt >= HEARTBEAT_INTERVAL_MS) {
+        beat = await gateway.heartbeat({ platform: this.deps.info.platform, version: this.deps.info.version, adapter: adapter.name })
+        if (!beat.ok) {
+          this.lastHeartbeat = null
+          this.lastHeartbeatAt = Number.NEGATIVE_INFINITY
+          log(`heartbeat refused: ${beat.code ?? 'unknown'}`)
+          return beat.code === 'unauthorized' ? 'unauthorized' : 'offline'
+        }
+        this.lastHeartbeat = beat
+        this.lastHeartbeatAt = this.now()
       }
       if (beat.enabled === false) return 'disabled'
       // a runtime that acts with its own linked identity may only serve the teacher it is linked to
@@ -143,6 +156,7 @@ export class Worker {
     }
   }
 
+  /** Idle polling is deliberately bounded to one check every 10 seconds to reduce empty gateway traffic while keeping job pickup responsive. */
   /** Runs until the signal aborts or the gateway says this worker is not known. */
   async runForever(signal: AbortSignal, sleep: (ms: number) => Promise<void>): Promise<TickResult> {
     let offlineStreak = 0
@@ -150,7 +164,7 @@ export class Worker {
       const result = await this.tick()
       if (result === 'unauthorized') return result
       offlineStreak = result === 'offline' ? offlineStreak + 1 : 0
-      const wait = result === 'offline' ? Math.min(60_000, 2000 * 2 ** Math.min(offlineStreak, 5)) : result === 'disabled' || result === 'unbound' ? 30_000 : result === 'idle' ? 3000 : 250
+      const wait = result === 'offline' ? Math.min(60_000, 2000 * 2 ** Math.min(offlineStreak, 5)) : result === 'disabled' || result === 'unbound' ? 30_000 : result === 'idle' ? 10_000 : 250
       await sleep(wait)
     }
     return 'idle'
