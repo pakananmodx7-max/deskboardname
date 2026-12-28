@@ -72,10 +72,10 @@ function raidLogin(){
 async function raidSignIn(e){
  e.preventDefault()
  const button=e.target.querySelector('.primary');button.disabled=true;$('raid-error').textContent=''
- try{await online.signIn($('host-email').value.trim(),$('host-pass').value);raidMode==='scores'?scoresOpen():await raidGate()}
+ try{await online.signIn($('host-email').value.trim(),$('host-pass').value);keepIsTeacher=null;keepSweep();raidMode==='scores'?scoresOpen():await raidGate()}
  catch(err){$('raid-error').textContent=err.message;button.disabled=false}
 }
-async function raidSignOut(){const scores=raidMode==='scores';await online.signOut().catch(()=>{});scores?scoresOpen():raidSetup('host')}
+async function raidSignOut(){const scores=raidMode==='scores';keepIsTeacher=null;await online.signOut().catch(()=>{});scores?scoresOpen():raidSetup('host')}
 function raidReopen(code){raidSession={token:raidToken(),code,host:true};raidFetch('state')}
 function raidSetup(mode,room=''){
  raidReset();raidMode=mode;raidShell(mode==='host'?'เปิดห้องปราบครูเนม':mode==='join'?'เข้าทีมนักเรียน':'ฝึกดวลครูเนม')

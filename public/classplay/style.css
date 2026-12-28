@@ -203,3 +203,4 @@ dialog{padding:0;background:var(--bg);color:inherit;border:var(--border);border-
 .score-table th,.score-table td{border:1.5px solid #b9a897;padding:7px 6px;text-align:center}.score-table th{background:#ffe9a8;font-family:var(--head)}
 .score-table .who{text-align:left;overflow-wrap:anywhere}.score-table small{display:block;color:#6d5a4c}
 @media(max-width:420px){.score-table{font-size:14px}.score-table th,.score-table td{padding:6px 4px}}
+.keep-left{color:#b3261e;font-weight:600}
