@@ -120,6 +120,23 @@ export function siteOpenUrl(url: string): string {
   return `${CANONICAL_ORIGIN}${u.pathname}${u.search}${u.hash}`
 }
 
+/** course sites that are now chapters inside another one: part → the site that holds the front page */
+export const SITE_PARTS: Readonly<Record<string, string>> = { 'reformation-m6': 'exploration-m6' }
+
+function siteDir(url: string): string | null {
+  const m = /^https:\/\/www\.krunameclass\.com\/sites\/([^/]+)\//.exec(siteOpenUrl(url))
+  return m ? m[1] : null
+}
+
+/** drops a site that is part of another site in the same list; the main site already contains its chapters */
+export function withoutSiteParts<T extends Pick<GuestMediaItem, 'url'>>(items: readonly T[]): T[] {
+  const dirs = new Set(items.map((i) => siteDir(i.url)))
+  return items.filter((i) => {
+    const main = SITE_PARTS[siteDir(i.url) ?? '']
+    return !main || !dirs.has(main)
+  })
+}
+
 /** a subject with exactly one medium opens it straight away, without the card page in between */
 export function directOpenUrl(items: readonly Pick<GuestMediaItem, 'url'>[]): string | null {
   return items.length === 1 ? siteOpenUrl(items[0].url) : null

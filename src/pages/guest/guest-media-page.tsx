@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import { CategoryPill, MediaCover } from '@/features/media/media-ui'
 import {
-  DEFAULT_GUEST_TRACKS, directOpenUrl, GUEST_ERROR_TEXT, siteOpenUrl, studentNumberInput, trackLabel,
+  DEFAULT_GUEST_TRACKS, directOpenUrl, GUEST_ERROR_TEXT, siteOpenUrl, studentNumberInput, withoutSiteParts, trackLabel,
   type GuestLibraryError, type GuestMediaItem, type GuestTrack,
 } from '@/features/guest-media/model'
 import { cn } from '@/lib/utils'
@@ -60,11 +60,12 @@ export function GuestMediaPage() {
       const res = await openGuestLibrary(track.code, number)
       if (!res.ok) setError(res.error)
       else {
-        const direct = directOpenUrl(res.items)
+        const items = withoutSiteParts(res.items)
+        const direct = directOpenUrl(items)
         if (direct) {
           leaving = true
           openHere(direct)
-        } else setLibrary({ track, items: res.items })
+        } else setLibrary({ track, items })
       }
     } catch {
       setError('failed')

@@ -66,7 +66,7 @@ X.def('causes', {
     { const g = grp(), sh = new THREE.Shape; sh.moveTo(-.5, .7); sh.lineTo(.5, .7); sh.lineTo(.5, .1); sh.quadraticCurveTo(.45, -.45, 0, -.7); sh.quadraticCurveTo(-.45, -.45, -.5, .1); const a = mesh(new THREE.ExtrudeGeometry(sh, { depth: .1, bevelEnabled: true, bevelSize: .03, bevelThickness: .03 }), mat('#2f6fae'), 0, .85, 0), b = box(.16, 1.24, .05, M.gold(), 0, .82, .13), c = box(.9, .16, .05, M.gold(), 0, 1.08, .13); g.add(a, b, c, rod([-.8, .1, -.1], [.8, 1.6, -.1], .035, M.silver()), rod([.8, .1, -.1], [-.8, 1.6, -.1], .035, M.silver())); it.push(['prince', 'อำนาจเจ้าผู้ครองนคร', g, 1, '<p>เจ้าผู้ครองนครเยอรมันไม่อยากให้เงินไหลไปโรม และอยากควบคุมที่ดินกับศาลในเขตของตนเอง</p><p>เมื่อการปฏิรูปเกิดขึ้น บางคนสนับสนุนเพราะศรัทธา บางคนเห็นประโยชน์ทางการเมือง และหลายคนมีทั้งสองเหตุผล</p>']); }
     { const g = grp(at(KT.book('#3f6b3a'), 0, 0, 0, .3), at(KT.book('#7b2f24'), 0, .12, 0, -.2), at(KT.book('#2d3b56'), 0, .24, 0, .1), at(KT.book('#6b2f1e', 1), 0, .38, .05, 0)); g.children[3].rotation.x = .12; g.scale.setScalar(1.35); it.push(['human', 'มนุษยนิยม', g, 1, '<p>นักคิดยุคฟื้นฟูศิลปวิทยากลับไปอ่านคัมภีร์ในภาษาเดิม <b>เอรัสมุส</b>พิมพ์พันธสัญญาใหม่ภาษากรีกคู่กับละตินใน ค.ศ. 1516</p><p>เมื่ออ่านต้นฉบับได้เอง จึงเริ่มถามว่าสิ่งที่ทำกันอยู่มีในคัมภีร์หรือไม่ เอรัสมุสวิจารณ์ศาสนจักรแต่ไม่ได้แยกตัวออกมา</p>']); }
     { const g = KT.press(); g.scale.setScalar(.44); g.bed.position.z = .9; it.push(['press', 'แท่นพิมพ์', g, 1, '<p>แท่นพิมพ์แบบตัวเรียงของกูเทนแบร์กใช้มาตั้งแต่ราว ค.ศ. 1450 ความคิดที่เคยอยู่แค่ในห้องเรียนจึงกระจายไปหลายเมืองได้ภายในไม่กี่สัปดาห์</p>']); }
-    spots(S, it.map(([id, n, m, k, b], i) => { const [x, z, a] = P(i), p = M.pedestal(1.15, 1); p.position.set(x, 0, z); s.add(p); m.position.set(x, 1, z); m.rotation.y = -a; s.add(m); return [id, { n, m, at: new V3(x, 3.1, z), look: [x, 1.7, z], r: 5.2, ph: 1.2, th: -a * .5, b, act: id === 'press' ? [['ไปลองพิมพ์ในบทที่ 4', () => X.open(4, 'press')]] : id === 'church' ? [['ตามเงินใบไถ่บาป', () => X.setScene('money')]] : null }]; }));
+    spots(S, it.map(([id, n, m, k, b], i) => { const [x, z, a] = P(i), p = M.pedestal(1.15, 1); p.position.set(x, 0, z); s.add(p); m.position.set(x, 1, z); m.rotation.y = -a; s.add(m); return [id, { n, m, at: new V3(x, 3.1, z), look: [x, 1.7, z], r: 5.2, ph: 1.2, th: -a * .5, b, act: id === 'press' ? [['ไปลองพิมพ์ในบทที่ 13', () => X.open(4, 'press')]] : id === 'church' ? [['ตามเงินใบไถ่บาป', () => X.setScene('money')]] : null }]; }));
     S.view = { target: [0, 1.6, -.4], th: 0, ph: 1.17, r: 11, min: 3.5, max: 18, phMin: .5, phMax: 1.5 }; S.panMax = 6; S.wide = 1.55;
     S.dock = d => { d.btn('ดูทั้งหมด', () => { X.card(); rig.set(S.view); }); for (const k in S.sp) d.btn(S.sp[k].n, () => S.show1(k)); };
     S.update = (dt, t) => { };
@@ -167,12 +167,28 @@ X.def('press', {
     S.pose = (j, k) => { const e = smooth(k); if (j === 0) { P.ink.material.opacity = e * .85; bl.forEach((b, i) => { const m = Math.sin(k * PI); b.position.set(lerp(-2.5 + i * .5, -.2 + i * .4 + Math.sin(k * 20) * .15, m), 1.12 + Math.abs(Math.sin(k * 18)) * .22 * m + m * .25, lerp(1, 1.5, m)); }); } if (j === 1) P.tym.rotation.x = lerp(-1.9, 0, e); if (j === 2) P.bed.position.z = lerp(1.9, 0, e); if (j === 3) { const m = Math.sin(k * PI); P.bar.rotation.y = m * 1.1; P.scr.rotation.y = m * 1.1; P.plat.position.y = -m * .2; if (k > .5) { P.pap.material = P.printed; P.ink.material.opacity = .25; } } if (j === 4) { P.bed.position.z = lerp(0, 1.9, smooth(k * 2)); P.tym.rotation.x = lerp(0, -1.9, smooth(k * 2 - 1)); } };
     S.reset = () => { P.bed.position.z = 1.9; P.tym.rotation.x = -1.9; P.pap.material = P.blank; P.ink.material.opacity = 0; S.i = 0; S.a = null; };
     S.view = { target: [-.5, 1.4, .7], th: .34, ph: 1.12, r: 10, min: 3.5, max: 17, phMin: .4, phMax: 1.5 }; S.panMax = 6; S.wide = 1.15; S.enter = () => { S.reset(); S.auto = 0; };
-    S.dock = d => { S.sb = ST.map((q, j) => d.btn(`${j + 1}. ${q[0]}`, () => S.run(j))); d.newRow(); S.ab = d.toggle('พิมพ์ต่อเนื่อง', false, v => { S.auto = v; S.reset(); if (v) S.a = { j: 0, t: 0 }; S.rd(); }); d.btn('เทียบหนึ่งชั่วโมง', () => X.card({ title: 'ในหนึ่งชั่วโมง', body: `${bars('จำนวนแผ่นโดยประมาณ', [['แท่นพิมพ์ 2 คน', 200, '200–250 แผ่น'], ['คัดมือ 1 คน', 1, 'ไม่ถึง 1 แผ่น']])}<p>ตัวเลขแท่นพิมพ์นับแผ่นที่พิมพ์หน้าเดียว ตัวเลขคัดมือคิดจากวันละไม่กี่หน้า</p>` })); S.ro = d.read(); S.rd(); };
-    S.update = (dt, t) => { if (S.a) { S.a.t += dt * (S.auto ? 3.4 : .8); S.pose(S.a.j, Math.min(1, S.a.t)); if (S.a.t >= 1) { const j = S.a.j; S.a = null; if (j === 4) { S.done(); S.reset(); } else S.i = j + 1; if (S.auto) S.a = { j: S.i, t: 0 }; else if (S.n === 1 && j === 4) X.card({ title: 'ได้ใบปลิวแผ่นแรกแล้ว', cls: 'good', body: '<p>ทำแบบเดิมซ้ำได้เลยโดยไม่ต้องเรียงตัวพิมพ์ใหม่ นี่คือเหตุผลที่แผ่นที่สองถึงแผ่นที่พันทำได้เร็วมาก</p>', actions: [['ดูว่าใบปลิวไปถึงไหน', () => X.setScene('spread')]] }); S.rd(); } } S.mk.head.rotation.z = -.25 + Math.sin(t * 1.2) * .05; };
+    S.dock = d => { S.sb = ST.map((q, j) => d.btn(`${j + 1}. ${q[0]}`, () => S.run(j))); d.newRow(); S.ab = d.toggle('พิมพ์ต่อเนื่อง', false, v => { S.auto = v; S.reset(); if (v) S.a = { j: 0, t: 0 }; S.rd(); }); d.btn('หนังสือที่พิมพ์ออกมา', () => X.setScene('books')); d.btn('เทียบหนึ่งชั่วโมง', () => X.card({ title: 'ในหนึ่งชั่วโมง', body: `${bars('จำนวนแผ่นโดยประมาณ', [['แท่นพิมพ์ 2 คน', 200, '200–250 แผ่น'], ['คัดมือ 1 คน', 1, 'ไม่ถึง 1 แผ่น']])}<p>ตัวเลขแท่นพิมพ์นับแผ่นที่พิมพ์หน้าเดียว ตัวเลขคัดมือคิดจากวันละไม่กี่หน้า</p>` })); S.ro = d.read(); S.rd(); };
+    S.update = (dt, t) => { if (S.a) { S.a.t += dt * (S.auto ? 3.4 : .8); S.pose(S.a.j, Math.min(1, S.a.t)); if (S.a.t >= 1) { const j = S.a.j; S.a = null; if (j === 4) { S.done(); S.reset(); } else S.i = j + 1; if (S.auto) S.a = { j: S.i, t: 0 }; else if (S.n === 1 && j === 4) X.card({ title: 'ได้ใบปลิวแผ่นแรกแล้ว', cls: 'good', body: '<p>ทำแบบเดิมซ้ำได้เลยโดยไม่ต้องเรียงตัวพิมพ์ใหม่ นี่คือเหตุผลที่แผ่นที่สองถึงแผ่นที่พันทำได้เร็วมาก</p>', actions: [['ดูหนังสือจริงยุคนั้น', () => X.setScene('books')], ['ดูว่าใบปลิวไปถึงไหน', () => X.setScene('spread')]] }); S.rd(); } } S.mk.head.rotation.z = -.25 + Math.sin(t * 1.2) * .05; };
   }
 });
 
-/* ---------- 4.2 ข่าวไปได้ไกลแค่ไหน ---------- */
+/* ---------- 4.2 หนังสือที่พิมพ์ออกมาจริง: ภาพสแกนสาธารณสมบัติบนแท่นจัดแสดง ---------- */
+X.def('books', {
+  title: 'หนังสือที่พิมพ์ออกมา', help: 'แตะหนังสือเพื่อดูว่าคืออะไร แล้วกดดูภาพเต็มจอเพื่ออ่านตัวพิมพ์ใกล้ ๆ ภาพเป็นหน้าหนังสือจริง ขนาดบนแท่นไม่ใช่ขนาดจริง',
+  build(S) {
+    const s = M.museum(S, { R: 9 }), wd = M.wood();
+    spots(S, BOOKS.map((b, i) => {
+      const a = (i - 2.5) * .43, x = Math.sin(a) * 7, z = 2.4 - Math.cos(a) * 7, k = b.w > b.h ? 2.5 / b.w : 2.25 / b.h, w = b.w * k, h = b.h * k, g = grp(), p = M.pedestal(.8, .9); at(p, x, 0, z); s.add(p);
+      const face = new THREE.MeshBasicMaterial({ map: imgTex(`img/books/${b.id}.webp`, 1), toneMapped: false }), pg = mesh(new THREE.PlaneGeometry(w, h), face, 0, 0, .075); pg.castShadow = false;
+      g.add(box(w + .16, h + .16, .12, wd, 0, 0, 0), pg); g.rotation.x = -.1; const q = grp(g); at(q, x, .98 + h / 2, z, -a); s.add(q);
+      return [b.id, { n: b.n, m: q, at: new V3(x, 1.4 + h + .12, z), look: [x, .9 + h / 2, z], r: 5.4, th: -a, ph: 1.45, b: `<p class="mini">${b.m}</p>${b.d}`, act: [['ดูภาพเต็มจอ', () => X.photo(b.id)], ...(b.go ? [[b.go[0], () => SERIES.go(b.go[1], b.go[2])]] : [])] }];
+    }));
+    S.view = { target: [0, 1.9, -2.6], th: 0, ph: 1.36, r: 10.5, min: 3, max: 16, phMin: .7, phMax: 1.52 }; S.panMax = 7; S.wide = 1.5;
+    S.dock = d => { BOOKS.forEach(b => d.btn(`${b.y} ${b.s}`, () => S.show1(b.id))); };
+  }
+});
+
+/* ---------- 4.3 ข่าวไปได้ไกลแค่ไหน ---------- */
 X.def('spread', {
   title: 'ความคิดเดินทางไกลแค่ไหน', help: 'เลือกวิธีทำสำเนาและภาษา แล้วกดเริ่ม ความเร็วและจำนวนผู้อ่านเป็นแบบจำลองเพื่อเทียบวิธีการ ไม่ใช่ตัวเลขจากเอกสาร',
   build(S) {
