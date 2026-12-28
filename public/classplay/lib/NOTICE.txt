@@ -1,0 +1,1 @@
+ส่วนของตัวอ่านภาพใช้ข้อมูลภาษา tha และ eng จาก Tesseract OCR ภายใต้ Apache License 2.0 ดู LICENSE-ocr

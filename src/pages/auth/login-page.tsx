@@ -5,6 +5,7 @@ import { AuthShell } from '@/components/auth/auth-shell'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ClassPlayButton } from '@/features/classplay/classplay-link'
 import { LoginBackground, LoginCredit } from '@/features/login-decoration/login-decoration'
 import { useAuth } from '@/lib/auth-context'
 import { dataMode } from '@/lib/data-mode'
@@ -100,6 +101,10 @@ export function LoginPage() {
           {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
         </Button>
       </form>
+
+      <div className="mt-4 border-t border-border pt-4">
+        <ClassPlayButton />
+      </div>
     </AuthShell>
   )
 }

@@ -50,13 +50,13 @@ export default defineConfig({
         // sites/ holds the teacher's course websites (tens of MB): opened on demand, never precached.
         // The answer-sheet reader (OpenCV, ~11 MB) and the PDF reader are fetched only when a
         // teacher opens the scanner; they are not downloaded by every phone that installs the app.
-        globIgnores: ['**/omr-worker-*.js', '**/cv-loader-*.js', '**/pdf.worker*.mjs', '**/pdf-*.js', 'sites/**'],
+        globIgnores: ['**/omr-worker-*.js', '**/cv-loader-*.js', '**/pdf.worker*.mjs', '**/pdf-*.js', 'sites/**', 'classplay/**'],
         // The main bundle is ~2.3 MB; precache it like every other chunk.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // SPA routes (incl. /reset-password#… and OAuth return URLs) get
         // the precached shell; real files never do.
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/sites\//, /\/[^/?]+\.[^/?]+$/],
+        navigateFallbackDenylist: [/^\/sites\//, /^\/classplay(\/|$)/, /\/[^/?]+\.[^/?]+$/],
         cleanupOutdatedCaches: true,
         clientsClaim: false,
         skipWaiting: false,
