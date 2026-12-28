@@ -53,9 +53,11 @@ describe('course websites under /sites', () => {
     expect(read('../../../public/sites/history-m1/index.html')).not.toContain('claude.ai/artifact')
   })
 
-  it('ประวัติศาสตร์ไทย ม.1 has chapter 5 (Southeast Asia) with every part it links to', () => {
+  it('ประวัติศาสตร์ไทย ม.1 has chapter 5 (ASEAN) and chapter 6 (Southeast Asia) with every part they link to', () => {
     const page = read('../../../public/sites/history-m1/index.html')
     const atlas = read('../../../public/sites/history-m1/atlas/app.js')
+    expect(page).toContain('id="ch5"')
+    expect(page).toContain('id="ch6"')
     const parts = /const SEA=(\{.*?\});/.exec(page)?.[1] ?? '{}'
     for (const [hash, part] of Object.entries(JSON.parse(parts) as Record<string, string>)) {
       expect(page).toContain(`href="#${hash}"`)

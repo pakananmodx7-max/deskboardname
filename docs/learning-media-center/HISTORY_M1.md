@@ -1,8 +1,10 @@
 # เว็บประวัติศาสตร์ไทย ม.1 (`public/sites/history-m1`)
 
-- `index.html` หน้าหลัก บทที่ 4 และบทที่ 5 เมนูเปลี่ยนตามบท (`MENU`)
+- `index.html` หน้าหลัก บทที่ 4, 5 และ 6 เมนูเปลี่ยนตามบท (`MENU`)
 - บทที่ 4: ใบความรู้ `ws/` เมืองจำลอง `city.html` กษัตริย์ `kings.js` วิดีโอ `stories.js` กับ `voice/`
-- บทที่ 5: `atlas/` แผนที่เอเชียตะวันออกเฉียงใต้ เปิดเต็มจอจาก `#sea`, `#sea-places`, `#sea-film`, `#sea-asean`, `#sea-time`, `#sea-compare`, `#sea-quiz`
+- บทที่ 5 อาเซียน: `#asean-film`, `#asean-map`, `#asean-story`, `#asean-pillars`, `#asean-fields`
+- บทที่ 6 พัฒนาการและแหล่งอารยธรรมในภูมิภาคเอเชียตะวันออกเฉียงใต้: `#sea`, `#sea-places`, `#sea-time`, `#sea-compare`, `#sea-quiz`
+- บทที่ 5 และ 6 ใช้ `atlas/` ชุดเดียวกัน แต่เมนูและคำแนะนำในแผนที่แสดงเฉพาะของบทนั้น (`unit` ใน `atlas/app.js`)
 
 ## แก้ไข atlas
 

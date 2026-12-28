@@ -392,3 +392,5 @@ body.asean{--accent:#204988;--tint:#e3eef9}
  .transport #filmSound svg{width:17px;height:17px}
 }
 @media(max-width:330px){.film .transport{gap:4px}.film .transport button{width:27px}.transport #filmSound{min-width:68px;padding:4px}}
+
+nav [hidden],#progress[hidden]{display:none!important}

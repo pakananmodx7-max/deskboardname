@@ -233,6 +233,9 @@ function showTimeline(scroll=0){
 }
 function help(){
  show('<h1 id="heading">วิธีสำรวจแผนที่</h1><p>กด “อาเซียน” เพื่อชมภาพจำลองการก่อตั้ง กด “ไปที่แผนที่” แล้วเลือกปี พ.ศ. เพื่อดูการเพิ่มสมาชิก แตะธงเพื่ออ่านเรื่องประเทศนั้น เลือก “3 เสาหลัก” หรือ “5 ด้านความร่วมมือ” เพื่อดูตัวอย่างการทำงานร่วมกัน</p><p>กด “ประเทศ” เลือกด้านที่สนใจ แล้วแตะธงเพื่ออ่านการเปลี่ยนแปลง 3 ช่วงเวลา กด “เปรียบเทียบ” เพื่อเลือกสองประเทศ เครื่องหมายถูกบนธงหมายถึงเปิดอ่านประเทศนั้นแล้วอย่างน้อยหนึ่งด้าน ธงชี้ตำแหน่งตัวอย่างในประเทศปัจจุบัน</p><h2>แหล่งอารยธรรม</h2><p>กด “แหล่งอารยธรรม” เลือก “สิ่งของ” หรือ “สถานที่” ด้านล่าง แล้วแตะภาพเพื่อเปิดเรื่องราว สลับดูของกับสถานที่ที่เกี่ยวข้องได้ในหน้าต่างเดียวกัน แต่ละคู่นับเป็นหนึ่งจุดสำรวจ ค้นหาชื่อเมือง เช่น ศรีเกษตร หรือพนมรุ้ง เพื่อเปิดแผนที่ย่อยของสถานที่เพิ่มเติม กดที่ภาพถ่ายเพื่อขยาย แล้วเลือกภาพที่ 1 หรือ 2 เพื่อสังเกตรายละเอียด จุดสีแสดงตำแหน่งโดยประมาณของแหล่งเรียนรู้ ส่วนเส้นสีขาวสั้น ๆ เชื่อมจุดกับภาพเมื่อพื้นที่แคบ</p><h2>เลื่อนและซูม</h2><p>ลากแผนที่ด้วยนิ้วหรือเมาส์ ใช้สองนิ้ว ล้อเมาส์ หรือปุ่มบวกและลบเพื่อซูม กดปุ่มบ้านเพื่อกลับมาดูทั้งภูมิภาค</p><h2>ค้นหาและทบทวน</h2><p>เลือกหมวดด้านบนหรือค้นหาด้วยชื่อประเทศ เครื่องหมายถูกแสดงจุดที่เปิดอ่านแล้วในเบราว์เซอร์นี้ กด “ทบทวน” แล้วเปิดเส้นเวลาเพื่อเปรียบเทียบแต่ละยุค แล้วทดสอบความรู้ได้ 8 ข้อ</p><h2>อ่านแผนที่อย่างไร</h2><p>เส้นเขตประเทศปัจจุบันใช้สำหรับเทียบตำแหน่ง ไม่ได้แสดงอาณาเขตของรัฐในอดีต หมุดของรัฐโบราณแสดงศูนย์กลางตัวอย่าง หมุดสิ่งของชี้แหล่งที่เกี่ยวข้องกับเรื่องราว อาจต่างจากที่จัดแสดงปัจจุบัน ภาพประกอบและเส้นประในทะเลใช้ตกแต่ง ไม่ได้แสดงเส้นทางเดินเรือจริง</p><h2>แหล่งข้อมูล</h2><p>ภาพธงจาก <a href="https://flagcdn.com/" target="_blank" rel="noopener">FlagCDN</a> แผนที่ฐานและภูมิประเทศจาก <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> มาตราส่วนข้อมูล 1:50 ล้าน ปรับสีเพื่อการเรียนรู้ ไอคอนภาพวาดสร้างด้วย AI ภาพถ่ายจาก Wikimedia Commons ย่อขนาดและแปลงเป็น WebP เพื่อเปิดได้ออฟไลน์ กดชื่อช่างภาพเพื่อดูหน้าต้นฉบับและดูสัญญาอนุญาตใต้ภาพแต่ละภาพ ภาพที่มีเงื่อนไขอนุญาตแบบเดียวกันยังคงใช้สัญญาเดิม อ้างอิงประวัติศาสตร์จาก UNESCO อาเซียน สหประชาชาติ และหน่วยงานด้านประวัติศาสตร์ ดูลิงก์ท้ายเรื่องแต่ละจุด</p>')
+ const parts=[...inner.children]
+ if(unit===5){[2,3,4,7,8].forEach(i=>parts[i].remove());parts[1].textContent=parts[1].textContent.replace('“อาเซียน”','“วิดีโอ”').replace('เลือก “3 เสาหลัก”','กด “ความร่วมมือ” แล้วเลือก “3 เสาหลัก”').replace('“5 ด้านความร่วมมือ”','“5 ด้าน”')}
+ if(unit===6)parts[1].remove()
 }
 let quizIndex=0,answers=[],order=[]
 function play(restart=false){
@@ -277,8 +280,24 @@ function enlarge(){
 viewer.onclick=e=>{if(e.target===viewer)viewer.close()}
 viewer.onkeydown=e=>{if(!$("#large .thumbnails"))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();switchPhoto(1-picture,true)}}
 viewer.onclose=()=>{$('#large').replaceChildren();$('.openpic')?.focus({preventScroll:true})}
-// The M.1 site opens this page at one part of chapter 5, e.g. index.html#places
-const parts={countries:()=>openMap(true),places:()=>openMap(false),asean:()=>aseanMap(),film:launchASEAN,time:showTimeline,compare:()=>{openMap(true);countryPanel(0,4)},quiz:()=>{openMap(true);play()}}
+// The M.1 site opens one part at a time, e.g. index.html#places. ASEAN (chapter 5) and the region (chapter 6)
+// each show only their own menu; with no part in the address the whole atlas is available.
+const study=k=>{aseanMap();aseanStudy(k)}
+const parts={countries:()=>openMap(true),places:()=>openMap(false),asean:()=>aseanMap(),film:launchASEAN,story:()=>study(0),pillars:()=>study(1),fields:()=>study(2),time:showTimeline,compare:()=>{openMap(true);countryPanel(0,4)},quiz:()=>{openMap(true);play()}}
+const part=location.hash.slice(1),unit=!parts[part]?0:['asean','film','story','pillars','fields'].includes(part)?5:6
+if(unit===5){
+ const nav=$('nav'),[flagTab,mapTab,member,review]=$$('nav button')
+ flagTab.hidden=mapTab.hidden=review.hidden=true
+ member.onclick=()=>aseanMap()
+ member.lastChild.textContent='แผนที่สมาชิก'
+ const tab=(icon,name,go)=>{const b=document.createElement('button');b.innerHTML=svg(icon)+name;b.onclick=go;return b}
+ const film=tab('touch','วิดีโอ',launchASEAN);film.style.order=-1;nav.append(film) // first on screen, last in the list that openMap highlights by position
+ nav.append(tab('gov','ความร่วมมือ',()=>study(1)))
+ $('.brand').onclick=()=>aseanMap()
+ $('.brand span').innerHTML='อาเซียน<small>ความร่วมมือในภูมิภาค</small>'
+ $('#progress').hidden=true
+}
+if(unit===6)$$('nav button')[2].hidden=true
 ;(parts[location.hash.slice(1)]||parts.countries)()
 if(parent!==window){
  const ready=()=>parent.postMessage('city-ready','*'),sea=$('#terrain img')
