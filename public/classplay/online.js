@@ -31,11 +31,11 @@ const online=(()=>{
   if(error.code==='anonymous_provider_disabled')throw oops('ระบบยังไม่เปิดให้เข้าแบบไม่ต้องสมัคร แจ้งครูให้เปิด Anonymous sign-ins')
   throw oops(error.status?'เข้าใช้งานไม่ได้ กรุณาแจ้งครู':NET)
  }
- async function call(host,p){
+ async function call(host,p,fn='classplay_raid'){
   const c=await client(host)
   if(!host)await guest()
   let out
-  try{out=await c.rpc('classplay_raid',{p}).abortSignal(AbortSignal.timeout(10000))}catch{throw oops(NET)}
+  try{out=await c.rpc(fn,{p}).abortSignal(AbortSignal.timeout(10000))}catch{throw oops(NET)}
   if(out.error)throw /[ก-๙]/.test(out.error.message)?oops(out.error.message,out.status):oops(out.status===404||out.error.code==='PGRST202'?'ระบบห้องออนไลน์ยังไม่ได้ติดตั้งฐานข้อมูล':[401,403].includes(out.status)?'หมดเวลาเข้าสู่ระบบ กรุณาเข้าอีกครั้ง':NET)
   if(out.data?.error)throw oops(out.data.error,out.data.status)
   return out.data
@@ -114,5 +114,5 @@ const online=(()=>{
   if(['play','reveal'].includes(r.phase))return r.remaining+(r.host?150:1500+Math.random()*2500)
   return 60000+Math.random()*20000
  }
- return {on,home:cfg.home||'',teacher,signIn,signOut,request,wait,drop,onPush:fn=>push=fn}
+ return {on,home:cfg.home||'',results:p=>call(true,p,'classplay_results'),teacher,signIn,signOut,request,wait,drop,onPush:fn=>push=fn}
 })()
