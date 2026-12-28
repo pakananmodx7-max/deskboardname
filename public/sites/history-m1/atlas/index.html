@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="th"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#951e41">
+<title>เอเชียตะวันออกเฉียงใต้ | พัฒนาการและแหล่งอารยธรรม</title>
+<link rel="icon" href="p/22.webp"><link rel="preload" as="image" href="map.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<button class="brand" onclick="openMap(true)" aria-label="กลับสู่แผนที่ประเทศ"><img src="p/22.webp" alt=""><span>เอเชียตะวันออกเฉียงใต้<small>พัฒนาการและแหล่งอารยธรรม</small></span></button>
+<nav><button class="on" data-i="flag" onclick="openMap(true)">ประเทศ</button><button data-i="map" onclick="openMap(false)">แหล่งอารยธรรม</button><button data-i="global" onclick="launchASEAN()">อาเซียน</button><button data-i="quiz" onclick="reviewMenu()">ทบทวน</button></nav>
+<div class="tools"><button id="progress" onclick="aseanMode?aseanStudy(0):countryMode?countryIndex():list('read')"><span>สำรวจแล้ว <b id="count"></b></span><span class="bar"><i></i></span></button>
+<button class="help" data-i="help" aria-label="วิธีใช้งานและที่มา" onclick="help()"></button></div>
+</header>
+<main>
+<div id="map" tabindex="0" role="region" aria-label="แผนที่เอเชียตะวันออกเฉียงใต้ ใช้ปุ่มลูกศรเพื่อเลื่อนแผนที่">
+<div id="terrain"><img src="map.webp" alt="" draggable="false"><div id="ocean"></div></div>
+<div id="names"></div><div id="pins"></div><div id="countryPins"></div></div>
+<div id="lens"><div class="subjectLine"><strong>พัฒนาการ 11 ประเทศ</strong><button onclick="learningGoal()">ส 4.2 ม.1/1 <span data-i="help"></span></button></div><div class="subjects" id="mapTopics" aria-label="เลือกด้านที่ต้องการศึกษา"></div></div>
+<div id="aseanBar"><div class="aseanTop"><b>สมาชิกอาเซียน</b><span id="memberCount" aria-live="polite"></span><button onclick="aseanStudy(0)">อ่านเรื่องราว ›</button></div><div id="accessions" aria-label="เลือกปี พ.ศ. ที่สมาชิกเข้าร่วม"></div></div>
+<div id="aseanActions"><button data-i="gov" onclick="aseanStudy(1)">3 เสาหลัก</button><button data-i="global" onclick="aseanStudy(2)">5 ด้านความร่วมมือ</button></div>
+<div id="filters" aria-label="เลือกหมวด"></div>
+<div id="north" aria-hidden="true">N<img src="p/16.webp" alt=""></div>
+<div class="buttons"><button onclick="full()" id="full" data-i="expand" aria-label="เต็มจอ" title="เต็มจอ"></button><button onclick="reset()" data-i="home" aria-label="คืนมุมมองเริ่มต้น" title="คืนมุมมองเริ่มต้น"></button>
+<div><button onclick="zoom(1.32)" data-i="plus" aria-label="ซูมเข้า"></button><button onclick="zoom(1/1.32)" data-i="minus" aria-label="ซูมออก"></button></div></div>
+<div id="countryActions"><button onclick="countryIndex()" data-i="list">รายชื่อ</button><button onclick="countryPanel(0,4)" data-i="compare">เปรียบเทียบ</button></div>
+<button class="index" data-i="search" aria-label="ค้นหาสิ่งของและสถานที่" onclick="list()"><span>ค้นหา</span></button>
+<div id="layers" role="group" aria-label="เลือกภาพบนแผนที่"><button onclick="setLayer(1)" aria-pressed="true"><img src="p/25.webp" alt="">สิ่งของ</button><button onclick="setLayer(0)" aria-pressed="false"><img src="p/3.webp" alt="">สถานที่</button></div>
+</main>
+<dialog id="box" aria-labelledby="heading"><div id="inner"></div><button class="close" data-i="x" onclick="closeBox()" aria-label="ปิด"></button></dialog>
+<dialog id="viewer" aria-label="ดูภาพถ่ายขนาดใหญ่"><button type="button" class="close" data-i="x" aria-label="ปิดภาพขยาย" onclick="viewer.close()"></button><div id="large"></div></dialog>
+<script src="gallery.js"></script><script src="data.js"></script><script src="countries.js"></script><script src="asean.js"></script><script src="app.js"></script>
+</body></html>
