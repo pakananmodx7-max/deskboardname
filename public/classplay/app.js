@@ -21,6 +21,7 @@ function rays(color){return svg('0 0 50 48',path('M8 26L13 5M20 31L37 13M27 43L4
 function show(k='home'){
  if(typeof raidReset==='function')raidReset()
  clearInterval(timer);game=null;screen=k;document.body.className='';modal.close();header();window.scrollTo(0,0)
+ if(typeof keepSweep==='function')keepSweep()
  if(k==='library')return library()
  if(k==='stats')return stats()
  app.innerHTML=`<section class="hero">${heroArt}<div class="wrap"><div class="lead"><h1>สนามเกมความรู้${rays('#ffdc42')}</h1><p>${student?'บทเรียน '+esc(lesson.name):'เปลี่ยนบทเรียนให้เป็นเกมสนุก ๆ ไปกับครูเนม'}</p>${student?elBtn('เลือกเกม','document.querySelector(\'.ghead\').scrollIntoView()','primary big','game'):typeof raidHero==='function'?raidHero()+elBtn('สร้างเกมจากเนื้อหา','creator()','mini hero-make','magic'):elBtn('สร้างเกมจากเนื้อหา','creator()','primary big','magic')}</div></div></section>
@@ -32,7 +33,7 @@ function picker(){
  popup('เลือกบทเรียน',lessons.map((l,i)=>`<button class="pick row ${l===lesson?'selected':''}" onclick="choose(${i})"><span class="flex">${esc(l.name)}<small class="small sub" style="display:block">${l.cards.length} การ์ด</small></span>${l===lesson?icon('check'):''}</button>`).join('')+elBtn('สร้างเกมจากเนื้อหา','creator()','primary','plus'))
 }
 function library(){
- app.innerHTML=`<section class="wrap section stack"><div class="row spread wraprow"><h2>คลังบทเรียน</h2>${elBtn('สร้างบทเรียน','creator()','primary','plus')}</div><p>บทเรียนและสถิติเก็บไว้ในเบราว์เซอร์นี้ กดแชร์เพื่อเก็บไฟล์เกมไว้แจกนักเรียน</p><div class="lesson-list">${lessons.map((l,i)=>`<article class="panel"><div class="row"><div class="thumb" style="background:${games[i%8][2]}">${picture(i%8)}</div><div class="flex"><h3>${esc(l.name)}</h3><p>${l.cards.length} การ์ด · ${i<custom.length?'สร้างเอง':'ตัวอย่าง'}</p></div></div><div class="row tools">${elBtn('เลือกเกม','choose('+i+')','primary mini','game')}${elBtn('ตรวจการ์ด','edit('+i+')','mini','edit')}${round('share','share('+i+')','แชร์บทเรียน')}${i<custom.length?round('trash','removeLesson('+i+')','ลบบทเรียน'):''}</div></article>`).join('')}</div></section>`
+ app.innerHTML=`<section class="wrap section stack"><div class="row spread wraprow"><h2>คลังบทเรียน</h2>${elBtn('สร้างบทเรียน','creator()','primary','plus')}</div><p>บทเรียนและสถิติเก็บไว้ในเบราว์เซอร์นี้ กดแชร์เพื่อเก็บไฟล์เกมไว้แจกนักเรียน</p>${typeof keepNote==='function'?keepNote():''}<div class="lesson-list">${lessons.map((l,i)=>`<article class="panel"><div class="row"><div class="thumb" style="background:${games[i%8][2]}">${picture(i%8)}</div><div class="flex"><h3>${esc(l.name)}</h3><p>${l.cards.length} การ์ด · ${i<custom.length?'สร้างเอง'+(typeof keepTag==='function'?keepTag(l):''):'ตัวอย่าง'}</p></div></div><div class="row tools">${elBtn('เลือกเกม','choose('+i+')','primary mini','game')}${elBtn('ตรวจการ์ด','edit('+i+')','mini','edit')}${round('share','share('+i+')','แชร์บทเรียน')}${i<custom.length?round('trash','removeLesson('+i+')','ลบบทเรียน'):''}${i<custom.length&&!l.keep&&typeof online!=='undefined'&&online.on?elBtn('เก็บนานกว่านี้','keepAsk(\''+esc(l.id)+'\')','mini'):''}</div></article>`).join('')}</div></section>`
 }
 function removeLesson(i){popup('ลบบทเรียนนี้หรือไม่',`<p>${esc(lessons[i].name)} จะถูกลบจากเครื่องนี้ สถิติเดิมยังอยู่</p><div class="row">${elBtn('ยกเลิก','modal.close()','flex')}${elBtn('ลบบทเรียน','erase('+i+')','danger flex')}</div>`)}
 function erase(i){let remaining=custom.filter((_,j)=>i!==j);if(!save('lessons',remaining))return;custom=remaining;if(lesson===lessons[i])lesson=seed[0];lessons=[...custom,...seed];show('library')}
@@ -86,10 +87,11 @@ function commit(){
  if(seen.has(v.t)||defs.has(v.d))return err('ใบที่ '+(i+1)+' มีคำหรือความหมายซ้ำ กรุณาแก้ให้แตกต่าง')
  seen.add(v.t);defs.add(v.d)
  }
- const l={name,cards,id:draft.id||(crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''))}
+ const old=custom.find(x=>x.id===draft.id)
+ const l={name,cards,id:draft.id||(crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')),at:old?.at||Date.now(),...(old?.keep?{keep:true}:{})}
  const next=[l,...custom.filter(x=>x.id!==l.id)]
  if(!save('lessons',next))return err('พื้นที่จัดเก็บในเบราว์เซอร์ไม่พอ กรุณาสำรองและลบชุดที่ไม่ใช้')
- custom=next;lessons=[...custom,...seed];choose(0);flash('บันทึก '+cards.length+' ใบแล้ว เลือกเกมได้เลย');document.querySelector('.ghead').scrollIntoView({block:'start'})
+ custom=next;lessons=[...custom,...seed];choose(0);flash('บันทึก '+cards.length+' ใบแล้ว เลือกเกมได้เลย'+(typeof online!=='undefined'&&online.on&&!l.keep&&!online.signedIn()?' (ลบเองใน 3 วัน)':''));document.querySelector('.ghead').scrollIntoView({block:'start'})
 }
 function stats(){
  const items=student?records.filter(r=>r.id===student.id):records

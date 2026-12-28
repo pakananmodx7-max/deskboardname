@@ -25,6 +25,13 @@ describe('ClassPlay entry (เกมส์ ClassN)', () => {
     expect(read('src/pages/student/login-page.tsx')).toContain('<ClassPlayButton')
   })
 
+  it('clears student-made lessons after 3 days and tells them whom to ask', () => {
+    expect(read('public/classplay/index.html')).toContain('src="keep.js"')
+    const keep = read('public/classplay/keep.js')
+    expect(keep).toContain('KEEP_DAYS=3')
+    expect(keep).toContain('ติดต่อครูเนม')
+  })
+
   it('is left alone by the service worker', () => {
     const config = read('vite.config.ts')
     expect(config).toContain("'classplay/**'")

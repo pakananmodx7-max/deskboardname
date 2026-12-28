@@ -14,11 +14,23 @@ const online=(()=>{
   const {data}=await (await client(true)).auth.getSession(),user=data.session?.user
   return user&&!user.is_anonymous?user:null
  }
+ const signInError=error=>oops(error.status===429?'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่':error.code==='invalid_credentials'||error.status===400?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':NET)
  async function signIn(email,password){
   const {error}=await (await client(true)).auth.signInWithPassword({email,password})
-  if(!error)return
-  if(error.status===429)throw oops('ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่')
-  throw oops(error.code==='invalid_credentials'||error.status===400?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':NET)
+  if(error)throw signInError(error)
+ }
+ // Cheap look for a saved ClassN session, so visitors without one never load the library or call the server
+ const signedIn=()=>{try{return Object.keys(localStorage).some(k=>/^sb-.+-auth-token$/.test(k))}catch{return false}}
+ // The server decides: a signed-in student account gets 403 here
+ const teacherOnly=async ask=>{const {error,status}=await ask;if(!error)return true;if(status===403)return false;throw oops(NET)}
+ async function isTeacher(){return !!await teacher()&&teacherOnly((await client(true)).rpc('classplay_raid',{p:{op:'mine'}}))}
+ // One-time check on a student's device. Kept in memory only, so any session already here is untouched.
+ async function approve(email,password){
+  await client(false)
+  const c=supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'classplay-approve',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
+  const {error}=await c.auth.signInWithPassword({email,password})
+  if(error)throw signInError(error)
+  try{if(!await teacherOnly(c.rpc('classplay_raid',{p:{op:'mine'}})))throw oops('ใช้ได้เฉพาะบัญชีครู')}finally{await c.auth.signOut({scope:'local'}).catch(()=>{})}
  }
  async function signOut(){await (await client(true)).auth.signOut({scope:'local'})}
  async function guest(){
@@ -114,5 +126,5 @@ const online=(()=>{
   if(['play','reveal'].includes(r.phase))return r.remaining+(r.host?150:1500+Math.random()*2500)
   return 60000+Math.random()*20000
  }
- return {on,home:cfg.home||'',results:p=>call(true,p,'classplay_results'),teacher,signIn,signOut,request,wait,drop,onPush:fn=>push=fn}
+ return {on,home:cfg.home||'',results:p=>call(true,p,'classplay_results'),teacher,signIn,signOut,signedIn,isTeacher,approve,request,wait,drop,onPush:fn=>push=fn}
 })()
