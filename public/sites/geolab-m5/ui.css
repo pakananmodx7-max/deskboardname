@@ -219,3 +219,4 @@ body.kzo #view>*:not(canvas):not(.csky):not(.labels):not(.cbub){display:none!imp
 body.kzo .lbl{font-size:14.5px!important;padding:4px 11px}body.kzo .lbl i{display:none}.kzt h2{font-size:17px}
 body.kzo .lbl{max-width:min(230px,62vw);white-space:normal;text-align:center;line-height:1.35}body.kzo .lbl.zt{background:#ff6b4d;color:#2b0d05}
 .kz .mzb button{white-space:nowrap;padding-left:10px;padding-right:10px}
+.gh [data-pdf]>span{display:inline;padding:0;margin:0;background:none;white-space:nowrap;font-size:inherit;color:inherit}[aria-busy]{opacity:.75}

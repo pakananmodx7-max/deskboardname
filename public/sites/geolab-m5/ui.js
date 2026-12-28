@@ -12,9 +12,9 @@ const IC = {
 };
 /* ไฟล์ PDF ใน Google Drive ของครู: เปลี่ยนรหัสไฟล์ที่นี่เมื่ออัปไฟล์ใหม่ */
 const FOLDER = 'https://drive.google.com/drive/folders/1gOOjeHv-7_6HfiLQViQpDLE5ubEz9dzK';
-const PDF = { 1: '1laik3xkIWRABBi6PCjjaoGFqwKoWVmYf', 2: '102Sbn76v8nE6gfDp_hEO0U_CSXi2EuQd', 3: '1cUFiin899qvmhjTS3pko-UiFRB7Ctek6', 4: '1ciHjjwaKgPshoh1QdsjXa7q6kyoGSEOe', 5: '1VsLN8JVU7WTtUREvcAdTfzWmFhU2ocVZ', 6: '1R9TMerRD5xZAFetoMqlgoScK51ljJeV2', 7: '14-mjL9oEExz3UZdKQkNWgYS43iG4NkL7' };
-const pdf = (n, c, t = 'โหลด PDF') => `<a class="${c}" href="https://drive.google.com/file/d/${PDF[n]}/view" target="_blank" rel="noopener" aria-label="โหลด PDF ชีสหน่วยที่ ${n} จาก Google Drive">${ic('down')}${t}</a>`;
+const pdf = (n, c, t = 'โหลด PDF') => `<a class="${c}" role="button" href="#/sheet/${n}" data-pdf="${n}" aria-label="โหลด PDF ชีสหน่วยที่ ${n}">${ic('down')}<span>${t}</span></a>`;
 const ic = k => `<svg class="gi" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+window.CLASSN_PDF = n => { const u = unit(+n); return { name: `ชีสสอน ม.5 หน่วยที่ ${u.n} ${u.t}`, pages: Array.from({ length: u.p }, (_, i) => pg(u.n, i + 1)) }; };
 const pg = (n, i) => `sheets/${n}-${String(i).padStart(2, '0')}.webp`;
 const TOOLS = [['#/know', 'pic', 'คลังภาพความรู้', `${KT} ภาพ`], ['#/rocks', 'rock', 'ตู้ตัวอย่างหิน', '23 ชนิด'], ['#/world', 'pin', 'สถานที่จริง', '77 แห่ง'], ['#/glossary', 'doc', 'คำศัพท์', 'ไทย–อังกฤษ']];
 /* ครูเนมบนหน้าแรก: หมุนลูกโลกบนนิ้ว พูดทักทาย แตะแล้วกระโดด (หน้าใช้ภาพเดิมของครู วาดเพิ่มเฉพาะแขนกับลูกโลก) */
@@ -87,7 +87,7 @@ window.GEO = {
       <nav class="un">${unit(u.n - 1) ? `<a href="#/know/${u.n - 1}" style="--uc:${unit(u.n - 1).c}"><small>หน่วยก่อนหน้า</small><b>${u.n - 1}. ${unit(u.n - 1).t}</b></a>` : '<span></span>'}${unit(u.n + 1) ? `<a class="nx" href="#/know/${u.n + 1}" style="--uc:${unit(u.n + 1).c}"><small>หน่วยถัดไป</small><b>${u.n + 1}. ${unit(u.n + 1).t}</b></a>` : ''}</nav></div>`;
   },
   sheets() {
-    return `<div class="gh"><h1>ชีสสอนทุกหน่วย</h1><p class="glead">สรุปภาพวาดลายมือ รวม ${U.reduce((s, u) => s + u.p, 0)} หน้า แตะหน่วยเพื่อเปิดอ่าน แตะที่หน้ากระดาษเพื่อขยาย</p><p class="shd"><a class="dl" href="${FOLDER}" target="_blank" rel="noopener">${ic('down')}โหลด PDF ทุกหน่วย</a></p><div class="shg">${U.map(u => `<article style="--uc:${u.c}"><a href="#/sheet/${u.n}"><img src="sheets/${u.n}-t.webp" alt="" loading="lazy"><span><i>${u.n}</i><b>${u.t}</b><small>${u.p} หน้า</small></span></a>${pdf(u.n, 'dl')}</article>`).join('')}</div></div>`;
+    return `<div class="gh"><h1>ชีสสอนทุกหน่วย</h1><p class="glead">สรุปภาพวาดลายมือ รวม ${U.reduce((s, u) => s + u.p, 0)} หน้า แตะหน่วยเพื่อเปิดอ่าน แตะที่หน้ากระดาษเพื่อขยาย</p><p class="shd"><a class="dl" href="${FOLDER}" target="_blank" rel="noopener">${ic('down')}ไฟล์ต้นฉบับทุกหน่วยบน Google Drive</a></p><div class="shg">${U.map(u => `<article style="--uc:${u.c}"><a href="#/sheet/${u.n}"><img src="sheets/${u.n}-t.webp" alt="" loading="lazy"><span><i>${u.n}</i><b>${u.t}</b><small>${u.p} หน้า</small></span></a>${pdf(u.n, 'dl')}</article>`).join('')}</div></div>`;
   },
   sheet(el, t) {
     const u = unit(t.a) || U[0], n = u.n;
