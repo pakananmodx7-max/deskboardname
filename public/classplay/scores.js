@@ -59,7 +59,7 @@ async function scoresPages(r){
  const logo=await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src='school-logo.png'})
  const perPage=34,total=Math.max(1,Math.ceil(r.players.length/perPage)),pages=[],marks=r.players.map(p=>scoresMark(p,r))
  const rooms=[...new Set(r.players.map(p=>p.room).filter(Boolean))].join(', ')||'–',L=130,R=A4[0]-130
- const cols=[[L,70,'ที่','center'],[L+70,190,'เลขประจำตัว','center'],[L+260,500,'ชื่อ - สกุล','left'],[L+760,230,'ชื่อในเกม','left'],[L+990,150,'ห้อง (เลขที่)','center'],[L+1140,120,'ตอบถูก','center'],[L+1260,R-L-1260,'คะแนน','center']]
+ const cols=[[L,70,'ที่','center'],[L+70,190,'เลขประจำตัว','center'],[L+260,470,'ชื่อ - สกุล','left'],[L+730,220,'ชื่อในเกม','left'],[L+950,190,'ห้อง (เลขที่)','center'],[L+1140,120,'ตอบถูก','center'],[L+1260,R-L-1260,'คะแนน','center']]
  for(let n=0;n<total;n++){
   const c=document.createElement('canvas');[c.width,c.height]=A4
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,...A4);x.fillStyle='#111'
