@@ -66,6 +66,20 @@ describe('course websites under /sites', () => {
     expect(existsSync(new URL('../../../public/sites/history-m1/atlas/ASEAN-Story.mp4', import.meta.url))).toBe(true)
   })
 
+  it('every worksheet, knowledge sheet and teaching sheet downloads as a PDF on the site itself', () => {
+    const m1 = read('../../../public/sites/history-m1/index.html')
+    expect(m1).toContain('<script src="../classn-pdf.js"></script>')
+    expect(m1).toContain('data-pdf="all"')
+    expect(m1).toContain('window.CLASSN_PDF=')
+    const m5 = read('../../../public/sites/geolab-m5/ui.js')
+    expect(read('../../../public/sites/geolab-m5/index.html')).toContain('<script src="../classn-pdf.js"></script>')
+    expect(m5).toContain('data-pdf="${n}"')
+    expect(m5).not.toContain('drive.google.com/file/')
+    const m2 = read('../../../public/sites/social-m2/index.html')
+    expect(m2.indexOf('classn-pdf.js')).toBeLessThan(m2.indexOf('src="app.js"'))
+    expect(m2).toContain('classn-pdf.js')
+  })
+
   it('ม.2 PDF download buttons work outside Claude, through the browser itself', () => {
     const app = read('../../../public/sites/social-m2/app.js')
     expect(app).toContain('const browserSaver')

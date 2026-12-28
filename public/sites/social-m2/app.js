@@ -41,6 +41,9 @@ function gate(c) {
 }
 const HAS3D = { geo: [7, 8] };
 const banner = '<a class="b3" href="#map3d"><img src="art/map3d.webp" alt="" loading="lazy"><span><b>สำรวจยุโรป 3 มิติ</b>แตะดูสัตว์ ป่าไม้ ภูมิลักษณ์ และที่เที่ยว</span><i class="btn y">เปิดแผนที่</i></a>';
+// ดาวน์โหลด PDF: ปุ่มแสดงเฉพาะเมื่อหน้านี้บันทึกไฟล์ได้
+let saver = null;
+const dl = (k, label, c, one, cls = "btn y") => `<button class="${cls}" data-dl="${k}"${c ? ` data-ch="${c.n}"` : ""}${one ? ` data-one="${one}"` : ""} aria-label="${label}${one && c ? ` ${kind(c, k)} บทที่ ${c.n} หน้า ${one}` : ""}" ${saver ? "" : "hidden"}>${ic("down")}<span>${label}</span></button>`;
 // หน้าหลัก: เลือกวิชาก่อน
 $("#pick").innerHTML = STRANDS.map(s => `<a class="pk" style="--s:${s.color}" href="#${s.id}"><img src="art/c${of(s.id)[0].n}.webp" alt=""><div><h2>${s.name}</h2><p>${s.about}</p><span class="btn y">เข้าเรียน</span></div></a>`).join("");
 // หน้าวิชา: บทเรียน และคลังใบงานของวิชานั้นเท่านั้น
@@ -48,7 +51,7 @@ const cards = s => CHAPTERS.filter(c => c.strand === s.id).map(c => c.soon
   ? `<div class="cp soon"><img src="art/c${c.n}.webp" alt="" loading="lazy"><div><small>บทที่ ${c.n}</small><h3>${c.title}</h3><span class="pill">เร็ว ๆ นี้</span></div></div>`
   : `<a class="cp" href="#c${c.n}"><img src="art/c${c.n}.webp" alt="" loading="lazy"><div><small>บทที่ ${c.n}</small><h3>${c.title}</h3><p>${has(c)}</p><span class="btn y">เข้าบทเรียน</span></div></a>`).join("");
 const books = s => ["k", "w", "a"].map(k => `<div class="book ${tint(k)}"><img src="${s.lock && k === "a" ? "w" : k}/${of(s.id)[0].n}-1.webp" alt="" loading="lazy"><div><h3>${KN[k]}ทั้งเล่ม${s.lock && k === "a" ? ic("lock") : ""}</h3><p>${of(s.id).length} บท ${total(s.id, k)} หน้า</p><button class="btn y" data-dl="${k}" data-all="${s.id}" hidden>${ic("down")}<span>โหลดทั้งเล่ม</span></button></div></div>`).join("");
-const shelf = s => of(s.id).map(c => `<div class="row" style="--c:${c.color}"><h3><small>บทที่ ${c.n}</small>${c.title}</h3><div>${["k", "w", "a"].map(k => `<a class="${tint(k)}" href="#c${c.n}-${k}"><span>${KN[k]}${k === "a" && salt(c) ? ic("lock") : ""}</span><b>${count(c, k)} หน้า</b></a>`).join("")}</div></div>`).join("");
+const shelf = s => of(s.id).map(c => `<div class="row" style="--c:${c.color}"><h3><small>บทที่ ${c.n}</small>${c.title}</h3><div>${["k", "w", "a"].map(k => `<a class="${tint(k)}" href="#c${c.n}-${k}"><span>${KN[k]}${k === "a" && salt(c) ? ic("lock") : ""}</span><b>${count(c, k)} หน้า</b></a>`).join("")}${["k", "w", "a"].map(k => c.ws || k === "k" ? dl(k, "PDF", c, 0, "pdfb") : "<i></i>").join("")}</div></div>`).join("");
 $("#strands").innerHTML = STRANDS.map(s => `<div id="${s.id}" hidden><section class="st" style="--s:${s.color}"><div class="wrap"><a class="bk" href="#home">‹ เลือกวิชา</a><h1>${s.name}</h1><p>${s.about}</p>${HAS3D[s.id] ? banner : ""}<div class="cpg">${cards(s)}</div></div></section>
 <section class="lib"><div class="wrap"><h2>คลังใบงาน${s.name}</h2><p>เฉพาะวิชา${s.name} ครบทุกบท</p><div class="books">${books(s)}</div><div class="shelf">${shelf(s)}</div></div></section></div>`).join("");
 
@@ -63,10 +66,10 @@ function map3d(on) {
 }
 // หน้าบท
 const fan = (c, k) => `<span class="fan">${c.ws > 1 ? `<img src="${k}/${c.n}-2.webp" alt="">` : ""}<img src="${k}/${c.n}-1.webp" alt=""></span>`;
-const gates = c => `<section class="ls"><h2>${work(c)}และเฉลย</h2><div class="gates"><a class="gate" style="--c:#ffd43b" href="#c${c.n}-w">${fan(c, "w")}<span><b>${work(c)}</b>${c.ws} หน้า ทำเองก่อนนะ</span></a><a class="gate" style="--c:#ffb3c7" href="#c${c.n}-a">${fan(c, salt(c) ? "w" : "a")}<span><b>เฉลย${work(c)}${salt(c) ? ic("lock") : ""}</b>${c.ws} หน้า ${salt(c) ? "ต้องกรอกรหัส" : "ใช้ตรวจคำตอบหลังทำเสร็จ"}</span></a></div></section>`;
+const gates = c => `<section class="ls"><div class="lsh"><h2>${work(c)}และเฉลย</h2><div class="act">${dl("w", `โหลด${work(c)}`, c)}${dl("a", "โหลดเฉลย", c).replace("btn y", "btn")}</div></div><div class="gates"><a class="gate" style="--c:#ffd43b" href="#c${c.n}-w">${fan(c, "w")}<span><b>${work(c)}</b>${c.ws} หน้า ทำเองก่อนนะ</span></a><a class="gate" style="--c:#ffb3c7" href="#c${c.n}-a">${fan(c, salt(c) ? "w" : "a")}<span><b>เฉลย${work(c)}${salt(c) ? ic("lock") : ""}</b>${c.ws} หน้า ${salt(c) ? "ต้องกรอกรหัส" : "ใช้ตรวจคำตอบหลังทำเสร็จ"}</span></a></div></section>`;
 function chapter(c) {
   page.innerHTML = `<div class="chd" style="--c:${c.color}"><div class="wrap"><div><a class="bk" href="#${c.strand}">‹ ทุกบทเรียน</a><p><b>บทที่ ${c.n}</b> สาระ${STRANDS.find(s => s.id === c.strand).name}</p><h1>${c.title}</h1><p>${c.about}</p></div><img src="art/c${c.n}.webp" alt=""></div></div>
-<div class="wrap">${HAS3D[c.strand]?.includes(c.n) ? banner : ""}<section class="ls"><h2>ใบความรู้</h2><div class="lg2">${c.lessons.map((t, i) => `<a class="uc" style="--c:${c.color}" href="#c${c.n}-k${i + 1}"><img src="art/c${c.n}-${i + 1}.webp" alt="" loading="lazy"><i>${num(c, i + 1)}</i><b>${name(t)}${t.fin ? "<em>สมรรถนะการเงิน</em>" : ""}</b></a>`).join("")}</div></section>
+<div class="wrap">${HAS3D[c.strand]?.includes(c.n) ? banner : ""}<section class="ls"><div class="lsh"><h2>ใบความรู้</h2>${dl("k", "โหลด PDF ทั้งบท", c)}</div><div class="lg2">${c.lessons.map((t, i) => `<div class="ucw"><a class="uc" style="--c:${c.color}" href="#c${c.n}-k${i + 1}"><img src="art/c${c.n}-${i + 1}.webp" alt="" loading="lazy"><i>${num(c, i + 1)}</i><b>${name(t)}${t.fin ? "<em>สมรรถนะการเงิน</em>" : ""}</b></a>${dl("k", "โหลด PDF", c, (t.p || [i + 1]).join())}</div>`).join("")}</div></section>
 ${c.ws ? gates(c) : ""}${around(c)}</div>`;
 }
 function around(c) {
@@ -80,22 +83,19 @@ const sheet = (src, alt) => `<button class="rd" aria-label="${alt} แตะเ�
 function lesson(c, i) {
   const t = name(c.lessons[i - 1]), pv = c.lessons[i - 2], nt = c.lessons[i], ps = c.lessons[i - 1].p || [i];
   const next = nt ? `<a class="btn y" href="#c${c.n}-k${i + 1}">${name(nt)} ›</a>` : c.ws ? `<a class="btn y" href="#c${c.n}-w">ไปทำ${work(c)} ›</a>` : `<a class="btn y" href="#c${c.n}">กลับบทที่ ${c.n} ›</a>`;
-  page.innerHTML = `<div class="wrap pg">${crumb(c)}<h1>${num(c, i)}. ${t}</h1><div class="act">${dl("k", "โหลดใบความรู้ทั้งบท")}</div><p class="tip">แตะที่ใบความรู้เพื่อขยาย</p><div class="stack">${ps.map((p, j) => sheet(`k/${c.n}-${p}.webp`, `ใบความรู้เรื่อง${t}${ps.length > 1 ? ` แผ่นที่ ${j + 1}` : ""}`)).join("")}</div><div class="nx">${pv ? `<a class="btn" href="#c${c.n}-k${i - 1}">‹ ${name(pv)}</a>` : "<span></span>"}${next}</div></div>`;
+  page.innerHTML = `<div class="wrap pg">${crumb(c)}<h1>${num(c, i)}. ${t}</h1><div class="act">${dl("k", "โหลด PDF เรื่องนี้", c, ps.join())}${dl("k", "โหลดใบความรู้ทั้งบท").replace("btn y", "btn")}</div><p class="tip">แตะที่ใบความรู้เพื่อขยาย</p><div class="stack">${ps.map((p, j) => sheet(`k/${c.n}-${p}.webp`, `ใบความรู้เรื่อง${t}${ps.length > 1 ? ` แผ่นที่ ${j + 1}` : ""}`)).join("")}</div><div class="nx">${pv ? `<a class="btn" href="#c${c.n}-k${i - 1}">‹ ${name(pv)}</a>` : "<span></span>"}${next}</div></div>`;
 }
 // ใบความรู้ทั้งบท / ใบงาน / เฉลย ทุกหน้า
 function papers(c, k) {
   if (shut(c, k)) return gate(c);
   const lk = k === "a" && salt(c), blank = "data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=";
   const o = k === "w" ? "a" : "w", N = count(c, k);
-  page.innerHTML = `<div class="wrap pg">${crumb(c)}<h1>${kind(c, k)} บทที่ ${c.n}</h1><div class="act">${dl(k, "โหลด PDF")}<a class="btn" href="#c${c.n}-${o}">${o === "a" ? "ดูเฉลย" : k === "k" ? "ไปทำ" + work(c) : "กลับไป" + work(c)}</a></div><p class="tip">${k === "a" ? c.tip || "คำตอบเป็นตัวสีแดง (ตย.) คือตัวอย่างคำตอบ ตอบต่างได้" : "แตะที่หน้ากระดาษเพื่อขยาย"}</p><div class="stack">${Array.from({ length: N }, (_, i) => `<figure>${sheet(lk ? blank : `${k}/${c.n}-${i + 1}.webp`, `${kind(c, k)} บทที่ ${c.n} หน้า ${i + 1}`)}<figcaption>หน้า ${i + 1} จาก ${N}</figcaption></figure>`).join("")}</div>${around(c)}</div>`;
+  page.innerHTML = `<div class="wrap pg">${crumb(c)}<h1>${kind(c, k)} บทที่ ${c.n}</h1><div class="act">${dl(k, "โหลด PDF")}<a class="btn" href="#c${c.n}-${o}">${o === "a" ? "ดูเฉลย" : k === "k" ? "ไปทำ" + work(c) : "กลับไป" + work(c)}</a></div><p class="tip">${k === "a" ? c.tip || "คำตอบเป็นตัวสีแดง (ตย.) คือตัวอย่างคำตอบ ตอบต่างได้" : "แตะที่หน้ากระดาษเพื่อขยาย"}</p><div class="stack">${Array.from({ length: N }, (_, i) => `<figure>${sheet(lk ? blank : `${k}/${c.n}-${i + 1}.webp`, `${kind(c, k)} บทที่ ${c.n} หน้า ${i + 1}`)}<figcaption>หน้า ${i + 1} จาก ${N}</figcaption>${N > 1 ? `<div class="one">${dl(k, "โหลด PDF หน้านี้", c, i + 1, "btn")}</div>` : ""}</figure>`).join("")}</div>${around(c)}</div>`;
   if (lk) page.querySelectorAll(".rd img").forEach((im, i) => pic(c, k, i + 1).then(u => { im.loading = "eager"; im.src = u; }).catch(() => im.alt = "โหลดหน้านี้ไม่ได้ ลองเปิดใหม่"));
 }
 
-// ดาวน์โหลด PDF: ปุ่มแสดงเฉพาะเมื่อหน้านี้บันทึกไฟล์ได้
-let saver = null;
-const dl = (k, label) => `<button class="btn y" data-dl="${k}" ${saver ? "" : "hidden"}>${ic("down")}<span>${label}</span></button>`;
 // นอก Claude (เช่นบน ClassN) ใช้การดาวน์โหลดของเบราว์เซอร์เอง
-const browserSaver = { save: async ({ filename, data }) => { const u = URL.createObjectURL(data), a = document.createElement("a"); a.href = u; a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); } };
+const browserSaver = window.classnPdf || { save: async ({ filename, data }) => { const u = URL.createObjectURL(data), a = document.createElement("a"); a.href = u; a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); } };
 const useSaver = d => { saver = d; document.querySelectorAll("[data-dl]").forEach(b => b.hidden = false); };
 if (window.claude?.use) window.claude.use("downloads").then(d => useSaver(d || browserSaver)).catch(() => useSaver(browserSaver));
 else useSaver(browserSaver);
@@ -121,12 +121,13 @@ function pdf(imgs) { // หนึ่งภาพต่อหนึ่งหน�
   put(`xref\n0 ${N}\n0000000000 65535 f \n${off.slice(1).map(o => String(o).padStart(10, "0") + " 00000 n \n").join("")}trailer<</Size ${N}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
   return new Blob(parts, { type: "application/pdf" });
 }
-async function download(b, c, k, all) {
+async function download(b, c, k, all, one) {
   const first = c || of(all)[0]; if (shut(first, k)) return location.hash = `c${first.n}-a`;
-  const cs = c ? [c] : of(all), s = b.querySelector("span"), was = s.textContent, N = cs.reduce((t, d) => t + count(d, k), 0); b.disabled = true;
+  const pages = d => one ? one.split(",").map(Number) : Array.from({ length: count(d, k) }, (_, i) => i + 1);
+  const cs = c ? [c] : of(all), s = b.querySelector("span"), was = s.textContent, N = cs.reduce((t, d) => t + pages(d).length, 0); b.disabled = true;
   try {
-    const im = []; for (const d of cs) for (let i = 1; i <= count(d, k); i++) { s.textContent = `กำลังรวมหน้า ${im.length + 1}/${N}`; im.push(await jpeg(await pic(d, k, i))); }
-    await saver.save({ filename: c ? `${kind(c, k)}_บทที่_${c.n}_${c.title}.pdf` : `${KN[k]}_${STRANDS.find(t => t.id === all).name}_ม2_ทั้งเล่ม.pdf`, data: pdf(im) }); s.textContent = was;
+    const im = []; for (const d of cs) for (const i of pages(d)) { s.textContent = `กำลังรวมหน้า ${im.length + 1}/${N}`; im.push(await jpeg(await pic(d, k, i))); }
+    await saver.save({ filename: c ? `${kind(c, k)}_บทที่_${c.n}_${one ? k === "k" ? name(c.lessons.find((l, i) => (l.p || [i + 1]).join() === one) || c.title) : "หน้า_" + one : c.title}.pdf`.replace(/[\\/:*?"<>|\s]+/g, "_") : `${KN[k]}_${STRANDS.find(t => t.id === all).name}_ม2_ทั้งเล่ม.pdf`, data: pdf(im) }); s.textContent = was;
   } catch { s.textContent = "ยังไม่ได้บันทึก ลองอีกครั้ง"; setTimeout(() => s.textContent = was, 3500); }
   b.disabled = false;
 }
@@ -150,7 +151,7 @@ function route() {
   document.querySelectorAll("#tnav a,#gbar a").forEach(a => { const y = a.hash === "#" + on; a.classList.toggle("on", y); y ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
 }
 addEventListener("click", e => {
-  const b = e.target.closest("[data-dl]"); if (b) return download(b, b.dataset.all ? null : ch(+location.hash.match(/\d+/)[0]), b.dataset.dl, b.dataset.all);
+  const b = e.target.closest("[data-dl]"); if (b) return download(b, b.dataset.all ? null : ch(+(b.dataset.ch || location.hash.match(/\d+/)[0])), b.dataset.dl, b.dataset.all, b.dataset.one);
   e.target.closest(".rd")?.classList.toggle("z");
 });
 addEventListener("hashchange", route); route();
