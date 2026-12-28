@@ -27,6 +27,7 @@ function raidBoot(){
   }
   raidSetup('join',room);return true
  }
+ if(tab==='scores'&&online.on){scoresOpen();return true}
  if(['join','host','solo'].includes(tab)){raidSetup(tab);return true}
  return false
 }
@@ -59,19 +60,22 @@ async function raidGate(){
  const form=$('raid-form')
  form.hidden=!user
  if(user){
-  $('host-gate').innerHTML='<div class="raid-note row spread"><span>ครู · '+esc(user.email||'เข้าสู่ระบบแล้ว')+'</span>'+elBtn('เปลี่ยนบัญชี','raidSignOut()','mini')+'</div><div id="my-rooms" class="stack"></div>'
+  $('host-gate').innerHTML='<div class="raid-note row spread"><span>ครู · '+esc(user.email||'เข้าสู่ระบบแล้ว')+'</span>'+elBtn('เปลี่ยนบัญชี','raidSignOut()','mini')+'</div>'+elBtn('สรุปผลการเล่นและโหลด PDF','scoresOpen()','good','stats')+'<div id="my-rooms" class="stack"></div>'
   raidRequest({op:'mine'}).then(({rooms})=>{if($('my-rooms'))$('my-rooms').innerHTML=rooms.map(r=>'<button class="pick row" onclick="raidReopen(\''+r.code+'\')"><span class="flex"><b>กลับไปห้อง '+r.code+'</b><small class="small sub" style="display:block">'+esc(r.title)+' · '+r.count+' คน · '+(r.phase==='wait'?'รอเริ่ม':'กำลังเล่น')+'</small></span></button>').join('')}).catch(e=>{if(e.status===403&&$('my-rooms')){form.hidden=true;$('my-rooms').innerHTML='<div class="raid-note">'+esc(e.message)+' กด “เปลี่ยนบัญชี” เพื่อเข้าด้วยบัญชีครู</div>'}})
   return
  }
- $('host-gate').innerHTML=`<form class="stack" onsubmit="raidSignIn(event)"><h3>เข้าสู่ระบบสำหรับครู</h3><p class="raid-note">ใช้อีเมลและรหัสผ่านเดียวกับ KruName Class นักเรียนไม่ต้องเข้าสู่ระบบ กด “เข้าห้อง” ได้เลย</p><label class="field">อีเมล<input id="host-email" type="email" autocomplete="email" required></label><label class="field">รหัสผ่าน<input id="host-pass" type="password" autocomplete="current-password" required></label><button class="btn primary big">เข้าสู่ระบบ</button></form>`
+ $('host-gate').innerHTML=raidLogin()
+}
+function raidLogin(){
+ return `<form class="stack" onsubmit="raidSignIn(event)"><h3>เข้าสู่ระบบสำหรับครู</h3><p class="raid-note">ใช้อีเมลและรหัสผ่านเดียวกับ KruName Class นักเรียนไม่ต้องเข้าสู่ระบบ กด “เข้าห้อง” แล้วใช้เลขประจำตัว</p><label class="field">อีเมล<input id="host-email" type="email" autocomplete="email" required></label><label class="field">รหัสผ่าน<input id="host-pass" type="password" autocomplete="current-password" required></label><button class="btn primary big">เข้าสู่ระบบ</button></form>`
 }
 async function raidSignIn(e){
  e.preventDefault()
  const button=e.target.querySelector('.primary');button.disabled=true;$('raid-error').textContent=''
- try{await online.signIn($('host-email').value.trim(),$('host-pass').value);await raidGate()}
+ try{await online.signIn($('host-email').value.trim(),$('host-pass').value);raidMode==='scores'?scoresOpen():await raidGate()}
  catch(err){$('raid-error').textContent=err.message;button.disabled=false}
 }
-async function raidSignOut(){await online.signOut().catch(()=>{});raidSetup('host')}
+async function raidSignOut(){const scores=raidMode==='scores';await online.signOut().catch(()=>{});scores?scoresOpen():raidSetup('host')}
 function raidReopen(code){raidSession={token:raidToken(),code,host:true};raidFetch('state')}
 function raidSetup(mode,room=''){
  raidReset();raidMode=mode;raidShell(mode==='host'?'เปิดห้องปราบครูเนม':mode==='join'?'เข้าทีมนักเรียน':'ฝึกดวลครูเนม')
@@ -82,16 +86,16 @@ function raidSetup(mode,room=''){
  <div class="raid-tabs">${[['host','สร้างห้อง'],['join','เข้าห้อง'],['solo','ฝึกคนเดียว']].map(([m,n])=>`<button aria-pressed="${mode===m}" onclick="raidSetup('${m}')">${n}</button>`).join('')}</div>
  ${offline?'<div class="raid-note">เปิดจากไฟล์เล่นคนเดียวได้ทันที สำหรับเล่นหลายเครื่องให้เปิด START-WINDOWS.cmd บนเครื่องครู แล้วเปิดลิงก์ห้องเรียนในเบราว์เซอร์</div>':''}
  ${gate?'<div id="host-gate" class="stack"><p>กำลังตรวจบัญชีครู…</p></div>':''}<div id="raid-form" class="stack" ${gate?'hidden':''}>
- ${join?`<div class="join-fields"><label class="field">รหัสห้อง<input autocomplete="off" autocapitalize="characters" id="raid-code" maxlength="6" placeholder="6 ตัว" value="${esc(room)}"></label><label class="field">ชื่อเล่น<input autocomplete="off" id="raid-nick" maxlength="20" placeholder="ใช้ชื่อสมมติได้"></label></div>`:`<label class="field">บทเรียน<select id="raid-lesson">${lessons.map((l,i)=>`<option value="${i}" ${l===lesson?'selected':''}>${esc(l.name)} · ${l.cards.length} ใบ</option>`).join('')}</select></label>`}
+ ${join?`<div class="join-fields"><label class="field">รหัสห้อง<input autocomplete="off" autocapitalize="characters" id="raid-code" maxlength="6" placeholder="6 ตัว" value="${esc(room)}"></label><label class="field">ชื่อเล่น<input autocomplete="off" id="raid-nick" maxlength="20" placeholder="ใช้ชื่อสมมติได้"></label>${online.on?`<label class="field sid-field">เลขประจำตัวนักเรียน<input autocomplete="off" inputmode="numeric" id="raid-sid" maxlength="15" placeholder="ใส่เลข 0 ข้างหน้าด้วย เช่น 01234"></label>`:''}</div>`:`<label class="field">บทเรียน<select id="raid-lesson">${lessons.map((l,i)=>`<option value="${i}" ${l===lesson?'selected':''}>${esc(l.name)} · ${l.cards.length} ใบ</option>`).join('')}</select></label>`}
  ${join?'':outfitPicker(true)}
  ${join||solo?outfitPicker(false):''}
  ${join?'':`<div class="raid-choices"><label class="field">${solo?'พลังบอส':'จำนวนข้อสูงสุด'}<select id="raid-length">${(solo?[8,15,24]:raidRounds).map(n=>`<option value="${n}" ${n===15?'selected':''}>${({8:'เร็ว · ',15:'ปกติ · ',24:'มหาศึก · '})[n]||''}${n} ${solo?'HP':'ข้อ'}</option>`).join('')}</select></label>
  ${solo?'':`<label class="field">เวลาตอบต่อข้อ<select id="raid-secs">${raidSeconds.map(n=>`<option value="${n}" ${n===25?'selected':''}>${n} วินาที</option>`).join('')}</select></label>`}</div>`}
- <p class="raid-note">${solo?'ตอบถูกลดพลังบอสครั้งละ 1 ตอบผิดเสียพลัง 1 ข้อจะวนซ้ำเมื่อใช้การ์ดครบ':join?'ใช้ชื่อเล่นที่ไม่ซ้ำกับเพื่อนและไม่ระบุข้อมูลส่วนตัว ตอบได้ 1 ครั้งต่อรอบ แล้วรอเฉลยพร้อมกัน':'ครูเป็นผู้คุมเกม นักเรียน 2–60 คนช่วยกันตอบถูกให้ได้ 65% ของจำนวนคำตอบที่เป็นไปได้ทุกข้อรวมกัน หากการ์ดน้อยกว่ารอบ ระบบจะสับแล้ววนใหม่'}</p>
+ <p class="raid-note">${solo?'ตอบถูกลดพลังบอสครั้งละ 1 ตอบผิดเสียพลัง 1 ข้อจะวนซ้ำเมื่อใช้การ์ดครบ':join?'ใช้ชื่อเล่นที่ไม่ซ้ำกับเพื่อน ตอบได้ 1 ครั้งต่อข้อ แล้วรอเฉลยพร้อมกัน'+(online.on?' เลขประจำตัวใช้ตรวจสิทธิ์เท่านั้น เพื่อนในห้องไม่เห็น':''):'ครูเป็นผู้คุมเกม นักเรียน 2–60 คนช่วยกันตอบถูกให้ได้ 65% ของจำนวนคำตอบที่เป็นไปได้ทุกข้อรวมกัน หากการ์ดน้อยกว่ารอบ ระบบจะสับแล้ววนใหม่'}</p>
  ${elBtn(solo?'เริ่มดวล':join?'เข้าร่วมทีม':'สร้างห้องและแสดง QR','submitSetup()','primary big','game')}
  </div></div>`
  if(gate)raidGate()
- if(join)$('raid-nick').onkeydown=e=>{if(e.key==='Enter')submitSetup()}
+ if(join)for(const id of ['raid-nick','raid-sid'])if($(id))$(id).onkeydown=e=>{if(e.key==='Enter')submitSetup()}
 }
 function submitSetup(){
  if(raidBusy)return
@@ -100,8 +104,14 @@ function submitSetup(){
  if(join){
   body.nick=$('raid-nick').value.trim()
   body.look=raidPrefs.look
-  const code=$('raid-code').value.toUpperCase().trim()
+  const code=$('raid-code').value.toUpperCase().trim(),number=online.on?$('raid-sid').value.replace(/[๐-๙]/g,d=>'๐๑๒๓๔๕๖๗๘๙'.indexOf(d)).replace(/\s/g,''):''
+  if(number===TEACHER_CODE)return scoresOpen()
   if(!/^[A-Z2-9]{6}$/.test(code)||!body.nick){$('raid-error').textContent='กรอกรหัส 6 ตัวและชื่อเล่น';return}
+  if(online.on){
+   // Checked by the server against the school register; never saved on this device
+   body.sid=number
+   if(!/^\d{1,15}$/.test(body.sid)){$('raid-error').textContent='กรอกเลขประจำตัวนักเรียนเป็นตัวเลข ใส่เลข 0 ข้างหน้าด้วย';return}
+  }
   raidSession={token:raidPending||(raidPending=raidToken()),code}
  }else{
   lesson=lessons[Number($('raid-lesson').value)];save('last',lesson.id)
@@ -262,7 +272,7 @@ function raidResults(r,me){
  ${mine?`<p class="raid-note"><b>คุณได้อันดับ ${mine.place} จาก ${r.count} คน</b> · โจมตีบอส ${mine.points} หน่วย</p>`:''}
  <h3>อันดับผู้สร้างความเสียหาย</h3><ol class="ranks">${top.map(row).join('')}</ol>${rest.length?`<details><summary>ดูอันดับครบ ${r.count} คน</summary><ol class="ranks">${rest.map(row).join('')}</ol></details>`:''}
  ${r.review?`<h3>${r.host?'ข้อที่ห้องนี้พลาดมากที่สุด':'ข้อที่ฉันตอบผิด'}</h3>${missed.length?missed.map(v=>`<div class="missed"><p>${esc(v.q)}</p><p><b>✓ ${esc(v.a)}</b></p><p class="small">${r.host?'พลาด '+v.miss+' จาก '+r.count+' คน':v.pick==null?'ไม่ได้ตอบทันเวลา':'ฉันตอบ · '+esc(v.pick)}</p></div>`).join(''):`<p class="raid-note">${r.host?'ทุกคนตอบถูกทุกข้อ':'ตอบถูกทุกข้อ เก่งมาก!'}</p>`}`:''}
- <details><summary>ทบทวนโจทย์และคำตอบทั้งหมด</summary>${r.summary.map(([q,a],i)=>'<p>'+(i+1)+'. '+esc(q)+'<br><b>'+esc(a)+'</b></p>').join('')}</details>${elBtn(r.host?'เปิดห้องใหม่':'เข้าห้องใหม่',r.host?"raidSetup('host')":"raidSetup('join')",'primary','flip')}${elBtn('กลับหน้าหลัก','show()')}</div>`
+ <details><summary>ทบทวนโจทย์และคำตอบทั้งหมด</summary>${r.summary.map(([q,a],i)=>'<p>'+(i+1)+'. '+esc(q)+'<br><b>'+esc(a)+'</b></p>').join('')}</details>${r.host&&online.on?elBtn('ดูคะแนนและโหลด PDF','scoresOpen()','good','stats'):''}${elBtn(r.host?'เปิดห้องใหม่':'เข้าห้องใหม่',r.host?"raidSetup('host')":"raidSetup('join')",'primary','flip')}${elBtn('กลับหน้าหลัก','show()')}</div>`
 }
 function renderRoom(r,old){
  const end=['won','lost'].includes(r.phase),reveal=r.phase==='reveal'

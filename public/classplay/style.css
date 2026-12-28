@@ -198,3 +198,8 @@ dialog{padding:0;background:var(--bg);color:inherit;border:var(--border);border-
 .missed{border:2px solid var(--ink);border-radius:14px;background:#fff4ee;padding:11px 14px;text-align:left}.missed b{color:#0f6b45}
 .back-home a{text-decoration:none;color:inherit}
 @media(max-width:720px){.hero-raid{justify-content:center;gap:10px}.hero-raid .btn{flex:1;padding:11px 10px}}
+.join-fields .sid-field{grid-column:1/-1}
+.score-wrap{overflow-x:auto}.score-table{width:100%;border-collapse:collapse;font-size:15px;background:#fff}
+.score-table th,.score-table td{border:1.5px solid #b9a897;padding:7px 6px;text-align:center}.score-table th{background:#ffe9a8;font-family:var(--head)}
+.score-table .who{text-align:left;overflow-wrap:anywhere}.score-table small{display:block;color:#6d5a4c}
+@media(max-width:420px){.score-table{font-size:14px}.score-table th,.score-table td{padding:6px 4px}}

@@ -22,7 +22,7 @@ export function ClassPlayPill({ className }: { className?: string }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-base font-bold text-slate-900">เกมส์ ClassN</span>
-        <span className="block text-xs text-slate-500 sm:text-sm">ใส่รหัสห้องแล้วเล่นได้เลย</span>
+        <span className="block text-xs text-slate-500 sm:text-sm">ใช้รหัสห้องและเลขประจำตัวนักเรียน</span>
       </span>
       <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-blue-500 transition-transform group-hover:translate-x-0.5" />
     </a>
