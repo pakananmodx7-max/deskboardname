@@ -32,6 +32,15 @@ describe('ClassPlay entry (เกมส์ ClassN)', () => {
     expect(keep).toContain('ติดต่อครูเนม')
   })
 
+  it('has the Buzzer room on the live page, without the preview demo', () => {
+    const index = read('public/classplay/index.html')
+    expect(index).toContain('src="buzzer.js"')
+    expect(index).not.toContain('buzzer-demo')
+    const sql = read('supabase/migrations/0065_classplay_buzzer.sql')
+    expect(sql).toContain('create table classplay.buzzes')
+    expect(sql).toContain("check (place between 1 and 10)")
+  })
+
   it('is left alone by the service worker', () => {
     const config = read('vite.config.ts')
     expect(config).toContain("'classplay/**'")

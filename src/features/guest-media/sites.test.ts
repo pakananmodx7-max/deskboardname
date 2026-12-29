@@ -126,9 +126,20 @@ describe('course websites under /sites', () => {
     ['social-m2', 'social_m2'],
     ['geolab-m5', 'social_m5'],
     ['reformation-m6', 'world_history_m6'],
+    ['world-history-m6', 'world_history_m6'],
   ])('%s has a button back to its own subject in the library', (dir, subject) => {
     expect(read(`../../../public/sites/${dir}/index.html`)).toContain('<script src="../classn-back.js"></script>')
     expect(read('../../../public/sites/classn-back.js')).toContain(`'${dir}': { subject: '${subject}'`)
+  })
+
+  it('ม.6 has one page that lists its stories, and each story steps back to it', () => {
+    const hub = read('../../../public/sites/world-history-m6/index.html')
+    expect(hub).toContain('href="../exploration-m6/index.html"')
+    expect(hub).toContain('href="../reformation-m6/index.html"')
+    expect(hub.indexOf('เรื่องที่ 1')).toBeLessThan(hub.indexOf('เรื่องที่ 3'))
+    expect(hub).not.toContain('claude.ai/artifact')
+    const back = read('../../../public/sites/classn-back.js')
+    for (const dir of ['exploration-m6', 'reformation-m6']) expect(back).toMatch(new RegExp(`'${dir}': \\{[^}]*up: '/sites/world-history-m6/index.html'`))
   })
 
   it('keeps the ม.6 Reformation answer key out of the public site', () => {
