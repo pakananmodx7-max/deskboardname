@@ -57,8 +57,30 @@ const online=(()=>{
   if(channel){const c=channel;channel=null;(clients.host?.getChannels().includes(c)?clients.host:clients.guest)?.removeChannel(c)}
   topic='';live=false;view=null;vote=null
  }
+ // Buzzer rooms: a newer round wins, and within one round the presses add up
+ function buzzMerge(a,b){
+  if(!a||b.ver>a.ver||b.round>a.round)return b
+  if(b.ver<a.ver)return {...a,skew:b.skew??a.skew}
+  const hits=[...a.hits];for(const h of b.hits)if(!hits.some(x=>x.seq===h.seq))hits.push(h)
+  hits.sort((x,y)=>x.place-y.place)
+  return {...a,...b,hits,mine:b.mine??a.mine,late:b.late??a.late}
+ }
  // Merge an answer receipt or an older snapshot without going back in time
  function settle(r){
+  if(r.slim==='buzz'){
+   const b=view?.buzz
+   if(!b||view.code!==r.code)return view
+   if(r.round>b.round)return null
+   if(r.round<b.round)return view
+   let next={...b,...(r.now?{skew:r.now-Date.now()}:{})}
+   if(r.mine)next.mine=r.mine
+   if(r.late)next.late=r.round
+   return view={...view,buzz:typeof buzzReply==='function'?buzzReply(next,r):next}
+  }
+  if(r.buzz){
+   r.buzz.skew=r.buzz.now-Date.now()
+   if(view?.room===r.room&&view.buzz)r.buzz=buzzMerge(view.buzz,r.buzz)
+  }
   if(r.slim){
    if(!view||view.turn!==r.turn||view.code!==r.code)return view
    vote={turn:r.turn,pick:r.pick}
@@ -73,6 +95,20 @@ const online=(()=>{
  function heard({event,payload:p}){
   if(!view||leaving)return
   if(event==='closed')return push(oops('ครูปิดห้องนี้แล้ว',404))
+  if(event==='buzz'){
+   const b=view.buzz
+   if(!b||p.ver<b.ver)return
+   if(p.k==='open'&&p.ver>b.ver)return push(view={...view,buzz:{...b,round:p.round,state:'open',go:p.go,ver:p.ver,hits:[],mine:null,late:null,skew:b.skew??p.now-Date.now()}})
+   if(p.k==='lock'&&p.ver>b.ver)return push(view={...view,buzz:{...b,state:'lock',ver:p.ver}})
+   if(p.k!=='hit')return
+   if(p.ver!==b.ver||p.round!==b.round)return resync(400)
+   if(b.hits.some(h=>h.seq===p.seq))return
+   const hits=[...b.hits,{seq:p.seq,place:p.place,ms:p.ms}].sort((x,y)=>x.place-y.place)
+   const self=view.members.find(m=>m.seq===p.seq)?.self
+   let firsts=b.firsts
+   if(p.place===1){const has=firsts.some(f=>f[0]===p.seq);firsts=(has?firsts.map(f=>f[0]===p.seq?[f[0],f[1]+1]:f):[...firsts,[p.seq,1]]).sort((x,y)=>y[1]-x[1]||x[0]-y[0])}
+   return push(view={...view,buzz:{...b,hits,firsts,...(self?{mine:{place:p.place,ms:p.ms}}:{})}})
+  }
   if(event==='tick'){if(view.phase==='play'&&view.turn===p.turn&&p.answered>view.answered)push(view={...view,answered:p.answered});return}
   if(p.rev<=view.rev)return
   if(event==='gone'&&view.members.find(m=>m.seq===p.seq)?.self)return push(oops('ครูนำคุณออกจากห้องแล้ว ขอเข้าใหม่ได้ก่อนเริ่มเกม',403))
@@ -107,12 +143,12 @@ const online=(()=>{
   })
  }
  async function request({op,host,token,code,...data}){
-  if(op==='create'||op==='mine')host=true
+  if(op==='create'||op==='mine'||op==='buzz_create')host=true
   if(op==='answer')vote=null
   // Our own close or leave comes back on the channel too; the reply below already handles it
   leaving=op==='close'||op==='leave'
   let r
-  try{r=await call(!!host,{op,code,...(op==='create'?{token}:{}),...data})}finally{leaving=false}
+  try{r=await call(!!host,{op,code,...(op==='create'||op==='buzz_create'?{token}:{}),...data})}finally{leaving=false}
   if(r.closed){drop();return r}
   if(op==='mine')return r
   const next=settle(r)

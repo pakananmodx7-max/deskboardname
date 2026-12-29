@@ -2,18 +2,18 @@
 const raidPrefs={skin:0,look:0,rounds:15,seconds:25},raidRounds=[5,8,10,15,20,24,30],raidSeconds=[10,15,20,25,30,40,60]
 let raidSession=null,raidView=null,raidMode='',raidBusy=false,raidTimer,raidCountdown,raidUntil=0,raidSerial=0,raidQR='',raidBase='',raidPending=''
 function raidBanner(){
- return `<section class="raid-banner"><div class="raid-stars">${svg('0 0 350 150',star(26,29,.6,white,15)+sparkle(280,104,1.3)+star(326,61,.7,yellow,-9)+sparkle(105,125,.82)+sparkle(232,28,.74))}</div><div class="banner-figures">${portrait(false,1)}${portrait(true,0)}</div><div class="raid-info"><b class="tag">เล่นเป็นทีม · 2–60 คน</b><h2>รวมพลังปราบครูเนม</h2><p>ตอบพร้อมกันทั้งห้อง ทุกคำตอบถูกช่วยลดพลังบอส</p><div class="row">${elBtn('สร้างห้อง',"raidSetup('host')",'primary','plus')}${elBtn('เข้าห้อง',"raidSetup('join')",'','game')}${elBtn('ฝึกคนเดียว',"raidSetup('solo')",'mini solo-cta')}</div></div></section>`
+ return `<section class="raid-banner"><div class="raid-stars">${svg('0 0 350 150',star(26,29,.6,white,15)+sparkle(280,104,1.3)+star(326,61,.7,yellow,-9)+sparkle(105,125,.82)+sparkle(232,28,.74))}</div><div class="banner-figures">${portrait(false,1)}${portrait(true,0)}</div><div class="raid-info"><b class="tag">เล่นเป็นทีม · 2–60 คน</b><h2>รวมพลังปราบครูเนม</h2><p>ตอบพร้อมกันทั้งห้อง ทุกคำตอบถูกช่วยลดพลังบอส</p><div class="row">${elBtn('สร้างห้อง',"raidSetup('host')",'primary','plus')}${elBtn('เข้าห้อง',"raidSetup('join')",'','game')}${elBtn('ฝึกคนเดียว',"raidSetup('solo')",'mini solo-cta')}</div></div></section>`+(online.on&&typeof buzzBanner==='function'?buzzBanner():'')
 }
 function raidHero(){
  const back=raidRecent()
- return `<div class="hero-raid row">${elBtn('สร้างห้อง',"raidSetup('host')",'primary big','plus')}${elBtn('เข้าห้อง',"raidSetup('join')",'big','game')}</div>${back?elBtn('กลับเข้าห้อง '+back.code,'raidResume()','good mini hero-back','flip'):''}`
+ return `<div class="hero-raid row">${elBtn('สร้างห้อง',"raidSetup('host')",'primary big','plus')}${elBtn('เข้าห้อง',"raidSetup('join')",'big','game')}${online.on&&typeof buzzBanner==='function'?elBtn('<span class="bz">Buzzer</span>',"raidSetup('buzzer')",'big','buzz'):''}</div>${back?elBtn('กลับเข้าห้อง '+back.code,'raidResume()','good mini hero-back','flip'):''}`
 }
 function raidMenu(){
  popup('เลือกสนามต่อสู้',`<div class="versus-pick">${portrait(true,0)}<div><h3>บอสครูเนม</h3><p>เลือกชุดแล้วช่วยกันทั้งห้อง หรือฝึกดวลคนเดียว</p></div></div><div class="row">${elBtn('สร้างห้อง',"raidSetup('host')",'primary flex','plus')}${elBtn('เข้าห้อง',"raidSetup('join')",'flex','game')}</div>${elBtn('ฝึกดวลครูเนม',"raidSetup('solo')")}${elBtn('สู้บอสม่วงแบบเดิม','play(2)','ghost')}`)
 }
 function raidToken(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')}
 function raidReset(){
- clearTimeout(raidTimer);clearInterval(raidCountdown);online.drop();raidBusy=false;raidSession=null;raidView=null;raidSerial++;raidMode='';raidQR='';raidPending=''
+ clearTimeout(raidTimer);clearInterval(raidCountdown);if(typeof buzzTimer!=='undefined'){clearTimeout(buzzTimer);buzzPressed=0;buzzNote=''}online.drop();raidBusy=false;raidSession=null;raidView=null;raidSerial++;raidMode='';raidQR='';raidPending=''
  if(location.search&&/^(\?room=|\?raid=)/.test(location.search)&&location.protocol!=='file:')history.replaceState(null,'',location.pathname)
 }
 function raidBoot(){
@@ -28,7 +28,7 @@ function raidBoot(){
   raidSetup('join',room);return true
  }
  if(tab==='scores'&&online.on){scoresOpen();return true}
- if(['join','host','solo'].includes(tab)){raidSetup(tab);return true}
+ if(['join','host','solo'].includes(tab)||tab==='buzzer'&&online.on){raidSetup(tab);return true}
  return false
 }
 function raidShell(label){
@@ -56,12 +56,12 @@ function raidForget(){save('room',null);try{sessionStorage.removeItem('raid:'+ra
 async function raidGate(){
  let user
  try{user=await online.teacher()}catch(e){if(raidMode==='host'&&!raidView)$('raid-error').textContent=e.message;return}
- if(raidMode!=='host'||raidView||!$('host-gate'))return
+ if(!['host','buzzer'].includes(raidMode)||raidView||!$('host-gate'))return
  const form=$('raid-form')
  form.hidden=!user
  if(user){
   $('host-gate').innerHTML='<div class="raid-note row spread"><span>ครู · '+esc(user.email||'เข้าสู่ระบบแล้ว')+'</span>'+elBtn('เปลี่ยนบัญชี','raidSignOut()','mini')+'</div>'+elBtn('สรุปผลการเล่นและโหลด PDF','scoresOpen()','good','stats')+'<div id="my-rooms" class="stack"></div>'
-  raidRequest({op:'mine'}).then(({rooms})=>{if($('my-rooms'))$('my-rooms').innerHTML=rooms.map(r=>'<button class="pick row" onclick="raidReopen(\''+r.code+'\')"><span class="flex"><b>กลับไปห้อง '+r.code+'</b><small class="small sub" style="display:block">'+esc(r.title)+' · '+r.count+' คน · '+(r.phase==='wait'?'รอเริ่ม':'กำลังเล่น')+'</small></span></button>').join('')}).catch(e=>{if(e.status===403&&$('my-rooms')){form.hidden=true;$('my-rooms').innerHTML='<div class="raid-note">'+esc(e.message)+' กด “เปลี่ยนบัญชี” เพื่อเข้าด้วยบัญชีครู</div>'}})
+  raidRequest({op:'mine'}).then(({rooms})=>{if($('my-rooms'))$('my-rooms').innerHTML=rooms.map(r=>'<button class="pick row" onclick="raidReopen(\''+r.code+'\')"><span class="flex"><b>กลับไปห้อง '+(r.buzz?'Buzzer ':'')+r.code+'</b><small class="small sub" style="display:block">'+esc(r.title)+' · '+r.count+' คน · '+(r.buzz?'Buzzer':r.phase==='wait'?'รอเริ่ม':'กำลังเล่น')+'</small></span></button>').join('')}).catch(e=>{if(e.status===403&&$('my-rooms')){form.hidden=true;$('my-rooms').innerHTML='<div class="raid-note">'+esc(e.message)+' กด “เปลี่ยนบัญชี” เพื่อเข้าด้วยบัญชีครู</div>'}})
   return
  }
  $('host-gate').innerHTML=raidLogin()
@@ -78,21 +78,22 @@ async function raidSignIn(e){
 async function raidSignOut(){const scores=raidMode==='scores';keepIsTeacher=null;await online.signOut().catch(()=>{});scores?scoresOpen():raidSetup('host')}
 function raidReopen(code){raidSession={token:raidToken(),code,host:true};raidFetch('state')}
 function raidSetup(mode,room=''){
- raidReset();raidMode=mode;raidShell(mode==='host'?'เปิดห้องปราบครูเนม':mode==='join'?'เข้าทีมนักเรียน':'ฝึกดวลครูเนม')
+ raidReset();raidMode=mode;raidShell(mode==='host'?'เปิดห้องปราบครูเนม':mode==='buzzer'?'เปิด Buzzer ใครกดก่อน':mode==='join'?'เข้าห้องนักเรียน':'ฝึกดวลครูเนม')
  for(const key of ['look','skin']){const n=read('raid:'+key,0);raidPrefs[key]=[0,1,2,3].includes(n)?n:0}
  const join=mode==='join',solo=mode==='solo'
- const offline=location.protocol==='file:'&&!solo,gate=mode==='host'&&online.on
+ const buzz=mode==='buzzer',offline=location.protocol==='file:'&&!solo,gate=(mode==='host'||buzz)&&online.on
  $('raid-main').innerHTML=`<div class="raid-setup stack">
- <div class="raid-tabs">${[['host','สร้างห้อง'],['join','เข้าห้อง'],['solo','ฝึกคนเดียว']].map(([m,n])=>`<button aria-pressed="${mode===m}" onclick="raidSetup('${m}')">${n}</button>`).join('')}</div>
+ <div class="raid-tabs">${[['host','สร้างห้อง'],['join','เข้าห้อง'],...(online.on?[['buzzer','<span class="bz">Buzzer</span>']]:[]),['solo','ฝึกคนเดียว']].map(([m,n])=>`<button aria-pressed="${mode===m}" onclick="raidSetup('${m}')">${n}</button>`).join('')}</div>
  ${offline?'<div class="raid-note">เปิดจากไฟล์เล่นคนเดียวได้ทันที สำหรับเล่นหลายเครื่องให้เปิด START-WINDOWS.cmd บนเครื่องครู แล้วเปิดลิงก์ห้องเรียนในเบราว์เซอร์</div>':''}
- ${gate?'<div id="host-gate" class="stack"><p>กำลังตรวจบัญชีครู…</p></div>':''}<div id="raid-form" class="stack" ${gate?'hidden':''}>
+ ${buzz&&!online.on?'<div class="raid-note">Buzzer ใช้ได้เมื่อเปิดเกมจาก KruName Class</div>':''}
+ ${gate?'<div id="host-gate" class="stack"><p>กำลังตรวจบัญชีครู…</p></div>':''}<div id="raid-form" class="stack" ${gate?'hidden':''}>${buzz?buzzSetup():`
  ${join?`<div class="join-fields"><label class="field">รหัสห้อง<input autocomplete="off" autocapitalize="characters" id="raid-code" maxlength="6" placeholder="6 ตัว" value="${esc(room)}"></label><label class="field">ชื่อเล่น<input autocomplete="off" id="raid-nick" maxlength="20" placeholder="ใช้ชื่อสมมติได้"></label>${online.on?`<label class="field sid-field">เลขประจำตัวนักเรียน<input autocomplete="off" inputmode="numeric" id="raid-sid" maxlength="15" placeholder="ใส่เลข 0 ข้างหน้าด้วย เช่น 01234"></label>`:''}</div>`:`<label class="field">บทเรียน<select id="raid-lesson">${lessons.map((l,i)=>`<option value="${i}" ${l===lesson?'selected':''}>${esc(l.name)} · ${l.cards.length} ใบ</option>`).join('')}</select></label>`}
  ${join?'':outfitPicker(true)}
  ${join||solo?outfitPicker(false):''}
  ${join?'':`<div class="raid-choices"><label class="field">${solo?'พลังบอส':'จำนวนข้อสูงสุด'}<select id="raid-length">${(solo?[8,15,24]:raidRounds).map(n=>`<option value="${n}" ${n===15?'selected':''}>${({8:'เร็ว · ',15:'ปกติ · ',24:'มหาศึก · '})[n]||''}${n} ${solo?'HP':'ข้อ'}</option>`).join('')}</select></label>
  ${solo?'':`<label class="field">เวลาตอบต่อข้อ<select id="raid-secs">${raidSeconds.map(n=>`<option value="${n}" ${n===25?'selected':''}>${n} วินาที</option>`).join('')}</select></label>`}</div>`}
  <p class="raid-note">${solo?'ตอบถูกลดพลังบอสครั้งละ 1 ตอบผิดเสียพลัง 1 ข้อจะวนซ้ำเมื่อใช้การ์ดครบ':join?'ใช้ชื่อเล่นที่ไม่ซ้ำกับเพื่อน ตอบได้ 1 ครั้งต่อข้อ แล้วรอเฉลยพร้อมกัน'+(online.on?' เลขประจำตัวใช้ตรวจสิทธิ์เท่านั้น เพื่อนในห้องไม่เห็น':''):'ครูเป็นผู้คุมเกม นักเรียน 2–60 คนช่วยกันตอบถูกให้ได้ 65% ของจำนวนคำตอบที่เป็นไปได้ทุกข้อรวมกัน หากการ์ดน้อยกว่ารอบ ระบบจะสับแล้ววนใหม่'}</p>
- ${elBtn(solo?'เริ่มดวล':join?'เข้าร่วมทีม':'สร้างห้องและแสดง QR','submitSetup()','primary big','game')}
+ ${elBtn(solo?'เริ่มดวล':join?'เข้าร่วมทีม':'สร้างห้องและแสดง QR','submitSetup()','primary big','game')}`}
  </div></div>`
  if(gate)raidGate()
  if(join)for(const id of ['raid-nick','raid-sid'])if($(id))$(id).onkeydown=e=>{if(e.key==='Enter')submitSetup()}
@@ -101,6 +102,10 @@ function submitSetup(){
  if(raidBusy)return
  const mode=raidMode,join=mode==='join'
  let body={}
+ if(mode==='buzzer'){
+  raidSession={token:raidPending||(raidPending=raidToken()),code:'',host:true}
+  return raidFetch('buzz_create',{title:$('buzz-title').value.trim()})
+ }
  if(join){
   body.nick=$('raid-nick').value.trim()
   body.look=raidPrefs.look
@@ -135,7 +140,7 @@ function raidSchedule(ms=1450){
 async function raidFetch(op,data={}){
  if(!raidSession)return
  if(raidBusy&&op==='state'){raidSchedule(550);return}
- if(raidBusy&&op==='answer')return
+ if(raidBusy&&(op==='answer'||op==='buzz'))return
  const seq=++raidSerial
  clearTimeout(raidTimer)
  if(op!=='state')raidBusy=true
@@ -148,6 +153,8 @@ async function raidFetch(op,data={}){
   raidApply(r)
  }catch(err){
   if(seq!==raidSerial)return
+  if(/^buzz/.test(op)&&err.message==='ไม่รู้จักคำสั่งนี้')err.message='ห้อง Buzzer ยังใช้ไม่ได้ ต้องติดตั้งส่วนฐานข้อมูลของ Buzzer ก่อน'
+  if(op==='buzz'&&typeof buzzPressed!=='undefined'){buzzPressed=0;buzzDraw()}
   raidFail(err,op)
  }finally{if(seq===raidSerial)raidBusy=false}
 }
@@ -275,6 +282,7 @@ function raidResults(r,me){
  <details><summary>ทบทวนโจทย์และคำตอบทั้งหมด</summary>${r.summary.map(([q,a],i)=>'<p>'+(i+1)+'. '+esc(q)+'<br><b>'+esc(a)+'</b></p>').join('')}</details>${r.host&&online.on?elBtn('ดูคะแนนและโหลด PDF','scoresOpen()','good','stats'):''}${elBtn(r.host?'เปิดห้องใหม่':'เข้าห้องใหม่',r.host?"raidSetup('host')":"raidSetup('join')",'primary','flip')}${elBtn('กลับหน้าหลัก','show()')}</div>`
 }
 function renderRoom(r,old){
+ if(r.buzz&&typeof buzzRender==='function')return buzzRender(r,old)
  const end=['won','lost'].includes(r.phase),reveal=r.phase==='reveal'
  if(r.phase==='wait')return showLobby(r,old)
  if(old&&r.phase===old.phase&&r.turn===old.turn&&old.pick===r.pick){
