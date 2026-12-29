@@ -1,0 +1,103 @@
+button.atlasGo,a.atlasGo{display:flex;background:#ffcf42;color:#38281f;box-shadow:0 3px #38281f;border:3px solid #38281f;border-radius:15px;justify-content:center;gap:8px;padding:10px 14px;width:100%;margin:0 0 17px;font-size:1.03rem;line-height:1.45}
+button.atlasGo:hover,a.atlasGo:hover{background:#ffdf72}
+#atlas>.atlasGo{margin:16px 0 0}
+.atlasGo small{font-size:.85em;font-weight:700}
+.atlasGo .ic{fill:#38281f}
+body:has(#timeShow[open]){overflow:hidden}
+#timeShow{background:#fff8e6;color:#38281f;border:3px solid #38281f;box-shadow:0 5px #38281f,0 20px 50px #231e1959;border-radius:22px;width:min(1160px,96vw);max-width:98vw;max-height:95dvh;overflow:hidden;padding:0;margin:auto;font-size:16px;line-height:1.55;overscroll-behavior:contain}
+#timeShow::backdrop{background:#11233aca}
+#timeShow[open]{display:flex;flex-direction:column}
+#timeShow :is(h2,h3,p){margin:0}
+#timeShow button,#timeShow select,#timeShow a{font-family:inherit;cursor:pointer;line-height:1.4}
+#timeShow button:disabled{opacity:.45;cursor:default}
+#timeShow svg{display:block}
+#timeShow :is(.tsTop,.tsControls,.tsSpeed,.tsLegend,.tsActions,.tsPlace,.tsSeek,.tsCounter,.tsName){display:flex;align-items:center;gap:9px}
+#timeShow .tsTop{background:#1c497e;color:#fff;border-bottom:3px solid #38281f;padding:11px 16px;flex:none}
+#timeShow .tsName{font-weight:bold;font-size:1.18rem}
+#timeShow .tsName svg{color:#ffdf73}
+#timeShow .tsTop select{background:#ffdb62;border:2px solid #38281f;color:#38281f;font-size:1.03rem;padding:8px;border-radius:11px;font-weight:bold;max-width:44vw}
+#timeShow .tsTop small{font-size:.9rem;margin-left:auto;color:#fff2ba}
+#timeShow .tsButton{display:flex;align-items:center;justify-content:center;gap:6px;background:#fffbed;border:2px solid #38281f;color:#38281f;box-shadow:0 2px #38281f;border-radius:11px;padding:7px 12px;min-height:40px;font-size:1rem;white-space:nowrap;font-weight:bold}
+#timeShow .tsClose{padding:5px;min-width:40px}
+#timeShow .tsScroll{overflow:auto;min-height:0;scrollbar-width:thin;overscroll-behavior:contain}
+#timeShow .tsGrid{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(275px,1fr);align-items:stretch}
+#timeShow .tsLeft{min-width:0}
+#timeShow .tsSea{background:#b6e5ee;position:relative;overflow:hidden;isolation:isolate;height:clamp(290px,46dvh,466px)}
+#timeShow canvas{width:100%;height:100%;display:block;touch-action:pan-y;cursor:auto}
+#timeShow .tsFloat{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;align-items:start;gap:6px}
+#timeShow .tsFloat b{background:#fff8e6;border:2px solid #38281f;color:#38281f;box-shadow:0 2px #38281f;padding:6px 11px;border-radius:12px;line-height:1.4;font-size:1.13rem}
+#timeShow .tsFloat .tsButton{pointer-events:auto;font-size:.9rem}
+#timeShow .tsButton[aria-pressed=true]{background:#ffdf72}
+#timeShow .tsPlace{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#38281f;background:#fff7df;border:2px solid #38281f;box-shadow:0 2px #38281f;border-radius:30px;padding:4px 13px;gap:5px;pointer-events:none;font-weight:bold;font-size:1.05rem}
+#timeShow .tsPlace svg{color:#b53721}
+#timeShow .tsLegend{flex-wrap:wrap;background:#fff9e9;color:#453529;justify-content:center;gap:4px 13px;font-size:.87rem;padding:7px;border-top:2px solid #38281f}
+#timeShow .tsLegend span{display:flex;align-items:center;gap:5px}
+#timeShow .tsLegend i{width:14px;height:14px;background:var(--t);border:1.8px solid #38281f;border-radius:4px;display:block}
+#timeShow .tsLegend .tsTrade{background:#ffbc26;border-radius:50%;width:12px;height:12px}
+#timeShow .tsLegend .tsClaim{background:repeating-linear-gradient(135deg,#ffecd0,#ffecd0 3px,#78552a 3px,#78552a 5px)}
+#timeShow .tsDeck{background:#204b81;padding:10px 14px 13px;border-block:3px solid #38281f;color:#fff}
+#timeShow .tsSeek{margin-bottom:8px}
+#timeShow .tsSeek input{flex:1;min-width:30px;accent-color:#ffd55f;margin:0;height:24px;cursor:pointer}
+#timeShow .tsCounter{font-weight:bold;color:#ffdc69;font-size:.95rem;gap:4px}
+#timeShow .tsClock{flex:1;height:6px;border-radius:5px;overflow:hidden;background:#4c76a4}
+#timeShow .tsClock i{display:block;width:100%;height:100%;background:#ffce3e;transform-origin:left}
+#timeShow .tsControls{gap:8px}
+#timeShow #tsPlay{background:#ffd047;min-width:125px}
+#timeShow .tsSpeed{margin-left:auto;font-size:.92rem}
+#timeShow .tsSpeed select{background:#143965;color:#fff;border:1px solid #80a0c2;border-radius:9px;font-size:1rem;font-weight:bold;padding:6px}
+#timeShow .tsRead{padding:14px 20px 16px}
+#timeShow .tsRead h3{color:#1d4b7f;font-size:1.26rem;line-height:1.4;margin:5px 0;text-wrap:pretty}
+#timeShow .tsRead p{font-size:1.04rem;line-height:1.62}
+#timeShow .tsActions{justify-content:space-between;flex-wrap:wrap;gap:5px}
+#timeShow .tsActions b{border-radius:7px;background:#ffe6a4;color:#83410f;font-size:.91rem;padding:2px 8px}
+#timeShow .tsActions a{color:#1d527d;font-weight:bold;font-size:.91rem;text-decoration:underline;text-underline-offset:3px;gap:4px}
+#timeShow .tsRight{position:relative;min-width:0;border-left:3px solid #38281f;background:#f9ebc9}
+#timeShow .tsRail{display:flex;flex-direction:column;position:absolute;inset:0}
+#timeShow .tsHead{font-weight:bold;color:#fff;background:#196871;padding:12px 14px;line-height:1.45;border-bottom:2px solid #38281f;font-size:1.05rem}
+#timeShow .tsHead small{display:block;font-weight:400;font-size:.88rem;color:#fff2b5}
+#timeShow #tsList{display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:9px;gap:7px}
+#timeShow #tsList button{background:#fffdf3;border:2px solid #d4bd87;justify-content:flex-start;color:#38281f;border-radius:12px;display:flex;padding:9px;text-align:left;gap:10px;flex:none;font-weight:bold}
+#timeShow #tsList button:hover{border-color:#6f5731}
+#timeShow #tsList button[aria-current=true]{background:#ffdc68;border-color:#38281f;box-shadow:0 2px #38281f}
+#timeShow #tsList button i{font-style:normal;font-size:.84rem;min-width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#dfe8ed;color:#18477d}
+#timeShow #tsList button[aria-current=true] i{background:#204b81;color:#fff}
+#timeShow #tsList button span{display:block;font-size:.98rem}
+#timeShow #tsList button small{display:block;font-size:.86rem;color:#734415}
+#timeShow .tsAbout{border-top:2px solid #38281f;background:#f9ebc9;color:#433629;font-size:.92rem}
+#timeShow .tsAbout summary{font-weight:bold;cursor:pointer;color:#214878;padding:8px 14px}
+#timeShow .tsNotes{padding:3px 14px 14px}#timeShow .tsNotes p{margin-bottom:7px}
+#timeShow .tsNotes a{color:#19497a;text-decoration:underline;font-size:.9rem;display:inline;overflow-wrap:anywhere}
+#timeShow .tsPick{display:none}
+@media(max-width:880px){
+ #timeShow{width:min(635px,97vw);border-radius:17px;max-height:96dvh}
+ #timeShow .tsGrid{display:block}
+ #timeShow .tsRight{display:none}
+ #timeShow .tsTop{padding:8px 10px;justify-content:space-between}
+ #timeShow .tsName{font-size:1rem;gap:5px}
+ #timeShow .tsName .wide,#timeShow .tsTop small{display:none}
+ #timeShow .tsTop select{font-size:.95rem;padding:6px 5px}
+ #timeShow .tsSea{height:clamp(222px,min(69vw,37dvh),360px)}
+ #timeShow .tsPick{display:block;width:100%;border:1px solid #7ea2ce;padding:6px;color:white;background:#143965;font-weight:bold;border-radius:8px;font-size:.92rem}
+ #timeShow .tsLegend{gap:3px 9px;font-size:.79rem;padding:6px}
+ #timeShow .tsLegend span{gap:3px}
+ #timeShow .tsLegend i{width:12px;height:12px}
+ #timeShow .tsDeck{padding:8px 9px 11px}
+ #timeShow .tsSeek{margin:2px 2px 5px}
+ #timeShow .tsControls{justify-content:space-between;gap:5px}
+ #timeShow .tsButton{font-size:.92rem;padding:5px 9px}
+ #timeShow #tsPlay{min-width:95px;flex:1}
+ #timeShow .tsSpeed span,#timeShow .tsClock{display:none}
+ #timeShow .tsSpeed{margin-left:0}
+ #timeShow .tsSpeed select{font-size:.9rem;padding:6px 3px}
+ #timeShow .tsRead{padding:11px 13px}
+ #timeShow .tsRead h3{font-size:1.09rem;margin:4px 0}
+ #timeShow .tsRead p{font-size:.97rem}
+ #timeShow .tsFloat{left:8px;right:8px;top:7px}
+ #timeShow .tsFloat b{font-size:.94rem;padding:5px 7px}
+ #timeShow .tsFloat .tsButton{font-size:.8rem;min-height:32px;padding:4px 7px}
+ #timeShow .tsPlace{font-size:.95rem;bottom:8px}
+ #timeShow .tsActions b,#timeShow .tsActions a{font-size:.85rem}
+ #timeShow .tsAbout summary{font-size:.85rem;padding:7px 12px}
+}
+@media(max-width:460px){button.atlasGo,a.atlasGo{padding:9px 6px;gap:4px;font-size:.98rem}#timeShow .tsControls .tsButton:not(#tsPlay){flex:none;width:40px;padding:4px;font-size:0;gap:0}#timeShow .tsControls .tsButton:not(#tsPlay) svg{width:21px;height:21px}#timeShow .tsControls{gap:8px}#timeShow .tsLegend{font-size:.75rem}#timeShow .tsClose{min-width:35px;min-height:35px}}
+@media(max-width:365px){#timeShow .tsName .ic{display:none}#timeShow .tsTop{gap:4px}#timeShow .tsControls{gap:5px}#timeShow .tsName{font-size:.93rem}#timeShow .tsFloat b{font-size:.85rem}#timeShow .tsFloat .ic{display:none}.atlasGo small{display:none}}

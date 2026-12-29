@@ -1,0 +1,99 @@
+#story{width:min(1000px,95vw);max-width:97vw;max-height:96dvh;overflow:hidden}
+.storyShell{display:flex;flex-direction:column;max-height:calc(96dvh - 10px)}
+.storyTop,.storyTop b,.controls,#where,.storyFoot{display:flex;align-items:center}
+.storyTop{background:var(--navy);color:white;padding:10px 18px;border-bottom:var(--b);gap:15px}
+.storyTop b{font-size:1.25rem;gap:10px}
+#count{margin-left:auto;color:#ffe08a;font-weight:700;font-size:1.15rem}
+#storyClose{width:39px;height:39px;border-radius:11px;background:white;color:var(--ink);border:2px solid var(--ink)}
+#storyBody{display:grid;grid-template-columns:1.06fr 1fr;align-items:center;overflow:auto;min-height:0;overscroll-behavior:contain}
+.sceneFrame{position:relative;overflow:hidden;margin:20px 0 20px 21px;aspect-ratio:1.5;border:var(--b);border-radius:18px;background:#edcb94;box-shadow:0 3px var(--ink)}
+#story article{padding:22px;line-height:1.55;font-size:1.08rem}
+#where{gap:6px;color:var(--navy);font-size:1rem;font-weight:bold}
+#sceneTitle{font-size:1.7rem;display:block;height:auto;line-height:1.3;margin:8px 0 10px}
+.result{padding:12px 15px;background:#ffe7a2;border-radius:13px;margin-top:13px}
+.result b{color:#774000;display:block}
+.storyFoot{background:#214b7d;color:white;padding:12px 20px 16px;gap:12px 18px;flex-wrap:wrap;justify-content:center;border-top:var(--b)}
+#jump{display:flex;gap:8px;width:100%}
+#jump button{flex:1;flex-direction:column;gap:4px;min-width:0;color:#d9e8fa;min-height:37px;font-size:1rem}
+#jump button[aria-pressed=true]{color:var(--sun)}
+#jump button span{width:100%;height:7px;background:#6687ad;border-radius:10px;overflow:hidden}
+#jump button span:before{content:'';display:block;transform:scaleX(var(--progress));transform-origin:0 50%;background:var(--sun);height:100%}
+.controls{flex:1;gap:10px;max-width:540px}
+.controls button,#toMap{background:#fffaf0;color:var(--ink);height:47px;border-radius:13px;border:2px solid var(--ink);box-shadow:0 3px var(--ink);padding:0 14px;font-size:1.05rem}
+.controls button{flex:1}
+#toggleScene{flex:1.4;background:var(--sun)}
+.controls button:disabled{opacity:.48}
+#toMap{background:#d9efff;color:#143c65}
+#story button:not(:disabled):hover{filter:brightness(1.07)}
+.projecting #story{width:min(1260px,96vw)}
+.projecting #story article{font-size:clamp(17px,1.6vw,26px)}
+.projecting #sceneTitle{font-size:clamp(24px,2.3vw,36px)}
+@media(max-width:800px) and (orientation:portrait),(max-width:610px){
+ #story,.projecting #story{width:min(500px,95vw);border-radius:21px;border-width:3px}
+ .storyTop{padding:7px 12px;gap:9px}
+ .storyTop b{font-size:1.05rem;gap:7px}#count{font-size:1rem}#storyClose{width:35px;height:35px}
+ #storyBody{display:block}
+ .sceneFrame{margin:0;aspect-ratio:1.65;border:none;border-bottom:var(--b);border-radius:0;box-shadow:none}
+ #story article,.projecting #story article{padding:14px 16px;font-size:1rem;line-height:1.48}
+ #sceneTitle,.projecting #sceneTitle{font-size:1.38rem;margin:5px 0 7px}
+ #where{font-size:.93rem}
+ .result{padding:9px 11px;margin-top:10px}.result b{display:inline;margin-right:3px}
+ .storyFoot{padding:9px 10px 6px;gap:7px}
+ #jump{gap:5px}#jump button{font-size:.9rem;min-height:31px}
+ .controls{flex:1 1 100%;gap:6px}
+ .controls button{padding:0 2px;font-size:.93rem;height:42px}
+ #toggleScene{flex:1.52;gap:5px}
+ #toMap{height:34px;border:0;background:none;box-shadow:none;color:white;font-size:.94rem}
+}
+@media(max-height:720px) and (orientation:portrait){
+ .sceneFrame{aspect-ratio:2.05}
+ #story article{padding:10px 13px;line-height:1.43}
+ .storyFoot{gap:5px;padding-top:5px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ .storyTop{padding:3px 10px}.storyTop b,#count{font-size:1rem}#storyClose{height:31px;width:34px}
+ #storyBody{display:grid;grid-template-columns:39% 61%;align-items:start}
+ .sceneFrame{margin:9px;position:sticky;top:9px;border-radius:12px}
+ #story article,.projecting #story article{font-size:.96rem;line-height:1.4;padding:10px}
+ #sceneTitle,.projecting #sceneTitle{font-size:1.22rem;margin:3px 0}
+ #where{font-size:.9rem}.result{padding:6px 10px;margin-top:7px}.result b{display:inline}
+ .storyFoot{padding:4px 10px 8px;gap:4px 8px}
+ .controls{flex:1;gap:7px}.controls button,#toMap{height:36px;font-size:.9rem;padding:0 5px}
+ #jump button{font-size:.86rem;gap:2px;min-height:29px}
+}.sceneFrame{aspect-ratio:1.8}
+#scenePic{width:100%;height:100%;position:absolute;inset:0;cursor:default}
+#story{width:min(1170px,96vw)}
+#storyBody{grid-template-columns:1.26fr 1fr}
+#story article{font-size:1.05rem}
+#discuss{color:#fff4c9;padding:7px}
+#count{white-space:nowrap}
+#storyHeading{font-size:1.15rem}
+#story .result{margin-top:10px;padding:11px 13px}
+@media(max-width:800px) and (orientation:portrait),(max-width:610px){
+ #story{width:min(520px,96vw)}
+ #storyHeading{font-size:.96rem}
+ #story article{font-size:1rem}
+ #count{font-size:.95rem}
+ #story .result{padding:8px 10px}
+ #discuss,#toMap{font-size:.94rem;padding:0 12px}
+ .storyFoot{gap:4px}
+ #sceneTitle{font-size:1.25rem}
+}
+@media(max-width:365px){#storyHeading .ic{display:none}#count{font-size:14px}#storyHeading{font-size:14px}}
+@media(orientation:landscape) and (max-height:550px){#storyBody{grid-template-columns:39% 61%}#discuss,#toMap{font-size:14px;padding:3px}#discuss svg{display:none}}
+
+#sceneLabels{position:absolute;inset:0;container-type:inline-size;pointer-events:none;-webkit-text-size-adjust:none;text-size-adjust:none}
+#sceneLabels span{position:absolute;white-space:nowrap;line-height:1.35;font-family:Thai,Arial,sans-serif;font-weight:700}
+#sceneTitle{text-wrap:balance;overflow-wrap:break-word}
+#story article{min-width:0;overflow-wrap:break-word}
+#where .ic{flex-shrink:0}
+
+#story .result b{display:block;margin:0 0 3px}
+#sceneMore{margin-top:10px}
+#scenePrompt{cursor:pointer;color:var(--navy);font-weight:700;line-height:1.45;padding:8px 0}
+#scenePrompt:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+#sceneAnswer{border-left:3px solid #9cb5cc;padding-left:12px;margin:2px 0 6px}
+#storyBody:has(#sceneMore[open]){align-items:start}
+@media(min-width:801px) and (min-height:551px){
+ #storyBody:has(#sceneMore[open]) .sceneFrame{position:sticky;top:20px}
+}

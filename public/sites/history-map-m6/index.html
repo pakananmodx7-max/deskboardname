@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>จากสงครามโลก สู่สงครามเย็น | ห้องเรียนครูเนม</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="story.css?v=5"><link rel="preload" as="image" href="stages.png"><link rel="stylesheet" href="gallery.css"><link rel="stylesheet" href="lesson.css?v=8"></head>
+<body>
+<header><div class="bar">
+<a class="brand" href="#atlas"><span class="brandIcon"><svg viewBox="0 0 64 64" width="50" height="50" stroke="#34251f" stroke-width="3.2" stroke-linejoin="round"><path d="M13 44a27 27 0 0 0 38-38M35 50v7m-13 3h26" fill="none" stroke="#ffcf42" stroke-width="5" stroke-linecap="round"/><circle cx="30" cy="26" r="21" fill="#89d9ff"/><path d="M13 14l11 1 4 6-6 5 1 5-7-3-5-7m19 25 3-7-2-7 5-6 10 1 4 5-7 9-9 5zm4-40-2 6 6 6 7-1-3-7Z" fill="#9ac96a" stroke-width="2.4"/><path d="m9 47 5-5M46 10l5-5" stroke-width="4" stroke="#ffc846"/></svg></span>ห้องเรียนครูเนม</a>
+<nav><a href="#atlas" class="on" data-icon="map">แผนที่</a><a href="#lessons" data-icon="book">บทเรียน</a><a href="#gallery" data-icon="layers">พิพิธภัณฑ์</a><a href="#games" data-icon="gamepad-2">กิจกรรม</a></nav>
+<button id="present" data-icon="presentation">หน้าชั้นเรียน</button>
+</div></header>
+<main>
+<div class="layout">
+<section id="atlas">
+<h1>จากสงครามโลก <span>สู่สงครามเย็น<svg width="36" height="38" viewBox="0 0 36 38"><path d="M4 16 9 5m4 17L25 12M17 29l13-1" fill="none" stroke="#f3a722" stroke-width="5.5" stroke-linecap="round"/></svg></span></h1>
+<div id="board" class="thick">
+<div id="stage">
+<canvas id="terrain" aria-label="แผนที่จำลองสามมิติ ลากเพื่อเลื่อน ใช้สองนิ้วเพื่อซูม"></canvas>
+<div id="pins"></div>
+<div class="views"><button id="europe">ยุโรป</button><button id="world">โลก</button></div>
+<div id="year"></div>
+<div class="tools"><button id="plus" aria-label="ซูมเข้า" data-icon="plus"></button><button id="minus" aria-label="ซูมออก" data-icon="minus"></button><button id="reset" aria-label="จัดแผนที่กลับที่เดิม" data-icon="locate-fixed"></button></div>
+<button class="rose" id="tilt" aria-label="สลับมุมมองด้านบนกับมุมเอียง"><svg viewBox="0 0 90 90"><circle cx="45" cy="45" r="32" fill="#fff5d7" stroke="#443024" stroke-width="3"/><circle cx="45" cy="45" r="26" fill="none" stroke="#a37546" stroke-width="2" stroke-dasharray="2 4"/><g stroke="#392621" stroke-width="2" stroke-linejoin="round"><path fill="#ffcf5e" d="m45 34 20-9-9 20 9 20-20-9-20 9 9-20-9-20Z"/><path fill="#fffef0" d="m45 9 8 28 30 8-30 8-8 29-8-29-30-8 30-8Z"/><path fill="#d9563e" d="m45 9 8 28-8 8-8-8Z"/><path fill="#275482" d="m45 45 8 8-8 29-8-29Z"/><circle cx="45" cy="45" r="5" fill="#f8bf35"/></g></svg></button>
+</div>
+<div class="time"><div id="timeline"><button id="play" aria-label="เล่นเรื่องราวตามปี" title="เล่นเรื่องราวพร้อมภาพ" aria-haspopup="dialog"></button><div id="years"></div></div><div id="key"></div></div>
+</div>
+<div class="hint"><span data-icon="hand">แตะหมุดเพื่ออ่านเรื่องราว</span><button id="info" data-icon="info">วิธีใช้และที่มา</button></div>
+<a href="colonies.html#play-GB" class="colonialLink" data-icon="play">เล่นแผนที่อาณานิคม <span>9 ชาติ ›</span></a>
+<a href="colonies.html" class="colonialLink" data-icon="globe">แผนที่การล่าอาณานิคม <span>สำรวจ ›</span></a>
+<a href="empires.html" class="colonialLink policyLink" data-icon="flag">เจ้าอาณานิคม 9 ชาติ <span>ดูนโยบาย ›</span></a>
+<button id="museumEntry" data-icon="layers">ประวัติศาสตร์ผ่านภาพวาด <span>เข้าชม 3 มิติ</span></button><div id="projectorText"></div>
+</section>
+<aside id="lessons"><h2 data-icon="book-open">เลือกบทที่จะเรียน</h2><div id="chapters"></div></aside>
+</div>
+<section id="gallery"></section><section id="games"><h2 data-icon="gamepad-2">ลองเล่นเลย</h2><div id="activities"></div></section>
+<footer><div class="art teacher"></div><div><b>จัดทำโดยครูเนม</b><div>กลุ่มสาระสังคมศึกษา ศาสนา และวัฒนธรรม<br>โรงเรียนสักงามวิทยา</div></div><button data-icon="presentation" id="teacher">เปิดโหมดหน้าชั้นเรียน</button></footer>
+</main>
+<dialog id="modal"><div class="dialogHead"><b id="dtitle"></b><button id="close" aria-label="ปิด" data-icon="x"></button></div><div id="content"></div></dialog>
+<dialog id="story" aria-labelledby="storyHeading">
+  <div class="storyShell">
+    <div class="storyTop">
+      <b id="storyHeading" data-icon="book-open">หนังสือภาพเคลื่อนไหว</b>
+      <span id="count"></span>
+      <button id="storyClose" data-icon="x" aria-label="ปิดเรื่องราว"></button>
+    </div>
+    <div id="storyBody" aria-live="polite" aria-atomic="true">
+      <div class="sceneFrame">
+        <canvas id="scenePic" width="1080" height="600" role="img"></canvas>
+        <div id="sceneLabels" aria-hidden="true"></div>
+      </div>
+      <article>
+        <div id="where"></div>
+        <h2 id="sceneTitle"></h2>
+        <p id="sceneText"></p>
+        <div class="result"><b id="subHead"></b> <span id="sceneEffect"></span></div>
+        <details id="sceneMore">
+          <summary id="scenePrompt"></summary>
+          <p id="sceneAnswer"></p>
+        </details>
+      </article>
+    </div>
+    <div class="storyFoot">
+      <div id="jump" aria-label="เลือกปีที่จะดู"></div>
+      <div class="controls">
+        <button id="prevScene">ย้อนกลับ</button>
+        <button id="toggleScene" autofocus></button>
+        <button id="nextScene">ถัดไป</button>
+      </div>
+      <button id="discuss" data-icon="lightbulb">ชวนคิด</button><button id="toMap" data-icon="map">ดูบนแผนที่</button>
+    </div>
+  </div>
+</dialog>
+<script src="icons.js"></script><script src="geo.js"></script><script src="history.js?v=7"></script><script src="map.js"></script><script src="chronology.js?v=7"></script><script src="app.js?v=6"></script><script src="lesson.js?v=8"></script><script src="episodes.js?v=5"></script><script src="theater.js?v=4"></script><script src="story.js?v=5"></script><script src="credits.js"></script><script src="collection.js"></script><script src="gallery.js"></script><script src="classn-go.js"></script>
+<script src="../classn-back.js"></script>
+</body></html>

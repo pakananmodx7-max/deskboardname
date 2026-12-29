@@ -1,0 +1,248 @@
+/* ประวัติศาสตร์สากล ม.6: หน้าเลือกบท + หน้าต่างเด้งของแต่ละบท
+   ที่อยู่ของหน้าต่าง: #ch-4 (เรื่องในบท) #ch-4-media (สื่อ) #ch-4-docs (ใบความรู้ ใบงาน) #ch-4-2 (เรื่อง 4.2)
+   QR ในสไลด์ชี้มาที่อยู่เหล่านี้ได้เลย */
+(() => {
+  const $ = (s, r = document) => r.querySelector(s)
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+  /* ---------- ภาพลายเส้น ---------- */
+  const K = 'stroke="#2b211c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"'
+  const ART = {
+    time: `<rect width="360" height="220" fill="#d9c8f0"/><circle cx="300" cy="44" r="22" fill="#ffd43b" ${K}/>
+      <path d="M0 186h360v34H0z" fill="#9ed36a" ${K}/>
+      <g ${K}><rect x="58" y="52" width="92" height="20" rx="6" fill="#b07a45"/><rect x="58" y="168" width="92" height="20" rx="6" fill="#b07a45"/>
+      <path d="M70 72c0 34 30 40 30 48s-30 14-30 48h68c0-34-30-40-30-48s30-14 30-48z" fill="#eaf6ff"/>
+      <path d="M78 160c6-14 24-18 26-26 2 8 20 12 26 26z" fill="#ffcf5e" stroke-width="3"/></g>
+      <g ${K}><rect x="188" y="62" width="112" height="120" rx="10" fill="#fff"/><path d="M188 92h112" /><rect x="188" y="62" width="112" height="30" rx="10" fill="#e8594f"/>
+      <circle cx="212" cy="58" r="6" fill="#fff"/><circle cx="276" cy="58" r="6" fill="#fff"/></g>
+      <text x="244" y="148" text-anchor="middle" font-family="Mali,sans-serif" font-weight="700" font-size="34" fill="#2b211c">ค.ศ.</text>
+      <g ${K}><circle cx="300" cy="160" r="20" fill="#bfe6ff"/><path d="M314 174l22 22"/></g>`,
+    ancient: `<rect width="360" height="220" fill="#ffd9a8"/><circle cx="292" cy="48" r="24" fill="#ffd43b" ${K}/>
+      <path d="M0 176h360v44H0z" fill="#f0c27a" ${K}/>
+      <path d="M40 176L118 64l78 112z" fill="#f4b860" ${K}/><path d="M118 64l26 112M86 120h62M66 148h102" fill="none" ${K} stroke-width="3"/>
+      <g ${K}><rect x="226" y="84" width="96" height="16" rx="3" fill="#fff6e6"/><path d="M220 100h108l-8-16H228z" fill="#fff6e6"/>
+      <rect x="236" y="100" width="18" height="76" fill="#fff6e6"/><rect x="266" y="100" width="18" height="76" fill="#fff6e6"/><rect x="296" y="100" width="18" height="76" fill="#fff6e6"/>
+      <path d="M216 84l58-30 58 30z" fill="#fff6e6"/></g>`,
+    medieval: `<rect width="360" height="220" fill="#bfe8dc"/><circle cx="66" cy="44" r="20" fill="#fff6c9" ${K}/>
+      <path d="M0 182h360v38H0z" fill="#8cc56a" ${K}/>
+      <g ${K}><rect x="96" y="92" width="150" height="90" fill="#d9d2c5"/><rect x="76" y="62" width="44" height="120" fill="#cfc6b6"/><rect x="222" y="62" width="44" height="120" fill="#cfc6b6"/>
+      <path d="M76 62v-12h11v12h11v-12h11v12h11v-12" fill="none"/><path d="M222 62v-12h11v12h11v-12h11v12h11v-12" fill="none"/>
+      <path d="M150 182v-40a21 21 0 0 1 42 0v40z" fill="#7a4b2a"/><path d="M98 112v20M244 112v20" /></g>
+      <g ${K}><path d="M286 96h48v38c0 24-24 38-24 38s-24-14-24-38z" fill="#e8594f"/><path d="M310 106v52M292 124h36" stroke="#fff6e6" stroke-width="7"/></g>`,
+    modern: `<rect width="360" height="220" fill="#bfe1ff"/><path d="M40 52c0-12 26-12 30-2 8-14 34-6 30 8 14 0 14 18 0 18H44c-14 0-16-20-4-24z" fill="#fff" ${K} stroke-width="3"/>
+      <path d="M0 150c30-10 60 10 90 0s60 10 90 0 60 10 90 0 60 10 90 0v70H0z" fill="#3f8fd0" ${K}/>
+      <g ${K}><path d="M70 146h150l-22 30H96z" fill="#a8693c"/><path d="M140 146V48" /><path d="M140 54c34 8 40 40 0 62z" fill="#fff6e6"/><path d="M140 58c-30 10-34 36 0 54z" fill="#fff6e6"/>
+      <path d="M134 74h12M140 66v16" stroke="#e8594f" stroke-width="5"/></g>
+      <g ${K}><circle cx="282" cy="92" r="44" fill="#ffd43b"/><circle cx="282" cy="92" r="32" fill="#fff6e6"/>
+      <path d="M282 62l9 30-9 30-9-30z" fill="#e8594f"/><path d="M282 92l9 0-9 30-9-30z" fill="#fff"/></g>`,
+    ideas: `<rect width="360" height="220" fill="#ffd0dc"/><path d="M0 184h360v36H0z" fill="#9ed36a" ${K}/>
+      <g ${K}><rect x="40" y="112" width="120" height="72" fill="#d97c4a"/><path d="M40 112l30-22v22l30-22v22l30-22v22l30-22v22" fill="#d97c4a"/>
+      <rect x="132" y="52" width="18" height="60" fill="#8d6e63"/><rect x="58" y="134" width="22" height="20" fill="#bfe6ff"/><rect x="96" y="134" width="22" height="20" fill="#bfe6ff"/></g>
+      <path d="M140 46c-8-14 10-22 18-14 10-8 26 4 16 16" fill="#e0e0e0" ${K} stroke-width="3"/>
+      <g ${K}><path d="M232 184V44" /><path d="M232 48h84l-14 22 14 22h-84z" fill="#ffd43b"/>
+      <path d="M262 60l6 10 11 2-8 8 2 11-11-5-10 5 2-11-8-8 11-2z" fill="#e8594f" stroke-width="2.5"/></g>`,
+    today: `<rect width="360" height="220" fill="#c9efc1"/><path d="M0 188h360v32H0z" fill="#7fbf5a" ${K}/>
+      <g ${K}><circle cx="132" cy="108" r="64" fill="#5cb3f0"/><path d="M96 66c18 6 20 22 10 30s4 22-12 28-24-10-26-24c4-18 14-30 28-34zM150 52c16 4 28 18 34 32-14 2-16 14-26 16s-20-10-16-22 0-18 8-26zM150 120c14-6 30 2 32 14-6 16-18 26-30 30-8-10-14-30-2-44z" fill="#9ed36a" stroke-width="3"/></g>
+      <g ${K}><path d="M236 92c20-26 58-26 78-6-14 2-22 8-26 18 18 4 30 16 30 30-26 6-52-4-64-24-8 4-16 4-22-2 4-6 6-12 4-16z" fill="#fff"/>
+      <circle cx="252" cy="88" r="3" fill="#2b211c"/><path d="M230 90l-12 4 12 4" fill="#ffd43b" stroke-width="3"/>
+      <path d="M232 126c10 8 20 10 30 6" fill="none" stroke="#2f7d32" stroke-width="5"/></g>`,
+    explore: null, reform: null,
+  }
+  ART.explore = ART.modern
+  ART.reform = `<rect width="360" height="220" fill="#ffe8a8"/><path d="M0 186h360v34H0z" fill="#c9a26b" ${K}/>
+    <g ${K}><rect x="44" y="96" width="132" height="90" fill="#8d6e63"/><rect x="62" y="60" width="96" height="36" fill="#a1887f"/><rect x="100" y="34" width="20" height="30" fill="#6d4c41"/>
+    <path d="M70 140h80v26H70z" fill="#fff6e6"/><path d="M80 148h60M80 158h44" stroke-width="3"/></g>
+    <g ${K}><path d="M222 186V96l50-40 50 40v90z" fill="#fff6e6"/><path d="M272 56V20M258 32h28" /><path d="M256 186v-44a16 16 0 0 1 32 0v44z" fill="#7a4b2a"/>
+    <circle cx="272" cy="104" r="12" fill="#bfe6ff"/></g>`
+  const pic = (key, cls = '') => {
+    if (ART[key]) return `<svg class="art ${cls}" viewBox="0 0 360 220" role="img" aria-hidden="true">${ART[key]}</svg>`
+    return `<img class="art ${cls}" src="art/${key}.webp" alt="" loading="lazy" width="480" height="480">`
+  }
+
+  /* ---------- ไอคอน ---------- */
+  const IC = {
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    dl: '<path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    next: '<path d="M9 5l7 7-7 7"/>',
+    home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
+    book: '<path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
+    sheet: '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/>',
+    play: '<path d="M7 4v16l13-8z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  }
+  const ic = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`
+
+  const STAT = { open: ['เปิดเรียนแล้ว', 'ok'], part: ['มีสื่อบางส่วน', 'half'], soon: ['รออัปเดต', 'wait'] }
+  const TSTAT = { open: ['มีสื่อ', 'ok'], text: ['มีเนื้อหาย่อ · สื่อรออัปเดต', 'half'], soon: ['รออัปเดต', 'wait'] }
+  const pill = ([t, c]) => `<span class="pill ${c}">${t}</span>`
+  const KN = { k: ['ใบความรู้', 'dk'], w: ['ใบงาน', 'dw'], a: ['เฉลย', 'da'] }
+
+  /* ---------- ปุ่มเอกสาร ---------- */
+  const docTile = (k, d, small) => {
+    const [name, cls] = KN[k]
+    const lock = k === 'a' ? ic('lock') : ''
+    if (!d) return `<div class="doc ${cls} none"><b>${name} ${lock}</b><small>รออัปเดต</small>${small ? '' : `<div class="two"><span class="btn off">${ic('eye')}ดู</span><span class="btn y off">${ic('dl')}PDF</span></div>`}</div>`
+    return `<div class="doc ${cls}"><b>${name} ${lock}</b><small>${d.pages} หน้า</small><div class="two"><a class="btn" href="${esc(d.view || d.pdf)}">${ic('eye')}ดู</a><a class="btn y" href="${esc(d.pdf)}" download>${ic('dl')}PDF</a></div></div>`
+  }
+
+  /* ---------- หน้าแรก ---------- */
+  const card = (c) => `<button type="button" class="cc ${c.status}" style="--c:${c.color}" data-go="#ch-${c.n}">
+      ${pic(c.art)}
+      <span class="cb"><small>บทที่ ${c.n}</small><b>${c.title}</b><span class="cs">${c.short}</span>
+      <span class="cf">${pill(STAT[c.status])}<span class="cgo">เปิดบทนี้ ${ic('next')}</span></span></span></button>`
+  $('#chs').innerHTML = CHAPTERS.map(card).join('')
+
+  const book = (k, d) => {
+    const [name, cls] = KN[k]
+    return `<div class="bk ${cls}"><div class="bkp">${ic('sheet')}</div><div><h3>${name}ทั้งเล่ม ${k === 'a' ? ic('lock') : ''}</h3><p>${d ? `${d.pages} หน้า` : '6 บท · รออัปเดต'}</p>
+      <div class="two">${d ? `<a class="btn" href="${esc(d.view || d.pdf)}">${ic('eye')}ดูทั้งเล่ม</a><a class="btn y" href="${esc(d.pdf)}" download>${ic('dl')}โหลดทั้งเล่ม</a>` : `<span class="btn off">${ic('eye')}ดูทั้งเล่ม</span><span class="btn y off">${ic('dl')}โหลดทั้งเล่ม</span>`}</div></div></div>`
+  }
+  $('#books').innerHTML = ['k', 'w', 'a'].map((k) => book(k, BOOKS[k])).join('')
+  $('#shelf').innerHTML = CHAPTERS.map((c) => `<div class="row" style="--c:${c.color}"><button type="button" class="rh" data-go="#ch-${c.n}-docs"><small>บทที่ ${c.n}</small><b>${c.title}</b></button>
+      <div class="rd">${['k', 'w', 'a'].map((k) => docTile(k, c.docs[k], true)).join('')}</div></div>`).join('')
+
+  /* ---------- หน้าต่างเด้ง ---------- */
+  const pop = $('#pop'), body = $('#popb')
+  const mediaCard = (id, topic) => {
+    const m = MEDIA[id]
+    const used = topic ? '' : CHAPTER_OF_MEDIA(id)
+    return `<div class="mc"><div class="mp">${pic(m.art)}<i>${m.kind}</i></div><div class="mt"><h4>${m.title}</h4><p>${m.desc}</p>${used}
+      <a class="btn y" href="${esc(m.href)}">${ic('play')}${m.go}</a>
+      ${m.parts ? `<details class="parts"><summary>เลือกตอน</summary><div class="chips">${m.parts.map(([n, t, h]) => `<a href="${esc(h)}">${n ? `<b>${n}</b>` : ''}${t}</a>`).join('')}</div></details>` : ''}</div></div>`
+  }
+  let current = null
+  function CHAPTER_OF_MEDIA(id) {
+    const ts = current ? current.topics.filter((t) => (t.media || []).includes(id)).map((t) => t.id) : []
+    return ts.length ? `<small class="use">ใช้กับเรื่อง ${ts.join(', ')}</small>` : `<small class="use">ใช้ได้ทั้งบท</small>`
+  }
+
+  const tabs = (c, on) => `<div class="tabs" role="tablist">${[['', 'เรื่องในบท', c.topics.length + ' เรื่อง'], ['media', 'สื่อการเรียน', c.media.length ? c.media.length + ' ชิ้น' : 'รออัปเดต'], ['docs', 'ใบความรู้ ใบงาน', 'แยกบท']]
+    .map(([k, t, s]) => `<button type="button" role="tab" aria-selected="${on === k}" data-tab="#ch-${c.n}${k ? '-' + k : ''}">${t}<small>${s}</small></button>`).join('')}</div>`
+
+  const head = (c, sub) => `<div class="ph" style="--c:${c.color}">${pic(c.art, 'phi')}<div><small>บทที่ ${c.n} ${sub ? '· ' + sub : ''}</small><h2 id="popt">${c.title}</h2>${pill(STAT[c.status])}</div>
+    <button type="button" class="px" data-close aria-label="ปิดหน้าต่าง">${ic('x')}</button></div>`
+
+  function viewTopics(c) {
+    let g = ''
+    const rows = c.topics.map((t) => {
+      const gh = t.group && t.group !== g ? `<li class="grp">${(g = t.group)}</li>` : ''
+      return `${gh}<li><button type="button" class="tp ${t.status}" data-go="#ch-${c.n}-${t.id.split('.')[1]}"><span class="no">${t.id}</span><span class="tt"><b>${t.title}</b><small>${t.era ? t.era + ' · ' : ''}${TSTAT[t.status][0]}</small></span>${ic('next')}</button></li>`
+    }).join('')
+    return `${head(c)}${tabs(c, '')}<div class="pc"><p class="lead">${c.short}</p><ul class="tps">${rows}</ul>
+      ${c.status === 'soon' ? '<p class="soonbox">บทนี้กำลังจัดทำ เนื้อหา สื่อ และใบงานจะขึ้นที่นี่เมื่ออัปเดต</p>' : ''}</div>`
+  }
+  function viewMedia(c) {
+    return `${head(c)}${tabs(c, 'media')}<div class="pc">${c.media.length ? `<div class="mcs">${c.media.map((id) => mediaCard(id)).join('')}</div>` : '<p class="soonbox">สื่อของบทนี้รออัปเดต</p>'}</div>`
+  }
+  function viewDocs(c) {
+    return `${head(c)}${tabs(c, 'docs')}<div class="pc"><p class="lead">เอกสารของบทที่ ${c.n} เท่านั้น ไม่ปนกับบทอื่น</p><div class="docs">${['k', 'w', 'a'].map((k) => docTile(k, c.docs[k])).join('')}</div>
+      <p class="hint">เฉลยจะล็อกไว้ ครูเป็นคนเปิดให้ดู</p></div>`
+  }
+  function viewTopic(c, i) {
+    const t = c.topics[i], prev = c.topics[i - 1], next = c.topics[i + 1]
+    const nav = (x, dir) => x ? `<button type="button" class="btn sm" data-go="#ch-${c.n}-${x.id.split('.')[1]}">${dir < 0 ? ic('back') : ''}${x.id} ${x.title}${dir > 0 ? ic('next') : ''}</button>` : '<span></span>'
+    const media = (t.media || [])
+    return `${head(c, 'เรื่อง ' + t.id)}<div class="pc topic">
+      <button type="button" class="bkl" data-up="#ch-${c.n}">${ic('back')}ทุกเรื่องในบทที่ ${c.n}</button>
+      <h3><span class="no">${t.id}</span>${t.title}</h3>
+      <div class="meta">${t.era ? `<span class="era">${ic('clock')}${t.era}</span>` : ''}${pill(TSTAT[t.status])}</div>
+      <p class="sum">${t.sum}</p>
+      ${t.pts ? `<div class="box"><h4>ประเด็นสำคัญ</h4><ul>${t.pts.map((p) => `<li>${p}</li>`).join('')}</ul></div>` : ''}
+      ${t.q ? `<div class="box q"><h4>ชวนคิด</h4><p>${t.q}</p></div>` : ''}
+      <h4 class="sh">สื่อของเรื่องนี้</h4>
+      ${media.length ? `<div class="mcs">${media.map((id) => mediaCard(id, true)).join('')}</div>` : '<p class="soonbox">สื่อของเรื่องนี้รออัปเดต</p>'}
+      <button type="button" class="btn wide" data-tab="#ch-${c.n}-docs">${ic('sheet')}ใบความรู้ ใบงาน ของบทที่ ${c.n}</button>
+      <div class="pn">${nav(prev, -1)}${nav(next, 1)}</div></div>`
+  }
+
+  function parse(h) {
+    const m = /^#ch-([1-6])(?:-(media|docs|\d+))?$/.exec(h || '')
+    if (!m) return null
+    const c = CHAPTERS[+m[1] - 1]
+    if (!m[2]) return { c, v: 'topics' }
+    if (m[2] === 'media' || m[2] === 'docs') return { c, v: m[2] }
+    const i = c.topics.findIndex((t) => t.id === `${c.n}.${m[2]}`)
+    return i < 0 ? { c, v: 'topics' } : { c, v: 'topic', i }
+  }
+  function render() {
+    const r = parse(location.hash)
+    if (!r) {
+      if (pop.open) pop.close()
+      document.body.classList.remove('lock')
+      current = null
+      return
+    }
+    current = r.c
+    body.innerHTML = r.v === 'topic' ? viewTopic(r.c, r.i) : r.v === 'media' ? viewMedia(r.c) : r.v === 'docs' ? viewDocs(r.c) : viewTopics(r.c)
+    pop.style.setProperty('--c', r.c.color)
+    if (!pop.open) pop.showModal()
+    document.body.classList.add('lock')
+    body.scrollTop = 0
+    const f = $('.bkl', body) || $('[aria-selected=true]', body) || $('.px', body)
+    if (f) f.focus({ preventScroll: true })
+  }
+  const depth = () => (history.state && history.state.d) || 0
+  function go(h, replace) {
+    const d = depth()
+    try {
+      if (replace) history.replaceState({ d }, '', h)
+      else history.pushState({ d: d + 1 }, '', h)
+    } catch (e) { location.hash = h; return }
+    render()
+  }
+  function close() {
+    const d = depth()
+    if (d > 0) { history.go(-d); return }
+    try { history.replaceState(null, '', location.pathname + location.search) } catch (e) { location.hash = '' }
+    render()
+  }
+  function up(h) {
+    const d = depth()
+    if (d >= 2) history.back()
+    else go(h, true)
+  }
+
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-go],[data-tab],[data-up],[data-close]')
+    if (!a) return
+    e.preventDefault()
+    if (a.hasAttribute('data-close')) close()
+    else if (a.dataset.up) up(a.dataset.up)
+    else if (a.dataset.tab) go(a.dataset.tab, true)
+    else {
+      // a topic opened from the list is one step back to the list; moving between topics or tabs is not
+      const cur = parse(location.hash), to = parse(a.dataset.go)
+      go(a.dataset.go, !!(pop.open && cur && !(to && to.v === 'topic' && cur.v !== 'topic')))
+    }
+  })
+  pop.addEventListener('cancel', (e) => { e.preventDefault(); close() })
+  pop.addEventListener('click', (e) => { if (e.target === pop) close() })
+  addEventListener('popstate', render)
+  addEventListener('hashchange', render)
+
+  /* ---------- แถบล่างบนมือถือ ---------- */
+  const bar = $('#gbar')
+  const marks = [['#top', 'หน้าหลัก', 'home'], ['#chapters', 'บทเรียน', 'book'], ['#docs', 'คลังใบงาน', 'sheet']]
+  bar.innerHTML = marks.map(([h, t, i]) => `<a href="${h}">${ic(i)}${t}</a>`).join('')
+  const on = () => {
+    const y = scrollY + innerHeight * 0.4
+    let k = 0
+    marks.forEach(([h], i) => { const el = h === '#top' ? null : $(h); if (el && el.offsetTop <= y) k = i })
+    bar.querySelectorAll('a').forEach((a, i) => a.classList.toggle('on', i === k))
+  }
+  addEventListener('scroll', on, { passive: true })
+  bar.addEventListener('click', (e) => {
+    const a = e.target.closest('a')
+    if (!a) return
+    e.preventDefault()
+    const el = a.getAttribute('href') === '#top' ? null : $(a.getAttribute('href'))
+    scrollTo({ top: el ? el.offsetTop - 70 : 0, behavior: 'smooth' })
+  })
+  on()
+
+  if (/^#(chapters|docs)$/.test(location.hash)) { const el = $(location.hash); if (el) setTimeout(() => scrollTo({ top: el.offsetTop - 70 }), 50) }
+  render()
+})()
