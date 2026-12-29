@@ -2,7 +2,7 @@
 // The server decides the order and the time. This file only draws the room and sends presses.
 // A buzzer room is an ordinary online room (code, QR, join, remove, close come from raid.js) with view.buzz set.
 icons.buzz='M4 19H20M6 19V14A6 6 0 0 1 18 14V19M12 4V6M4.5 7.5L6 9M19.5 7.5L18 9'
-let buzzTimer,buzzPressed=0,buzzNote=''
+let buzzTimer,buzzPressed=0,buzzNote='',buzzSeen=new Set()
 const buzzMedals=['#ffc935','#c9d3dd','#e8a36b']
 function buzzArt(size=150){
  return svg('0 0 160 150',dot(80,128,62,'#f3c069',4,14)+path('M18 124Q18 104 80 104Q142 104 142 124Q142 139 80 139Q18 139 18 124Z','#ffb33f',ink,4)+path('M34 104Q34 52 80 52Q126 52 126 104Z','#ff5a3a',ink,4.5)+path('M50 84Q53 66 70 62','none','#ffd0bd',7)+path('M80 18V34M38 32L49 45M122 32L111 45','none',ink,5),4,'width="'+size+'" height="'+size+'"')
@@ -27,7 +27,8 @@ const buzzTime=ms=>(ms/1000).toFixed(2)+' วิ'
 function buzzHits(r,limit=10){
  const b=r.buzz
  if(!b.hits.length)return `<p class="buzz-empty">${b.state==='open'?'ยังไม่มีใครกด…':b.round?'รอบนี้ไม่มีใครกด':'เปิดรอบแรกเมื่อพร้อม'}</p>`
- return '<ol class="buzz-hits">'+b.hits.slice(0,limit).map(h=>{const m=buzzName(r,h.seq);return `<li class="buzz-hit ${m?.self?'is-me':''} place-${h.place}"><i style="background:${h.place<=3?buzzMedals[h.place-1]:'#fff'}">${h.place}</i><span class="buzz-face" style="--suit:${teamLooks[m?.look??0][1]}">${portrait(false,m?.look??0)}</span><b>${esc(m?.name??'ออกจากห้องแล้ว')}</b><small>${h.place===1?buzzTime(h.ms):'+'+buzzTime(h.ms-b.hits[0].ms)}</small></li>`}).join('')+'</ol>'
+ return '<ol class="buzz-hits">'+b.hits.slice(0,limit).map(h=>{const m=buzzName(r,h.seq);const key=b.ver+':'+h.seq,fresh=!buzzSeen.has(key);buzzSeen.add(key)
+  return `<li class="buzz-hit ${fresh?'fresh':''} ${m?.self?'is-me':''} place-${h.place}"><i style="background:${h.place<=3?buzzMedals[h.place-1]:'#fff'}">${h.place}</i><span class="buzz-face" style="--suit:${teamLooks[m?.look??0][1]}">${portrait(false,m?.look??0)}</span><b>${esc(m?.name??'ออกจากห้องแล้ว')}</b><small>${h.place===1?buzzTime(h.ms):'+'+buzzTime(h.ms-b.hits[0].ms)}</small></li>`}).join('')+'</ol>'
 }
 function buzzFirsts(r){
  const list=r.buzz.firsts.map(([seq,n])=>({m:buzzName(r,seq),n})).filter(x=>x.m).slice(0,5)
@@ -40,8 +41,8 @@ function buzzHost(r,stage){
  const first=b.hits[0]&&buzzName(r,b.hits[0].seq)
  const actions=stage==='count'||stage==='live'?elBtn('ปิดรอบ',"raidFetch('buzz_lock')",'big','close')+elBtn('รอบต่อไป',"raidFetch('buzz_open')",'primary big','flip'):elBtn(b.round?'เปิดรอบที่ '+(b.round+1):'เปิดรอบแรก',"raidFetch('buzz_open')",'primary big','buzz')
  return `<div class="buzz-board stage-${stage}"><div class="row spread"><b class="tag">รอบที่ ${b.round||'-'}</b><span class="tag">${r.count} คนในห้อง</span></div>
- ${first?`<div class="buzz-winner"><span class="buzz-face" style="--suit:${teamLooks[first.look][1]}">${portrait(false,first.look)}</span><div><small>กดก่อน!</small><h2>${esc(first.name)}</h2><p>${buzzTime(b.hits[0].ms)} หลังเปิดปุ่ม</p></div></div>`:`<h2 class="buzz-head">${stage==='count'?'<span class="buzz-count">'+count+'</span>':''}${head}</h2>`}
- ${buzzHits(r)}${b.hits.length>=b.cap?'<p class="raid-note">ครบ 10 คนแรกแล้ว คนที่กดหลังจากนี้จะเห็นว่าช้ากว่า 10 คนแรก</p>':''}
+ ${first?`<div class="buzz-winner ${buzzSeen.has('w'+b.ver)?'':'fresh'}"><span class="buzz-face" style="--suit:${teamLooks[first.look][1]}">${portrait(false,first.look)}</span><div><small>กดก่อน!</small><h2>${esc(first.name)}</h2><p>${buzzTime(b.hits[0].ms)} หลังเปิดปุ่ม</p></div></div>`:`<h2 class="buzz-head">${stage==='count'?'<span class="buzz-count">'+count+'</span>':''}${head}</h2>`}
+ ${(first&&buzzSeen.add('w'+b.ver),'')}${buzzHits(r)}${b.hits.length>=b.cap?'<p class="raid-note">ครบ 10 คนแรกแล้ว คนที่กดหลังจากนี้จะเห็นว่าช้ากว่า 10 คนแรก</p>':''}
  <div class="row buzz-actions">${actions}</div></div>${buzzFirsts(r)}`
 }
 function buzzStudent(r,stage){
