@@ -4,7 +4,7 @@ const U = window.GEO_UNITS, KN = window.GEO_KNOW, KT = Object.values(KN).flat().
 const IC = {
   home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', unit: '<path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM13 14h7v6h-7z"/>',
   cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>', sheet: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/>',
-  down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   pic: '<path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/><circle cx="15.500" cy="9" r="1.500"/>',
   more: '<path d="M4 6h16M4 12h16M4 18h16"/>', land: '<path d="M3 19l6-11 4 6 2-3 6 8z"/>', rock: '<path d="M5 17l2-8 6-4 6 5-1 8z"/>',
   pin: '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.4"/>', doc: '<path d="M5 4h14v16H5zM9 9h6M9 13h6"/>', board: '<path d="M3 4h18v12H3zM8 20h8M12 16v4"/>',
@@ -87,7 +87,7 @@ window.GEO = {
       <nav class="un">${unit(u.n - 1) ? `<a href="#/know/${u.n - 1}" style="--uc:${unit(u.n - 1).c}"><small>หน่วยก่อนหน้า</small><b>${u.n - 1}. ${unit(u.n - 1).t}</b></a>` : '<span></span>'}${unit(u.n + 1) ? `<a class="nx" href="#/know/${u.n + 1}" style="--uc:${unit(u.n + 1).c}"><small>หน่วยถัดไป</small><b>${u.n + 1}. ${unit(u.n + 1).t}</b></a>` : ''}</nav></div>`;
   },
   sheets() {
-    return `<div class="gh"><h1>ชีสสอนทุกหน่วย</h1><p class="glead">สรุปภาพวาดลายมือ รวม ${U.reduce((s, u) => s + u.p, 0)} หน้า แตะหน่วยเพื่อเปิดอ่าน แตะที่หน้ากระดาษเพื่อขยาย</p><p class="shd"><a class="dl" href="${FOLDER}" target="_blank" rel="noopener">${ic('down')}ไฟล์ต้นฉบับทุกหน่วยบน Google Drive</a></p><div class="shg">${U.map(u => `<article style="--uc:${u.c}"><a href="#/sheet/${u.n}"><img src="sheets/${u.n}-t.webp" alt="" loading="lazy"><span><i>${u.n}</i><b>${u.t}</b><small>${u.p} หน้า</small></span></a>${pdf(u.n, 'dl')}</article>`).join('')}</div></div>`;
+    return `<div class="gh"><h1>ชีสสอนทุกหน่วย</h1><p class="glead">สรุปภาพวาดลายมือ รวม ${U.reduce((s, u) => s + u.p, 0)} หน้า แตะหน่วยเพื่อเปิดอ่าน แตะที่หน้ากระดาษเพื่อขยาย</p><p class="shd"><a class="dl" href="${FOLDER}" target="_blank" rel="noopener">${ic('down')}ไฟล์ต้นฉบับทุกหน่วยบน Google Drive</a></p><div class="shg">${U.map(u => `<article style="--uc:${u.c}"><a href="#/sheet/${u.n}"><img src="sheets/${u.n}-t.webp" alt="" loading="lazy"><span><i>${u.n}</i><b>${u.t}</b><small>${u.p} หน้า</small></span></a><div class="shb"><a class="dl vw" href="#/sheet/${u.n}" aria-label="ดูชีสหน่วยที่ ${u.n} บนหน้าเว็บ">${ic('eye')}<span>ดู</span></a>${pdf(u.n, 'dl')}</div></article>`).join('')}</div></div>`;
   },
   sheet(el, t) {
     const u = unit(t.a) || U[0], n = u.n;

@@ -80,6 +80,28 @@ describe('course websites under /sites', () => {
     expect(m2).toContain('classn-pdf.js')
   })
 
+  it('every sheet with a PDF button also has a button to read it on the page, without downloading', () => {
+    const viewer = read('../../../public/sites/classn-pdf.js')
+    expect(viewer).toContain('window.classnView = {')
+    expect(viewer).toContain("closest('[data-view]')")
+    // pictures, not a PDF in a frame, so iPhone Safari shows every page
+    expect(viewer).not.toMatch(/<iframe|<embed|<object/)
+    const m1 = read('../../../public/sites/history-m1/index.html')
+    expect(m1).toContain('data-view="all"')
+    expect(m1.match(/data-pdf="\$\{i\+1\}"/g)?.length).toBe(1)
+    expect(m1).toContain('href="#lesson-${i+1}" aria-label="อ่านใบความรู้')
+    const m2 = read('../../../public/sites/social-m2/app.js')
+    expect(m2).toContain('see(`#c${c.n}-k`, "ดูทั้งบท")')
+    expect(m2).toContain('see(`#c${c.n}-k${i + 1}`, "ดู")')
+    expect(m2).toContain('see(`#c${c.n}-w`, `ดู${work(c)}`)')
+    expect(m2).toContain('see(`#c${c.n}-a`, "ดูเฉลย")')
+    expect(m2).toContain('data-see="${k}" data-all="${s.id}"')
+    // a locked answer key still asks for its code before it can be read
+    expect(m2).toMatch(/function look\(k, all\) \{\n  const cs = of\(all\); if \(shut\(cs\[0\], k\)\) return/)
+    const m5 = read('../../../public/sites/geolab-m5/ui.js')
+    expect(m5).toContain('<a class="dl vw" href="#/sheet/${u.n}"')
+  })
+
   it('ม.2 PDF download buttons work outside Claude, through the browser itself', () => {
     const app = read('../../../public/sites/social-m2/app.js')
     expect(app).toContain('const browserSaver')
