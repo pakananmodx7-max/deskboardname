@@ -407,3 +407,4 @@ for (const c of CHAPTERS) c.docs = c.docs || { k: null, w: null, a: null }
    lock คือ salt ของการเข้ารหัส ไม่ใช่รหัส ครูกรอกรหัสเดียวกับเฉลย ม.2 */
 CHAPTERS[3].docs = { k: { pages: 7 }, w: { pages: 6 }, a: { pages: 7, lock: 'E3Fn6wLkWe5aprxGgRQsHQ==' } }
 CHAPTERS[4].docs = { k: { pages: 8 }, w: { pages: 6 }, a: { pages: 7, lock: 'bDSIpNzPTUKr8Ox0NngRTQ==' } }
+CHAPTERS[5].docs = { k: { pages: 8 }, w: { pages: 6 } }
