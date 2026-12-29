@@ -40,15 +40,30 @@ function gate(c) {
   b.onclick = go; p.onkeydown = e => { if (e.key === "Enter") go(); };
 }
 // สไลด์สอน: ใส่รหัสก่อนทุกครั้งที่เปิดเว็บใหม่
-const slideCard = c => `<section class="ls"><div class="lsh"><h2>สไลด์สอน</h2></div><a class="gate slg" style="--c:#ffd9a0" href="#c${c.n}-s"><img src="art/c${c.n}.webp" alt="" loading="lazy"><span><b>สไลด์${c.title}${ic("lock")}</b>${c.slides.n} หน้า ต้องกรอกรหัส</span></a></section>`;
-function slides(c) {
-  const start = () => SLIDES.open(c.n, `สไลด์สอน บทที่ ${c.n} ${c.title}`, `#c${c.n}`);
-  if (SLIDES.ready(c.n)) { chapter(c); return start(); }
-  page.innerHTML = `<div class="wrap pg">${crumb(c)}<h1>สไลด์สอน บทที่ ${c.n}</h1><div class="pin">${ic("lock")}<label for="pin">กรอกรหัสเพื่อเปิดสไลด์</label><input id="pin" type="password" inputmode="numeric" maxlength="5" autocomplete="off"><button class="btn y" id="pinb">เปิดสไลด์</button><p id="pinm" role="status"></p></div><div class="nx"><a class="btn" href="#c${c.n}">‹ กลับบทที่ ${c.n}</a><span></span></div></div>`;
-  const p = $("#pin"), b = $("#pinb"), m = $("#pinm"), here = location.hash, go = async () => {
-    if (!p.value || b.disabled) return; b.disabled = true; m.textContent = "กำลังเปิดสไลด์ รอสักครู่";
-    try { await SLIDES.unlock(c.n, c.slides.lock, p.value); if (location.hash === here) route(); }
-    catch (e) { b.disabled = false; m.textContent = e.name === "OperationError" ? "รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง" : "เปิดสไลด์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่"; p.value = ""; p.focus(); }
+const slideCard = c => `<section class="ls"><div class="lsh"><h2>สไลด์สอน</h2></div><a class="gate slg" style="--c:#ffd9a0" href="#c${c.n}-s"><img src="art/c${c.n}.webp" alt="" loading="lazy"><span><b>สไลด์${c.title}${ic("lock")}</b>${c.slides.n} หน้า ต้องกรอกรหัส</span></a><div class="two slp">${see(`#c${c.n}-s`, "ดูสไลด์")}<a class="btn y" href="#c${c.n}-p">${ic("down")}<span>โหลด PDF</span></a></div></section>`;
+async function slidePdf(c, b, s, buf) {
+  if (b.disabled) return; const was = s.textContent; b.disabled = true; s.textContent = "กำลังโหลด";
+  try { await saver.save({ filename: `สไลด์_บทที่_${c.n}_${c.title}.pdf`.replace(/[\\/:*?"<>|\s]+/g, "_"), data: new Blob([buf || await SLIDES.pdf(c.n)], { type: "application/pdf" }) }); s.textContent = was; }
+  catch { s.textContent = "ลองอีกครั้ง"; setTimeout(() => s.textContent = was, 3500); }
+  b.disabled = false;
+}
+function slides(c, pdf) {
+  const here = location.hash, same = () => location.hash === here;
+  const head = `<div class="wrap pg">${crumb(c)}<h1>${pdf ? "โหลด PDF สไลด์สอน" : "สไลด์สอน"} บทที่ ${c.n}</h1>`, foot = `<div class="nx"><a class="btn" href="#c${c.n}">‹ กลับบทที่ ${c.n}</a><span></span></div></div>`;
+  const fail = "เปิดไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่";
+  if (SLIDES.ready(c.n) && pdf) { // รหัสถูกแล้ว: โหลดให้เลย และมีปุ่มให้กดซ้ำ
+    page.innerHTML = `${head}<div class="pin" style="background:#d3f5b4">${ic("down")}<label>PDF สไลด์ ${c.slides.n} หน้า</label><button class="btn y" id="slpdf" style="width:auto"><span>โหลด PDF</span></button><a class="btn" href="#c${c.n}-s" style="width:auto">เปิดดูสไลด์</a></div>${foot}`;
+    const b = $("#slpdf"), run = x => slidePdf(c, b, b.firstChild, x); b.onclick = () => run(); return run(pdf === true ? null : pdf);
+  }
+  if (SLIDES.ready(c.n)) {
+    chapter(c);
+    return SLIDES.deck(c.n).then(() => { if (same()) SLIDES.open(c.n, `สไลด์สอน บทที่ ${c.n} ${c.title}`, `#c${c.n}`, (b, s) => slidePdf(c, b, s)); }).catch(() => { if (same()) page.innerHTML = `${head}<p class="tip">${fail}</p>${foot}`; });
+  }
+  page.innerHTML = `${head}<div class="pin">${ic("lock")}<label for="pin">กรอกรหัสเพื่อ${pdf ? "โหลด PDF" : "เปิดสไลด์"}</label><input id="pin" type="password" inputmode="numeric" maxlength="5" autocomplete="off"><button class="btn y" id="pinb">${pdf ? "โหลด PDF" : "เปิดสไลด์"}</button><p id="pinm" role="status"></p></div>${foot}`;
+  const p = $("#pin"), b = $("#pinb"), m = $("#pinm"), go = async () => {
+    if (!p.value || b.disabled) return; b.disabled = true; m.textContent = pdf ? "กำลังเตรียมไฟล์ รอสักครู่" : "กำลังเปิดสไลด์ รอสักครู่";
+    try { const x = await SLIDES.unlock(c.n, c.slides.lock, p.value, !!pdf); if (same()) pdf ? slides(c, x) : route(); }
+    catch (e) { b.disabled = false; m.textContent = e.name === "OperationError" ? "รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง" : fail; p.value = ""; p.focus(); }
   };
   b.onclick = go; p.onkeydown = e => { if (e.key === "Enter") go(); };
 }
@@ -157,14 +172,14 @@ function look(k, all) {
 let from3 = false, prev = "";
 const exit = c => `<a class="out" href="${from3 ? "#map3d" : "#c" + c.n}">✕ ${from3 ? "กลับแผนที่ 3 มิติ" : "ออก"}</a>`;
 function route() {
-  const h = location.hash.slice(1) || "home", m = h.match(/^c(\d+)(?:-([kwas])(\d*))?$/), c = m && ch(+m[1]), ok = c && !c.soon;
+  const h = location.hash.slice(1) || "home", m = h.match(/^c(\d+)(?:-([kwasp])(\d*))?$/), c = m && ch(+m[1]), ok = c && !c.soon;
   const sub = !ok && STRANDS.find(s => s.id === h);
   const in3 = h === "map3d"; map3d(in3); SLIDES.close();
   from3 = !!(ok && m[2]) && (prev === "map3d" || from3); prev = h;
   $("#home").hidden = !!(ok || sub || in3); page.hidden = !ok; STRANDS.forEach(s => document.getElementById(s.id).hidden = s !== sub);
   if (ok) {
     const i = +m[3];
-    if (m[2] === "s" && c.slides) slides(c); else if (m[2] === "k" && c.lessons[i - 1]) lesson(c, i); else if (m[2] === "k" && !m[3] || c.ws && (m[2] === "w" || m[2] === "a")) papers(c, m[2]); else chapter(c);
+    if ((m[2] === "s" || m[2] === "p") && c.slides) slides(c, m[2] === "p"); else if (m[2] === "k" && c.lessons[i - 1]) lesson(c, i); else if (m[2] === "k" && !m[3] || c.ws && (m[2] === "w" || m[2] === "a")) papers(c, m[2]); else chapter(c);
     if (m[2]) page.insertAdjacentHTML("beforeend", exit(c));
   } else page.innerHTML = "";
   scrollTo({ top: 0, behavior: "instant" });
