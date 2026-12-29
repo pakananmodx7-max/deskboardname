@@ -39,6 +39,19 @@ function gate(c) {
   };
   b.onclick = go; p.onkeydown = e => { if (e.key === "Enter") go(); };
 }
+// สไลด์สอน: ใส่รหัสก่อนทุกครั้งที่เปิดเว็บใหม่
+const slideCard = c => `<section class="ls"><div class="lsh"><h2>สไลด์สอน</h2></div><a class="gate slg" style="--c:#ffd9a0" href="#c${c.n}-s"><img src="art/c${c.n}.webp" alt="" loading="lazy"><span><b>สไลด์${c.title}${ic("lock")}</b>${c.slides.n} หน้า ต้องกรอกรหัส</span></a></section>`;
+function slides(c) {
+  const start = () => SLIDES.open(c.n, `สไลด์สอน บทที่ ${c.n} ${c.title}`, `#c${c.n}`);
+  if (SLIDES.ready(c.n)) { chapter(c); return start(); }
+  page.innerHTML = `<div class="wrap pg">${crumb(c)}<h1>สไลด์สอน บทที่ ${c.n}</h1><div class="pin">${ic("lock")}<label for="pin">กรอกรหัสเพื่อเปิดสไลด์</label><input id="pin" type="password" inputmode="numeric" maxlength="5" autocomplete="off"><button class="btn y" id="pinb">เปิดสไลด์</button><p id="pinm" role="status"></p></div><div class="nx"><a class="btn" href="#c${c.n}">‹ กลับบทที่ ${c.n}</a><span></span></div></div>`;
+  const p = $("#pin"), b = $("#pinb"), m = $("#pinm"), here = location.hash, go = async () => {
+    if (!p.value || b.disabled) return; b.disabled = true; m.textContent = "กำลังเปิดสไลด์ รอสักครู่";
+    try { await SLIDES.unlock(c.n, c.slides.lock, p.value); if (location.hash === here) route(); }
+    catch (e) { b.disabled = false; m.textContent = e.name === "OperationError" ? "รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง" : "เปิดสไลด์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่"; p.value = ""; p.focus(); }
+  };
+  b.onclick = go; p.onkeydown = e => { if (e.key === "Enter") go(); };
+}
 const HAS3D = { geo: [7, 8] };
 const banner = '<a class="b3" href="#map3d"><img src="art/map3d.webp" alt="" loading="lazy"><span><b>สำรวจยุโรป 3 มิติ</b>แตะดูสัตว์ ป่าไม้ ภูมิลักษณ์ และที่เที่ยว</span><i class="btn y">เปิดแผนที่</i></a>';
 // ดาวน์โหลด PDF: ปุ่มแสดงเฉพาะเมื่อหน้านี้บันทึกไฟล์ได้
@@ -72,7 +85,7 @@ const gates = c => `<section class="ls"><div class="lsh"><h2>${work(c)}และ
 function chapter(c) {
   page.innerHTML = `<div class="chd" style="--c:${c.color}"><div class="wrap"><div><a class="bk" href="#${c.strand}">‹ ทุกบทเรียน</a><p><b>บทที่ ${c.n}</b> สาระ${STRANDS.find(s => s.id === c.strand).name}</p><h1>${c.title}</h1><p>${c.about}</p></div><img src="art/c${c.n}.webp" alt=""></div></div>
 <div class="wrap">${HAS3D[c.strand]?.includes(c.n) ? banner : ""}<section class="ls"><div class="lsh"><h2>ใบความรู้</h2><div class="act"><div class="two">${see(`#c${c.n}-k`, "ดูทั้งบท")}${dl("k", "โหลด PDF ทั้งบท", c)}</div></div></div><div class="lg2">${c.lessons.map((t, i) => `<div class="ucw"><a class="uc" style="--c:${c.color}" href="#c${c.n}-k${i + 1}"><img src="art/c${c.n}-${i + 1}.webp" alt="" loading="lazy"><i>${num(c, i + 1)}</i><b>${name(t)}${t.fin ? "<em>สมรรถนะการเงิน</em>" : ""}</b></a><div class="two">${see(`#c${c.n}-k${i + 1}`, "ดู")}${dl("k", "โหลด PDF", c, (t.p || [i + 1]).join())}</div></div>`).join("")}</div></section>
-${c.ws ? gates(c) : ""}${around(c)}</div>`;
+${c.slides ? slideCard(c) : ""}${c.ws ? gates(c) : ""}${around(c)}</div>`;
 }
 function around(c) {
   const open = of(c.strand), at = open.indexOf(c), p = open[at - 1], x = open[at + 1], l = (d, y, a) => d ? `<a class="btn ${y}" href="#c${d.n}">${a(`บทที่ ${d.n} ${d.title}`)}</a>` : "<span></span>";
@@ -144,14 +157,14 @@ function look(k, all) {
 let from3 = false, prev = "";
 const exit = c => `<a class="out" href="${from3 ? "#map3d" : "#c" + c.n}">✕ ${from3 ? "กลับแผนที่ 3 มิติ" : "ออก"}</a>`;
 function route() {
-  const h = location.hash.slice(1) || "home", m = h.match(/^c(\d+)(?:-([kwa])(\d*))?$/), c = m && ch(+m[1]), ok = c && !c.soon;
+  const h = location.hash.slice(1) || "home", m = h.match(/^c(\d+)(?:-([kwas])(\d*))?$/), c = m && ch(+m[1]), ok = c && !c.soon;
   const sub = !ok && STRANDS.find(s => s.id === h);
-  const in3 = h === "map3d"; map3d(in3);
+  const in3 = h === "map3d"; map3d(in3); SLIDES.close();
   from3 = !!(ok && m[2]) && (prev === "map3d" || from3); prev = h;
   $("#home").hidden = !!(ok || sub || in3); page.hidden = !ok; STRANDS.forEach(s => document.getElementById(s.id).hidden = s !== sub);
   if (ok) {
     const i = +m[3];
-    if (m[2] === "k" && c.lessons[i - 1]) lesson(c, i); else if (m[2] === "k" && !m[3] || c.ws && (m[2] === "w" || m[2] === "a")) papers(c, m[2]); else chapter(c);
+    if (m[2] === "s" && c.slides) slides(c); else if (m[2] === "k" && c.lessons[i - 1]) lesson(c, i); else if (m[2] === "k" && !m[3] || c.ws && (m[2] === "w" || m[2] === "a")) papers(c, m[2]); else chapter(c);
     if (m[2]) page.insertAdjacentHTML("beforeend", exit(c));
   } else page.innerHTML = "";
   scrollTo({ top: 0, behavior: "instant" });
