@@ -220,3 +220,6 @@ body.kzo .lbl{font-size:14.5px!important;padding:4px 11px}body.kzo .lbl i{displa
 body.kzo .lbl{max-width:min(230px,62vw);white-space:normal;text-align:center;line-height:1.35}body.kzo .lbl.zt{background:#ff6b4d;color:#2b0d05}
 .kz .mzb button{white-space:nowrap;padding-left:10px;padding-right:10px}
 .gh [data-pdf]>span{display:inline;padding:0;margin:0;background:none;white-space:nowrap;font-size:inherit;color:inherit}[aria-busy]{opacity:.75}
+
+/* ปุ่มดูคู่กับปุ่มโหลด PDF ในหน้าชีสสอนทุกหน่วย */
+.shb{display:flex;flex-wrap:wrap;gap:8px}.shb .dl{flex:1 1 auto;padding:0 10px}.dl.vw{background:#fff;color:#1c2430}.dl.vw:hover{background:#fff3bf}
