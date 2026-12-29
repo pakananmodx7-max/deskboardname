@@ -165,7 +165,8 @@ describe('course websites under /sites', () => {
     expect(data).toContain("href: '../medieval-m6/index.html'")
     expect(data).toContain("const MAP = '../history-map-m6/'")
     const order = ['เวลา การแบ่งยุคสมัย', 'อารยธรรมโลกยุคโบราณ', 'สมัยกลาง', 'สมัยใหม่และการเปลี่ยนผ่าน', 'กระแสความคิดและการล่าอาณานิคม', 'โลกศตวรรษที่ 20–21']
-    const at = order.map((t) => data.indexOf(`title: '${t}`))
+    const chapters = data.slice(data.indexOf('const CHAPTERS'))
+    const at = order.map((t) => chapters.indexOf(`title: '${t}`))
     expect(at.every((i) => i > 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     for (const f of [hub, data]) expect(f).not.toContain('claude.ai/artifact')
