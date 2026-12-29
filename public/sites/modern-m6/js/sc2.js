@@ -160,7 +160,7 @@ X.def('hall', {
     const cl = new THREE.Plane(new V3(0, -1, 0), 99); const dm = grp(cyl(1, 1, .8, mat('#fff', { map: marble() }), 0, .4, 0, 8), at(MK.dome(cl), 0, .8, 0), at(MK.lantern(), 0, 3.95, 0)); dm.children[0].rotation.y = PI / 8; dm.scale.setScalar(.3); at(dm, -3.2, 1.12, 0); s.add(dm); ped(-3.2, 0); S.dm = dm;
     const sc = MK.scope(); sc.scale.setScalar(.9); at(sc, 0, 1.12, -1.2, .5); s.add(sc); ped(0, -1.2); S.sc = sc;
     const lo = MK.loco(); lo.scale.setScalar(.5); lo.cars.slice(1).forEach(c => c.visible = false); at(lo, 3.4, 1.12, 0, -.6); s.add(lo); ped(3.4, 0); S.lo = lo;
-    S.label('บทที่ 1 เรอเนสซองส์', v3(-3.2, 2.7, 0), { cls: 'poi', fn: () => X.open(1) }); S.label('บทที่ 2 ปฏิวัติวิทยาศาสตร์', v3(0, 3.6, -1.2), { cls: 'poi', fn: () => X.open(2) }); S.label('บทที่ 3 ปฏิวัติอุตสาหกรรม', v3(3.4, 2.9, 0), { cls: 'poi', fn: () => X.open(3) });
+    S.label('บทที่ 1 เรเนสซองส์', v3(-3.2, 2.7, 0), { cls: 'poi', fn: () => X.open(1) }); S.label('บทที่ 2 ปฏิวัติวิทยาศาสตร์', v3(0, 3.6, -1.2), { cls: 'poi', fn: () => X.open(2) }); S.label('บทที่ 3 ปฏิวัติอุตสาหกรรม', v3(3.4, 2.9, 0), { cls: 'poi', fn: () => X.open(3) });
     S.view = { target: [0, 1.8, 0], th: 0, ph: 1.22, r: 10.5, min: 5, max: 16, phMin: .5, phMax: 1.5 }; S.wide = 1.5;
     S.update = dt => { S.dm.rotation.y += dt * .3; S.sc.rotation.y += dt * .25; S.lo.rotation.y += dt * .3; };
   }

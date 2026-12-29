@@ -59,6 +59,10 @@
   ART.ind = `<rect x="-360" y="-700" width="1080" height="920" fill="#ffd9b8"/><path d="M0 186h360v34H0z" fill="#c9a26b" ${K}/>
     <g ${K}><path d="M40 186v-70l34-26v26l34-26v26l34-26v96z" fill="#e9b48a"/><rect x="150" y="40" width="18" height="146" fill="#a85a3a"/><path d="M150 36q-16-10-4-24q10-14 26-2q14 4 6 18q-6 12-28 8z" fill="#eef2f4"/>
     <rect x="200" y="134" width="96" height="34" rx="14" fill="#e2b13c"/><rect x="276" y="112" width="40" height="56" fill="#3f5f8a"/><rect x="212" y="104" width="14" height="30" fill="#fff6e6"/><circle cx="226" cy="176" r="14" fill="#e2b13c"/><circle cx="292" cy="178" r="10" fill="#e2b13c"/></g>`
+  /* ภาพของเว็บกระแสความคิด: ป้อมบาสตีย์ ธงไตรรงค์ และเสาอำนาจสามต้น */
+  ART.ideas3 = `<rect x="-360" y="-700" width="1080" height="920" fill="#bfe6ff"/><path d="M0 186h360v34H0z" fill="#9ed36a" ${K}/>
+    <g ${K}><rect x="40" y="96" width="120" height="90" fill="#d9cdb8"/><rect x="24" y="70" width="34" height="116" fill="#cfc2ac"/><rect x="142" y="70" width="34" height="116" fill="#cfc2ac"/><path d="M84 186v-34q16-18 32 0v34z" fill="#8c6e5a"/><path d="M100 96V30" fill="none"/><rect x="100" y="30" width="16" height="24" fill="#2f4f9a"/><rect x="116" y="30" width="16" height="24" fill="#f6f2e6"/><rect x="132" y="30" width="16" height="24" fill="#c8302c"/>
+    <path d="M206 98l64-34l64 34z" fill="#c9a04e"/><rect x="216" y="98" width="20" height="78" fill="#5b93cf"/><rect x="260" y="98" width="20" height="78" fill="#4fa37a"/><rect x="304" y="98" width="20" height="78" fill="#c4627d"/><rect x="204" y="176" width="132" height="10" fill="#efe7d6"/></g>`
   ART.reform = `<rect x="-360" y="-700" width="1080" height="920" fill="#ffe8a8"/><path d="M0 186h360v34H0z" fill="#c9a26b" ${K}/>
     <g ${K}><rect x="44" y="96" width="132" height="90" fill="#8d6e63"/><rect x="62" y="60" width="96" height="36" fill="#a1887f"/><rect x="100" y="34" width="20" height="30" fill="#6d4c41"/>
     <path d="M70 140h80v26H70z" fill="#fff6e6"/><path d="M80 148h60M80 158h44" stroke-width="3"/></g>

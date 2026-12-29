@@ -66,7 +66,7 @@ const HM = (() => {
   return {
     COL, art: n => ART[n - 1], spot: k => SPOT[k] ? `<svg viewBox="-70 -70 140 130" aria-hidden="true"><g filter="url(#wob2)">${SPOT[k]()}</g></svg>` : '',
     html: () => `<div class="gh">
-      <section class="ghero">${poster()}<div class="ghx"><h1>สมัยใหม่และการเปลี่ยนผ่าน</h1><p>เรอเนสซองส์ การปฏิวัติวิทยาศาสตร์ และการปฏิวัติอุตสาหกรรม ลองเองในภาพ 3 มิติ</p><div class="gb"><button type="button" class="b1" data-ch="1">เริ่มบทที่ 1</button><button type="button" class="b2" data-open="3:steam">เดินเครื่องจักรไอน้ำ</button></div></div>${nem()}</section>
+      <section class="ghero">${poster()}<div class="ghx"><h1>สมัยใหม่และการเปลี่ยนผ่าน</h1><p>เรเนสซองส์ การปฏิวัติวิทยาศาสตร์ และการปฏิวัติอุตสาหกรรม ลองเองในภาพ 3 มิติ</p><div class="gb"><button type="button" class="b1" data-ch="1">เริ่มบทที่ 1</button><button type="button" class="b2" data-open="3:steam">เดินเครื่องจักรไอน้ำ</button></div></div>${nem()}</section>
       <h2 id="units">เลือกบทที่จะเรียน</h2><div class="gu">${X.ch.slice(1).map(c => `<article class="uc" style="--uc:${COL[c.n]}"><button type="button" class="uci" data-ch="${c.n}" tabindex="-1" aria-hidden="true">${ART[c.n - 1]}<i>${c.n}</i></button><div class="ucb"><h3>${c.t}</h3><p>${DS[c.n - 1]}</p><button type="button" class="ucg" data-ch="${c.n}" aria-label="เข้าบทที่ ${c.n} ${c.t}">${ic('cube')}<span>${c.n === 4 ? 'เริ่มทำแบบทดสอบ' : `เข้าบทเรียน ${c.scenes.length} ฉาก`}</span></button></div></article>`).join('')}</div>
       <h2>ห้องจัดแสดง</h2><div id="gslot"></div>
       <h2>ลองเล่นเลย</h2><div class="gt">${TL.map(([o, i, a, b]) => `<button type="button" data-open="${o}">${ic(i)}<b>${a}</b><small>${b}</small></button>`).join('')}</div>
