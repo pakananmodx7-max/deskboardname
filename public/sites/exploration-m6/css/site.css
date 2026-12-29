@@ -390,3 +390,8 @@ body[data-ch="0"] #gl{touch-action:pan-y}
   #gslot{height:380px}.gt{gap:10px}.gt button{padding:12px;column-gap:9px}.gt .gi{width:27px;height:27px}.gt b{font-size:.95rem}.gt small{font-size:.85rem}
   .gcr{padding:14px;gap:14px}.gcr img{height:92px}#lesson .gh h2{font-size:1.45rem;margin-top:30px}
 }
+
+/* 18 บทในแถบบน */
+#nums{gap:3px}#nums button{width:27px;height:27px;font-size:.78rem;padding:0}
+@media(max-width:1340px){#nums{display:none}}
+@media(max-width:600px){#top{gap:6px}#ctitle{font-size:.92rem}#full{font-size:.8rem;padding:4px 7px}}

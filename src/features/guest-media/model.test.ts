@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_GUEST_TRACKS, directOpenUrl, mergeGuestItems, normalizeStudentNumber, siteOpenUrl, studentNumberInput, trackLabel, type GuestMediaItem } from './model'
+import { DEFAULT_GUEST_TRACKS, directOpenUrl, mergeGuestItems, normalizeStudentNumber, siteOpenUrl, withoutSiteParts, studentNumberInput, trackLabel, type GuestMediaItem } from './model'
 
 const item = (url: string, id = url): GuestMediaItem => ({ id, title: 't', description: null, howToUse: null, category: 'other', url, featured: false, publisherName: null })
 
@@ -47,5 +47,13 @@ describe('guest media library model', () => {
     expect(directOpenUrl([])).toBeNull()
     expect(directOpenUrl([item('https://a.example/')])).toBe('https://a.example/')
     expect(directOpenUrl([item('https://a.example/'), item('https://b.example/')])).toBeNull()
+  })
+
+  it('opens the one ม.6 site directly although its stories are separate items', () => {
+    const sea = item('https://deskboardname.vercel.app/sites/exploration-m6/index.html')
+    const reform = item('https://deskboardname.vercel.app/sites/reformation-m6/index.html')
+    expect(directOpenUrl(withoutSiteParts([reform, sea]))).toBe('https://www.krunameclass.com/sites/exploration-m6/index.html')
+    expect(withoutSiteParts([reform])).toEqual([reform])
+    expect(withoutSiteParts([sea, reform, item('https://wordwall.net/1')])).toHaveLength(2)
   })
 })

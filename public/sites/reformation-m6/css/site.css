@@ -404,3 +404,14 @@ body.lock .zm{display:none}.card.tr1{top:60px}
 @font-face{font-family:"Noto Sans Thai Looped";font-weight:600;font-display:swap;src:url(../fonts/looped-latin-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
 @font-face{font-family:"Noto Sans Thai Looped";font-weight:700;font-display:swap;src:url(../fonts/looped-thai-700.woff2) format("woff2");unicode-range:U+0E01-0E5B,U+200C-200D,U+25CC}
 @font-face{font-family:"Noto Sans Thai Looped";font-weight:700;font-display:swap;src:url(../fonts/looped-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+
+/* 18 บทในแถบบน */
+#nums{gap:3px}#nums button{width:27px;height:27px;font-size:.78rem;padding:0}
+@media(max-width:1340px){#nums{display:none}}
+
+/* หนังสือที่พิมพ์ออกมาจริง */
+.bks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.bks button{display:flex;flex-direction:column;gap:2px;padding:6px 6px 8px;background:#fffaf0;border:2px solid var(--ik);border-radius:12px;text-align:center;line-height:1.3}.bks img{width:100%;height:118px;object-fit:cover;object-position:top;border-radius:7px;margin-bottom:4px}.bks b{font-size:.86rem}.bks small{font-size:.8rem;color:var(--soft)}
+.pho{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:#14100dee;color:#fff}.phb{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}.phb p{margin:0;display:flex;flex-direction:column;line-height:1.35}.phb span{font-size:.86rem;opacity:.85}.phb .b{flex:none;color:#2b211b;background:#ffd43b}
+.phv{flex:1;min-height:0;overflow:auto;display:flex;padding:0 10px 12px}.phv img{margin:auto;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;cursor:zoom-in;background:#fff}.pho.big .phv{display:block}.pho.big .phv img{max-width:none;max-height:none;width:max(230vw,1200px);cursor:zoom-out}
+@media(min-width:900px){.pho.big .phv img{width:max(130vw,1400px)}}
+@media(max-width:600px){#top{gap:6px}#ctitle{font-size:.92rem}#full{font-size:.8rem;padding:4px 7px}}

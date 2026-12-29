@@ -1,6 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
+
+import { SITE_PARTS } from './model'
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf-8')
 
@@ -98,15 +100,21 @@ describe('course websites under /sites', () => {
     expect(index).not.toContain('claude.ai/artifact')
   })
 
-  it.each([
-    ['history-m1', 'thai_history_m1'],
-    ['exploration-m6', 'world_history_m6'],
-    ['social-m2', 'social_m2'],
-    ['geolab-m5', 'social_m5'],
-    ['reformation-m6', 'world_history_m6'],
-  ])('%s has a button back to its own subject in the library', (dir, subject) => {
+  it.each(['history-m1', 'exploration-m6', 'reformation-m6', 'social-m2', 'geolab-m5'])('%s has a button back to the ClassN front page', (dir) => {
+    const back = read('../../../public/sites/classn-back.js')
     expect(read(`../../../public/sites/${dir}/index.html`)).toContain('<script src="../classn-back.js"></script>')
-    expect(read('../../../public/sites/classn-back.js')).toContain(`'${dir}': { subject: '${subject}'`)
+    expect(back).toContain(`'${dir}': { bar:`)
+    expect(back).toContain("back.href = '/'")
+  })
+
+  it('every ม.6 folder is a part of the one ม.6 site, so students never see a card page for it', () => {
+    const dirs = readdirSync(new URL('../../../public/sites/', import.meta.url)).filter((d) => d.endsWith('-m6'))
+    const series = read('../../../public/sites/exploration-m6/js/series.js')
+    for (const dir of dirs) {
+      expect(series).toContain(`{ dir: '${dir}'`)
+      expect(read(`../../../public/sites/${dir}/index.html`)).toContain('js/series.js"></script><script>SERIES.enter()</script>')
+      if (dir !== 'exploration-m6') expect(SITE_PARTS[dir]).toBe('exploration-m6')
+    }
   })
 
   it('keeps the ม.6 Reformation answer key out of the public site', () => {
