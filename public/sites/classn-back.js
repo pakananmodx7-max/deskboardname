@@ -14,6 +14,7 @@
     'ideas-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-5', upLabel: 'บทที่ 5' },
     'today-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-6', upLabel: 'บทที่ 6' },
     'time-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-1', upLabel: 'บทที่ 1' },
+    'ancient-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-2', upLabel: 'บทที่ 2' },
     'world-history-m6': { subject: 'world_history_m6', bar: '#top' },
     'history-map-m6': { subject: 'world_history_m6', bar: 'header .bar', up: '/sites/world-history-m6/index.html#chapters', upLabel: 'ทุกบท' },
   }

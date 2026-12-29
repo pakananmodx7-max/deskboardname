@@ -122,6 +122,7 @@ describe('course websites under /sites', () => {
     ['ideas-m6', 'กระแสความคิด ม.6'],
     ['today-m6', 'โลกปัจจุบัน ม.6'],
     ['time-m6', 'เวลาและหลักฐาน ม.6'],
+    ['ancient-m6', 'อารยธรรมโลกยุคโบราณ ม.6'],
   ])('%s (%s) is there, asks its own pictures with CORS first, and leaves the file-only bundle out', (dir) => {
     const index = read(`../../../public/sites/${dir}/index.html`)
     expect(index).toContain('<meta charset="utf-8"><script src="classn-cors.js"></script>')
@@ -140,6 +141,7 @@ describe('course websites under /sites', () => {
     ['ideas-m6', 'world_history_m6'],
     ['today-m6', 'world_history_m6'],
     ['time-m6', 'world_history_m6'],
+    ['ancient-m6', 'world_history_m6'],
     ['world-history-m6', 'world_history_m6'],
     ['history-map-m6', 'world_history_m6'],
   ])('%s has a button back to its own subject in the library', (dir, subject) => {
@@ -157,6 +159,7 @@ describe('course websites under /sites', () => {
     expect(data).toContain("href: '../ideas-m6/index.html'")
     expect(data).toContain("href: '../today-m6/index.html'")
     expect(data).toContain("href: '../time-m6/index.html'")
+    expect(data).toContain("href: '../ancient-m6/index.html'")
     expect(data).toContain("const MAP = '../history-map-m6/'")
     const order = ['เวลา การแบ่งยุคสมัย', 'อารยธรรมโลกยุคโบราณ', 'สมัยกลาง', 'สมัยใหม่และการเปลี่ยนผ่าน', 'กระแสความคิดและการล่าอาณานิคม', 'โลกศตวรรษที่ 20–21']
     const at = order.map((t) => data.indexOf(`title: '${t}`))
@@ -164,7 +167,7 @@ describe('course websites under /sites', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     for (const f of [hub, data]) expect(f).not.toContain('claude.ai/artifact')
     const back = read('../../../public/sites/classn-back.js')
-    for (const dir of ['exploration-m6', 'reformation-m6', 'modern-m6', 'ideas-m6', 'today-m6', 'time-m6', 'history-map-m6']) expect(back).toMatch(new RegExp(`'${dir}': \\{[^}]*up: '/sites/world-history-m6/index.html#`))
+    for (const dir of ['exploration-m6', 'reformation-m6', 'modern-m6', 'ideas-m6', 'today-m6', 'time-m6', 'ancient-m6', 'history-map-m6']) expect(back).toMatch(new RegExp(`'${dir}': \\{[^}]*up: '/sites/world-history-m6/index.html#`))
   })
 
   it('the ม.6 history map from the teacher is there, opens one lesson from #lesson-N, and steps back to the chapters', () => {
