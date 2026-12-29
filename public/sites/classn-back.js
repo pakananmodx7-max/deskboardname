@@ -1,14 +1,16 @@
 /* ปุ่มกลับคลังสื่อของ ClassN — ใส่ในแถบบนของเว็บบทเรียนทุกเว็บใน /sites/
    The site opens in the same tab (and an installed app has no browser buttons), so it needs its own way back.
    GeoLab already has a "กลับ" button on its inner pages, so there this one shows on the home page only.
-   In ม.6 chapters it steps back to that site's home first. */
+   In ม.6 chapters it steps back to that site's home first, and from a ม.6 story's home to the list of
+   all ม.6 stories (world-history-m6), which then goes back to the library. */
 (() => {
   const SITES = {
     'social-m2': { subject: 'social_m2', bar: 'header.top .wrap' },
     'history-m1': { subject: 'thai_history_m1', bar: 'header.top .wrap' },
     'geolab-m5': { subject: 'social_m5', bar: 'header.top', own: '#hBack' },
-    'exploration-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle' },
-    'reformation-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle' },
+    'exploration-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html' },
+    'reformation-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html' },
+    'world-history-m6': { subject: 'world_history_m6', bar: '#top' },
   }
   const site = SITES[(/^\/sites\/([^/]+)\//.exec(location.pathname) || [])[1]]
   if (!site || window.top !== window) return
@@ -34,8 +36,9 @@
   const update = () => {
     const step = inChapter()
     back.classList.toggle('step', step)
-    back.href = step ? '#home' : `/visit?subject=${site.subject}`
-    back.setAttribute('aria-label', step ? 'กลับหน้าหลัก' : 'กลับคลังสื่อ')
+    back.href = step ? '#home' : site.up || `/visit?subject=${site.subject}`
+    back.querySelector('span').textContent = site.up ? 'ทุกเรื่อง' : 'คลังสื่อ'
+    back.setAttribute('aria-label', step ? 'กลับหน้าหลัก' : site.up ? 'กลับไปเลือกเรื่อง' : 'กลับคลังสื่อ')
     const own = site.own && document.querySelector(site.own)
     back.hidden = !!own && !own.hidden
   }
