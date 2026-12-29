@@ -1,6 +1,9 @@
 /* โหลดใบงาน ใบความรู้ และชีสเป็น PDF ในเครื่องทันที ไม่ต้องออกจากเว็บ (ม.1 และ ม.5 ม.2 มีตัวสร้าง PDF ของตัวเองและใช้ save จากที่นี่)
    Any element with data-pdf="<key>" becomes a download button. The page sets window.CLASSN_PDF = key => ({ name, pages: [image urls] }).
-   One sheet picture per A4 page. The pictures are asked for with CORS because these pages have an opaque origin. */
+   One sheet picture per A4 page. The pictures are asked for with CORS because these pages have an opaque origin.
+   Any element with data-view="<key>" opens the same pages in a full-screen reader on the page itself, no download needed.
+   window.classnView.open(title, pages) opens the reader directly; a page is an image url or a function that resolves to one.
+   The pages are plain pictures, so the reader works the same on iPhone Safari, where a PDF inside a frame shows only its first page. */
 (() => {
   async function jpeg(src) {
     const im = new Image(); im.crossOrigin = 'anonymous'; im.src = src; await im.decode()
@@ -52,4 +55,81 @@
     delete b.dataset.busy; b.removeAttribute('aria-busy')
   }, true)
   window.classnPdf = { save }
+
+  /* ตัวอ่านเต็มจอ: เปิดดูใบงานบนหน้าเว็บได้เลย แตะหน้ากระดาษเพื่อขยาย ปุ่มย้อนกลับของเครื่องก็ปิดได้ */
+  const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'
+  let box = null, pushed = false, back = null
+  function css() {
+    const st = document.createElement('style')
+    st.textContent = `.cnv{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#fdf8ec;color:#1c2430;font-family:inherit}
+.cnv[hidden]{display:none}
+.cnv-h{display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:#ffd43b;border-bottom:3px solid #1c2430}
+.cnv-h b{flex:1;min-width:0;font-size:17px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cnv-h output{font-size:14px;font-weight:700;white-space:nowrap}
+.cnv-x{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:3px solid #1c2430;border-radius:14px;background:#fff;color:#1c2430;font:inherit;font-weight:700;cursor:pointer}
+.cnv-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px 10px calc(30px + env(safe-area-inset-bottom))}
+.cnv-t{text-align:center;margin:0 0 12px;font-size:14px;color:#5b4a1d}
+.cnv-p{display:block;width:100%;max-width:860px;margin:0 auto 16px;padding:0;border:3px solid #1c2430;border-radius:8px;background:#fff;cursor:zoom-in;overflow:hidden}
+.cnv-p img{display:block;width:100%;height:auto;aspect-ratio:1158/1638}
+.cnv-p.z{max-width:none;width:200%;cursor:zoom-out}
+.cnv-p.z img{aspect-ratio:auto}
+.cnv-p.bad{padding:40px 14px;text-align:center;font-weight:700;cursor:default}
+.cnv-f{text-align:center;font-size:13px;margin:-8px 0 16px;color:#5b4a1d}
+@media(min-width:900px){.cnv-p.z{width:1600px}}`
+    document.head.append(st)
+  }
+  function build() {
+    css()
+    box = document.createElement('div'); box.className = 'cnv'; box.hidden = true
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true')
+    box.innerHTML = '<div class="cnv-h"><b id="cnvT"></b><output id="cnvN"></output><button type="button" class="cnv-x" id="cnvX">✕ ปิด</button></div><div class="cnv-b" id="cnvB"></div>'
+    document.body.append(box)
+    box.setAttribute('aria-labelledby', 'cnvT')
+    box.querySelector('#cnvX').onclick = () => close()
+    const body = box.querySelector('#cnvB')
+    body.addEventListener('click', (e) => { const p = e.target.closest('.cnv-p'); if (p && !p.classList.contains('bad')) p.classList.toggle('z') })
+    body.addEventListener('scroll', count, { passive: true })
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) close() })
+    addEventListener('popstate', () => { if (pushed) { pushed = false; close(true) } })
+  }
+  function count() {
+    const ps = box.querySelectorAll('.cnv-p'), mid = box.querySelector('#cnvB').getBoundingClientRect().top + 80
+    let n = 1; ps.forEach((p, i) => { if (p.getBoundingClientRect().top < mid) n = i + 1 })
+    box.querySelector('#cnvN').textContent = ps.length > 1 ? `หน้า ${n}/${ps.length}` : ''
+  }
+  function open(title, pages) {
+    if (!box) build()
+    back = document.activeElement
+    box.querySelector('#cnvT').textContent = title
+    const body = box.querySelector('#cnvB'), N = pages.length
+    body.innerHTML = `<p class="cnv-t">แตะที่หน้ากระดาษเพื่อขยาย แตะอีกครั้งเพื่อย่อ</p>` + pages.map((_, i) => `<button type="button" class="cnv-p" aria-label="หน้า ${i + 1} จาก ${N} แตะเพื่อขยายหรือย่อ"><img alt="${title.replace(/"/g, '&quot;')} หน้า ${i + 1}" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async"></button>${N > 1 ? `<p class="cnv-f">หน้า ${i + 1} จาก ${N}</p>` : ''}`).join('')
+    body.querySelectorAll('.cnv-p').forEach((b, i) => {
+      const im = b.querySelector('img'), p = pages[i]
+      const bad = () => { b.classList.add('bad'); b.textContent = 'เปิดหน้านี้ไม่ได้ ลองปิดแล้วเปิดใหม่' }
+      im.onerror = bad
+      if (typeof p === 'function') Promise.resolve().then(p).then((u) => { im.src = u }).catch(bad); else im.src = p
+    })
+    body.scrollTop = 0
+    box.hidden = false
+    document.documentElement.style.overflow = 'hidden'
+    count()
+    if (!pushed) { history.pushState({ classnView: 1 }, ''); pushed = true }
+    box.querySelector('#cnvX').focus()
+  }
+  function close(fromBack) {
+    if (!box || box.hidden) return
+    box.hidden = true
+    box.querySelector('#cnvB').innerHTML = ''
+    document.documentElement.style.overflow = ''
+    if (pushed && !fromBack) { pushed = false; history.back() }
+    back?.focus?.()
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-view]')
+    if (!b || !window.CLASSN_PDF) return
+    e.preventDefault(); e.stopPropagation()
+    const { name, pages } = window.CLASSN_PDF(b.dataset.view)
+    open(name, pages)
+  }, true)
+  window.classnView = { open, close, eye: EYE }
 })()

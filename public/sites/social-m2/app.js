@@ -6,7 +6,7 @@ const kind = (c, k) => k === "k" ? "ใบความรู้" : k === "w" ? w
 const count = (c, k) => k === "k" ? c.kpages || c.lessons.length : c.ws;
 const name = l => l.t || l, num = (c, i) => (c.first || 1) + i - 1; // i = ลำดับเรื่องในบท เริ่มที่ 1
 const has = c => `ใบความรู้ ${c.lessons.length} เรื่อง${c.ws ? ` ${work(c)} และเฉลย` : ""}`;
-const IC = { home: '<path d="M3 11l9-8 9 8M6 9v11h12V9"/>', coin: '<circle cx="12" cy="12" r="9"/><path d="M10 7v10M10 7h3a2.3 2.3 0 010 5h-3m3 0a2.4 2.4 0 010 5h-3"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>', down: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>' };
+const IC = { eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', home: '<path d="M3 11l9-8 9 8M6 9v11h12V9"/>', coin: '<circle cx="12" cy="12" r="9"/><path d="M10 7v10M10 7h3a2.3 2.3 0 010 5h-3m3 0a2.4 2.4 0 010 5h-3"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>', down: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>' };
 const ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 const MENU = [["home", "หน้าหลัก", "home"], ["econ", "เศรษฐศาสตร์", "coin"], ["geo", "ภูมิศาสตร์", "globe"]];
 $("#tnav").innerHTML = MENU.map(m => `<a href="#${m[0]}">${m[1]}</a>`).join("");
@@ -44,13 +44,15 @@ const banner = '<a class="b3" href="#map3d"><img src="art/map3d.webp" alt="" loa
 // ดาวน์โหลด PDF: ปุ่มแสดงเฉพาะเมื่อหน้านี้บันทึกไฟล์ได้
 let saver = null;
 const dl = (k, label, c, one, cls = "btn y") => `<button class="${cls}" data-dl="${k}"${c ? ` data-ch="${c.n}"` : ""}${one ? ` data-one="${one}"` : ""} aria-label="${label}${one && c ? ` ${kind(c, k)} บทที่ ${c.n} หน้า ${one}` : ""}" ${saver ? "" : "hidden"}>${ic("down")}<span>${label}</span></button>`;
+// ปุ่มดู: เปิดอ่านบนหน้าเว็บได้เลย ไม่ต้องโหลด PDF
+const see = (href, label, cls = "btn") => `<a class="${cls}" href="${href}">${ic("eye")}<span>${label}</span></a>`;
 // หน้าหลัก: เลือกวิชาก่อน
 $("#pick").innerHTML = STRANDS.map(s => `<a class="pk" style="--s:${s.color}" href="#${s.id}"><img src="art/c${of(s.id)[0].n}.webp" alt=""><div><h2>${s.name}</h2><p>${s.about}</p><span class="btn y">เข้าเรียน</span></div></a>`).join("");
 // หน้าวิชา: บทเรียน และคลังใบงานของวิชานั้นเท่านั้น
 const cards = s => CHAPTERS.filter(c => c.strand === s.id).map(c => c.soon
   ? `<div class="cp soon"><img src="art/c${c.n}.webp" alt="" loading="lazy"><div><small>บทที่ ${c.n}</small><h3>${c.title}</h3><span class="pill">เร็ว ๆ นี้</span></div></div>`
   : `<a class="cp" href="#c${c.n}"><img src="art/c${c.n}.webp" alt="" loading="lazy"><div><small>บทที่ ${c.n}</small><h3>${c.title}</h3><p>${has(c)}</p><span class="btn y">เข้าบทเรียน</span></div></a>`).join("");
-const books = s => ["k", "w", "a"].map(k => `<div class="book ${tint(k)}"><img src="${s.lock && k === "a" ? "w" : k}/${of(s.id)[0].n}-1.webp" alt="" loading="lazy"><div><h3>${KN[k]}ทั้งเล่ม${s.lock && k === "a" ? ic("lock") : ""}</h3><p>${of(s.id).length} บท ${total(s.id, k)} หน้า</p><button class="btn y" data-dl="${k}" data-all="${s.id}" hidden>${ic("down")}<span>โหลดทั้งเล่ม</span></button></div></div>`).join("");
+const books = s => ["k", "w", "a"].map(k => `<div class="book ${tint(k)}"><img src="${s.lock && k === "a" ? "w" : k}/${of(s.id)[0].n}-1.webp" alt="" loading="lazy"><div><h3>${KN[k]}ทั้งเล่ม${s.lock && k === "a" ? ic("lock") : ""}</h3><p>${of(s.id).length} บท ${total(s.id, k)} หน้า</p><div class="two"><button type="button" class="btn" data-see="${k}" data-all="${s.id}">${ic("eye")}<span>ดูทั้งเล่ม</span></button><button class="btn y" data-dl="${k}" data-all="${s.id}" hidden>${ic("down")}<span>โหลดทั้งเล่ม</span></button></div></div></div>`).join("");
 const shelf = s => of(s.id).map(c => `<div class="row" style="--c:${c.color}"><h3><small>บทที่ ${c.n}</small>${c.title}</h3><div>${["k", "w", "a"].map(k => `<a class="${tint(k)}" href="#c${c.n}-${k}"><span>${KN[k]}${k === "a" && salt(c) ? ic("lock") : ""}</span><b>${count(c, k)} หน้า</b></a>`).join("")}${["k", "w", "a"].map(k => c.ws || k === "k" ? dl(k, "PDF", c, 0, "pdfb") : "<i></i>").join("")}</div></div>`).join("");
 $("#strands").innerHTML = STRANDS.map(s => `<div id="${s.id}" hidden><section class="st" style="--s:${s.color}"><div class="wrap"><a class="bk" href="#home">‹ เลือกวิชา</a><h1>${s.name}</h1><p>${s.about}</p>${HAS3D[s.id] ? banner : ""}<div class="cpg">${cards(s)}</div></div></section>
 <section class="lib"><div class="wrap"><h2>คลังใบงาน${s.name}</h2><p>เฉพาะวิชา${s.name} ครบทุกบท</p><div class="books">${books(s)}</div><div class="shelf">${shelf(s)}</div></div></section></div>`).join("");
@@ -66,10 +68,10 @@ function map3d(on) {
 }
 // หน้าบท
 const fan = (c, k) => `<span class="fan">${c.ws > 1 ? `<img src="${k}/${c.n}-2.webp" alt="">` : ""}<img src="${k}/${c.n}-1.webp" alt=""></span>`;
-const gates = c => `<section class="ls"><div class="lsh"><h2>${work(c)}และเฉลย</h2><div class="act">${dl("w", `โหลด${work(c)}`, c)}${dl("a", "โหลดเฉลย", c).replace("btn y", "btn")}</div></div><div class="gates"><a class="gate" style="--c:#ffd43b" href="#c${c.n}-w">${fan(c, "w")}<span><b>${work(c)}</b>${c.ws} หน้า ทำเองก่อนนะ</span></a><a class="gate" style="--c:#ffb3c7" href="#c${c.n}-a">${fan(c, salt(c) ? "w" : "a")}<span><b>เฉลย${work(c)}${salt(c) ? ic("lock") : ""}</b>${c.ws} หน้า ${salt(c) ? "ต้องกรอกรหัส" : "ใช้ตรวจคำตอบหลังทำเสร็จ"}</span></a></div></section>`;
+const gates = c => `<section class="ls"><div class="lsh"><h2>${work(c)}และเฉลย</h2><div class="act"><div class="two">${see(`#c${c.n}-w`, `ดู${work(c)}`)}${dl("w", `โหลด${work(c)}`, c)}</div><div class="two">${see(`#c${c.n}-a`, "ดูเฉลย")}${dl("a", "โหลดเฉลย", c)}</div></div></div><div class="gates"><a class="gate" style="--c:#ffd43b" href="#c${c.n}-w">${fan(c, "w")}<span><b>${work(c)}</b>${c.ws} หน้า ทำเองก่อนนะ</span></a><a class="gate" style="--c:#ffb3c7" href="#c${c.n}-a">${fan(c, salt(c) ? "w" : "a")}<span><b>เฉลย${work(c)}${salt(c) ? ic("lock") : ""}</b>${c.ws} หน้า ${salt(c) ? "ต้องกรอกรหัส" : "ใช้ตรวจคำตอบหลังทำเสร็จ"}</span></a></div></section>`;
 function chapter(c) {
   page.innerHTML = `<div class="chd" style="--c:${c.color}"><div class="wrap"><div><a class="bk" href="#${c.strand}">‹ ทุกบทเรียน</a><p><b>บทที่ ${c.n}</b> สาระ${STRANDS.find(s => s.id === c.strand).name}</p><h1>${c.title}</h1><p>${c.about}</p></div><img src="art/c${c.n}.webp" alt=""></div></div>
-<div class="wrap">${HAS3D[c.strand]?.includes(c.n) ? banner : ""}<section class="ls"><div class="lsh"><h2>ใบความรู้</h2>${dl("k", "โหลด PDF ทั้งบท", c)}</div><div class="lg2">${c.lessons.map((t, i) => `<div class="ucw"><a class="uc" style="--c:${c.color}" href="#c${c.n}-k${i + 1}"><img src="art/c${c.n}-${i + 1}.webp" alt="" loading="lazy"><i>${num(c, i + 1)}</i><b>${name(t)}${t.fin ? "<em>สมรรถนะการเงิน</em>" : ""}</b></a>${dl("k", "โหลด PDF", c, (t.p || [i + 1]).join())}</div>`).join("")}</div></section>
+<div class="wrap">${HAS3D[c.strand]?.includes(c.n) ? banner : ""}<section class="ls"><div class="lsh"><h2>ใบความรู้</h2><div class="act">${see(`#c${c.n}-k`, "ดูทั้งบท")}${dl("k", "โหลด PDF ทั้งบท", c)}</div></div><div class="lg2">${c.lessons.map((t, i) => `<div class="ucw"><a class="uc" style="--c:${c.color}" href="#c${c.n}-k${i + 1}"><img src="art/c${c.n}-${i + 1}.webp" alt="" loading="lazy"><i>${num(c, i + 1)}</i><b>${name(t)}${t.fin ? "<em>สมรรถนะการเงิน</em>" : ""}</b></a><div class="two">${see(`#c${c.n}-k${i + 1}`, "ดู")}${dl("k", "โหลด PDF", c, (t.p || [i + 1]).join())}</div></div>`).join("")}</div></section>
 ${c.ws ? gates(c) : ""}${around(c)}</div>`;
 }
 function around(c) {
@@ -132,6 +134,12 @@ async function download(b, c, k, all, one) {
   b.disabled = false;
 }
 window.__pdf = { jpeg, pdf };
+// ดูทั้งเล่มในตัวอ่านเต็มจอ (เฉลยที่ล็อกไว้ต้องกรอกรหัสก่อน เหมือนตอนโหลด)
+function look(k, all) {
+  const cs = of(all); if (shut(cs[0], k)) return location.hash = `c${cs[0].n}-a`;
+  const pages = cs.flatMap(d => Array.from({ length: count(d, k) }, (_, i) => () => pic(d, k, i + 1)));
+  window.classnView?.open(`${KN[k]}${STRANDS.find(t => t.id === all).name} ม.2 ทั้งเล่ม`, pages);
+}
 
 let from3 = false, prev = "";
 const exit = c => `<a class="out" href="${from3 ? "#map3d" : "#c" + c.n}">✕ ${from3 ? "กลับแผนที่ 3 มิติ" : "ออก"}</a>`;
@@ -151,6 +159,7 @@ function route() {
   document.querySelectorAll("#tnav a,#gbar a").forEach(a => { const y = a.hash === "#" + on; a.classList.toggle("on", y); y ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
 }
 addEventListener("click", e => {
+  const v = e.target.closest("[data-see]"); if (v) return look(v.dataset.see, v.dataset.all);
   const b = e.target.closest("[data-dl]"); if (b) return download(b, b.dataset.all ? null : ch(+(b.dataset.ch || location.hash.match(/\d+/)[0])), b.dataset.dl, b.dataset.all, b.dataset.one);
   e.target.closest(".rd")?.classList.toggle("z");
 });
