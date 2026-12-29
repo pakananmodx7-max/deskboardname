@@ -80,6 +80,12 @@ describe('course websites under /sites', () => {
     expect(m2).toContain('classn-pdf.js')
   })
 
+  it('ม.2 teaching slides ship only as an encrypted file, with no code or readable slide text in the page', () => {
+    const files = ['app.js', 'slides.js', 'data.js', 'index.html'].map((f) => read(`../../../public/sites/social-m2/${f}`)).join('')
+    expect(files).toContain('SLIDES.unlock(c.n, c.slides.lock, p.value)')
+    expect(read('../../../public/sites/social-m2/s/7.bin')).not.toContain('<section')
+  })
+
   it('ม.2 PDF download buttons work outside Claude, through the browser itself', () => {
     const app = read('../../../public/sites/social-m2/app.js')
     expect(app).toContain('const browserSaver')
