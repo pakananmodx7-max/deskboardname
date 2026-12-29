@@ -49,6 +49,16 @@
     explore: null, reform: null,
   }
   ART.explore = ART.modern
+  /* ภาพของเว็บสมัยใหม่ 3 มิติ: โดมฟลอเรนซ์ วงโคจรดาว และโรงงานกับรถไฟ */
+  ART.renai = `<rect x="-360" y="-700" width="1080" height="920" fill="#bfe6ff"/><circle cx="310" cy="40" r="20" fill="#ffd43b" ${K}/><path d="M0 186h360v34H0z" fill="#9ed36a" ${K}/>
+    <g ${K}><rect x="70" y="132" width="150" height="54" fill="#fff6e6"/><rect x="100" y="104" width="90" height="28" fill="#fff6e6"/><path d="M104 104q0-70 41-80q41 10 41 80z" fill="#e0703f"/><path d="M125 104q0-56 20-76M165 104q0-56-20-76" stroke="#fff6e6" stroke-width="4"/><rect x="138" y="8" width="14" height="18" fill="#fff6e6"/>
+    <rect x="240" y="50" width="30" height="136" fill="#fff6e6"/><path d="M136 186v-30h18v30z" fill="#7a4b2a"/></g>`
+  ART.sci = `<rect x="-360" y="-700" width="1080" height="920" fill="#22305e"/>${[[30, 30], [90, 60], [330, 30], [300, 90], [50, 120], [200, 24], [250, 150]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#fff6c8"/>`).join('')}
+    <g ${K}><ellipse cx="190" cy="110" rx="120" ry="44" fill="none" stroke-dasharray="3 10"/><ellipse cx="190" cy="110" rx="66" ry="24" fill="none" stroke-dasharray="3 10"/><circle cx="190" cy="110" r="24" fill="#ffd43b"/><circle cx="256" cy="104" r="10" fill="#5fa8d8"/><circle cx="78" cy="128" r="13" fill="#e0703f"/>
+    <path d="M40 220l40-70 40 70" fill="none"/><rect x="40" y="138" width="90" height="16" rx="6" fill="#b07a45" transform="rotate(-30 85 146)"/></g>`
+  ART.ind = `<rect x="-360" y="-700" width="1080" height="920" fill="#ffd9b8"/><path d="M0 186h360v34H0z" fill="#c9a26b" ${K}/>
+    <g ${K}><path d="M40 186v-70l34-26v26l34-26v26l34-26v96z" fill="#e9b48a"/><rect x="150" y="40" width="18" height="146" fill="#a85a3a"/><path d="M150 36q-16-10-4-24q10-14 26-2q14 4 6 18q-6 12-28 8z" fill="#eef2f4"/>
+    <rect x="200" y="134" width="96" height="34" rx="14" fill="#e2b13c"/><rect x="276" y="112" width="40" height="56" fill="#3f5f8a"/><rect x="212" y="104" width="14" height="30" fill="#fff6e6"/><circle cx="226" cy="176" r="14" fill="#e2b13c"/><circle cx="292" cy="178" r="10" fill="#e2b13c"/></g>`
   ART.reform = `<rect x="-360" y="-700" width="1080" height="920" fill="#ffe8a8"/><path d="M0 186h360v34H0z" fill="#c9a26b" ${K}/>
     <g ${K}><rect x="44" y="96" width="132" height="90" fill="#8d6e63"/><rect x="62" y="60" width="96" height="36" fill="#a1887f"/><rect x="100" y="34" width="20" height="30" fill="#6d4c41"/>
     <path d="M70 140h80v26H70z" fill="#fff6e6"/><path d="M80 148h60M80 158h44" stroke-width="3"/></g>
@@ -81,12 +91,55 @@
   const pill = ([t, c]) => `<span class="pill ${c}">${t}</span>`
   const KN = { k: ['ใบความรู้', 'dk'], w: ['ใบงาน', 'dw'], a: ['เฉลย', 'da'] }
 
+  /* ---------- เฉลยที่ล็อก: ถอดรหัสในเครื่องหลังกรอกรหัสถูก (แบบเดียวกับเฉลย ม.2) ---------- */
+  window.LOCKED = {}
+  const KEYS = {}, PICS = {}
+  const bytes = (t) => Uint8Array.from(atob(t), (x) => x.charCodeAt(0))
+  const load = (id) => LOCKED[id] ? Promise.resolve(LOCKED[id]) : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = `a/${id}.js`; sc.onload = () => LOCKED[id] ? ok(LOCKED[id]) : no(new Error('missing')); sc.onerror = no; document.head.append(sc) })
+  const openPic = async (id, key) => { const raw = bytes(await load(id)), out = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, key, raw.slice(12))); let t = ''; for (let i = 0; i < out.length; i += 8192) t += String.fromCharCode.apply(null, out.subarray(i, i + 8192)); return (PICS[id] = 'data:image/webp;base64,' + btoa(t)) }
+  async function unlock(c, pin) {
+    const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey'])
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes(c.docs.a.lock), iterations: 300000, hash: 'SHA-256' }, raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt'])
+    await openPic(`${c.n}-1`, key); KEYS[c.n] = key
+  }
+  const pageList = (c, k) => Array.from({ length: c.docs[k].pages }, (_, i) => { const id = `${c.n}-${i + 1}`; return k === 'a' && c.docs.a.lock ? () => PICS[id] || openPic(id, KEYS[c.n]) : `${k}/${id}.webp` })
+  const NAME = { k: 'ใบความรู้', w: 'ใบงาน', a: 'เฉลยใบงาน' }
+  window.CLASSN_PDF = (key) => {
+    const [n, k] = key.split(':'), cs = n === 'all' ? CHAPTERS.filter((c) => c.docs[k]) : [CHAPTERS[+n - 1]]
+    return { name: n === 'all' ? `${NAME[k]}ทั้งเล่ม ประวัติศาสตร์สากล ม.6` : `${NAME[k]} บทที่ ${n} ${cs[0].title} ม.6`, pages: cs.flatMap((c) => pageList(c, k)) }
+  }
+  /* หน้าต่างเด้งเป็น dialog ที่อยู่ชั้นบนสุด ตัวอ่านเต็มจอจึงต้องย้ายเข้าไปอยู่ในหน้าต่างเด้งเมื่อเปิดจากในนั้น */
+  document.addEventListener('click', (e) => { if (!e.target.closest('[data-view]')) return; setTimeout(() => { const v = document.querySelector('.cnv'), p = $('#pop'); if (v) (p.open ? p : document.body).append(v) }) }, true)
+  /* ฟอร์มกรอกรหัสในช่องเฉลย */
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-unlock]')
+    if (!b) return
+    e.preventDefault()
+    const [n, k, act] = b.dataset.unlock.split(':'), tile = b.closest('.doc, .bk'), at = tile.querySelector('.two')
+    at.outerHTML = `<form class="pin"><label>กรอกรหัสเพื่อเปิดเฉลย<input type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label><button class="btn y">เปิดเฉลย</button><small role="status"></small></form>`
+    const f = tile.querySelector('.pin'), inp = f.querySelector('input'), m = f.querySelector('small'), go = f.querySelector('button')
+    inp.focus()
+    f.onsubmit = async (ev) => {
+      ev.preventDefault(); if (go.disabled) return; go.disabled = true; m.textContent = 'กำลังตรวจรหัส'
+      try {
+        for (const c of (n === 'all' ? CHAPTERS : [CHAPTERS[+n - 1]])) if (c.docs.a && c.docs.a.lock && !KEYS[c.n]) await unlock(c, inp.value)
+        shelf(); if ($('#pop').open) render()
+        const sel = `[data-${act === 'view' ? 'view' : 'pdf'}="${n}:${k}"]`, next = document.querySelector('#popb ' + sel) || document.querySelector(sel)
+        next && next.click()
+      } catch (er) { go.disabled = false; m.textContent = er.name === 'OperationError' ? 'รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง' : 'เปิดเฉลยไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'; inp.value = ''; inp.focus() }
+    }
+  })
+
   /* ---------- ปุ่มเอกสาร ---------- */
-  const docTile = (k, d, small) => {
+  /* ปุ่มดูและโหลดใช้ตัวอ่านของ classn-pdf.js ภาพหน้ากระดาษอยู่ใน k/ w/ และเฉลยที่เข้ารหัสไว้ใน a/ */
+  const two = (key, shut) => shut
+    ? `<div class="two"><button type="button" class="btn" data-unlock="${key}:view">${ic('eye')}ดู</button><button type="button" class="btn y" data-unlock="${key}:pdf">${ic('dl')}PDF</button></div>`
+    : `<div class="two"><button type="button" class="btn" data-view="${key}">${ic('eye')}<span>ดู</span></button><button type="button" class="btn y" data-pdf="${key}">${ic('dl')}<span>PDF</span></button></div>`
+  const docTile = (k, d, small, n) => {
     const [name, cls] = KN[k]
     const lock = k === 'a' ? ic('lock') : ''
     if (!d) return `<div class="doc ${cls} none"><b>${name} ${lock}</b><small>รออัปเดต</small>${small ? '' : `<div class="two"><span class="btn off">${ic('eye')}ดู</span><span class="btn y off">${ic('dl')}PDF</span></div>`}</div>`
-    return `<div class="doc ${cls}"><b>${name} ${lock}</b><small>${d.pages} หน้า</small><div class="two"><a class="btn" href="${esc(d.view || d.pdf)}">${ic('eye')}ดู</a><a class="btn y" href="${esc(d.pdf)}" download>${ic('dl')}PDF</a></div></div>`
+    return `<div class="doc ${cls}"><b>${name} ${lock}</b><small>${d.pages} หน้า</small>${two(`${n}:${k}`, k === 'a' && d.lock && !KEYS[n])}</div>`
   }
 
   /* ---------- หน้าแรก ---------- */
@@ -96,14 +149,18 @@
       <span class="cf">${pill(STAT[c.status])}<span class="cgo">เปิดบทนี้ ${ic('next')}</span></span></span></button>`
   $('#chs').innerHTML = CHAPTERS.map(card).join('')
 
-  const book = (k, d) => {
+  const book = (k) => {
     const [name, cls] = KN[k]
-    return `<div class="bk ${cls}"><div class="bkp">${ic('sheet')}</div><div><h3>${name}ทั้งเล่ม ${k === 'a' ? ic('lock') : ''}</h3><p>${d ? `${d.pages} หน้า` : '6 บท · รออัปเดต'}</p>
-      <div class="two">${d ? `<a class="btn" href="${esc(d.view || d.pdf)}">${ic('eye')}ดูทั้งเล่ม</a><a class="btn y" href="${esc(d.pdf)}" download>${ic('dl')}โหลดทั้งเล่ม</a>` : `<span class="btn off">${ic('eye')}ดูทั้งเล่ม</span><span class="btn y off">${ic('dl')}โหลดทั้งเล่ม</span>`}</div></div></div>`
+    const has = CHAPTERS.filter((c) => c.docs[k]), pages = has.reduce((t, c) => t + c.docs[k].pages, 0)
+    return `<div class="bk ${cls}"><div class="bkp">${ic('sheet')}</div><div><h3>${name}ทั้งเล่ม ${k === 'a' ? ic('lock') : ''}</h3><p>${has.length ? `มีแล้ว ${has.length} จาก 6 บท · ${pages} หน้า` : '6 บท · รออัปเดต'}</p>
+      ${has.length ? two(`all:${k}`, k === 'a' && has.some((c) => c.docs.a.lock && !KEYS[c.n])) : `<div class="two"><span class="btn off">${ic('eye')}ดูทั้งเล่ม</span><span class="btn y off">${ic('dl')}โหลดทั้งเล่ม</span></div>`}</div></div>`
   }
-  $('#books').innerHTML = ['k', 'w', 'a'].map((k) => book(k, BOOKS[k])).join('')
-  $('#shelf').innerHTML = CHAPTERS.map((c) => `<div class="row" style="--c:${c.color}"><button type="button" class="rh" data-go="#ch-${c.n}-docs"><small>บทที่ ${c.n}</small><b>${c.title}</b></button>
-      <div class="rd">${['k', 'w', 'a'].map((k) => docTile(k, c.docs[k], true)).join('')}</div></div>`).join('')
+  const shelf = () => {
+    $('#books').innerHTML = ['k', 'w', 'a'].map((k) => book(k)).join('')
+    $('#shelf').innerHTML = CHAPTERS.map((c) => `<div class="row" style="--c:${c.color}"><button type="button" class="rh" data-go="#ch-${c.n}-docs"><small>บทที่ ${c.n}</small><b>${c.title}</b>
+      <div class="rd">${['k', 'w', 'a'].map((k) => docTile(k, c.docs[k], true, c.n)).join('')}</div></div>`).join('')
+  }
+  shelf()
 
   /* ---------- หน้าต่างเด้ง ---------- */
   const pop = $('#pop'), body = $('#popb')
@@ -139,7 +196,7 @@
     return `${head(c)}${tabs(c, 'media')}<div class="pc">${c.media.length ? `<div class="mcs">${c.media.map((id) => mediaCard(id)).join('')}</div>` : '<p class="soonbox">สื่อของบทนี้รออัปเดต</p>'}</div>`
   }
   function viewDocs(c) {
-    return `${head(c)}${tabs(c, 'docs')}<div class="pc"><p class="lead">เอกสารของบทที่ ${c.n} เท่านั้น ไม่ปนกับบทอื่น</p><div class="docs">${['k', 'w', 'a'].map((k) => docTile(k, c.docs[k])).join('')}</div>
+    return `${head(c)}${tabs(c, 'docs')}<div class="pc"><p class="lead">เอกสารของบทที่ ${c.n} เท่านั้น ไม่ปนกับบทอื่น</p><div class="docs">${['k', 'w', 'a'].map((k) => docTile(k, c.docs[k], false, c.n)).join('')}</div>
       <p class="hint">เฉลยจะล็อกไว้ ครูเป็นคนเปิดให้ดู</p></div>`
   }
   function viewTopic(c, i) {
