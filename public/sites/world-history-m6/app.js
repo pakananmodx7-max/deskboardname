@@ -8,7 +8,7 @@
   /* ---------- ภาพลายเส้น ---------- */
   const K = 'stroke="#2b211c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"'
   const ART = {
-    time: `<rect width="360" height="220" fill="#d9c8f0"/><circle cx="300" cy="44" r="22" fill="#ffd43b" ${K}/>
+    time: `<rect x="-360" y="-700" width="1080" height="920" fill="#d9c8f0"/><circle cx="300" cy="44" r="22" fill="#ffd43b" ${K}/>
       <path d="M0 186h360v34H0z" fill="#9ed36a" ${K}/>
       <g ${K}><rect x="58" y="52" width="92" height="20" rx="6" fill="#b07a45"/><rect x="58" y="168" width="92" height="20" rx="6" fill="#b07a45"/>
       <path d="M70 72c0 34 30 40 30 48s-30 14-30 48h68c0-34-30-40-30-48s30-14 30-48z" fill="#eaf6ff"/>
@@ -17,31 +17,31 @@
       <circle cx="212" cy="58" r="6" fill="#fff"/><circle cx="276" cy="58" r="6" fill="#fff"/></g>
       <text x="244" y="148" text-anchor="middle" font-family="Mali,sans-serif" font-weight="700" font-size="34" fill="#2b211c">ค.ศ.</text>
       <g ${K}><circle cx="300" cy="160" r="20" fill="#bfe6ff"/><path d="M314 174l22 22"/></g>`,
-    ancient: `<rect width="360" height="220" fill="#ffd9a8"/><circle cx="292" cy="48" r="24" fill="#ffd43b" ${K}/>
+    ancient: `<rect x="-360" y="-700" width="1080" height="920" fill="#ffd9a8"/><circle cx="292" cy="48" r="24" fill="#ffd43b" ${K}/>
       <path d="M0 176h360v44H0z" fill="#f0c27a" ${K}/>
       <path d="M40 176L118 64l78 112z" fill="#f4b860" ${K}/><path d="M118 64l26 112M86 120h62M66 148h102" fill="none" ${K} stroke-width="3"/>
       <g ${K}><rect x="226" y="84" width="96" height="16" rx="3" fill="#fff6e6"/><path d="M220 100h108l-8-16H228z" fill="#fff6e6"/>
       <rect x="236" y="100" width="18" height="76" fill="#fff6e6"/><rect x="266" y="100" width="18" height="76" fill="#fff6e6"/><rect x="296" y="100" width="18" height="76" fill="#fff6e6"/>
       <path d="M216 84l58-30 58 30z" fill="#fff6e6"/></g>`,
-    medieval: `<rect width="360" height="220" fill="#bfe8dc"/><circle cx="66" cy="44" r="20" fill="#fff6c9" ${K}/>
+    medieval: `<rect x="-360" y="-700" width="1080" height="920" fill="#bfe8dc"/><circle cx="66" cy="44" r="20" fill="#fff6c9" ${K}/>
       <path d="M0 182h360v38H0z" fill="#8cc56a" ${K}/>
       <g ${K}><rect x="96" y="92" width="150" height="90" fill="#d9d2c5"/><rect x="76" y="62" width="44" height="120" fill="#cfc6b6"/><rect x="222" y="62" width="44" height="120" fill="#cfc6b6"/>
       <path d="M76 62v-12h11v12h11v-12h11v12h11v-12" fill="none"/><path d="M222 62v-12h11v12h11v-12h11v12h11v-12" fill="none"/>
       <path d="M150 182v-40a21 21 0 0 1 42 0v40z" fill="#7a4b2a"/><path d="M98 112v20M244 112v20" /></g>
       <g ${K}><path d="M286 96h48v38c0 24-24 38-24 38s-24-14-24-38z" fill="#e8594f"/><path d="M310 106v52M292 124h36" stroke="#fff6e6" stroke-width="7"/></g>`,
-    modern: `<rect width="360" height="220" fill="#bfe1ff"/><path d="M40 52c0-12 26-12 30-2 8-14 34-6 30 8 14 0 14 18 0 18H44c-14 0-16-20-4-24z" fill="#fff" ${K} stroke-width="3"/>
+    modern: `<rect x="-360" y="-700" width="1080" height="920" fill="#bfe1ff"/><path d="M40 52c0-12 26-12 30-2 8-14 34-6 30 8 14 0 14 18 0 18H44c-14 0-16-20-4-24z" fill="#fff" ${K} stroke-width="3"/>
       <path d="M0 150c30-10 60 10 90 0s60 10 90 0 60 10 90 0 60 10 90 0v70H0z" fill="#3f8fd0" ${K}/>
       <g ${K}><path d="M70 146h150l-22 30H96z" fill="#a8693c"/><path d="M140 146V48" /><path d="M140 54c34 8 40 40 0 62z" fill="#fff6e6"/><path d="M140 58c-30 10-34 36 0 54z" fill="#fff6e6"/>
       <path d="M134 74h12M140 66v16" stroke="#e8594f" stroke-width="5"/></g>
       <g ${K}><circle cx="282" cy="92" r="44" fill="#ffd43b"/><circle cx="282" cy="92" r="32" fill="#fff6e6"/>
       <path d="M282 62l9 30-9 30-9-30z" fill="#e8594f"/><path d="M282 92l9 0-9 30-9-30z" fill="#fff"/></g>`,
-    ideas: `<rect width="360" height="220" fill="#ffd0dc"/><path d="M0 184h360v36H0z" fill="#9ed36a" ${K}/>
+    ideas: `<rect x="-360" y="-700" width="1080" height="920" fill="#ffd0dc"/><path d="M0 184h360v36H0z" fill="#9ed36a" ${K}/>
       <g ${K}><rect x="40" y="112" width="120" height="72" fill="#d97c4a"/><path d="M40 112l30-22v22l30-22v22l30-22v22l30-22v22" fill="#d97c4a"/>
       <rect x="132" y="52" width="18" height="60" fill="#8d6e63"/><rect x="58" y="134" width="22" height="20" fill="#bfe6ff"/><rect x="96" y="134" width="22" height="20" fill="#bfe6ff"/></g>
       <path d="M140 46c-8-14 10-22 18-14 10-8 26 4 16 16" fill="#e0e0e0" ${K} stroke-width="3"/>
       <g ${K}><path d="M232 184V44" /><path d="M232 48h84l-14 22 14 22h-84z" fill="#ffd43b"/>
       <path d="M262 60l6 10 11 2-8 8 2 11-11-5-10 5 2-11-8-8 11-2z" fill="#e8594f" stroke-width="2.5"/></g>`,
-    today: `<rect width="360" height="220" fill="#c9efc1"/><path d="M0 188h360v32H0z" fill="#7fbf5a" ${K}/>
+    today: `<rect x="-360" y="-700" width="1080" height="920" fill="#c9efc1"/><path d="M0 188h360v32H0z" fill="#7fbf5a" ${K}/>
       <g ${K}><circle cx="132" cy="108" r="64" fill="#5cb3f0"/><path d="M96 66c18 6 20 22 10 30s4 22-12 28-24-10-26-24c4-18 14-30 28-34zM150 52c16 4 28 18 34 32-14 2-16 14-26 16s-20-10-16-22 0-18 8-26zM150 120c14-6 30 2 32 14-6 16-18 26-30 30-8-10-14-30-2-44z" fill="#9ed36a" stroke-width="3"/></g>
       <g ${K}><path d="M236 92c20-26 58-26 78-6-14 2-22 8-26 18 18 4 30 16 30 30-26 6-52-4-64-24-8 4-16 4-22-2 4-6 6-12 4-16z" fill="#fff"/>
       <circle cx="252" cy="88" r="3" fill="#2b211c"/><path d="M230 90l-12 4 12 4" fill="#ffd43b" stroke-width="3"/>
@@ -49,13 +49,14 @@
     explore: null, reform: null,
   }
   ART.explore = ART.modern
-  ART.reform = `<rect width="360" height="220" fill="#ffe8a8"/><path d="M0 186h360v34H0z" fill="#c9a26b" ${K}/>
+  ART.reform = `<rect x="-360" y="-700" width="1080" height="920" fill="#ffe8a8"/><path d="M0 186h360v34H0z" fill="#c9a26b" ${K}/>
     <g ${K}><rect x="44" y="96" width="132" height="90" fill="#8d6e63"/><rect x="62" y="60" width="96" height="36" fill="#a1887f"/><rect x="100" y="34" width="20" height="30" fill="#6d4c41"/>
     <path d="M70 140h80v26H70z" fill="#fff6e6"/><path d="M80 148h60M80 158h44" stroke-width="3"/></g>
     <g ${K}><path d="M222 186V96l50-40 50 40v90z" fill="#fff6e6"/><path d="M272 56V20M258 32h28" /><path d="M256 186v-44a16 16 0 0 1 32 0v44z" fill="#7a4b2a"/>
     <circle cx="272" cy="104" r="12" fill="#bfe6ff"/></g>`
   const pic = (key, cls = '') => {
-    if (ART[key]) return `<svg class="art ${cls}" viewBox="0 0 360 220" role="img" aria-hidden="true">${ART[key]}</svg>`
+    // the drawing keeps its whole picture and sits on its ground; its sky runs on above it in a taller box
+    if (ART[key]) return `<svg class="art ${cls}" viewBox="0 0 360 220" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${ART[key]}</svg>`
     return `<img class="art ${cls}" src="art/${key}.webp" alt="" loading="lazy" width="480" height="480">`
   }
 
@@ -150,10 +151,10 @@
       <h3><span class="no">${t.id}</span>${t.title}</h3>
       <div class="meta">${t.era ? `<span class="era">${ic('clock')}${t.era}</span>` : ''}${pill(TSTAT[t.status])}</div>
       <p class="sum">${t.sum}</p>
-      ${t.pts ? `<div class="box"><h4>ประเด็นสำคัญ</h4><ul>${t.pts.map((p) => `<li>${p}</li>`).join('')}</ul></div>` : ''}
-      ${t.q ? `<div class="box q"><h4>ชวนคิด</h4><p>${t.q}</p></div>` : ''}
       <h4 class="sh">สื่อของเรื่องนี้</h4>
       ${media.length ? `<div class="mcs">${media.map((id) => mediaCard(id, true)).join('')}</div>` : '<p class="soonbox">สื่อของเรื่องนี้รออัปเดต</p>'}
+      ${t.pts ? `<div class="box"><h4>ประเด็นสำคัญ</h4><ul>${t.pts.map((p) => `<li>${p}</li>`).join('')}</ul></div>` : ''}
+      ${t.q ? `<div class="box q"><h4>ชวนคิด</h4><p>${t.q}</p></div>` : ''}
       <button type="button" class="btn wide" data-tab="#ch-${c.n}-docs">${ic('sheet')}ใบความรู้ ใบงาน ของบทที่ ${c.n}</button>
       <div class="pn">${nav(prev, -1)}${nav(next, 1)}</div></div>`
   }
@@ -181,8 +182,7 @@
     if (!pop.open) pop.showModal()
     document.body.classList.add('lock')
     body.scrollTop = 0
-    const f = $('.bkl', body) || $('[aria-selected=true]', body) || $('.px', body)
-    if (f) f.focus({ preventScroll: true })
+    body.focus({ preventScroll: true })
   }
   const depth = () => (history.state && history.state.d) || 0
   function go(h, replace) {

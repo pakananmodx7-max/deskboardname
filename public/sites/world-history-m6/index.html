@@ -21,7 +21,7 @@ p{margin:0}a{color:inherit}img{display:block;max-width:100%}button{font:inherit;
 :focus-visible{outline:3px solid #1971c2;outline-offset:3px}[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-svg.art{width:100%;height:auto;display:block}
+svg.art{width:100%;height:auto;display:block;aspect-ratio:360/220}
 .wrap{max-width:1180px;margin:0 auto;padding:0 20px;width:100%}
 
 /* แถบบน */
@@ -95,7 +95,7 @@ a.btn:active,button.btn:active{transform:translateY(4px);box-shadow:0 0 0 var(--
 #pop{width:min(780px,100%);max-height:min(90vh,900px);padding:0;border:4px solid var(--line);border-radius:26px;background:var(--paper);color:var(--ink);box-shadow:0 10px 0 var(--line);overflow:hidden}
 #pop[open]{display:flex;flex-direction:column}
 #pop::backdrop{background:rgba(20,26,40,.55)}
-#popb{overflow-y:auto;overscroll-behavior:contain;flex:1}
+#popb{overflow-y:auto;overscroll-behavior:contain;flex:1;outline:none}
 .ph{display:grid;grid-template-columns:96px 1fr auto;gap:14px;align-items:center;padding:12px 14px;background:var(--c);color:#fff;border-bottom:4px solid var(--line)}
 .phi{border:3px solid var(--line);border-radius:14px;aspect-ratio:360/220;object-fit:cover;background:#fff}
 .ph small{font-weight:700;opacity:.92}.ph h2{font-size:clamp(19px,2.4vw,24px);margin:0 0 4px}
@@ -116,8 +116,8 @@ a.btn:active,button.btn:active{transform:translateY(4px);box-shadow:0 0 0 var(--
 .soonbox{margin-top:14px;padding:14px 16px;border:3px dashed var(--line);border-radius:16px;background:#fff;text-align:center;font-weight:600;color:var(--mute)}
 .mcs{display:grid;gap:12px}
 .mc{display:grid;grid-template-columns:150px 1fr;border:3px solid var(--line);border-radius:18px;background:#fff;overflow:hidden;box-shadow:0 4px 0 var(--line)}
-.mp{position:relative;border-right:3px solid var(--line);background:#fff3cf}.mp .art{width:100%;height:100%;object-fit:cover}
-.mp i{position:absolute;left:6px;top:6px;font-style:normal;font-size:12.5px;font-weight:700;background:#fff;border:2px solid var(--line);border-radius:8px;padding:0 7px}
+.mp{position:relative;border-right:3px solid var(--line);background:#fff3cf}.mp .art{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;position:absolute;inset:0}
+.mp i{position:absolute;left:6px;top:6px;white-space:nowrap;font-style:normal;font-size:12px;font-weight:700;background:#fff;border:2px solid var(--line);border-radius:8px;padding:0 7px}
 .mt{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px}
 .mt h4{font-size:18px}.mt p{font-size:15px;color:var(--mute);line-height:1.5}
 .mt .btn{align-self:flex-start;margin-top:6px;min-height:44px}
@@ -136,7 +136,7 @@ a.btn:active,button.btn:active{transform:translateY(4px);box-shadow:0 0 0 var(--
 .box{margin-top:12px;padding:12px 14px;border:3px solid var(--line);border-radius:16px;background:#fff}
 .box h4{font-size:17px;color:var(--c);margin-bottom:4px}.box ul{margin:0;padding-left:22px}.box li+li{margin-top:4px}
 .box.q{background:#fff3bf}
-.sh{font-size:19px;margin:20px 0 10px}
+.sh{font-size:19px;margin:16px 0 10px}.topic .sum+.sh{margin-top:14px}
 .pn{display:flex;justify-content:space-between;gap:10px;margin-top:16px}.pn .btn{max-width:48%;font-size:14px}
 
 @media(max-width:980px){#chs{grid-template-columns:1fr 1fr}#books{grid-template-columns:1fr}}
@@ -146,10 +146,10 @@ a.btn:active,button.btn:active{transform:translateY(4px);box-shadow:0 0 0 var(--
   #top{min-height:56px}#top .lg img{height:36px}#top strong{font-size:18px}
   .hero .wrap{grid-template-columns:1fr 128px;gap:12px;padding-block:16px}
   .hero h1{font-size:30px}.hero p{font-size:16px;margin:4px 0 10px}.hero .art{border-radius:18px;border-width:3px}
-  .steps span{font-size:13.5px;padding:2px 10px}
+  .steps{display:none}
   #chs{grid-template-columns:1fr;gap:14px}
   .cc{flex-direction:row;border-radius:20px}
-  .cc>.art{width:38%;aspect-ratio:auto;border-bottom:0;border-right:4px solid var(--line);align-self:stretch;object-fit:cover}
+  .cc>.art{width:38%;height:auto;aspect-ratio:auto;border-bottom:0;border-right:4px solid var(--line);align-self:stretch;object-fit:cover}
   .cb{padding:10px 12px 12px}.cb b{font-size:18.5px}.cs{font-size:14px}
   .cs{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .cf{flex-wrap:wrap;padding-top:8px}.cgo{display:none}
@@ -201,7 +201,7 @@ a.btn:active,button.btn:active{transform:translateY(4px);box-shadow:0 0 0 var(--
   <footer class="tch"><div class="wrap"><img src="../exploration-m6/img/teacher.webp" alt="ภาพการ์ตูนครูเนม" width="96"><div><b>จัดทำโดยครูเนม</b><p>กลุ่มสาระการเรียนรู้สังคมศึกษา ศาสนา และวัฒนธรรม โรงเรียนสักงามวิทยา</p></div></div></footer>
 </main>
 <nav id="gbar" aria-label="เมนูลัด"></nav>
-<dialog id="pop" aria-labelledby="popt"><div id="popb"></div></dialog>
+<dialog id="pop" aria-labelledby="popt"><div id="popb" tabindex="-1"></div></dialog>
 <script src="data.js"></script>
 <script src="app.js"></script>
 <script src="../classn-back.js"></script>
