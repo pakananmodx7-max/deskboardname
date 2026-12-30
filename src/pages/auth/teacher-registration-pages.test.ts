@@ -81,7 +81,8 @@ describe('student registration is untouched', () => {
   it('the student login page links to the guest media library (no account needed)', () => {
     const html = render(StudentLoginPage)
     expect(html).toContain('href="/visit"')
-    expect(html).toContain('เยี่ยมชมคลังสื่อ (ใช้แค่เลขประจำตัว)')
+    expect(html).toContain('เยี่ยมชมคลังสื่อ')
+    expect(html).toContain('ไม่ต้องใช้บัญชี ใช้เลขประจำตัวนักเรียน')
   })
 
   it('the student sign-up route and page do not depend on the teacher flag', () => {

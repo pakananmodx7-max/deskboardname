@@ -44,7 +44,8 @@ describe('Branding — one name, "Class N", everywhere it appears', () => {
 
   it('the auth shell (login/signup/forgot/reset) shows the interactive Class N mark as its heading, not the old name', () => {
     const source = readSource('../auth/auth-shell.tsx')
-    expect(source).toContain('<div role="heading" aria-level={1} className="mx-auto -mt-4 h-32 w-full max-w-[18rem] text-[var(--class-n-ink)]">')
+    expect(source).toMatch(/<div\s+role="heading"\s+aria-level=\{1\}/)
+    expect(source).toContain("'mx-auto -mt-4 h-32 w-full max-w-[18rem] text-[var(--class-n-ink)]'")
     expect(source).toContain('<ClassNMark />')
     expect(source).not.toContain('KrunameClass')
     expect(source).not.toContain('GraduationCap')

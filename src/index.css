@@ -480,7 +480,7 @@
     width: 75vw;
     height: 340px;
     border-radius: 0 0 65% 35%;
-    background: linear-gradient(135deg, #ddd6fe 0%, #f3efff 65%, rgb(243 239 255 / 0) 100%);
+    background: linear-gradient(135deg, #cfe3ff 0%, #e8f1ff 65%, rgb(232 241 255 / 0) 100%);
     transform: rotate(-13deg);
   }
   .kc-login-shape-right {
@@ -489,7 +489,7 @@
     width: 240px;
     height: 300px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #fde2d3, #fff5ec);
+    background: linear-gradient(135deg, #d6ebff, #eef6ff);
   }
   @media (max-width: 600px) {
     .kc-login-shape-top {
@@ -506,6 +506,11 @@
   :root[data-theme='dark'] .kc-login-shape-top,
   :root[data-theme='dark'] .kc-login-shape-right {
     opacity: 0.1;
+  }
+  /* the credit is navy on the light page; light blue on the dark one */
+  :root[data-theme='dark'] .kc-login-credit,
+  :root[data-theme='dark'] .kc-login-credit span {
+    color: #b3d1f2 !important; /* over the text-colour utilities */
   }
   /* Static stand-in when WebGL2 is unavailable: soft vertical slices. */
   .kc-login-waves-fallback {
