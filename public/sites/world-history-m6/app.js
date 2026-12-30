@@ -100,7 +100,7 @@
   const KEYS = {}, PICS = {}
   const bytes = (t) => Uint8Array.from(atob(t), (x) => x.charCodeAt(0))
   const load = (id) => LOCKED[id] ? Promise.resolve(LOCKED[id]) : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = `a/${id}.js`; sc.onload = () => LOCKED[id] ? ok(LOCKED[id]) : no(new Error('missing')); sc.onerror = no; document.head.append(sc) })
-  const openPic = async (id, key) => { const raw = bytes(await load(id)), out = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, key, raw.slice(12))); let t = ''; for (let i = 0; i < out.length; i += 8192) t += String.fromCharCode.apply(null, out.subarray(i, i + 8192)); return (PICS[id] = 'data:image/webp;base64,' + btoa(t)) }
+  const openPic = async (id, key) => { const raw = bytes(await load(id)), out = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, key, raw.slice(12))); let t = ''; for (let i = 0; i < out.length; i += 8192) t += String.fromCharCode.apply(null, out.subarray(i, i + 8192)); return (PICS[id] = `data:image/${out[0] === 0xff && out[1] === 0xd8 ? 'jpeg' : 'webp'};base64,` + btoa(t)) }
   async function unlock(c, pin) {
     const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey'])
     const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes(c.docs.a.lock), iterations: 300000, hash: 'SHA-256' }, raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt'])

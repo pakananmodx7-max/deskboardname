@@ -164,6 +164,15 @@ describe('course websites under /sites', () => {
     expect(read('../../../public/sites/classn-back.js')).toContain(`'${dir}': { subject: '${subject}'`)
   })
 
+  it('ม.6 answer-key lock page stays on the teacher device and is not linked from the student pages', () => {
+    const lock = read('../../../public/sites/world-history-m6/lock.html')
+    expect(lock).toContain('name="robots" content="noindex,nofollow"')
+    expect(lock).toContain("sc.src = 'a/4-1.js'")
+    for (const call of ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'localStorage', 'sessionStorage', 'https://']) expect(lock).not.toContain(call)
+    for (const f of ['index.html', 'app.js', 'data.js']) expect(read(`../../../public/sites/world-history-m6/${f}`)).not.toContain('lock.html')
+    expect(read('../../../public/sites/classn-pdf.js')).toContain("typeof src === 'function' ? await src() : src")
+  })
+
   it('ม.6 has one page of 6 chapters in curriculum order, and each story steps back to its chapter', () => {
     const hub = read('../../../public/sites/world-history-m6/index.html')
     const data = read('../../../public/sites/world-history-m6/data.js')
