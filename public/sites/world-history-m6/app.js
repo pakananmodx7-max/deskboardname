@@ -139,11 +139,14 @@
   const two = (key, shut) => shut
     ? `<div class="two"><button type="button" class="btn" data-unlock="${key}:view">${ic('eye')}ดู</button><button type="button" class="btn y" data-unlock="${key}:pdf">${ic('dl')}PDF</button></div>`
     : `<div class="two"><button type="button" class="btn" data-view="${key}">${ic('eye')}<span>ดู</span></button><button type="button" class="btn y" data-pdf="${key}">${ic('dl')}<span>PDF</span></button></div>`
+  /* ภาพหน้าแรกของเอกสาร: เฉลยที่ล็อกใช้หน้าแรกของใบงานแทน จึงไม่มีคำตอบในภาพหรือในไฟล์ภาพ */
+  const thumbOf = (k, n) => { const c = CHAPTERS[n - 1]; if (k !== 'a') return c.docs[k] ? `${k}/${n}-1.webp` : ''; return c.docs.w ? `w/${n}-1.webp` : '' }
+  const thumb = (src, k) => src ? `<span class="th${k === 'a' ? ' lk' : ''}"><img src="${src}" alt="" loading="lazy" width="1240" height="1754">${k === 'a' ? ic('lock') : ''}</span>` : ''
   const docTile = (k, d, small, n) => {
     const [name, cls] = KN[k]
     const lock = k === 'a' ? ic('lock') : ''
-    if (!d) return `<div class="doc ${cls} none"><b>${name} ${lock}</b><small>รออัปเดต</small>${small ? '' : `<div class="two"><span class="btn off">${ic('eye')}ดู</span><span class="btn y off">${ic('dl')}PDF</span></div>`}</div>`
-    return `<div class="doc ${cls}"><b>${name} ${lock}</b><small>${d.pages} หน้า</small>${two(`${n}:${k}`, k === 'a' && d.lock && !KEYS[n])}</div>`
+    if (!d) return `<div class="doc ${cls} none">${thumb(thumbOf(k, n), k)}<b>${name} ${lock}</b><small>รออัปเดต</small>${small ? '' : `<div class="two"><span class="btn off">${ic('eye')}ดู</span><span class="btn y off">${ic('dl')}PDF</span></div>`}</div>`
+    return `<div class="doc ${cls}">${thumb(thumbOf(k, n), k)}<b>${name} ${lock}</b><small>${d.pages} หน้า</small>${two(`${n}:${k}`, k === 'a' && d.lock && !KEYS[n])}</div>`
   }
 
   /* ---------- หน้าแรก ---------- */
@@ -156,12 +159,13 @@
   const book = (k) => {
     const [name, cls] = KN[k]
     const has = CHAPTERS.filter((c) => c.docs[k]), pages = has.reduce((t, c) => t + c.docs[k].pages, 0)
-    return `<div class="bk ${cls}"><div class="bkp">${ic('sheet')}</div><div><h3>${name}ทั้งเล่ม ${k === 'a' ? ic('lock') : ''}</h3><p>${has.length ? `มีแล้ว ${has.length} จาก 6 บท · ${pages} หน้า` : '6 บท · รออัปเดต'}</p>
+    const first = has[0], src = first ? (k === 'a' ? `w/${first.n}-1.webp` : `${k}/${first.n}-1.webp`) : ''
+    return `<div class="bk ${cls}"><div class="bkp${k === 'a' ? ' lk' : ''}">${src ? `<img src="${src}" alt="" loading="lazy" width="1240" height="1754">${k === 'a' ? ic('lock') : ''}` : ic('sheet')}</div><div><h3>${name}ทั้งเล่ม ${k === 'a' ? ic('lock') : ''}</h3><p>${has.length ? `มีแล้ว ${has.length} จาก 6 บท · ${pages} หน้า` : '6 บท · รออัปเดต'}</p>
       ${has.length ? two(`all:${k}`, k === 'a' && has.some((c) => c.docs.a.lock && !KEYS[c.n])) : `<div class="two"><span class="btn off">${ic('eye')}ดูทั้งเล่ม</span><span class="btn y off">${ic('dl')}โหลดทั้งเล่ม</span></div>`}</div></div>`
   }
   const shelf = () => {
     $('#books').innerHTML = ['k', 'w', 'a'].map((k) => book(k)).join('')
-    $('#shelf').innerHTML = CHAPTERS.map((c) => `<div class="row" style="--c:${c.color}"><button type="button" class="rh" data-go="#ch-${c.n}-docs"><small>บทที่ ${c.n}</small><b>${c.title}</b>
+    $('#shelf').innerHTML = CHAPTERS.map((c) => `<div class="row" style="--c:${c.color}"><button type="button" class="rh" data-go="#ch-${c.n}-docs"><small>บทที่ ${c.n}</small><b>${c.title}</b></button>
       <div class="rd">${['k', 'w', 'a'].map((k) => docTile(k, c.docs[k], true, c.n)).join('')}</div></div>`).join('')
   }
   shelf()
