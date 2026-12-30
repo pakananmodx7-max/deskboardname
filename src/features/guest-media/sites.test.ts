@@ -89,6 +89,16 @@ describe('course websites under /sites', () => {
     }
   })
 
+  it('ม.5 teaching slides ship only as an encrypted file and reuse the ม.2 viewer', () => {
+    const ui = read('../../../public/sites/geolab-m5/ui.js')
+    expect(ui).toContain('SLIDES.unlock(c.n, c.lock, p.value, pdf)')
+    const page = read('../../../public/sites/geolab-m5/index.html')
+    expect(page.indexOf('../social-m2/slides.js')).toBeGreaterThan(0)
+    expect(page.indexOf('../social-m2/slides.js')).toBeLessThan(page.indexOf('src="ui.js"'))
+    expect(read('../../../public/sites/geolab-m5/s/2p.bin')).not.toContain('%PDF')
+    expect(read('../../../public/sites/geolab-m5/s/2.bin')).not.toContain('<section')
+  })
+
   it('every sheet with a PDF button also has a button to read it on the page, without downloading', () => {
     const viewer = read('../../../public/sites/classn-pdf.js')
     expect(viewer).toContain('window.classnView = {')
