@@ -75,7 +75,8 @@
 .cnv-p.z img{aspect-ratio:auto}
 .cnv-p.bad{padding:40px 14px;text-align:center;font-weight:700;cursor:default}
 .cnv-f{text-align:center;font-size:13px;margin:-8px 0 16px;color:#5b4a1d}
-@media(min-width:900px){.cnv-p.z{width:1600px}}`
+@media(min-width:900px){.cnv-p.z{width:1600px}}
+.cnv.w .cnv-p{max-width:1400px}.cnv.w .cnv-p.z{max-width:none;width:max(180%,1250px)}`
     document.head.append(st)
   }
   function build() {
@@ -87,7 +88,10 @@
     box.setAttribute('aria-labelledby', 'cnvT')
     box.querySelector('#cnvX').onclick = () => close()
     const body = box.querySelector('#cnvB')
-    body.addEventListener('click', (e) => { const p = e.target.closest('.cnv-p'); if (p && !p.classList.contains('bad')) p.classList.toggle('z') })
+    body.addEventListener('click', (e) => { const p = e.target.closest('.cnv-p'); if (!p || p.classList.contains('bad')) return
+      const r = p.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height, z = p.classList.toggle('z')
+      // a wide page grows a lot, so keep the tapped spot under the finger
+      if (box.classList.contains('w') && e.clientX) { const q = p.getBoundingClientRect(), b = body.getBoundingClientRect(); body.scrollLeft = z ? body.scrollLeft + q.left + fx * q.width - b.left - b.width / 2 : 0; body.scrollTop += q.top + fy * q.height - e.clientY } })
     body.addEventListener('scroll', count, { passive: true })
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) close() })
     addEventListener('popstate', () => { if (pushed) { pushed = false; close(true) } })
@@ -97,14 +101,17 @@
     let n = 1; ps.forEach((p, i) => { if (p.getBoundingClientRect().top < mid) n = i + 1 })
     box.querySelector('#cnvN').textContent = ps.length > 1 ? `หน้า ${n}/${ps.length}` : ''
   }
-  function open(title, pages) {
+  // ratios (optional) = 'width/height' of each page, for pages that are not one A4 sheet, such as an exam page with its notes beside it
+  function open(title, pages, ratios) {
     if (!box) build()
+    box.classList.toggle('w', !!ratios)
     back = document.activeElement
     box.querySelector('#cnvT').textContent = title
     const body = box.querySelector('#cnvB'), N = pages.length
     body.innerHTML = `<p class="cnv-t">แตะที่หน้ากระดาษเพื่อขยาย แตะอีกครั้งเพื่อย่อ</p>` + pages.map((_, i) => `<button type="button" class="cnv-p" aria-label="หน้า ${i + 1} จาก ${N} แตะเพื่อขยายหรือย่อ"><img alt="${title.replace(/"/g, '&quot;')} หน้า ${i + 1}" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async"></button>${N > 1 ? `<p class="cnv-f">หน้า ${i + 1} จาก ${N}</p>` : ''}`).join('')
     body.querySelectorAll('.cnv-p').forEach((b, i) => {
       const im = b.querySelector('img'), p = pages[i]
+      if (ratios) im.style.aspectRatio = ratios[i]
       const bad = () => { b.classList.add('bad'); b.textContent = 'เปิดหน้านี้ไม่ได้ ลองปิดแล้วเปิดใหม่' }
       im.onerror = bad
       if (typeof p === 'function') Promise.resolve().then(p).then((u) => { im.src = u }).catch(bad); else im.src = p

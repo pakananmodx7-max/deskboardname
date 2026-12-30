@@ -111,6 +111,20 @@ describe('course websites under /sites', () => {
     expect(new Set(ids).size).toBe(14)
   })
 
+  it('ม.5 Olympiad answer keys ship only as encrypted files, opened with the teacher code', () => {
+    const dir = '../../../public/sites/geolab-m5/'
+    const w: Record<string, unknown> = {}
+    new Function('window', read(dir + 'exams.js'))(w)
+    const keys = (w.GEO_EXAMS as { y: { keys?: [string, string, number][] }[] }[]).flatMap((r) => r.y.flatMap((x) => x.keys ?? []))
+    expect(keys).toHaveLength(13)
+    expect(w.GEO_EXAM_LOCK).toMatch(/^[\w+/]{22}==$/)
+    for (const [file] of keys) {
+      expect(read(`${dir}x/${file}p.bin`)).not.toContain('%PDF')
+      expect(read(`${dir}x/${file}.bin`)).not.toContain('WEBP')
+    }
+    expect(read(dir + 'ui.js')).toContain('salt: bytes(window.GEO_EXAM_LOCK), iterations: 600000')
+  })
+
   it('ม.6 teaching slides are one deck for every story, shipped only as an encrypted file, with the ม.2 viewer', () => {
     const dir = '../../../public/sites/world-history-m6/'
     const page = read(dir + 'index.html')
