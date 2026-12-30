@@ -119,6 +119,12 @@ describe('course websites under /sites', () => {
     ['geolab-m5', 'GeoLab 3D ม.5'],
     ['exploration-m6', 'ยุคแห่งการสำรวจทางทะเล ม.6'],
     ['reformation-m6', 'การปฏิรูปศาสนา ม.6'],
+    ['modern-m6', 'สมัยใหม่และการเปลี่ยนผ่าน ม.6'],
+    ['ideas-m6', 'กระแสความคิด ม.6'],
+    ['today-m6', 'โลกปัจจุบัน ม.6'],
+    ['time-m6', 'เวลาและหลักฐาน ม.6'],
+    ['ancient-m6', 'อารยธรรมโลกยุคโบราณ ม.6'],
+    ['medieval-m6', 'สมัยกลาง ม.6'],
   ])('%s (%s) is there, asks its own pictures with CORS first, and leaves the file-only bundle out', (dir) => {
     const index = read(`../../../public/sites/${dir}/index.html`)
     expect(index).toContain('<meta charset="utf-8"><script src="classn-cors.js"></script>')
@@ -133,20 +139,50 @@ describe('course websites under /sites', () => {
     ['social-m2', 'social_m2'],
     ['geolab-m5', 'social_m5'],
     ['reformation-m6', 'world_history_m6'],
+    ['modern-m6', 'world_history_m6'],
+    ['ideas-m6', 'world_history_m6'],
+    ['today-m6', 'world_history_m6'],
+    ['time-m6', 'world_history_m6'],
+    ['ancient-m6', 'world_history_m6'],
+    ['medieval-m6', 'world_history_m6'],
     ['world-history-m6', 'world_history_m6'],
+    ['history-map-m6', 'world_history_m6'],
   ])('%s has a button back to its own subject in the library', (dir, subject) => {
     expect(read(`../../../public/sites/${dir}/index.html`)).toContain('<script src="../classn-back.js"></script>')
     expect(read('../../../public/sites/classn-back.js')).toContain(`'${dir}': { subject: '${subject}'`)
   })
 
-  it('ม.6 has one page that lists its stories, and each story steps back to it', () => {
+  it('ม.6 has one page of 6 chapters in curriculum order, and each story steps back to its chapter', () => {
     const hub = read('../../../public/sites/world-history-m6/index.html')
-    expect(hub).toContain('href="../exploration-m6/index.html"')
-    expect(hub).toContain('href="../reformation-m6/index.html"')
-    expect(hub.indexOf('เรื่องที่ 1')).toBeLessThan(hub.indexOf('เรื่องที่ 3'))
-    expect(hub).not.toContain('claude.ai/artifact')
+    const data = read('../../../public/sites/world-history-m6/data.js')
+    expect(hub).toContain('<dialog id="pop"')
+    expect(data).toContain("href: '../exploration-m6/index.html'")
+    expect(data).toContain("href: '../reformation-m6/index.html'")
+    expect(data).toContain("href: '../modern-m6/index.html'")
+    expect(data).toContain("href: '../ideas-m6/index.html'")
+    expect(data).toContain("href: '../today-m6/index.html'")
+    expect(data).toContain("href: '../time-m6/index.html'")
+    expect(data).toContain("href: '../ancient-m6/index.html'")
+    expect(data).toContain("href: '../medieval-m6/index.html'")
+    expect(data).toContain("const MAP = '../history-map-m6/'")
+    const order = ['เวลา การแบ่งยุคสมัย', 'อารยธรรมโลกยุคโบราณ', 'สมัยกลาง', 'สมัยใหม่และการเปลี่ยนผ่าน', 'กระแสความคิดและการล่าอาณานิคม', 'โลกศตวรรษที่ 20–21']
+    const chapters = data.slice(data.indexOf('const CHAPTERS'))
+    const at = order.map((t) => chapters.indexOf(`title: '${t}`))
+    expect(at.every((i) => i > 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    for (const f of [hub, data]) expect(f).not.toContain('claude.ai/artifact')
     const back = read('../../../public/sites/classn-back.js')
-    for (const dir of ['exploration-m6', 'reformation-m6']) expect(back).toMatch(new RegExp(`'${dir}': \\{[^}]*up: '/sites/world-history-m6/index.html'`))
+    for (const dir of ['exploration-m6', 'reformation-m6', 'modern-m6', 'ideas-m6', 'today-m6', 'time-m6', 'ancient-m6', 'medieval-m6', 'history-map-m6']) expect(back).toMatch(new RegExp(`'${dir}': \\{[^}]*up: '/sites/world-history-m6/index.html#`))
+  })
+
+  it('the ม.6 history map from the teacher is there, opens one lesson from #lesson-N, and steps back to the chapters', () => {
+    for (const page of ['index.html', 'colonies.html', 'empires.html']) {
+      const html = read(`../../../public/sites/history-map-m6/${page}`)
+      expect(html).toContain('<script src="../classn-back.js"></script>')
+      expect(html).not.toContain('claude.ai/artifact')
+    }
+    expect(read('../../../public/sites/history-map-m6/index.html')).toContain('<script src="classn-go.js"></script>')
+    expect(read('../../../public/sites/history-map-m6/classn-go.js')).toContain('chapter(+m[1] - 1)')
   })
 
   it('keeps the ม.6 Reformation answer key out of the public site', () => {

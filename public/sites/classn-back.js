@@ -2,15 +2,22 @@
    The site opens in the same tab (and an installed app has no browser buttons), so it needs its own way back.
    GeoLab already has a "กลับ" button on its inner pages, so there this one shows on the home page only.
    In ม.6 chapters it steps back to that site's home first, and from a ม.6 story's home to the list of
-   all ม.6 stories (world-history-m6), which then goes back to the library. */
+   ม.6 page of chapters (world-history-m6), opened on the chapter it came from, which then goes back to the library. */
 (() => {
   const SITES = {
     'social-m2': { subject: 'social_m2', bar: 'header.top .wrap' },
     'history-m1': { subject: 'thai_history_m1', bar: 'header.top .wrap' },
     'geolab-m5': { subject: 'social_m5', bar: 'header.top', own: '#hBack' },
-    'exploration-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html' },
-    'reformation-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html' },
+    'exploration-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-4-2', upLabel: 'บทที่ 4' },
+    'reformation-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-4-3', upLabel: 'บทที่ 4' },
+    'modern-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-4', upLabel: 'บทที่ 4' },
+    'ideas-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-5', upLabel: 'บทที่ 5' },
+    'today-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-6', upLabel: 'บทที่ 6' },
+    'time-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-1', upLabel: 'บทที่ 1' },
+    'ancient-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-2', upLabel: 'บทที่ 2' },
+    'medieval-m6': { subject: 'world_history_m6', bar: '#top', home: '#homeb', title: '#ctitle', up: '/sites/world-history-m6/index.html#ch-3', upLabel: 'บทที่ 3' },
     'world-history-m6': { subject: 'world_history_m6', bar: '#top' },
+    'history-map-m6': { subject: 'world_history_m6', bar: 'header .bar', up: '/sites/world-history-m6/index.html#chapters', upLabel: 'ทุกบท' },
   }
   const site = SITES[(/^\/sites\/([^/]+)\//.exec(location.pathname) || [])[1]]
   if (!site || window.top !== window) return
@@ -37,8 +44,8 @@
     const step = inChapter()
     back.classList.toggle('step', step)
     back.href = step ? '#home' : site.up || `/visit?subject=${site.subject}`
-    back.querySelector('span').textContent = site.up ? 'ทุกเรื่อง' : 'คลังสื่อ'
-    back.setAttribute('aria-label', step ? 'กลับหน้าหลัก' : site.up ? 'กลับไปเลือกเรื่อง' : 'กลับคลังสื่อ')
+    back.querySelector('span').textContent = site.up ? site.upLabel || 'ทุกบท' : 'คลังสื่อ'
+    back.setAttribute('aria-label', step ? 'กลับหน้าหลัก' : site.up ? 'กลับไปหน้าเลือกบท' : 'กลับคลังสื่อ')
     const own = site.own && document.querySelector(site.own)
     back.hidden = !!own && !own.hidden
   }
