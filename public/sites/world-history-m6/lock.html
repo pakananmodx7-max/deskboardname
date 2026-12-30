@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>ล็อกเฉลย ม.6 สำหรับครู</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Mali;font-weight:700;font-display:swap;src:url(../exploration-m6/fonts/mali-thai-700.woff2) format("woff2");unicode-range:U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:Mali;font-weight:700;font-display:swap;src:url(../exploration-m6/fonts/mali-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+:root{--ink:#3b2a1f;--paper:#fff8e6;--line:#3b2a1f;--y:#ffd23f;--g:#d8f5c4;--p:#ffd6e0;--b:#cdeeff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Sarabun",sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+h1,h2{font-family:Mali,system-ui,sans-serif;font-weight:700;line-height:1.35;margin:0}
+h1{font-size:26px}h2{font-size:19px;display:flex;gap:10px;align-items:center}
+p{margin:6px 0 0}
+.n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--y);border:3px solid var(--line);display:grid;place-items:center;font-size:16px}
+.card{background:#fff;border:3px solid var(--line);border-radius:18px;padding:16px;margin-top:16px;box-shadow:0 4px 0 var(--line)}
+.card.off{opacity:.45;pointer-events:none}
+.note{background:var(--b);border:2px dashed var(--line);border-radius:14px;padding:10px 14px;margin-top:14px;font-size:15px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;margin-top:12px;border:3px solid var(--line);border-radius:14px;background:var(--y);font:700 18px Mali,system-ui,sans-serif;color:var(--ink);box-shadow:0 3px 0 var(--line);cursor:pointer}
+.btn:disabled{opacity:.5}
+.file{position:relative}
+.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+input[type=password]{width:100%;margin-top:10px;font:700 26px/1 system-ui;letter-spacing:.4em;text-align:center;padding:12px;border:3px solid var(--line);border-radius:14px;background:#fffdf5}
+ul{margin:8px 0 0;padding-left:22px}
+.msg{min-height:1.6em;margin-top:10px;font-weight:600}
+.msg.bad{color:#b3261e}.msg.ok{color:#22703a}
+</style>
+</head>
+<body>
+<main>
+<h1>ล็อกเฉลย ม.6</h1>
+<p>หน้านี้สำหรับครูเนม ใช้ล็อกเฉลยบทที่ 1 2 3 และ 6 ด้วยรหัสเดียวกับเฉลย ม.2</p>
+<div class="note">รหัสที่พิมพ์อยู่ในเครื่องนี้เท่านั้น ไม่ถูกส่งไปที่ไหน และหน้านี้ไม่ได้บันทึกรหัสไว้</div>
+
+<section class="card" id="s1">
+  <h2><span class="n">1</span>เลือกไฟล์เฉลยก่อนล็อก</h2>
+  <p>เลือกไฟล์ <b>เฉลย_ม6_บท1-2-3-6_ก่อนล็อก.pdf</b> ที่ได้จากแชต</p>
+  <label class="btn file">เลือกไฟล์<input type="file" id="pick" accept="application/pdf,.pdf" multiple></label>
+  <div class="msg" id="m1" role="status"></div>
+</section>
+
+<section class="card off" id="s2">
+  <h2><span class="n">2</span>พิมพ์รหัสแล้วกดล็อก</h2>
+  <p>ใช้รหัสเดียวกับเฉลย ม.2 หน้านี้จะลองเปิดเฉลยบทที่ 4 ด้วยรหัสก่อน ถ้าเปิดได้จึงล็อก</p>
+  <form id="f">
+    <input type="password" id="pin" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="รหัสเฉลย" required>
+    <button class="btn" id="go">ล็อกเฉลย</button>
+  </form>
+  <div class="msg" id="m2" role="status"></div>
+</section>
+
+<section class="card off" id="s3">
+  <h2><span class="n">3</span>บันทึกไฟล์ที่ล็อกแล้ว</h2>
+  <p>กดปุ่มแล้วเลือก <b>บันทึกไปยังแอปไฟล์</b> จากนั้นแนบไฟล์นี้ในแชตกับ Claude</p>
+  <button type="button" class="btn" id="save">บันทึกไฟล์ที่ล็อกแล้ว</button>
+  <div class="msg" id="m3" role="status"></div>
+</section>
+</main>
+<script src="data.js"></script>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s)
+  const NAMES = { 1: 'บทที่ 1', 2: 'บทที่ 2', 3: 'บทที่ 3', 6: 'บทที่ 6' }
+  const OUT = 'm6-locked-keys.txt'
+  let pages = null, locked = null
+  window.LOCKED = {}
+  const b64 = (u) => { let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(t) }
+  const unb64 = (t) => Uint8Array.from(atob(t), (x) => x.charCodeAt(0))
+  const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('')
+  const say = (el, t, cls) => { el.textContent = t; el.className = 'msg' + (cls ? ' ' + cls : '') }
+  const derive = async (pin, salt, use) => crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 300000, hash: 'SHA-256' },
+    await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']),
+    { name: 'AES-GCM', length: 256 }, false, use)
+
+  /* ดึงภาพแต่ละหน้าออกจากไฟล์ PDF ที่ทำไว้ให้ (แต่ละหน้าเป็นภาพ JPEG ที่มีป้าย /CNid(บท-หน้า)) */
+  async function readPack(file) {
+    const u = new Uint8Array(await file.arrayBuffer()), s = new TextDecoder('latin1').decode(u), found = []
+    const re = /\/CNid\((\d+)-(\d+)\)[^>]*?\/Length (\d+)>>stream\n/g
+    let m
+    while ((m = re.exec(s))) {
+      const at = m.index + m[0].length, len = +m[3], d = u.slice(at, at + len)
+      if (d[0] === 0xff && d[1] === 0xd8) found.push({ c: +m[1], p: +m[2], d })
+    }
+    return found
+  }
+
+  $('#pick').onchange = async (e) => {
+    const m1 = $('#m1'); pages = null; $('#s2').classList.add('off'); $('#s3').classList.add('off')
+    try {
+      const all = []
+      for (const f of e.target.files) all.push(...await readPack(f))
+      const by = {}
+      for (const x of all) if (NAMES[x.c]) (by[x.c] = by[x.c] || {})[x.p] = x.d
+      const chs = Object.keys(by).map(Number).sort((a, b) => a - b)
+      if (!chs.length) return say(m1, 'ไฟล์นี้ไม่ใช่ไฟล์เฉลยก่อนล็อก ลองเลือกใหม่อีกครั้ง', 'bad')
+      pages = chs.map((c) => ({ c, list: Object.keys(by[c]).map(Number).sort((a, b) => a - b).map((p) => ({ p, d: by[c][p] })) }))
+      const gap = pages.find((ch) => ch.list.some((x, i) => x.p !== i + 1))
+      if (gap) { pages = null; return say(m1, `${NAMES[gap.c]} มีหน้าขาด ลองเลือกไฟล์ใหม่อีกครั้ง`, 'bad') }
+      say(m1, 'พบเฉลย ' + pages.map((ch) => `${NAMES[ch.c]} มี ${ch.list.length} หน้า`).join(' · '), 'ok')
+      $('#s2').classList.remove('off'); $('#pin').focus()
+    } catch (er) { say(m1, 'อ่านไฟล์ไม่ได้ ลองเลือกใหม่อีกครั้ง', 'bad') }
+  }
+
+  /* ตรวจรหัสกับเฉลยบทที่ 4 ที่ล็อกไว้แล้ว ถ้าเปิดได้แปลว่ารหัสตรงกับเฉลยเดิม */
+  const loadCheck = () => window.LOCKED['4-1'] ? Promise.resolve(window.LOCKED['4-1']) : new Promise((ok, no) => {
+    const sc = document.createElement('script'); sc.src = 'a/4-1.js'
+    sc.onload = () => window.LOCKED['4-1'] ? ok(window.LOCKED['4-1']) : no(new Error('missing')); sc.onerror = no; document.head.append(sc)
+  })
+
+  $('#f').onsubmit = async (ev) => {
+    ev.preventDefault()
+    const go = $('#go'), m2 = $('#m2'), inp = $('#pin'), pin = inp.value
+    if (!pages || go.disabled) return
+    go.disabled = true; locked = null; $('#s3').classList.add('off'); say(m2, 'กำลังตรวจรหัส')
+    try {
+      const raw = unb64(await loadCheck())
+      try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, await derive(pin, unb64(CHAPTERS[3].docs.a.lock), ['decrypt']), raw.slice(12)) }
+      catch (er) { inp.value = ''; inp.focus(); go.disabled = false; return say(m2, 'รหัสไม่ตรงกับเฉลยที่ล็อกไว้แล้ว ยังไม่ได้ล็อกอะไร ลองพิมพ์ใหม่', 'bad') }
+      const out = { kind: 'classn-m6-key-locked', v: 1, made: new Date().toISOString(), chapters: {} }
+      for (const ch of pages) {
+        say(m2, `กำลังล็อก${NAMES[ch.c]}`)
+        const salt = crypto.getRandomValues(new Uint8Array(16)), key = await derive(pin, salt, ['encrypt', 'decrypt']), list = []
+        for (const { p, d } of ch.list) {
+          const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, d))
+          const back = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct))
+          if (back.length !== d.length || back.some((x, i) => x !== d[i])) throw new Error('roundtrip')
+          const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12)
+          list.push({ id: `${ch.c}-${p}`, sha: hex(await crypto.subtle.digest('SHA-256', d)), data: b64(all) })
+        }
+        out.chapters[ch.c] = { salt: b64(salt), pages: list }
+      }
+      inp.value = ''
+      locked = new File([JSON.stringify(out)], OUT, { type: 'text/plain' })
+      say(m2, 'ล็อกเสร็จแล้ว ' + pages.map((ch) => NAMES[ch.c]).join(' '), 'ok')
+      $('#s3').classList.remove('off'); $('#save').focus()
+    } catch (er) { say(m2, er.message === 'missing' || er.type === 'error' ? 'โหลดเฉลยบทที่ 4 ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่' : 'ล็อกไม่สำเร็จ ลองกดล็อกใหม่อีกครั้ง', 'bad') }
+    go.disabled = false
+  }
+
+  $('#save').onclick = async () => {
+    if (!locked) return
+    const m3 = $('#m3')
+    try { if (navigator.canShare && navigator.canShare({ files: [locked] })) { await navigator.share({ files: [locked] }); return say(m3, 'แนบไฟล์ ' + OUT + ' ในแชตกับ Claude ได้เลย', 'ok') } }
+    catch (e) { if (e.name === 'AbortError') return }
+    const u = URL.createObjectURL(locked), a = document.createElement('a')
+    a.href = u; a.download = OUT; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000)
+    say(m3, 'บันทึกแล้ว แนบไฟล์ ' + OUT + ' จากแอปไฟล์ (โฟลเดอร์ดาวน์โหลด) ในแชตกับ Claude', 'ok')
+  }
+})()
+</script>
+</body>
+</html>

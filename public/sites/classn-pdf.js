@@ -1,5 +1,5 @@
 /* โหลดใบงาน ใบความรู้ และชีสเป็น PDF ในเครื่องทันที ไม่ต้องออกจากเว็บ (ม.1 และ ม.5 ม.2 มีตัวสร้าง PDF ของตัวเองและใช้ save จากที่นี่)
-   Any element with data-pdf="<key>" becomes a download button. The page sets window.CLASSN_PDF = key => ({ name, pages: [image urls] }).
+   Any element with data-pdf="<key>" becomes a download button. The page sets window.CLASSN_PDF = key => ({ name, pages: [image urls, or functions that resolve to one] }).
    One sheet picture per A4 page. The pictures are asked for with CORS because these pages have an opaque origin.
    Any element with data-view="<key>" opens the same pages in a full-screen reader on the page itself, no download needed.
    window.classnView.open(title, pages) opens the reader directly; a page is an image url or a function that resolves to one.
@@ -48,7 +48,7 @@
     b.dataset.busy = 1; b.setAttribute('aria-busy', 'true')
     try {
       const { name, pages } = window.CLASSN_PDF(b.dataset.pdf), imgs = []
-      for (const src of pages) { label.textContent = pages.length > 1 ? `กำลังทำ ${imgs.length + 1}/${pages.length}` : 'กำลังทำ'; imgs.push(await jpeg(src)) }
+      for (const src of pages) { label.textContent = pages.length > 1 ? `กำลังทำ ${imgs.length + 1}/${pages.length}` : 'กำลังทำ'; imgs.push(await jpeg(typeof src === 'function' ? await src() : src)) }
       await save({ filename: name.replace(/[\\/:*?"<>|\s]+/g, '_') + '.pdf', data: pdf(imgs) })
       label.textContent = was
     } catch { label.textContent = 'ไม่สำเร็จ ลองอีกครั้ง'; setTimeout(() => { label.textContent = was }, 3500) }
