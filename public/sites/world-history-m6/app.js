@@ -183,7 +183,7 @@
   const openDeck = async () => { await SLIDES.deck(DECK.n); if (location.hash !== VIEW) history.pushState(null, '', VIEW); SLIDES.open(DECK.n, 'สไลด์สอน ' + DECK.title, '#slides', savePdf) }
   function drawDeck(act) {
     deck.innerHTML = `<section class="sls0">${pic('explore')}<div><small>รวม 13 ตอน · ${DECK.pages} หน้า</small><h3>${DECK.title}</h3><p>${DECK.desc}</p>${act
-      ? `<form class="pin"><label>กรอกรหัสเพื่อ${act === 'pdf' ? 'โหลด PDF' : 'เปิดสไลด์'}<input type="password" inputmode="numeric" maxlength="5" autocomplete="off" required></label><button class="btn">${act === 'pdf' ? 'โหลด PDF' : 'เปิดสไลด์'}</button><small role="status"></small></form>`
+      ? `<form class="pin"><label>กรอกรหัสเพื่อ${act === 'pdf' ? 'โหลด PDF' : 'เปิดสไลด์'}<input type="password" inputmode="numeric" maxlength="6" autocomplete="off" required></label><button class="btn">${act === 'pdf' ? 'โหลด PDF' : 'เปิดสไลด์'}</button><small role="status"></small></form>`
       : `<div class="two"><button type="button" class="btn" data-deck="view">${ic('play')}<span>เปิดสไลด์</span></button><button type="button" class="btn" data-deck="pdf">${ic('dl')}<span>โหลด PDF</span></button></div>`}</div></section>`
     if (!act) return
     const f = $('.pin', deck), inp = $('input', f), m = $('small', f), go = $('button', f)

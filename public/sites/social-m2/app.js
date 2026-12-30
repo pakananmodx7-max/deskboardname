@@ -59,7 +59,7 @@ function slides(c, pdf) {
     chapter(c);
     return SLIDES.deck(c.n).then(() => { if (same()) SLIDES.open(c.n, `สไลด์สอน บทที่ ${c.n} ${c.title}`, `#c${c.n}`, (b, s) => slidePdf(c, b, s)); }).catch(() => { if (same()) page.innerHTML = `${head}<p class="tip">${fail}</p>${foot}`; });
   }
-  page.innerHTML = `${head}<div class="pin">${ic("lock")}<label for="pin">กรอกรหัสเพื่อ${pdf ? "โหลด PDF" : "เปิดสไลด์"}</label><input id="pin" type="password" inputmode="numeric" maxlength="5" autocomplete="off"><button class="btn y" id="pinb">${pdf ? "โหลด PDF" : "เปิดสไลด์"}</button><p id="pinm" role="status"></p></div>${foot}`;
+  page.innerHTML = `${head}<div class="pin">${ic("lock")}<label for="pin">กรอกรหัสเพื่อ${pdf ? "โหลด PDF" : "เปิดสไลด์"}</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"><button class="btn y" id="pinb">${pdf ? "โหลด PDF" : "เปิดสไลด์"}</button><p id="pinm" role="status"></p></div>${foot}`;
   const p = $("#pin"), b = $("#pinb"), m = $("#pinm"), go = async () => {
     if (!p.value || b.disabled) return; b.disabled = true; m.textContent = pdf ? "กำลังเตรียมไฟล์ รอสักครู่" : "กำลังเปิดสไลด์ รอสักครู่";
     try { const x = await SLIDES.unlock(c.n, c.slides.lock, p.value, !!pdf); if (same()) pdf ? slides(c, x) : route(); }
