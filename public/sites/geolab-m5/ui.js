@@ -8,7 +8,7 @@ const IC = {
   pic: '<path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/><circle cx="15.500" cy="9" r="1.500"/>',
   more: '<path d="M4 6h16M4 12h16M4 18h16"/>', land: '<path d="M3 19l6-11 4 6 2-3 6 8z"/>', rock: '<path d="M5 17l2-8 6-4 6 5-1 8z"/>',
   pin: '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.4"/>', doc: '<path d="M5 4h14v16H5zM9 9h6M9 13h6"/>', board: '<path d="M3 4h18v12H3zM8 20h8M12 16v4"/>',
-  tree: '<path d="M12 4v6M6 20v-5h12v5M12 10v5M9 4h6"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>'
+  tree: '<path d="M12 4v6M6 20v-5h12v5M12 10v5M9 4h6"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>'
 };
 /* ไฟล์ PDF ใน Google Drive ของครู: เปลี่ยนรหัสไฟล์ที่นี่เมื่ออัปไฟล์ใหม่ */
 const FOLDER = 'https://drive.google.com/drive/folders/1gOOjeHv-7_6HfiLQViQpDLE5ubEz9dzK';
@@ -65,12 +65,56 @@ const scene = s => `<a class="gs" href="${s.h}"><span class="gsi"><img src="${s.
 
 /* สไลด์สอนแยกตามบทในหนังสือ (คนละเลขกับหน่วยของเว็บ) us = หน่วยของเว็บที่เกี่ยวข้อง */
 const DECKS = [{ n: 2, t: 'ปฏิสัมพันธ์เชิงภูมิศาสตร์', d: 'โครงสร้างโลก แผ่นเปลือกโลก หิน ภูเขาไฟ แผ่นดินไหว แม่น้ำ ถ้ำ ชายฝั่ง ลม และธารน้ำแข็ง', p: 101, img: 'art/cov-3.webp', us: [1, 2, 3], lock: 'R0uq8n+oNC/nEKHmt85Z2w==' }];
+/* ข้อสอบโอลิมปิก: ข้อมูลอยู่ใน exams.js หน้านี้พาไปโหลดไฟล์จริงที่คลังข้อสอบของ สอวน. */
+const EX = window.GEO_EXAMS, EXN = EX.reduce((s, r) => s + r.y.length, 0), nb = x => `<span class="nb">${x}</span>`;
+const exMap = r => `<ul class="exm">${r.map(([a, b, t, u]) => { const k = b - a + 1; return `<li><span class="exq">${nb(`ข้อ ${a}–${b}`)}</span><span class="ext"><b>${t}</b><i style="width:${Math.round(k / 28 * 100)}%"></i></span><span class="exk">${nb(`${k} ข้อ`)}</span>${u ? `<span class="exu">${u.map(n => `<a href="#/u/${n}" aria-label="เรียนหน่วยที่ ${n} ${unit(n).t}">หน่วย ${n}</a>`).join('')}</span>` : ''}</li>`; }).join('')}</ul>`;
+const exParts = r => `<ul class="exp">${r.map(x => `<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ul>`;
+const exKeys = x => `<div class="exa"><p>${ic('lock')}<b>เฉลยพร้อมคำอธิบาย</b><small>สำหรับครู</small></p><ul>${x.keys.map(([k, t, n]) => `<li><span><b>${t}</b><small>${n} หน้า</small></span><button type="button" data-key="${k}" aria-label="ดู${t} ปี ${x.n}">${ic('eye')}<span>ดู</span></button><button type="button" data-key="${k}" data-dl="1" aria-label="โหลด PDF ${t} ปี ${x.n}">${ic('down')}<span>PDF</span></button></li>`).join('')}</ul></div>`;
+const exCard = x => `<article class="exc"><div class="exy"><small>พ.ศ.</small><b>${x.n}</b></div><div class="exd"><h3>${x.t}</h3>${x.d ? `<p>${x.d}</p>` : ''}<a class="exl" href="https://www.posn.or.th/examinations/${x.id}/" target="_blank" rel="noopener" aria-label="โหลดข้อสอบ ${x.t} ปี ${x.n} ที่เว็บ สอวน.">${ic('down')}<span>โหลดที่เว็บ สอวน.</span></a></div>${x.map ? `<details><summary>ข้อไหนออกเรื่องอะไร</summary>${exMap(x.map)}</details>` : x.parts ? `<details><summary>ในชุดมีข้อสอบอะไรบ้าง</summary>${exParts(x.parts)}</details>` : ''}${x.keys ? exKeys(x) : ''}</article>`;
+/* เฉลยข้อสอบโอลิมปิก: กรอกรหัสครั้งเดียวเปิดได้ทุกชุดจนกว่าจะปิดหน้า รหัสไม่ถูกเก็บไว้ในเว็บ */
+const EXKEY = (() => {
+  let key = null; const urls = {}, bytes = t => Uint8Array.from(atob(t), x => x.charCodeAt(0));
+  const get = f => fetch(`x/${f}.bin`).then(r => { if (!r.ok) throw new Error('load'); return r.arrayBuffer(); });
+  const open = (b, k) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12));
+  const find = k => { for (const r of EX) for (const x of r.y) for (const q of x.keys || []) if (q[0] === k) return `${q[1]} ${r.s} ปี ${x.n}`; };
+  async function pages(k, kk) {
+    if (urls[k]) return urls[k];
+    const buf = await open(await get(k), kk), len = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len)));
+    let at = 4 + len; return (urls[k] = h.map(([w, hh, n]) => { const u = URL.createObjectURL(new Blob([new Uint8Array(buf, at, n)], { type: 'image/webp' })); at += n; return { u, r: `${w}/${hh}` }; }));
+  }
+  async function run(k, dl, kk) {
+    if (dl) { const d = await open(await get(k + 'p'), kk); key = kk; return () => classnPdf.save({ filename: find(k).replace(/\s+/g, '_') + '.pdf', data: new Blob([d], { type: 'application/pdf' }) }); }
+    const p = await pages(k, kk); key = kk; return () => classnView.open(find(k), p.map(x => x.u), p.map(x => x.r));
+  }
+  function ask(k, dl) {
+    const d = document.createElement('dialog'); d.className = 'exd-pin'; d.setAttribute('aria-labelledby', 'exPinL');
+    d.innerHTML = `<form class="gpin" method="dialog"><label for="exPin" id="exPinL">กรอกรหัสเพื่อ${dl ? 'โหลด' : 'เปิด'} ${find(k).split(/(?= รอบที่| ระดับ| ปี )/).map(x => nb(x.trim())).join(' ')}</label><input id="exPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"><button type="submit">${dl ? 'โหลด PDF' : 'เปิดเฉลย'}</button><button type="button" class="c">ยกเลิก</button><p role="status"></p></form>`;
+    document.body.append(d); const p = d.querySelector('input'), b = d.querySelector('[type=submit]'), m = d.querySelector('p');
+    d.onclose = () => d.remove(); d.querySelector('.c').onclick = () => d.close();
+    d.querySelector('form').onsubmit = async e => {
+      e.preventDefault(); if (!p.value || b.disabled) return; b.disabled = true; m.textContent = 'กำลังเปิด รอสักครู่';
+      try {
+        const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(p.value), 'PBKDF2', false, ['deriveKey']);
+        const kk = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes(window.GEO_EXAM_LOCK), iterations: 600000, hash: 'SHA-256' }, raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+        const f = await run(k, dl, kk); if (!d.isConnected) return; d.close(); f();
+      } catch (x) { b.disabled = false; m.textContent = x.name === 'OperationError' ? 'รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง' : 'เปิดไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'; p.value = ''; p.focus(); }
+    };
+    d.showModal(); p.focus();
+  }
+  async function press(b) {
+    const k = b.dataset.key, dl = !!b.dataset.dl; if (!key) return ask(k, dl); if (b.disabled) return;
+    const s = b.querySelector('span'), was = s.textContent; b.disabled = true; s.textContent = 'รอสักครู่';
+    try { (await run(k, dl, key))(); s.textContent = was; } catch (e) { s.textContent = 'ลองอีกครั้ง'; setTimeout(() => { s.textContent = was; }, 3500); }
+    b.disabled = false;
+  }
+  return { press };
+})();
 const deckCard = c => `<section class="gsl"><img src="${c.img}" alt="" loading="lazy"><div><small>บทที่ ${c.n} · ${c.p} หน้า</small><h3>${c.t}</h3><p>${c.d}</p><div class="gb"><a class="b1" href="#/slides/${c.n}">เปิดสไลด์</a><a class="b2" href="#/slides/${c.n}/pdf">โหลด PDF</a></div></div></section>`;
 window.GEO = {
   hist: [], y: 0,
   side(t) {
     const cu = unitOf(t), li = (h, k, th, on, em) => `<li><a href="${h}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${ic(k)}<span>${th}</span>${em ? `<em>${em}</em>` : ''}</a></li>`;
-    return `<ul>${li('#/', 'home', 'หน้าหลัก', t.v === 'home')}${li('#/sheets', 'sheet', 'ชีสสอนทุกหน่วย', t.v === 'sheets', '7')}${li('#/slides', 'board', 'สไลด์สอน', t.v === 'slides')}${li('#/labs', 'cube', 'ฉาก 3 มิติทั้งหมด', t.v === 'labs')}${li('#/know', 'pic', 'คลังภาพความรู้', t.v === 'know')}</ul>
+    return `<ul>${li('#/', 'home', 'หน้าหลัก', t.v === 'home')}${li('#/sheets', 'sheet', 'ชีสสอนทุกหน่วย', t.v === 'sheets', '7')}${li('#/slides', 'board', 'สไลด์สอน', t.v === 'slides')}${li('#/exams', 'doc', 'ข้อสอบโอลิมปิก', t.v === 'exams', String(EXN))}${li('#/labs', 'cube', 'ฉาก 3 มิติทั้งหมด', t.v === 'labs')}${li('#/know', 'pic', 'คลังภาพความรู้', t.v === 'know')}</ul>
      <h3>6 บทเรียน</h3><ul class="su">${CH.map(c => `<li><a href="#/u/c${c.n}" style="--uc:${c.c}" class="${t.v === 'u' && t.a === 'c' + c.n ? 'on' : ''}"><i>${c.n}</i><span>${c.t}</span></a></li>`).join('')}</ul>
      <h3>ชีสสอน 7 หน่วย</h3><ul class="su">${U.map(u => `<li><a href="#/u/${u.n}" style="--uc:${u.c}" class="${cu === u.n ? 'on' : ''}"><i>${u.n}</i><span>${u.t}</span></a></li>`).join('')}</ul>
      <h3>เครื่องมือช่วยเรียน</h3><ul>${li('#/library', 'land', 'รายละเอียดภูมิลักษณ์', t.v === 'library')}${TOOLS.slice(1).map(x => li(x[0], x[1], x[2], '#/' + t.v === x[0])).join('')}</ul>
@@ -81,10 +125,10 @@ window.GEO = {
     const n = unitOf(t), u = unit(n), a = ['<a href="#/">หน้าหลัก</a>'], c = t.v === 'u' && /^c/.test(t.a) ? chap(t.a.slice(1)) : null, uc = u && chOf(n);
     if (c) return a.concat(`<b>บทที่ ${c.n} ${c.t}</b>`).join('<i>›</i>');
     if (uc && ['u', 'sheet', 'lab'].includes(t.v)) a.push(`<a href="#/u/c${uc.n}">บทที่ ${uc.n}</a>`);
-    if (t.v === 'sheets') a.push('<b>ชีสสอน</b>'); else if (t.v === 'slides') a.push(t.a ? `<a href="#/slides">สไลด์สอน</a><i>›</i><b>บทที่ ${+t.a}</b>` : '<b>สไลด์สอน</b>'); else if (t.v === 'labs') a.push('<b>ฉาก 3 มิติ</b>'); else if (t.v === 'know') a.push(u ? `<a href="#/know">คลังภาพความรู้</a><i>›</i><b>หน่วยที่ ${n} ${u.t}</b>` : '<b>คลังภาพความรู้</b>');
+    if (t.v === 'sheets') a.push('<b>ชีสสอน</b>'); else if (t.v === 'exams') a.push('<b>ข้อสอบโอลิมปิก</b>'); else if (t.v === 'slides') a.push(t.a ? `<a href="#/slides">สไลด์สอน</a><i>›</i><b>บทที่ ${+t.a}</b>` : '<b>สไลด์สอน</b>'); else if (t.v === 'labs') a.push('<b>ฉาก 3 มิติ</b>'); else if (t.v === 'know') a.push(u ? `<a href="#/know">คลังภาพความรู้</a><i>›</i><b>หน่วยที่ ${n} ${u.t}</b>` : '<b>คลังภาพความรู้</b>');
     else if (u) a.push(t.v === 'u' ? `<b>หน่วยที่ ${n} ${u.t}</b>` : `<a href="#/u/${n}">หน่วยที่ ${n} ${u.t}</a>`);
     if (t.v === 'sheet') a.push('<b>ชีสสอน</b>');
-    return ['u', 'slides', 'sheet', 'sheets', 'lab', 'labs', 'know', 'home'].includes(t.v) ? (t.v === 'home' ? '' : a.join('<i>›</i>')) : null;
+    return ['u', 'slides', 'exams', 'sheet', 'sheets', 'lab', 'labs', 'know', 'home'].includes(t.v) ? (t.v === 'home' ? '' : a.join('<i>›</i>')) : null;
   },
   home() {
     return `<div class="gh"><section class="ghero"><img src="art/poster.webp" alt="ภาพวาดภูเขา ภูเขาไฟ แม่น้ำ และทะเล" width="2200" height="817"><div class="ghx"><h1>ภูมิศาสตร์ ม.5</h1><p>GeoLab 3D กับครูเนม เรียน 6 บท ด้วยฉาก 3 มิติและใบความรู้ภาพวาด</p><div class="gb"><a class="b1" href="#gchap">เลือกบทเรียน</a><a class="b2" href="#glib">คลังใบงาน</a></div></div>${nem}</section>
@@ -94,6 +138,7 @@ window.GEO = {
       <div class="cbooks"><div class="cbook"><img src="${pg(1, 1)}" alt="หน้าแรกของใบความรู้" loading="lazy"><div><h3>ใบความรู้ทั้งเล่ม</h3><p>${U.length} หน่วย ${U.reduce((s, u) => s + u.p, 0)} หน้า</p>${see('all', 'ดูทั้งเล่ม')}${get('all', 'โหลดทั้งเล่ม')}</div></div>${slot('ใบงานทั้งเล่ม', 'ยังไม่มีใบงานในทุกบท')}${slot('เฉลยทั้งเล่ม', 'จะล็อกด้วยรหัสเมื่อเติมแล้ว')}</div>
       <div class="cshelf">${CH.map(shelf).join('')}</div><a class="cb call" href="#/sheets">${ic('sheet')}<span>ชีสสอนแยก 7 หน่วยแบบเดิม</span></a></section>
     <h2>สไลด์สอน</h2>${DECKS.map(deckCard).join('')}
+    <h2>ข้อสอบโอลิมปิก</h2><section class="exh"><div><h3>ข้อสอบภูมิศาสตร์โอลิมปิก สอวน.</h3><p>${EXN} ชุด แยกตามรอบและปี พร้อมสรุปว่าข้อไหนออกเรื่องอะไร</p></div><div class="exr">${EX.map(r => `<a href="#/exams?r=${r.k}" style="--uc:${r.c}"><b>${r.s}</b><small>${r.y.length} ปี</small></a>`).join('')}</div></section>
     <h2>คลังความรู้</h2><div class="gt">${TOOLS.map(x => `<a href="${x[0]}">${ic(x[1])}<b>${x[2]}</b><small>${x[3]}</small></a>`).join('')}</div>
     <section class="gcr"><img src="img/teacher.png" alt="ภาพการ์ตูนครูเนม"><div><b>จัดทำโดยครูเนม</b><p>กลุ่มสาระสังคมศึกษา ศาสนา และวัฒนธรรม<br>โรงเรียนสักงามวิทยา</p><a href="#/teacher">เปิดโหมดนำเสนอสำหรับครู</a></div></section></div>`;
   },
@@ -118,6 +163,13 @@ window.GEO = {
     <h2>ดูฉาก 3 มิติ</h2><div class="gsg">${u.s.map(scene).join('')}</div>
     <h2>อ่านชีสสอน</h2><div class="ush"><a class="ust" href="#/sheet/${u.n}"><img src="sheets/${u.n}-t.webp" alt="หน้าแรกของชีสหน่วยที่ ${u.n}" loading="lazy"></a><ul>${main.map(x => `<li><a href="#/sheet/${u.n}?p=${x[2]}"><span>${x[1]}</span><b>หน้า ${x[2]}</b></a></li>`).join('')}<li class="rv"><a href="#/sheet/${u.n}?p=${(u.toc.find(x => /ทบทวน/.test(x[1])) || [0, 0, 1])[2]}"><span>ข้อสอบทบทวน</span><b>หน้า ${(u.toc.find(x => /ทบทวน/.test(x[1])) || [0, 0, 1])[2]}</b></a></li></ul></div>
     <nav class="un">${a ? `<a href="#/u/${a.n}" style="--uc:${a.c}"><small>หน่วยก่อนหน้า</small><b>${a.n}. ${a.t}</b></a>` : '<span></span>'}${b ? `<a class="nx" href="#/u/${b.n}" style="--uc:${b.c}"><small>หน่วยถัดไป</small><b>${b.n}. ${b.t}</b></a>` : ''}</nav></div>`;
+  },
+  exams() {
+    return `<div class="gh"><h1>ข้อสอบภูมิศาสตร์โอลิมปิก</h1><p class="glead">ข้อสอบจริงของมูลนิธิ สอวน. ${EXN} ชุด แยกตามรอบสอบ แล้วเรียงจากปีล่าสุด</p>
+      <nav class="exn" aria-label="เลือกรอบสอบ">${EX.map(r => `<button type="button" data-ex="${r.k}" style="--uc:${r.c}"><b>${r.s}</b><small>${r.y.length} ปี</small></button>`).join('')}</nav>
+      <p class="exi">กดโหลดแล้วจะไปที่คลังข้อสอบของ สอวน. ให้เลือกว่าเราเป็นใครและจะเอาไปทำอะไร แล้วกดดาวน์โหลดไฟล์</p>
+      ${EX.map(r => `<section class="exs" id="ex-${r.k}" style="--uc:${r.c}"><div class="exb"><h2>${r.t}</h2><p>${r.d}</p></div>${r.y.map(exCard).join('')}${r.no ? `<p class="exo">${r.no}</p>` : ''}</section>`).join('')}
+      <p class="exo">ข้อสอบเป็นลิขสิทธิ์ของมูลนิธิ สอวน. หน้านี้รวมลิงก์ไปยังต้นฉบับ ส่วนการแบ่งเรื่องตามเลขข้อเป็นการสรุปโดยประมาณเพื่อช่วยอ่านสอบ เฉลยจัดทำเพื่อใช้สอน ไม่ใช่เฉลยทางการของ สอวน. เปิดได้เมื่อมีรหัสของครู</p></div>`;
   },
   labs() {
     return `<div class="gh"><h1>ฉาก 3 มิติ</h1><p class="glead">เรียงตามหน่วยในชีสสอน หน่วยที่ 1–6 อยู่ในบทที่ 2 หน่วยที่ 7 อยู่ในบทที่ 5 แตะเลขหน่วยเพื่อข้ามไป</p>${strip(n => '#/labs?u=' + n)}
@@ -199,6 +251,7 @@ window.GEO = {
     const z = document.getElementById('gz'); if (z) z.remove();
     const go = id => { const e = document.getElementById(id); if (e) e.scrollIntoView({ block: 'start' }); };
     if (t.v === 'labs' && t.q && t.q.u) go('lu' + t.q.u);
+    if (t.v === 'exams') { if (t.q && t.q.r) go('ex-' + t.q.r); document.querySelector('.exn').onclick = e => { const b = e.target.closest('button'); if (b) go('ex-' + b.dataset.ex); }; document.querySelectorAll('.exa').forEach(a => { a.onclick = e => { const b = e.target.closest('[data-key]'); if (b) EXKEY.press(b); }; }); }
     if (t.v === 'know' && t.q && t.q.t) go('kk' + t.q.t);
     const kt = document.querySelector('.kt'); if (kt) kt.onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.j); };
     const n = unitOf(t), u = unit(n), bar = document.getElementById('gbar');
