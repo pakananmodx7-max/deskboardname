@@ -38,7 +38,7 @@ function unitOf(t) {
 const scene = s => `<a class="gs" href="${s.h}"><span class="gsi"><img src="${s.i}" alt="" loading="lazy"></span><b>${s.t}</b></a>`;
 
 /* สไลด์สอนแยกตามบทในหนังสือ (คนละเลขกับหน่วยของเว็บ) us = หน่วยของเว็บที่เกี่ยวข้อง */
-const DECKS = [{ n: 2, t: 'ปฏิสัมพันธ์เชิงภูมิศาสตร์', d: 'โครงสร้างโลก แผ่นเปลือกโลก หิน ภูเขาไฟ แผ่นดินไหว แม่น้ำ ถ้ำ ชายฝั่ง ลม และธารน้ำแข็ง', p: 101, img: 'art/cov-3.webp', us: [1, 2, 3], lock: 'ECZb2P71z6q1dQwDBZjI+A==' }];
+const DECKS = [{ n: 2, t: 'ปฏิสัมพันธ์เชิงภูมิศาสตร์', d: 'โครงสร้างโลก แผ่นเปลือกโลก หิน ภูเขาไฟ แผ่นดินไหว แม่น้ำ ถ้ำ ชายฝั่ง ลม และธารน้ำแข็ง', p: 101, img: 'art/cov-3.webp', us: [1, 2, 3], lock: 'R0uq8n+oNC/nEKHmt85Z2w==' }];
 const deckCard = c => `<section class="gsl"><img src="${c.img}" alt="" loading="lazy"><div><small>บทที่ ${c.n} · ${c.p} หน้า</small><h3>${c.t}</h3><p>${c.d}</p><div class="gb"><a class="b1" href="#/slides/${c.n}">เปิดสไลด์</a><a class="b2" href="#/slides/${c.n}/pdf">โหลด PDF</a></div></div></section>`;
 window.GEO = {
   hist: [], y: 0,
@@ -188,7 +188,7 @@ window.GEO = {
       wrap(deckCard(c));
       SLIDES.deck(c.n).then(() => { if (same()) SLIDES.open(c.n, name, '#/slides', save); }).catch(() => { if (same()) wrap(`<p>${fail}</p>`); }); return;
     }
-    wrap(`<div class="gpin"><label for="slPin">กรอกรหัสเพื่อ${pdf ? 'โหลด PDF' : 'เปิดสไลด์'}</label><input id="slPin" type="password" inputmode="numeric" maxlength="5" autocomplete="off"><button type="button" id="slGo">${pdf ? 'โหลด PDF' : 'เปิดสไลด์'}</button><p id="slMsg" role="status"></p></div>`);
+    wrap(`<div class="gpin"><label for="slPin">กรอกรหัสเพื่อ${pdf ? 'โหลด PDF' : 'เปิดสไลด์'}</label><input id="slPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"><button type="button" id="slGo">${pdf ? 'โหลด PDF' : 'เปิดสไลด์'}</button><p id="slMsg" role="status"></p></div>`);
     const p = document.getElementById('slPin'), b = document.getElementById('slGo'), m = document.getElementById('slMsg');
     const go = async () => {
       if (!p.value || b.disabled) return; b.disabled = true; m.textContent = pdf ? 'กำลังเตรียมไฟล์ รอสักครู่' : 'กำลังเปิดสไลด์ รอสักครู่';

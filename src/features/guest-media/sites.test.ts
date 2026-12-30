@@ -99,6 +99,18 @@ describe('course websites under /sites', () => {
     expect(read('../../../public/sites/geolab-m5/s/2.bin')).not.toContain('<section')
   })
 
+  it('ม.6 teaching slides are one deck for every story, shipped only as an encrypted file, with the ม.2 viewer', () => {
+    const dir = '../../../public/sites/world-history-m6/'
+    const page = read(dir + 'index.html')
+    expect(page).toContain('id="slides"')
+    expect(page.indexOf('../social-m2/slides.js')).toBeGreaterThan(0)
+    expect(page.indexOf('../social-m2/slides.js')).toBeLessThan(page.indexOf('src="app.js"'))
+    expect(read(dir + 'app.js')).toContain("SLIDES.unlock(DECK.n, DECK.lock, inp.value, act === 'pdf')")
+    expect(read(dir + 'data.js')).toMatch(/const DECK = \{ n: 6, pages: 105,/)
+    expect(read(dir + 's/6p.bin')).not.toContain('%PDF')
+    expect(read(dir + 's/6.bin')).not.toContain('<section')
+  })
+
   it('every sheet with a PDF button also has a button to read it on the page, without downloading', () => {
     const viewer = read('../../../public/sites/classn-pdf.js')
     expect(viewer).toContain('window.classnView = {')
