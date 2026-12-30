@@ -188,17 +188,23 @@
   const tabs = (c, on) => `<div class="tabs" role="tablist">${[['', 'เรื่องในบท', c.topics.length + ' เรื่อง'], ['media', 'สื่อการเรียน', c.media.length ? c.media.length + ' ชิ้น' : 'รออัปเดต'], ['docs', 'ใบความรู้ ใบงาน', 'แยกบท']]
     .map(([k, t, s]) => `<button type="button" role="tab" aria-selected="${on === k}" data-tab="#ch-${c.n}${k ? '-' + k : ''}">${t}<small>${s}</small></button>`).join('')}</div>`
 
-  const head = (c, sub) => `<div class="ph" style="--c:${c.color}">${pic(c.art, 'phi')}<div><small>บทที่ ${c.n} ${sub ? '· ' + sub : ''}</small><h2 id="popt">${c.title}</h2>${pill(STAT[c.status])}</div>
-    <button type="button" class="px" data-close aria-label="ปิดหน้าต่าง">${ic('x')}</button></div>`
+  /* หัวหน้าต่าง: พื้นสีอ่อนของบท ภาพบทใหญ่เต็มกว้าง (หน้าเรื่องย่อยใช้หัวแบบเล็ก) */
+  const head = (c, sub) => `<div class="ph${sub ? ' sm' : ''}"><div class="phx"><div class="phk"><span>บทที่ ${c.n}</span>${sub ? `<span class="phs">${sub}</span>` : pill(STAT[c.status])}</div><h2 id="popt">${c.title}</h2></div>
+    <button type="button" class="px" data-close aria-label="ปิดหน้าต่าง">${ic('x')}</button>${sub ? '' : `<div class="phb">${pic(c.art)}</div>`}</div>`
+  const tpic = (t) => `t/${t.id.replace('.', '-')}.webp`
 
   function viewTopics(c) {
     let g = ''
     const rows = c.topics.map((t) => {
       const gh = t.group && t.group !== g ? `<li class="grp">${(g = t.group)}</li>` : ''
-      return `${gh}<li><button type="button" class="tp ${t.status}" data-go="#ch-${c.n}-${t.id.split('.')[1]}"><span class="no">${t.id}</span><span class="tt"><b>${t.title}</b><small>${t.era ? t.era + ' · ' : ''}${TSTAT[t.status][0]}</small></span>${ic('next')}</button></li>`
+      return `${gh}<li><button type="button" class="tp ${t.status}" data-go="#ch-${c.n}-${t.id.split('.')[1]}"><span class="tpi"><img src="${tpic(t)}" alt="" loading="lazy" decoding="async"></span><span class="tt"><span class="no">${t.id}</span><b>${t.title}</b><small>${t.era ? t.era + ' · ' : ''}${TSTAT[t.status][0]}</small></span>${ic('next')}</button></li>`
     }).join('')
+    const m0 = c.media.length && MEDIA[c.media[0]], d0 = c.docs.k && `k/${c.n}-1.webp`
+    const more = `<h4 class="sh">ในบทที่ ${c.n} ยังมี</h4><div class="more">
+      <button type="button" class="mo" data-tab="#ch-${c.n}-media"><span class="mop">${m0 ? pic(m0.art) : ic('play')}</span><b>สื่อการเรียน</b><small>${c.media.length ? c.media.length + ' ชิ้น' : 'รออัปเดต'}</small></button>
+      <button type="button" class="mo" data-tab="#ch-${c.n}-docs"><span class="mop doc">${d0 ? `<img src="${d0}" alt="" loading="lazy">` : ic('sheet')}</span><b>ใบความรู้ ใบงาน</b><small>ของบทที่ ${c.n}</small></button></div>`
     return `${head(c)}${tabs(c, '')}<div class="pc"><p class="lead">${c.short}</p><ul class="tps">${rows}</ul>
-      ${c.status === 'soon' ? '<p class="soonbox">บทนี้กำลังจัดทำ เนื้อหา สื่อ และใบงานจะขึ้นที่นี่เมื่ออัปเดต</p>' : ''}</div>`
+      ${c.status === 'soon' ? '<p class="soonbox">บทนี้กำลังจัดทำ เนื้อหา สื่อ และใบงานจะขึ้นที่นี่เมื่ออัปเดต</p>' : more}</div>`
   }
   function viewMedia(c) {
     return `${head(c)}${tabs(c, 'media')}<div class="pc">${c.media.length ? `<div class="mcs">${c.media.map((id) => mediaCard(id)).join('')}</div>` : '<p class="soonbox">สื่อของบทนี้รออัปเดต</p>'}</div>`
@@ -213,6 +219,7 @@
     const media = (t.media || [])
     return `${head(c, 'เรื่อง ' + t.id)}<div class="pc topic">
       <button type="button" class="bkl" data-up="#ch-${c.n}">${ic('back')}ทุกเรื่องในบทที่ ${c.n}</button>
+      <div class="tpb"><img src="${tpic(t)}" alt="ภาพประกอบเรื่อง ${t.title}" decoding="async"></div>
       <h3><span class="no">${t.id}</span>${t.title}</h3>
       <div class="meta">${t.era ? `<span class="era">${ic('clock')}${t.era}</span>` : ''}${pill(TSTAT[t.status])}</div>
       <p class="sum">${t.sum}</p>
@@ -233,17 +240,21 @@
     const i = c.topics.findIndex((t) => t.id === `${c.n}.${m[2]}`)
     return i < 0 ? { c, v: 'topics' } : { c, v: 'topic', i }
   }
+  /* สีอ่อนของบท: ผสมสีบท 18% กับสีกระดาษ ใช้เป็นพื้นหัวหน้าต่างและแถบสถานะของ iPhone */
+  const tint = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.18 + parseInt('fffaf0'.slice(i - 1, i + 1), 16) * 0.82).toString(16).padStart(2, '0')).join('')
+  const themeMeta = document.querySelector('meta[name="theme-color"]'), themeBase = themeMeta && themeMeta.content
+  const theme = (c) => { if (themeMeta) themeMeta.content = c || themeBase }
   function render() {
     const r = parse(location.hash)
     if (!r) {
       if (pop.open) pop.close()
-      document.body.classList.remove('lock')
+      document.body.classList.remove('lock'); theme()
       current = null
       return
     }
     current = r.c
     body.innerHTML = r.v === 'topic' ? viewTopic(r.c, r.i) : r.v === 'media' ? viewMedia(r.c) : r.v === 'docs' ? viewDocs(r.c) : viewTopics(r.c)
-    pop.style.setProperty('--c', r.c.color)
+    pop.style.setProperty('--c', r.c.color); pop.style.setProperty('--tint', tint(r.c.color)); theme(tint(r.c.color))
     if (!pop.open) pop.showModal()
     document.body.classList.add('lock')
     body.scrollTop = 0

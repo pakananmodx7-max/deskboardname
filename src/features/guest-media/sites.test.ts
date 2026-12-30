@@ -164,6 +164,14 @@ describe('course websites under /sites', () => {
     expect(read('../../../public/sites/classn-back.js')).toContain(`'${dir}': { subject: '${subject}'`)
   })
 
+  it('ม.6 shows a drawn picture for every topic in the chapter windows', () => {
+    const data = read('../../../public/sites/world-history-m6/data.js')
+    const ids = [...data.slice(data.indexOf('const CHAPTERS')).matchAll(/id: '(\d)\.(\d+)'/g)].map((m) => `${m[1]}-${m[2]}`)
+    expect(ids.length).toBeGreaterThanOrEqual(29)
+    for (const id of ids) expect(existsSync(new URL(`../../../public/sites/world-history-m6/t/${id}.webp`, import.meta.url))).toBe(true)
+    expect(read('../../../public/sites/world-history-m6/app.js')).toContain("t/${t.id.replace('.', '-')}.webp")
+  })
+
   it('ม.6 has one page of 6 chapters in curriculum order, and each story steps back to its chapter', () => {
     const hub = read('../../../public/sites/world-history-m6/index.html')
     const data = read('../../../public/sites/world-history-m6/data.js')
