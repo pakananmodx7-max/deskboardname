@@ -9,7 +9,7 @@
   const K = 'stroke="#2b211c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"'
   const ART = {
     time: `<rect x="-360" y="-700" width="1080" height="920" fill="#d9c8f0"/><circle cx="300" cy="44" r="22" fill="#ffd43b" ${K}/>
-      <path d="M0 186h360v34H0z" fill="#9ed36a" ${K}/>
+      <path d="M-360 186h1080v34H-360z" fill="#9ed36a" ${K}/>
       <g ${K}><rect x="58" y="52" width="92" height="20" rx="6" fill="#b07a45"/><rect x="58" y="168" width="92" height="20" rx="6" fill="#b07a45"/>
       <path d="M70 72c0 34 30 40 30 48s-30 14-30 48h68c0-34-30-40-30-48s30-14 30-48z" fill="#eaf6ff"/>
       <path d="M78 160c6-14 24-18 26-26 2 8 20 12 26 26z" fill="#ffcf5e" stroke-width="3"/></g>
@@ -18,30 +18,30 @@
       <text x="244" y="148" text-anchor="middle" font-family="Mali,sans-serif" font-weight="700" font-size="34" fill="#2b211c">ค.ศ.</text>
       <g ${K}><circle cx="300" cy="160" r="20" fill="#bfe6ff"/><path d="M314 174l22 22"/></g>`,
     ancient: `<rect x="-360" y="-700" width="1080" height="920" fill="#ffd9a8"/><circle cx="292" cy="48" r="24" fill="#ffd43b" ${K}/>
-      <path d="M0 176h360v44H0z" fill="#f0c27a" ${K}/>
+      <path d="M-360 176h1080v44H-360z" fill="#f0c27a" ${K}/>
       <path d="M40 176L118 64l78 112z" fill="#f4b860" ${K}/><path d="M118 64l26 112M86 120h62M66 148h102" fill="none" ${K} stroke-width="3"/>
       <g ${K}><rect x="226" y="84" width="96" height="16" rx="3" fill="#fff6e6"/><path d="M220 100h108l-8-16H228z" fill="#fff6e6"/>
       <rect x="236" y="100" width="18" height="76" fill="#fff6e6"/><rect x="266" y="100" width="18" height="76" fill="#fff6e6"/><rect x="296" y="100" width="18" height="76" fill="#fff6e6"/>
       <path d="M216 84l58-30 58 30z" fill="#fff6e6"/></g>`,
     medieval: `<rect x="-360" y="-700" width="1080" height="920" fill="#bfe8dc"/><circle cx="66" cy="44" r="20" fill="#fff6c9" ${K}/>
-      <path d="M0 182h360v38H0z" fill="#8cc56a" ${K}/>
+      <path d="M-360 182h1080v38H-360z" fill="#8cc56a" ${K}/>
       <g ${K}><rect x="96" y="92" width="150" height="90" fill="#d9d2c5"/><rect x="76" y="62" width="44" height="120" fill="#cfc6b6"/><rect x="222" y="62" width="44" height="120" fill="#cfc6b6"/>
       <path d="M76 62v-12h11v12h11v-12h11v12h11v-12" fill="none"/><path d="M222 62v-12h11v12h11v-12h11v12h11v-12" fill="none"/>
       <path d="M150 182v-40a21 21 0 0 1 42 0v40z" fill="#7a4b2a"/><path d="M98 112v20M244 112v20" /></g>
       <g ${K}><path d="M286 96h48v38c0 24-24 38-24 38s-24-14-24-38z" fill="#e8594f"/><path d="M310 106v52M292 124h36" stroke="#fff6e6" stroke-width="7"/></g>`,
     modern: `<rect x="-360" y="-700" width="1080" height="920" fill="#bfe1ff"/><path d="M40 52c0-12 26-12 30-2 8-14 34-6 30 8 14 0 14 18 0 18H44c-14 0-16-20-4-24z" fill="#fff" ${K} stroke-width="3"/>
-      <path d="M0 150c30-10 60 10 90 0s60 10 90 0 60 10 90 0 60 10 90 0v70H0z" fill="#3f8fd0" ${K}/>
+      <path d="M-360 150c30-10 60 10 90 0s60 10 90 0s60 10 90 0s60 10 90 0s60 10 90 0s60 10 90 0s60 10 90 0s60 10 90 0s60 10 90 0s60 10 90 0s60 10 90 0s60 10 90 0v70H-360z" fill="#3f8fd0" ${K}/>
       <g ${K}><path d="M70 146h150l-22 30H96z" fill="#a8693c"/><path d="M140 146V48" /><path d="M140 54c34 8 40 40 0 62z" fill="#fff6e6"/><path d="M140 58c-30 10-34 36 0 54z" fill="#fff6e6"/>
       <path d="M134 74h12M140 66v16" stroke="#e8594f" stroke-width="5"/></g>
       <g ${K}><circle cx="282" cy="92" r="44" fill="#ffd43b"/><circle cx="282" cy="92" r="32" fill="#fff6e6"/>
       <path d="M282 62l9 30-9 30-9-30z" fill="#e8594f"/><path d="M282 92l9 0-9 30-9-30z" fill="#fff"/></g>`,
-    ideas: `<rect x="-360" y="-700" width="1080" height="920" fill="#ffd0dc"/><path d="M0 184h360v36H0z" fill="#9ed36a" ${K}/>
+    ideas: `<rect x="-360" y="-700" width="1080" height="920" fill="#ffd0dc"/><path d="M-360 184h1080v36H-360z" fill="#9ed36a" ${K}/>
       <g ${K}><rect x="40" y="112" width="120" height="72" fill="#d97c4a"/><path d="M40 112l30-22v22l30-22v22l30-22v22l30-22v22" fill="#d97c4a"/>
       <rect x="132" y="52" width="18" height="60" fill="#8d6e63"/><rect x="58" y="134" width="22" height="20" fill="#bfe6ff"/><rect x="96" y="134" width="22" height="20" fill="#bfe6ff"/></g>
       <path d="M140 46c-8-14 10-22 18-14 10-8 26 4 16 16" fill="#e0e0e0" ${K} stroke-width="3"/>
       <g ${K}><path d="M232 184V44" /><path d="M232 48h84l-14 22 14 22h-84z" fill="#ffd43b"/>
       <path d="M262 60l6 10 11 2-8 8 2 11-11-5-10 5 2-11-8-8 11-2z" fill="#e8594f" stroke-width="2.5"/></g>`,
-    today: `<rect x="-360" y="-700" width="1080" height="920" fill="#c9efc1"/><path d="M0 188h360v32H0z" fill="#7fbf5a" ${K}/>
+    today: `<rect x="-360" y="-700" width="1080" height="920" fill="#c9efc1"/><path d="M-360 188h1080v32H-360z" fill="#7fbf5a" ${K}/>
       <g ${K}><circle cx="132" cy="108" r="64" fill="#5cb3f0"/><path d="M96 66c18 6 20 22 10 30s4 22-12 28-24-10-26-24c4-18 14-30 28-34zM150 52c16 4 28 18 34 32-14 2-16 14-26 16s-20-10-16-22 0-18 8-26zM150 120c14-6 30 2 32 14-6 16-18 26-30 30-8-10-14-30-2-44z" fill="#9ed36a" stroke-width="3"/></g>
       <g ${K}><path d="M236 92c20-26 58-26 78-6-14 2-22 8-26 18 18 4 30 16 30 30-26 6-52-4-64-24-8 4-16 4-22-2 4-6 6-12 4-16z" fill="#fff"/>
       <circle cx="252" cy="88" r="3" fill="#2b211c"/><path d="M230 90l-12 4 12 4" fill="#ffd43b" stroke-width="3"/>
@@ -50,20 +50,20 @@
   }
   ART.explore = ART.modern
   /* ภาพของเว็บสมัยใหม่ 3 มิติ: โดมฟลอเรนซ์ วงโคจรดาว และโรงงานกับรถไฟ */
-  ART.renai = `<rect x="-360" y="-700" width="1080" height="920" fill="#bfe6ff"/><circle cx="310" cy="40" r="20" fill="#ffd43b" ${K}/><path d="M0 186h360v34H0z" fill="#9ed36a" ${K}/>
+  ART.renai = `<rect x="-360" y="-700" width="1080" height="920" fill="#bfe6ff"/><circle cx="310" cy="40" r="20" fill="#ffd43b" ${K}/><path d="M-360 186h1080v34H-360z" fill="#9ed36a" ${K}/>
     <g ${K}><rect x="70" y="132" width="150" height="54" fill="#fff6e6"/><rect x="100" y="104" width="90" height="28" fill="#fff6e6"/><path d="M104 104q0-70 41-80q41 10 41 80z" fill="#e0703f"/><path d="M125 104q0-56 20-76M165 104q0-56-20-76" stroke="#fff6e6" stroke-width="4"/><rect x="138" y="8" width="14" height="18" fill="#fff6e6"/>
     <rect x="240" y="50" width="30" height="136" fill="#fff6e6"/><path d="M136 186v-30h18v30z" fill="#7a4b2a"/></g>`
   ART.sci = `<rect x="-360" y="-700" width="1080" height="920" fill="#22305e"/>${[[30, 30], [90, 60], [330, 30], [300, 90], [50, 120], [200, 24], [250, 150]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#fff6c8"/>`).join('')}
     <g ${K}><ellipse cx="190" cy="110" rx="120" ry="44" fill="none" stroke-dasharray="3 10"/><ellipse cx="190" cy="110" rx="66" ry="24" fill="none" stroke-dasharray="3 10"/><circle cx="190" cy="110" r="24" fill="#ffd43b"/><circle cx="256" cy="104" r="10" fill="#5fa8d8"/><circle cx="78" cy="128" r="13" fill="#e0703f"/>
     <path d="M40 220l40-70 40 70" fill="none"/><rect x="40" y="138" width="90" height="16" rx="6" fill="#b07a45" transform="rotate(-30 85 146)"/></g>`
-  ART.ind = `<rect x="-360" y="-700" width="1080" height="920" fill="#ffd9b8"/><path d="M0 186h360v34H0z" fill="#c9a26b" ${K}/>
+  ART.ind = `<rect x="-360" y="-700" width="1080" height="920" fill="#ffd9b8"/><path d="M-360 186h1080v34H-360z" fill="#c9a26b" ${K}/>
     <g ${K}><path d="M40 186v-70l34-26v26l34-26v26l34-26v96z" fill="#e9b48a"/><rect x="150" y="40" width="18" height="146" fill="#a85a3a"/><path d="M150 36q-16-10-4-24q10-14 26-2q14 4 6 18q-6 12-28 8z" fill="#eef2f4"/>
     <rect x="200" y="134" width="96" height="34" rx="14" fill="#e2b13c"/><rect x="276" y="112" width="40" height="56" fill="#3f5f8a"/><rect x="212" y="104" width="14" height="30" fill="#fff6e6"/><circle cx="226" cy="176" r="14" fill="#e2b13c"/><circle cx="292" cy="178" r="10" fill="#e2b13c"/></g>`
   /* ภาพของเว็บกระแสความคิด: ป้อมบาสตีย์ ธงไตรรงค์ และเสาอำนาจสามต้น */
-  ART.ideas3 = `<rect x="-360" y="-700" width="1080" height="920" fill="#bfe6ff"/><path d="M0 186h360v34H0z" fill="#9ed36a" ${K}/>
+  ART.ideas3 = `<rect x="-360" y="-700" width="1080" height="920" fill="#bfe6ff"/><path d="M-360 186h1080v34H-360z" fill="#9ed36a" ${K}/>
     <g ${K}><rect x="40" y="96" width="120" height="90" fill="#d9cdb8"/><rect x="24" y="70" width="34" height="116" fill="#cfc2ac"/><rect x="142" y="70" width="34" height="116" fill="#cfc2ac"/><path d="M84 186v-34q16-18 32 0v34z" fill="#8c6e5a"/><path d="M100 96V30" fill="none"/><rect x="100" y="30" width="16" height="24" fill="#2f4f9a"/><rect x="116" y="30" width="16" height="24" fill="#f6f2e6"/><rect x="132" y="30" width="16" height="24" fill="#c8302c"/>
     <path d="M206 98l64-34l64 34z" fill="#c9a04e"/><rect x="216" y="98" width="20" height="78" fill="#5b93cf"/><rect x="260" y="98" width="20" height="78" fill="#4fa37a"/><rect x="304" y="98" width="20" height="78" fill="#c4627d"/><rect x="204" y="176" width="132" height="10" fill="#efe7d6"/></g>`
-  ART.reform = `<rect x="-360" y="-700" width="1080" height="920" fill="#ffe8a8"/><path d="M0 186h360v34H0z" fill="#c9a26b" ${K}/>
+  ART.reform = `<rect x="-360" y="-700" width="1080" height="920" fill="#ffe8a8"/><path d="M-360 186h1080v34H-360z" fill="#c9a26b" ${K}/>
     <g ${K}><rect x="44" y="96" width="132" height="90" fill="#8d6e63"/><rect x="62" y="60" width="96" height="36" fill="#a1887f"/><rect x="100" y="34" width="20" height="30" fill="#6d4c41"/>
     <path d="M70 140h80v26H70z" fill="#fff6e6"/><path d="M80 148h60M80 158h44" stroke-width="3"/></g>
     <g ${K}><path d="M222 186V96l50-40 50 40v90z" fill="#fff6e6"/><path d="M272 56V20M258 32h28" /><path d="M256 186v-44a16 16 0 0 1 32 0v44z" fill="#7a4b2a"/>
