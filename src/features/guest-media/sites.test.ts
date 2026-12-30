@@ -111,6 +111,26 @@ describe('course websites under /sites', () => {
     expect(new Set(ids).size).toBe(14)
   })
 
+  it('ม.5 has a worksheet book for all 6 chapters, with every page there and answer keys only as encrypted files', () => {
+    const dir = '../../../public/sites/geolab-m5/'
+    const w: Record<string, unknown> = {}
+    new Function('window', read(dir + 'work.js'))(w)
+    const work = w.GEO_WORK as { p: number; ch: { n: number; at: number; s: string[] }[] }
+    expect(work.ch.map((c) => [c.n, c.s.length])).toEqual([[1, 12], [2, 20], [3, 5], [4, 6], [5, 7], [6, 8]])
+    let at = 3
+    for (const c of work.ch) { expect(c.at).toBe(at); at += c.s.length }
+    expect(at - 1).toBe(work.p)
+    for (let i = 1; i <= work.p; i++) expect(existsSync(new URL(`${dir}work/${String(i).padStart(2, '0')}.webp`, import.meta.url))).toBe(true)
+    for (const k of ['all', 1, 2, 3, 4, 5, 6]) {
+      expect(read(`${dir}x/w-${k}p.bin`)).not.toContain('%PDF')
+      expect(read(`${dir}x/w-${k}.bin`)).not.toContain('WEBP')
+    }
+    for (const n of [2, 3, 4]) {
+      expect(read(`${dir}s/${n}p.bin`)).not.toContain('%PDF')
+      expect(read(`${dir}s/${n}.bin`)).not.toContain('<section')
+    }
+  })
+
   it('ม.5 Olympiad answer keys ship only as encrypted files, opened with the teacher code', () => {
     const dir = '../../../public/sites/geolab-m5/'
     const w: Record<string, unknown> = {}
