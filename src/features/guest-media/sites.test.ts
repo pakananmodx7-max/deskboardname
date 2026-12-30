@@ -188,6 +188,14 @@ describe('course websites under /sites', () => {
     expect(read('../../../public/sites/classn-back.js')).toContain(`'${dir}': { subject: '${subject}'`)
   })
 
+  it('ม.6 shows a drawn picture for every topic in the chapter windows', () => {
+    const data = read('../../../public/sites/world-history-m6/data.js')
+    const ids = [...data.slice(data.indexOf('const CHAPTERS')).matchAll(/id: '(\d)\.(\d+)'/g)].map((m) => `${m[1]}-${m[2]}`)
+    expect(ids.length).toBeGreaterThanOrEqual(29)
+    for (const id of ids) expect(existsSync(new URL(`../../../public/sites/world-history-m6/t/${id}.webp`, import.meta.url))).toBe(true)
+    expect(read('../../../public/sites/world-history-m6/app.js')).toContain("t/${t.id.replace('.', '-')}.webp")
+  })
+
   it('ม.6 answer-key lock page stays on the teacher device and is not linked from the student pages', () => {
     const lock = read('../../../public/sites/world-history-m6/lock.html')
     expect(lock).toContain('name="robots" content="noindex,nofollow"')
@@ -237,6 +245,40 @@ describe('course websites under /sites', () => {
   it('keeps the ม.6 Reformation answer key out of the public site', () => {
     expect(existsSync(new URL('../../../public/sites/reformation-m6/tex/natural.js', import.meta.url))).toBe(true)
     expect(existsSync(new URL('../../../public/sites/reformation-m6/pdf-teacher-only', import.meta.url))).toBe(false)
+  })
+
+  it('ภูมิศาสตร์ ม.5 has 6 chapters in the order the teacher gave, keeps all 7 units, and every sheet it names exists', () => {
+    const dir = '../../../public/sites/geolab-m5/'
+    const load = <T,>(file: string, key: string) => {
+      const w: Record<string, unknown> = {}
+      new Function('window', read(dir + file))(w)
+      return w[key] as T
+    }
+    type Topic = { t?: string; u?: number; p?: string; i?: string }
+    const chapters = load<{ n: number; t: string; i: string; all?: number; topics: Topic[]; media?: { h: string; i: string }[] }[]>('chapters.js', 'GEO_CH')
+    expect(chapters.map((c) => c.t)).toEqual([
+      'แผนที่และเครื่องมือทางภูมิศาสตร์',
+      'การเปลี่ยนแปลงทางกายภาพของโลก',
+      'สิ่งแวดล้อมทางกายภาพกับประชากรและการตั้งถิ่นฐาน',
+      'สิ่งแวดล้อมทางกายภาพกับกิจกรรมทางเศรษฐกิจ',
+      'ภัยพิบัติทางธรรมชาติ',
+      'ทรัพยากรธรรมชาติ สิ่งแวดล้อม และการพัฒนาที่ยั่งยืน',
+    ])
+    expect(chapters.flatMap((c) => [...c.topics.map((x) => x.u), c.all]).filter(Boolean)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    const has = (f: string) => expect(existsSync(new URL(dir + f, import.meta.url)), f).toBe(true)
+    for (const c of chapters) {
+      has(c.i)
+      c.media?.forEach((m) => has(m.i))
+      for (const x of c.topics) {
+        if (x.i) has(x.i)
+        if (!x.p) continue
+        const [unit, pages] = x.p.split(':')
+        pages.split(',').forEach((n) => has(`sheets/${unit}-${n.padStart(2, '0')}.webp`))
+      }
+    }
+    const index = read(dir + 'index.html')
+    expect(index.indexOf('src="chapters.js"')).toBeGreaterThan(0)
+    expect(index.indexOf('src="chapters.js"')).toBeLessThan(index.indexOf('src="ui.js"'))
   })
 
   it('GeoLab ม.5 opens the page named in ?go=, so QR codes in the slides keep their page', () => {
