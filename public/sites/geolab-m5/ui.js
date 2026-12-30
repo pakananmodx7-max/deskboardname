@@ -63,11 +63,14 @@ function topic(c, x, i) {
 }
 const scene = s => `<a class="gs" href="${s.h}"><span class="gsi"><img src="${s.i}" alt="" loading="lazy"></span><b>${s.t}</b></a>`;
 
+/* สไลด์สอนแยกตามบทในหนังสือ (คนละเลขกับหน่วยของเว็บ) us = หน่วยของเว็บที่เกี่ยวข้อง */
+const DECKS = [{ n: 2, t: 'ปฏิสัมพันธ์เชิงภูมิศาสตร์', d: 'โครงสร้างโลก แผ่นเปลือกโลก หิน ภูเขาไฟ แผ่นดินไหว แม่น้ำ ถ้ำ ชายฝั่ง ลม และธารน้ำแข็ง', p: 101, img: 'art/cov-3.webp', us: [1, 2, 3], lock: 'R0uq8n+oNC/nEKHmt85Z2w==' }];
+const deckCard = c => `<section class="gsl"><img src="${c.img}" alt="" loading="lazy"><div><small>บทที่ ${c.n} · ${c.p} หน้า</small><h3>${c.t}</h3><p>${c.d}</p><div class="gb"><a class="b1" href="#/slides/${c.n}">เปิดสไลด์</a><a class="b2" href="#/slides/${c.n}/pdf">โหลด PDF</a></div></div></section>`;
 window.GEO = {
   hist: [], y: 0,
   side(t) {
     const cu = unitOf(t), li = (h, k, th, on, em) => `<li><a href="${h}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${ic(k)}<span>${th}</span>${em ? `<em>${em}</em>` : ''}</a></li>`;
-    return `<ul>${li('#/', 'home', 'หน้าหลัก', t.v === 'home')}${li('#/sheets', 'sheet', 'ชีสสอนทุกหน่วย', t.v === 'sheets', '7')}${li('#/labs', 'cube', 'ฉาก 3 มิติทั้งหมด', t.v === 'labs')}${li('#/know', 'pic', 'คลังภาพความรู้', t.v === 'know')}</ul>
+    return `<ul>${li('#/', 'home', 'หน้าหลัก', t.v === 'home')}${li('#/sheets', 'sheet', 'ชีสสอนทุกหน่วย', t.v === 'sheets', '7')}${li('#/slides', 'board', 'สไลด์สอน', t.v === 'slides')}${li('#/labs', 'cube', 'ฉาก 3 มิติทั้งหมด', t.v === 'labs')}${li('#/know', 'pic', 'คลังภาพความรู้', t.v === 'know')}</ul>
      <h3>6 บทเรียน</h3><ul class="su">${CH.map(c => `<li><a href="#/u/c${c.n}" style="--uc:${c.c}" class="${t.v === 'u' && t.a === 'c' + c.n ? 'on' : ''}"><i>${c.n}</i><span>${c.t}</span></a></li>`).join('')}</ul>
      <h3>ชีสสอน 7 หน่วย</h3><ul class="su">${U.map(u => `<li><a href="#/u/${u.n}" style="--uc:${u.c}" class="${cu === u.n ? 'on' : ''}"><i>${u.n}</i><span>${u.t}</span></a></li>`).join('')}</ul>
      <h3>เครื่องมือช่วยเรียน</h3><ul>${li('#/library', 'land', 'รายละเอียดภูมิลักษณ์', t.v === 'library')}${TOOLS.slice(1).map(x => li(x[0], x[1], x[2], '#/' + t.v === x[0])).join('')}</ul>
@@ -78,10 +81,10 @@ window.GEO = {
     const n = unitOf(t), u = unit(n), a = ['<a href="#/">หน้าหลัก</a>'], c = t.v === 'u' && /^c/.test(t.a) ? chap(t.a.slice(1)) : null, uc = u && chOf(n);
     if (c) return a.concat(`<b>บทที่ ${c.n} ${c.t}</b>`).join('<i>›</i>');
     if (uc && ['u', 'sheet', 'lab'].includes(t.v)) a.push(`<a href="#/u/c${uc.n}">บทที่ ${uc.n}</a>`);
-    if (t.v === 'sheets') a.push('<b>ชีสสอน</b>'); else if (t.v === 'labs') a.push('<b>ฉาก 3 มิติ</b>'); else if (t.v === 'know') a.push(u ? `<a href="#/know">คลังภาพความรู้</a><i>›</i><b>หน่วยที่ ${n} ${u.t}</b>` : '<b>คลังภาพความรู้</b>');
+    if (t.v === 'sheets') a.push('<b>ชีสสอน</b>'); else if (t.v === 'slides') a.push(t.a ? `<a href="#/slides">สไลด์สอน</a><i>›</i><b>บทที่ ${+t.a}</b>` : '<b>สไลด์สอน</b>'); else if (t.v === 'labs') a.push('<b>ฉาก 3 มิติ</b>'); else if (t.v === 'know') a.push(u ? `<a href="#/know">คลังภาพความรู้</a><i>›</i><b>หน่วยที่ ${n} ${u.t}</b>` : '<b>คลังภาพความรู้</b>');
     else if (u) a.push(t.v === 'u' ? `<b>หน่วยที่ ${n} ${u.t}</b>` : `<a href="#/u/${n}">หน่วยที่ ${n} ${u.t}</a>`);
     if (t.v === 'sheet') a.push('<b>ชีสสอน</b>');
-    return ['u', 'sheet', 'sheets', 'lab', 'labs', 'know', 'home'].includes(t.v) ? (t.v === 'home' ? '' : a.join('<i>›</i>')) : null;
+    return ['u', 'slides', 'sheet', 'sheets', 'lab', 'labs', 'know', 'home'].includes(t.v) ? (t.v === 'home' ? '' : a.join('<i>›</i>')) : null;
   },
   home() {
     return `<div class="gh"><section class="ghero"><img src="art/poster.webp" alt="ภาพวาดภูเขา ภูเขาไฟ แม่น้ำ และทะเล" width="2200" height="817"><div class="ghx"><h1>ภูมิศาสตร์ ม.5</h1><p>GeoLab 3D กับครูเนม เรียน 6 บท ด้วยฉาก 3 มิติและใบความรู้ภาพวาด</p><div class="gb"><a class="b1" href="#gchap">เลือกบทเรียน</a><a class="b2" href="#glib">คลังใบงาน</a></div></div>${nem}</section>
@@ -90,6 +93,7 @@ window.GEO = {
     <section class="clib" id="glib"><h2>คลังใบงานภูมิศาสตร์</h2><p>ใบความรู้ ใบงาน และเฉลย แยกตามบท</p>
       <div class="cbooks"><div class="cbook"><img src="${pg(1, 1)}" alt="หน้าแรกของใบความรู้" loading="lazy"><div><h3>ใบความรู้ทั้งเล่ม</h3><p>${U.length} หน่วย ${U.reduce((s, u) => s + u.p, 0)} หน้า</p>${see('all', 'ดูทั้งเล่ม')}${get('all', 'โหลดทั้งเล่ม')}</div></div>${slot('ใบงานทั้งเล่ม', 'ยังไม่มีใบงานในทุกบท')}${slot('เฉลยทั้งเล่ม', 'จะล็อกด้วยรหัสเมื่อเติมแล้ว')}</div>
       <div class="cshelf">${CH.map(shelf).join('')}</div><a class="cb call" href="#/sheets">${ic('sheet')}<span>ชีสสอนแยก 7 หน่วยแบบเดิม</span></a></section>
+    <h2>สไลด์สอน</h2>${DECKS.map(deckCard).join('')}
     <h2>คลังความรู้</h2><div class="gt">${TOOLS.map(x => `<a href="${x[0]}">${ic(x[1])}<b>${x[2]}</b><small>${x[3]}</small></a>`).join('')}</div>
     <section class="gcr"><img src="img/teacher.png" alt="ภาพการ์ตูนครูเนม"><div><b>จัดทำโดยครูเนม</b><p>กลุ่มสาระสังคมศึกษา ศาสนา และวัฒนธรรม<br>โรงเรียนสักงามวิทยา</p><a href="#/teacher">เปิดโหมดนำเสนอสำหรับครู</a></div></section></div>`;
   },
@@ -101,6 +105,7 @@ window.GEO = {
     ${c.media ? '' : `<a class="cb3" href="#/labs"><img src="art/sc-collide.webp" alt="" loading="lazy"><span><b>ฉาก 3 มิติ ${SC16} ฉาก</b>แผ่นธรณีภาค ภูเขาไฟ แม่น้ำ ถ้ำ ธารน้ำแข็ง ลม และกระแสน้ำ</span><em class="cb y">เปิดฉาก</em></a>`}
     <section class="cls"><div class="clh"><h2>ใบความรู้</h2>${N ? `<div class="c2b">${see('c' + c.n, 'ดูทั้งบท')}${get('c' + c.n, 'โหลด PDF ทั้งบท')}</div>` : ''}</div><div class="ctg">${c.topics.map((x, i) => topic(c, x, i)).join('')}</div></section>
     ${c.media ? `<section class="cls"><div class="clh"><h2>${c.n === 1 ? 'สื่อแผนที่' : 'สื่อ 3 มิติ'}</h2></div><div class="gsg">${c.media.map(scene).join('')}</div></section>` : ''}
+    ${DECKS.filter(d => c.topics.some(x => d.us.includes(x.u))).map(d => `<section class="cls"><div class="clh"><h2>สไลด์สอน</h2></div>${deckCard(d)}</section>`).join('')}
     ${c.more ? `<section class="cls"><div class="clh"><h2>เรียนเพิ่ม</h2></div><div class="c2b">${c.more.map(x => `<a class="cb" href="${x[0]}">${x[1]}</a>`).join('')}</div></section>` : ''}
     <section class="cls"><div class="clh"><h2>ใบงานและเฉลย</h2></div><div class="cgates">${slot('ใบงาน', 'ยังไม่มีใบงานของบทนี้')}${slot('เฉลยใบงาน', 'จะล็อกด้วยรหัสเมื่อเติมแล้ว')}</div></section>
     <nav class="un">${a ? `<a href="#/u/c${a.n}" style="--uc:${a.c}"><small>บทก่อนหน้า</small><b>${a.n}. ${a.t}</b></a>` : '<span></span>'}${b ? `<a class="nx" href="#/u/c${b.n}" style="--uc:${b.c}"><small>บทถัดไป</small><b>${b.n}. ${b.t}</b></a>` : ''}</nav></div>`;
@@ -109,7 +114,7 @@ window.GEO = {
     if (/^c/.test(n)) return this.chapter(n.slice(1));
     const u = unit(n); if (!u) return this.home();
     const a = unit(u.n - 1), b = unit(u.n + 1), main = u.toc.filter(x => x[0] === 1 && !/ทบทวน|ชวนคิด|เฉลย/.test(x[1]));
-    return `<div class="gh" style="--uc:${u.c}"><section class="uh"><img src="art/cov-${u.n}.webp" alt=""><div><span>บทที่ ${chOf(u.n).n} · ชีสหน่วยที่ ${u.n}</span><h1>${u.t}</h1><p>${u.d}</p><div class="gb"><a class="b1" href="#/sheet/${u.n}">เปิดชีสสอน ${u.p} หน้า</a>${pdf(u.n, 'b2')}<a class="b2" href="${u.more}">เนื้อหาละเอียด</a></div></div></section>
+    return `<div class="gh" style="--uc:${u.c}"><section class="uh"><img src="art/cov-${u.n}.webp" alt=""><div><span>บทที่ ${chOf(u.n).n} · ชีสหน่วยที่ ${u.n}</span><h1>${u.t}</h1><p>${u.d}</p><div class="gb"><a class="b1" href="#/sheet/${u.n}">เปิดชีสสอน ${u.p} หน้า</a>${pdf(u.n, 'b2')}<a class="b2" href="${u.more}">เนื้อหาละเอียด</a>${DECKS.filter(c => c.us.includes(u.n)).map(c => `<a class="b2" href="#/slides/${c.n}">สไลด์สอน บทที่ ${c.n}</a>`).join('')}</div></div></section>
     <h2>ดูฉาก 3 มิติ</h2><div class="gsg">${u.s.map(scene).join('')}</div>
     <h2>อ่านชีสสอน</h2><div class="ush"><a class="ust" href="#/sheet/${u.n}"><img src="sheets/${u.n}-t.webp" alt="หน้าแรกของชีสหน่วยที่ ${u.n}" loading="lazy"></a><ul>${main.map(x => `<li><a href="#/sheet/${u.n}?p=${x[2]}"><span>${x[1]}</span><b>หน้า ${x[2]}</b></a></li>`).join('')}<li class="rv"><a href="#/sheet/${u.n}?p=${(u.toc.find(x => /ทบทวน/.test(x[1])) || [0, 0, 1])[2]}"><span>ข้อสอบทบทวน</span><b>หน้า ${(u.toc.find(x => /ทบทวน/.test(x[1])) || [0, 0, 1])[2]}</b></a></li></ul></div>
     <nav class="un">${a ? `<a href="#/u/${a.n}" style="--uc:${a.c}"><small>หน่วยก่อนหน้า</small><b>${a.n}. ${a.t}</b></a>` : '<span></span>'}${b ? `<a class="nx" href="#/u/${b.n}" style="--uc:${b.c}"><small>หน่วยถัดไป</small><b>${b.n}. ${b.t}</b></a>` : ''}</nav></div>`;
@@ -158,6 +163,7 @@ window.GEO = {
   },
   /* เรียกหลังวาดหน้าทุกครั้ง */
   after(t) {
+    if (t.v !== 'slides' || !t.a || t.b) SLIDES.close();
     if (t.v !== 'sheet' && this.off) this.off();
     /* ปุ่มกลับบนแถบบน: จำเส้นทางที่เดินมา ถ้าเปิดลิงก์ตรงเข้ามาให้กลับหน้าแม่ */
     const h = location.hash || '#/', H = this.hist, p = this.cur;
@@ -207,6 +213,35 @@ window.GEO = {
       const h = `<a class="gjump" style="--uc:${u.c}" href="#/sheet/${u.n}">${ic('sheet')}<span>ชีสสอนหน่วยที่ ${u.n} ${u.t}</span><b>เปิด</b></a>`;
       if (t.v === 'lab') document.getElementById('info').insertAdjacentHTML('afterbegin', h); else document.getElementById('page').insertAdjacentHTML('afterbegin', h);
     }
+  },
+  /* สไลด์สอนรายบท: #/slides รายการ, #/slides/2 เปิดดู, #/slides/2/pdf โหลด PDF ไฟล์เข้ารหัสอยู่ใน s/ และถอดในเครื่องหลังกรอกรหัสถูก */
+  slides(el, t) {
+    const c = DECKS.find(x => x.n === +t.a), pdf = t.b === 'pdf';
+    if (!c) { el.innerHTML = `<div class="gh"><h1>สไลด์สอน</h1><p class="glead">สำหรับครูใช้ฉายหน้าห้อง ต้องกรอกรหัสก่อนเปิด</p>${DECKS.map(deckCard).join('')}</div>`; return; }
+    const here = location.hash, same = () => location.hash === here, name = `สไลด์สอน บทที่ ${c.n} ${c.t}`, fail = 'เปิดไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่';
+    const wrap = x => { el.innerHTML = `<div class="gh"><h1>${pdf ? 'โหลด PDF ' : ''}${name}</h1>${x}</div>`; };
+    const save = async (b, s, buf) => {
+      if (b.disabled) return; const was = s.textContent; b.disabled = true; s.textContent = 'กำลังโหลด';
+      try { await classnPdf.save({ filename: `สไลด์_ม5_บทที่_${c.n}_${c.t}.pdf`, data: new Blob([buf || await SLIDES.pdf(c.n)], { type: 'application/pdf' }) }); s.textContent = was; }
+      catch (e) { s.textContent = 'ลองอีกครั้ง'; setTimeout(() => { s.textContent = was; }, 3500); }
+      b.disabled = false;
+    };
+    if (SLIDES.ready(c.n) && pdf) {
+      wrap(`<div class="gpin"><label>PDF สไลด์ ${c.p} หน้า</label><button type="button" id="slPdf"><span>โหลด PDF</span></button><a href="#/slides/${c.n}">เปิดดูสไลด์</a></div>`);
+      const b = document.getElementById('slPdf'); b.onclick = () => save(b, b.firstChild); return;
+    }
+    if (SLIDES.ready(c.n)) {
+      wrap(deckCard(c));
+      SLIDES.deck(c.n).then(() => { if (same()) SLIDES.open(c.n, name, '#/slides', save); }).catch(() => { if (same()) wrap(`<p>${fail}</p>`); }); return;
+    }
+    wrap(`<div class="gpin"><label for="slPin">กรอกรหัสเพื่อ${pdf ? 'โหลด PDF' : 'เปิดสไลด์'}</label><input id="slPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"><button type="button" id="slGo">${pdf ? 'โหลด PDF' : 'เปิดสไลด์'}</button><p id="slMsg" role="status"></p></div>`);
+    const p = document.getElementById('slPin'), b = document.getElementById('slGo'), m = document.getElementById('slMsg');
+    const go = async () => {
+      if (!p.value || b.disabled) return; b.disabled = true; m.textContent = pdf ? 'กำลังเตรียมไฟล์ รอสักครู่' : 'กำลังเปิดสไลด์ รอสักครู่';
+      try { const x = await SLIDES.unlock(c.n, c.lock, p.value, pdf); if (!same()) return; this.slides(el, t); if (pdf) { const d = document.getElementById('slPdf'); save(d, d.firstChild, x); } }
+      catch (e) { b.disabled = false; m.textContent = e.name === 'OperationError' ? 'รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง' : fail; p.value = ''; p.focus(); }
+    };
+    b.onclick = go; p.onkeydown = e => { if (e.key === 'Enter') go(); };
   },
   search(q) {
     q = q.trim().toLowerCase(); if (!q) return [];

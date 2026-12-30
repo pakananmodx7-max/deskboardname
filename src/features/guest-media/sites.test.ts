@@ -89,6 +89,28 @@ describe('course websites under /sites', () => {
     }
   })
 
+  it('ม.5 teaching slides ship only as an encrypted file and reuse the ม.2 viewer', () => {
+    const ui = read('../../../public/sites/geolab-m5/ui.js')
+    expect(ui).toContain('SLIDES.unlock(c.n, c.lock, p.value, pdf)')
+    const page = read('../../../public/sites/geolab-m5/index.html')
+    expect(page.indexOf('../social-m2/slides.js')).toBeGreaterThan(0)
+    expect(page.indexOf('../social-m2/slides.js')).toBeLessThan(page.indexOf('src="ui.js"'))
+    expect(read('../../../public/sites/geolab-m5/s/2p.bin')).not.toContain('%PDF')
+    expect(read('../../../public/sites/geolab-m5/s/2.bin')).not.toContain('<section')
+  })
+
+  it('ม.6 teaching slides are one deck for every story, shipped only as an encrypted file, with the ม.2 viewer', () => {
+    const dir = '../../../public/sites/world-history-m6/'
+    const page = read(dir + 'index.html')
+    expect(page).toContain('id="slides"')
+    expect(page.indexOf('../social-m2/slides.js')).toBeGreaterThan(0)
+    expect(page.indexOf('../social-m2/slides.js')).toBeLessThan(page.indexOf('src="app.js"'))
+    expect(read(dir + 'app.js')).toContain("SLIDES.unlock(DECK.n, DECK.lock, inp.value, act === 'pdf')")
+    expect(read(dir + 'data.js')).toMatch(/const DECK = \{ n: 6, pages: 105,/)
+    expect(read(dir + 's/6p.bin')).not.toContain('%PDF')
+    expect(read(dir + 's/6.bin')).not.toContain('<section')
+  })
+
   it('every sheet with a PDF button also has a button to read it on the page, without downloading', () => {
     const viewer = read('../../../public/sites/classn-pdf.js')
     expect(viewer).toContain('window.classnView = {')
@@ -154,6 +176,15 @@ describe('course websites under /sites', () => {
     expect(read('../../../public/sites/classn-back.js')).toContain(`'${dir}': { subject: '${subject}'`)
   })
 
+  it('ม.6 answer-key lock page stays on the teacher device and is not linked from the student pages', () => {
+    const lock = read('../../../public/sites/world-history-m6/lock.html')
+    expect(lock).toContain('name="robots" content="noindex,nofollow"')
+    expect(lock).toContain("sc.src = 'a/4-1.js'")
+    for (const call of ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'localStorage', 'sessionStorage', 'https://']) expect(lock).not.toContain(call)
+    for (const f of ['index.html', 'app.js', 'data.js']) expect(read(`../../../public/sites/world-history-m6/${f}`)).not.toContain('lock.html')
+    expect(read('../../../public/sites/classn-pdf.js')).toContain("typeof src === 'function' ? await src() : src")
+  })
+
   it('ม.6 has one page of 6 chapters in curriculum order, and each story steps back to its chapter', () => {
     const hub = read('../../../public/sites/world-history-m6/index.html')
     const data = read('../../../public/sites/world-history-m6/data.js')
@@ -173,6 +204,10 @@ describe('course websites under /sites', () => {
     expect(at.every((i) => i > 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     for (const f of [hub, data]) expect(f).not.toContain('claude.ai/artifact')
+    const app = read('../../../public/sites/world-history-m6/app.js')
+    expect(app).toContain('w/${n}-1.webp')
+    expect(app).not.toMatch(/src="a\//)
+    expect(app).not.toMatch(/`a\/\$\{[^`]*\.webp/)
     const back = read('../../../public/sites/classn-back.js')
     for (const dir of ['exploration-m6', 'reformation-m6', 'modern-m6', 'ideas-m6', 'today-m6', 'time-m6', 'ancient-m6', 'medieval-m6', 'history-map-m6']) expect(back).toMatch(new RegExp(`'${dir}': \\{[^}]*up: '/sites/world-history-m6/index.html#`))
   })

@@ -100,7 +100,7 @@
   const KEYS = {}, PICS = {}
   const bytes = (t) => Uint8Array.from(atob(t), (x) => x.charCodeAt(0))
   const load = (id) => LOCKED[id] ? Promise.resolve(LOCKED[id]) : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = `a/${id}.js`; sc.onload = () => LOCKED[id] ? ok(LOCKED[id]) : no(new Error('missing')); sc.onerror = no; document.head.append(sc) })
-  const openPic = async (id, key) => { const raw = bytes(await load(id)), out = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, key, raw.slice(12))); let t = ''; for (let i = 0; i < out.length; i += 8192) t += String.fromCharCode.apply(null, out.subarray(i, i + 8192)); return (PICS[id] = 'data:image/webp;base64,' + btoa(t)) }
+  const openPic = async (id, key) => { const raw = bytes(await load(id)), out = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, key, raw.slice(12))); let t = ''; for (let i = 0; i < out.length; i += 8192) t += String.fromCharCode.apply(null, out.subarray(i, i + 8192)); return (PICS[id] = `data:image/${out[0] === 0xff && out[1] === 0xd8 ? 'jpeg' : 'webp'};base64,` + btoa(t)) }
   async function unlock(c, pin) {
     const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey'])
     const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes(c.docs.a.lock), iterations: 300000, hash: 'SHA-256' }, raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt'])
@@ -139,11 +139,14 @@
   const two = (key, shut) => shut
     ? `<div class="two"><button type="button" class="btn" data-unlock="${key}:view">${ic('eye')}ดู</button><button type="button" class="btn y" data-unlock="${key}:pdf">${ic('dl')}PDF</button></div>`
     : `<div class="two"><button type="button" class="btn" data-view="${key}">${ic('eye')}<span>ดู</span></button><button type="button" class="btn y" data-pdf="${key}">${ic('dl')}<span>PDF</span></button></div>`
+  /* ภาพหน้าแรกของเอกสาร: เฉลยที่ล็อกใช้หน้าแรกของใบงานแทน จึงไม่มีคำตอบในภาพหรือในไฟล์ภาพ */
+  const thumbOf = (k, n) => { const c = CHAPTERS[n - 1]; if (k !== 'a') return c.docs[k] ? `${k}/${n}-1.webp` : ''; return c.docs.w ? `w/${n}-1.webp` : '' }
+  const thumb = (src, k) => src ? `<span class="th${k === 'a' ? ' lk' : ''}"><img src="${src}" alt="" loading="lazy" width="1240" height="1754">${k === 'a' ? ic('lock') : ''}</span>` : ''
   const docTile = (k, d, small, n) => {
     const [name, cls] = KN[k]
     const lock = k === 'a' ? ic('lock') : ''
-    if (!d) return `<div class="doc ${cls} none"><b>${name} ${lock}</b><small>รออัปเดต</small>${small ? '' : `<div class="two"><span class="btn off">${ic('eye')}ดู</span><span class="btn y off">${ic('dl')}PDF</span></div>`}</div>`
-    return `<div class="doc ${cls}"><b>${name} ${lock}</b><small>${d.pages} หน้า</small>${two(`${n}:${k}`, k === 'a' && d.lock && !KEYS[n])}</div>`
+    if (!d) return `<div class="doc ${cls} none">${thumb(thumbOf(k, n), k)}<b>${name} ${lock}</b><small>รออัปเดต</small>${small ? '' : `<div class="two"><span class="btn off">${ic('eye')}ดู</span><span class="btn y off">${ic('dl')}PDF</span></div>`}</div>`
+    return `<div class="doc ${cls}">${thumb(thumbOf(k, n), k)}<b>${name} ${lock}</b><small>${d.pages} หน้า</small>${two(`${n}:${k}`, k === 'a' && d.lock && !KEYS[n])}</div>`
   }
 
   /* ---------- หน้าแรก ---------- */
@@ -156,15 +159,60 @@
   const book = (k) => {
     const [name, cls] = KN[k]
     const has = CHAPTERS.filter((c) => c.docs[k]), pages = has.reduce((t, c) => t + c.docs[k].pages, 0)
-    return `<div class="bk ${cls}"><div class="bkp">${ic('sheet')}</div><div><h3>${name}ทั้งเล่ม ${k === 'a' ? ic('lock') : ''}</h3><p>${has.length ? `มีแล้ว ${has.length} จาก 6 บท · ${pages} หน้า` : '6 บท · รออัปเดต'}</p>
+    const first = has[0], src = first ? (k === 'a' ? `w/${first.n}-1.webp` : `${k}/${first.n}-1.webp`) : ''
+    return `<div class="bk ${cls}"><div class="bkp${k === 'a' ? ' lk' : ''}">${src ? `<img src="${src}" alt="" loading="lazy" width="1240" height="1754">${k === 'a' ? ic('lock') : ''}` : ic('sheet')}</div><div><h3>${name}ทั้งเล่ม ${k === 'a' ? ic('lock') : ''}</h3><p>${has.length ? `มีแล้ว ${has.length} จาก 6 บท · ${pages} หน้า` : '6 บท · รออัปเดต'}</p>
       ${has.length ? two(`all:${k}`, k === 'a' && has.some((c) => c.docs.a.lock && !KEYS[c.n])) : `<div class="two"><span class="btn off">${ic('eye')}ดูทั้งเล่ม</span><span class="btn y off">${ic('dl')}โหลดทั้งเล่ม</span></div>`}</div></div>`
   }
   const shelf = () => {
     $('#books').innerHTML = ['k', 'w', 'a'].map((k) => book(k)).join('')
-    $('#shelf').innerHTML = CHAPTERS.map((c) => `<div class="row" style="--c:${c.color}"><button type="button" class="rh" data-go="#ch-${c.n}-docs"><small>บทที่ ${c.n}</small><b>${c.title}</b>
+    $('#shelf').innerHTML = CHAPTERS.map((c) => `<div class="row" style="--c:${c.color}"><button type="button" class="rh" data-go="#ch-${c.n}-docs"><small>บทที่ ${c.n}</small><b>${c.title}</b></button>
       <div class="rd">${['k', 'w', 'a'].map((k) => docTile(k, c.docs[k], true, c.n)).join('')}</div></div>`).join('')
   }
   shelf()
+
+  /* ---------- สไลด์สอนรวมทุกเรื่อง ----------
+     #slides = การ์ดสไลด์, #slides-view = กำลังเปิดสไลด์ ไฟล์เข้ารหัสใน s/ ถอดในเครื่องหลังกรอกรหัสถูกเท่านั้น */
+  const deck = $('#deck'), VIEW = '#slides-view'
+  const savePdf = async (b, s, buf) => {
+    if (b.disabled) return
+    const was = s.textContent; b.disabled = true; s.textContent = 'กำลังโหลด'
+    try { await classnPdf.save({ filename: `สไลด์_ม6_ประวัติศาสตร์สากล_${DECK.title}.pdf`, data: new Blob([buf || await SLIDES.pdf(DECK.n)], { type: 'application/pdf' }) }); s.textContent = was }
+    catch (e) { s.textContent = 'ลองอีกครั้ง'; setTimeout(() => { s.textContent = was }, 3500) }
+    b.disabled = false
+  }
+  const openDeck = async () => { await SLIDES.deck(DECK.n); if (location.hash !== VIEW) history.pushState(null, '', VIEW); SLIDES.open(DECK.n, 'สไลด์สอน ' + DECK.title, '#slides', savePdf) }
+  function drawDeck(act) {
+    deck.innerHTML = `<section class="sls0">${pic('explore')}<div><small>รวม 13 ตอน · ${DECK.pages} หน้า</small><h3>${DECK.title}</h3><p>${DECK.desc}</p>${act
+      ? `<form class="pin"><label>กรอกรหัสเพื่อ${act === 'pdf' ? 'โหลด PDF' : 'เปิดสไลด์'}<input type="password" inputmode="numeric" maxlength="6" autocomplete="off" required></label><button class="btn">${act === 'pdf' ? 'โหลด PDF' : 'เปิดสไลด์'}</button><small role="status"></small></form>`
+      : `<div class="two"><button type="button" class="btn" data-deck="view">${ic('play')}<span>เปิดสไลด์</span></button><button type="button" class="btn" data-deck="pdf">${ic('dl')}<span>โหลด PDF</span></button></div>`}</div></section>`
+    if (!act) return
+    const f = $('.pin', deck), inp = $('input', f), m = $('small', f), go = $('button', f)
+    inp.focus({ preventScroll: true })
+    f.onsubmit = async (e) => {
+      e.preventDefault(); if (go.disabled) return; go.disabled = true; m.textContent = act === 'pdf' ? 'กำลังเตรียมไฟล์ รอสักครู่' : 'กำลังเปิดสไลด์ รอสักครู่'
+      try {
+        const buf = await SLIDES.unlock(DECK.n, DECK.lock, inp.value, act === 'pdf')
+        drawDeck()
+        if (act === 'pdf') { const b = $('[data-deck="pdf"]', deck); savePdf(b, $('span', b), buf) } else await openDeck()
+      } catch (er) { go.disabled = false; m.textContent = er.name === 'OperationError' ? 'รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง' : 'เปิดไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'; inp.value = ''; inp.focus() }
+    }
+  }
+  drawDeck()
+  deck.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-deck]')
+    if (!b) return
+    if (!SLIDES.ready(DECK.n)) drawDeck(b.dataset.deck)
+    else if (b.dataset.deck === 'pdf') savePdf(b, $('span', b))
+    else openDeck().catch(() => drawDeck('view'))
+  })
+  const deckHash = () => {
+    if (location.hash === VIEW && SLIDES.ready(DECK.n)) return void openDeck()
+    SLIDES.close()
+    if (location.hash === '#slides' || location.hash === VIEW) setTimeout(() => { if (!pop.open) scrollTo({ top: $('#slides').offsetTop - 60 }) }, 30)
+  }
+  addEventListener('popstate', deckHash)
+  addEventListener('hashchange', deckHash)
+  if (/^#slides/.test(location.hash)) setTimeout(deckHash, 60)
 
   /* ---------- หน้าต่างเด้ง ---------- */
   const pop = $('#pop'), body = $('#popb')
@@ -201,6 +249,7 @@
   }
   function viewDocs(c) {
     return `${head(c)}${tabs(c, 'docs')}<div class="pc"><p class="lead">เอกสารของบทที่ ${c.n} เท่านั้น ไม่ปนกับบทอื่น</p><div class="docs">${['k', 'w', 'a'].map((k) => docTile(k, c.docs[k], false, c.n)).join('')}</div>
+      ${DECK.ch.includes(c.n) ? `<button type="button" class="btn y wide" data-slides>${ic('play')}สไลด์สอนรวมทุกเรื่อง ${DECK.pages} หน้า</button>` : ''}
       <p class="hint">เฉลยจะล็อกไว้ ครูเป็นคนเปิดให้ดู</p></div>`
   }
   function viewTopic(c, i) {
@@ -266,6 +315,7 @@
     else go(h, true)
   }
 
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-slides]')) location.hash = '#slides' })
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-go],[data-tab],[data-up],[data-close]')
     if (!a) return
@@ -286,7 +336,7 @@
 
   /* ---------- แถบล่างบนมือถือ ---------- */
   const bar = $('#gbar')
-  const marks = [['#top', 'หน้าหลัก', 'home'], ['#chapters', 'บทเรียน', 'book'], ['#docs', 'คลังใบงาน', 'sheet']]
+  const marks = [['#top', 'หน้าหลัก', 'home'], ['#chapters', 'บทเรียน', 'book'], ['#slides', 'สไลด์', 'play'], ['#docs', 'คลังใบงาน', 'sheet']]
   bar.innerHTML = marks.map(([h, t, i]) => `<a href="${h}">${ic(i)}${t}</a>`).join('')
   const on = () => {
     const y = scrollY + innerHeight * 0.4
