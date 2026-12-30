@@ -18,7 +18,7 @@ const ic = k => `<svg class="gi" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}
 const CH = window.GEO_CH, chap = n => CH.find(c => c.n === +n), chOf = n => CH.find(c => c.all === +n || c.topics.some(x => x.u === +n));
 const upg = u => Array.from({ length: u.p }, (_, i) => pg(u.n, i + 1));
 const tpg = x => x.u ? upg(unit(x.u)) : x.p ? (([n, l]) => l.split(',').map(i => pg(n, i)))(x.p.split(':')) : [];
-const cpg = c => c.all ? upg(unit(c.all)) : [...new Set(c.topics.flatMap(tpg))].sort();
+const cpg = c => c.k ? (c.all ? upg(unit(c.all)) : []).concat(Array.from({ length: c.k }, (_, i) => pg('k' + c.n, i + 1))) : [...new Set(c.topics.flatMap(tpg))].sort();
 const tname = x => x.t || unit(x.u).t;
 /* ใบงาน: "w" = ทั้งเล่ม, "w3" = บทที่ 3, "w3.2" = บทที่ 3 ใบที่ 2 (ข้อมูลอยู่ใน work.js) */
 const WK = window.GEO_WORK, wk = n => WK.ch.find(x => x.n === +n), WN = WK.ch.reduce((s, x) => s + x.s.length, 0), wpg = i => `work/${String(i).padStart(2, '0')}.webp`;
@@ -28,7 +28,7 @@ function work(k) {
   return i ? { name: `ใบงาน ม.5 บทที่ ${n} ใบที่ ${i} ${w.s[i - 1]}`, pages: [wpg(w.at + +i - 1)] } : { name: `ใบงาน ม.5 บทที่ ${n} ${chap(n).t}`, pages: w.s.map((_, j) => wpg(w.at + j)) };
 }
 function pack(k) {
-  if (k === 'all') return { name: 'ใบความรู้ภูมิศาสตร์ ม.5 ทั้งเล่ม', pages: U.flatMap(upg) };
+  if (k === 'all') return { name: 'ใบความรู้ภูมิศาสตร์ ม.5 ทั้งเล่ม', pages: CH.flatMap(cpg) };
   const [n, i] = k.slice(1).split('.'), c = chap(n), x = i && c.topics[i - 1];
   return { name: `ใบความรู้ ม.5 บทที่ ${n} ${x ? tname(x) : c.t}`, pages: x ? tpg(x) : cpg(c) };
 }
@@ -147,7 +147,7 @@ window.GEO = {
     <a class="ctip" href="#/lab/river"><svg viewBox="0 0 120 94" aria-hidden="true"><g class="cw" fill="none" stroke="#43342c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path fill="#fffaf0" d="M34 70q-16-4-10-20q-8-18 12-20q6-16 24-8q20-10 26 8q18 4 10 20q8 16-10 20z"/><path d="M42 72v10M78 72v10"/><path fill="#f6d9bd" d="M44 44q0-16 17-16t17 16q0 18-17 18t-17-18z"/><path d="M55 53q6 5 12 0"/></g><g fill="#43342c"><circle cx="53" cy="45" r="3.4"/><circle cx="69" cy="45" r="3.4"/></g><g fill="#ff9d97"><circle cx="48" cy="51" r="3"/><circle cx="74" cy="51" r="3"/></g></svg><span><b>กดปุ่มซูมดูทีละขั้น</b><span>ทุกฉากมีปุ่มสีเหลือง พาเข้าไปดูใกล้ ๆ ว่าเกิดอะไรขึ้น</span></span></a>
     <section class="cst" id="gchap"><h2>เลือกบทเรียน</h2><p>6 บท กดเข้าไปเรียนทีละบท</p><div class="cpg">${CH.map(ccard).join('')}</div></section>
     <section class="clib" id="glib"><h2>คลังใบงานภูมิศาสตร์</h2><p>ใบความรู้ ใบงาน และเฉลย แยกตามบท</p>
-      <div class="cbooks"><div class="cbook"><img src="${pg(1, 1)}" alt="หน้าแรกของใบความรู้" loading="lazy"><div><h3>ใบความรู้ทั้งเล่ม</h3><p>${U.length} หน่วย ${U.reduce((s, u) => s + u.p, 0)} หน้า</p>${see('all', 'ดูทั้งเล่ม')}${get('all', 'โหลดทั้งเล่ม')}</div></div>${wset('w', 'ใบงานทั้งเล่ม', `6 บท ${WN} ใบ ${WK.p} หน้า`)}${wkey('w-all', 'เฉลยทั้งเล่ม', `สำหรับครู ใช้รหัส ${WK.k} หน้า`)}</div>
+      <div class="cbooks"><div class="cbook"><img src="${pg('k1', 1)}" alt="หน้าแรกของใบความรู้" loading="lazy"><div><h3>ใบความรู้ทั้งเล่ม</h3><p>${CH.length} บท ${CH.reduce((s, c) => s + cpg(c).length, 0)} หน้า</p>${see('all', 'ดูทั้งเล่ม')}${get('all', 'โหลดทั้งเล่ม')}</div></div>${wset('w', 'ใบงานทั้งเล่ม', `6 บท ${WN} ใบ ${WK.p} หน้า`)}${wkey('w-all', 'เฉลยทั้งเล่ม', `สำหรับครู ใช้รหัส ${WK.k} หน้า`)}</div>
       <div class="cshelf">${CH.map(shelf).join('')}</div><a class="cb call" href="#/sheets">${ic('sheet')}<span>ชีสสอนแยก 7 หน่วยแบบเดิม</span></a></section>
     <h2>สไลด์สอน</h2>${DECKS.map(deckCard).join('')}
     <h2>ข้อสอบโอลิมปิก</h2><section class="exh"><div><h3>ข้อสอบภูมิศาสตร์โอลิมปิก สอวน.</h3><p>${EXN} ชุด แยกตามรอบและปี พร้อมสรุปว่าข้อไหนออกเรื่องอะไร</p></div><div class="exr">${EX.map(r => `<a href="#/exams?r=${r.k}" style="--uc:${r.c}"><b>${r.s}</b><small>${r.y.length} ปี</small></a>`).join('')}</div></section>
