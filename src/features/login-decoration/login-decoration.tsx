@@ -23,6 +23,6 @@ export function LoginBackground() {
  * form and clear of the safe areas; kept after the links in reading order. */
 export function LoginCredit() {
   return (
-    <DeveloperCredit className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-10 text-right" />
+    <DeveloperCredit tone="navy" className="kc-login-credit absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-10 text-right" />
   )
 }

@@ -2,11 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 
 import { AuthShell } from '@/components/auth/auth-shell'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { LoginError, LoginField, LoginPasswordField, LoginRoleSwitch, LoginSubmit } from '@/components/auth/login-controls'
 import { ClassPlayButton } from '@/features/classplay/classplay-link'
 import { LoginBackground, LoginCredit } from '@/features/login-decoration/login-decoration'
+import { STUDENT_THEME_CLASS } from '@/features/student-portal-v2/use-student-theme'
 import { useAuth } from '@/lib/auth-context'
 import { dataMode } from '@/lib/data-mode'
 import { ENABLE_TEACHER_REGISTRATION, TEACHER_REGISTRATION_DISABLED_MESSAGE } from '@/lib/feature-flags'
@@ -40,70 +39,61 @@ export function LoginPage() {
 
   return (
     <AuthShell
-      title="เข้าสู่ระบบ"
-      description="สำหรับคุณครู"
+      // the blue-white palette of the student sign-in page, so the two match
+      className={STUDENT_THEME_CLASS}
+      cardTop={<LoginRoleSwitch current="teacher" />}
+      title="เข้าสู่ระบบคุณครู"
       background={<LoginBackground />}
       footer={
         <div className="space-y-1">
           {ENABLE_TEACHER_REGISTRATION ? (
             <p>
               ยังไม่มีบัญชี?{' '}
-              <Link to="/signup" className="font-medium text-primary hover:underline">
+              <Link to="/signup" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">
                 สมัครใช้งาน
               </Link>
             </p>
           ) : (
-            <p>{TEACHER_REGISTRATION_DISABLED_MESSAGE}</p>
+            <p className="text-balance">{TEACHER_REGISTRATION_DISABLED_MESSAGE}</p>
           )}
-          <p>
-            เป็นนักเรียน?{' '}
-            <Link to="/student/login" className="font-medium text-primary hover:underline">
-              เข้าสู่ระบบสำหรับนักเรียน
-            </Link>
-          </p>
           <LoginCredit />
         </div>
       }
     >
-      <form className="space-y-4" onSubmit={handleSubmit}>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+      <form className="space-y-3" onSubmit={handleSubmit}>
+        {error && <LoginError>{error}</LoginError>}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="login-email">อีเมล</Label>
-          <Input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </div>
+        <LoginField
+          id="login-email"
+          label="อีเมล"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
 
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="login-password">รหัสผ่าน</Label>
-            <Link to="/forgot-password" className="text-xs text-primary hover:underline">
-              ลืมรหัสผ่าน?
-            </Link>
-          </div>
-          <Input
+        <div>
+          <LoginPasswordField
             id="login-password"
-            type="password"
+            label="รหัสผ่าน"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
           />
+          <div className="flex justify-end">
+            <Link to="/forgot-password" className="inline-flex min-h-11 items-center text-base font-medium text-primary hover:underline">
+              ลืมรหัสผ่าน?
+            </Link>
+          </div>
         </div>
 
-        <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
-        </Button>
+        <LoginSubmit submitting={submitting} />
       </form>
 
       <div className="mt-4 border-t border-border pt-4">
-        <ClassPlayButton />
+        <ClassPlayButton className="h-12 text-base" />
       </div>
     </AuthShell>
   )

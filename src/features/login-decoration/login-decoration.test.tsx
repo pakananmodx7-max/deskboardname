@@ -88,7 +88,7 @@ describe('Login decoration and credit', () => {
     expect(bg.indexOf('data-testid="login-shapes"')).toBeLessThan(bg.indexOf('data-testid="login-waves"'))
     const credit = renderToStaticMarkup(createElement(LoginCredit))
     expect(credit).toContain('bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))]')
-    expect(credit).toBe(renderToStaticMarkup(<DeveloperCredit className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-10 text-right" />))
+    expect(credit).toBe(renderToStaticMarkup(<DeveloperCredit tone="navy" className="kc-login-credit absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-10 text-right" />))
     expect(credit).toContain('Developed by')
     expect(credit).toContain('Pakanan Modbut')
     expect(credit).toContain('© 2026 Class N')

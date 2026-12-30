@@ -30,9 +30,9 @@ export function ClassPlayPill({ className }: { className?: string }) {
 }
 
 /** The same entry inside the teacher and student sign-in cards. */
-export function ClassPlayButton() {
+export function ClassPlayButton({ className }: { className?: string }) {
   return (
-    <Button asChild variant="outline" className="w-full">
+    <Button asChild variant="outline" className={cn('w-full', className)}>
       <a href={CLASSPLAY_URL}>
         <Gamepad2 />เกมส์ ClassN
       </a>
