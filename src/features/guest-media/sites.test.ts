@@ -306,7 +306,7 @@ describe('course websites under /sites', () => {
       return w[key] as T
     }
     type Topic = { t?: string; u?: number; p?: string; i?: string }
-    const chapters = load<{ n: number; t: string; i: string; all?: number; topics: Topic[]; media?: { h: string; i: string }[] }[]>('chapters.js', 'GEO_CH')
+    const chapters = load<{ n: number; t: string; i: string; all?: number; k?: number; topics: Topic[]; media?: { h: string; i: string }[] }[]>('chapters.js', 'GEO_CH')
     expect(chapters.map((c) => c.t)).toEqual([
       'แผนที่และเครื่องมือทางภูมิศาสตร์',
       'การเปลี่ยนแปลงทางกายภาพของโลก',
@@ -327,6 +327,10 @@ describe('course websites under /sites', () => {
         pages.split(',').forEach((n) => has(`sheets/${unit}-${n.padStart(2, '0')}.webp`))
       }
     }
+    // Every topic has a knowledge sheet now, and each chapter book (k pages) is complete.
+    expect(chapters.flatMap((c) => c.topics).filter((x) => !x.u && !x.p)).toEqual([])
+    expect(chapters.map((c) => c.k ?? 0)).toEqual([15, 0, 11, 10, 4, 12])
+    for (const c of chapters) for (let i = 1; i <= (c.k ?? 0); i++) has(`sheets/k${c.n}-${String(i).padStart(2, '0')}.webp`)
     const index = read(dir + 'index.html')
     expect(index.indexOf('src="chapters.js"')).toBeGreaterThan(0)
     expect(index.indexOf('src="chapters.js"')).toBeLessThan(index.indexOf('src="ui.js"'))
