@@ -170,6 +170,50 @@
   }
   shelf()
 
+  /* ---------- สไลด์สอนรวมทุกเรื่อง ----------
+     #slides = การ์ดสไลด์, #slides-view = กำลังเปิดสไลด์ ไฟล์เข้ารหัสใน s/ ถอดในเครื่องหลังกรอกรหัสถูกเท่านั้น */
+  const deck = $('#deck'), VIEW = '#slides-view'
+  const savePdf = async (b, s, buf) => {
+    if (b.disabled) return
+    const was = s.textContent; b.disabled = true; s.textContent = 'กำลังโหลด'
+    try { await classnPdf.save({ filename: `สไลด์_ม6_ประวัติศาสตร์สากล_${DECK.title}.pdf`, data: new Blob([buf || await SLIDES.pdf(DECK.n)], { type: 'application/pdf' }) }); s.textContent = was }
+    catch (e) { s.textContent = 'ลองอีกครั้ง'; setTimeout(() => { s.textContent = was }, 3500) }
+    b.disabled = false
+  }
+  const openDeck = async () => { await SLIDES.deck(DECK.n); if (location.hash !== VIEW) history.pushState(null, '', VIEW); SLIDES.open(DECK.n, 'สไลด์สอน ' + DECK.title, '#slides', savePdf) }
+  function drawDeck(act) {
+    deck.innerHTML = `<section class="sls0">${pic('explore')}<div><small>รวม 13 ตอน · ${DECK.pages} หน้า</small><h3>${DECK.title}</h3><p>${DECK.desc}</p>${act
+      ? `<form class="pin"><label>กรอกรหัสเพื่อ${act === 'pdf' ? 'โหลด PDF' : 'เปิดสไลด์'}<input type="password" inputmode="numeric" maxlength="5" autocomplete="off" required></label><button class="btn">${act === 'pdf' ? 'โหลด PDF' : 'เปิดสไลด์'}</button><small role="status"></small></form>`
+      : `<div class="two"><button type="button" class="btn" data-deck="view">${ic('play')}<span>เปิดสไลด์</span></button><button type="button" class="btn" data-deck="pdf">${ic('dl')}<span>โหลด PDF</span></button></div>`}</div></section>`
+    if (!act) return
+    const f = $('.pin', deck), inp = $('input', f), m = $('small', f), go = $('button', f)
+    inp.focus({ preventScroll: true })
+    f.onsubmit = async (e) => {
+      e.preventDefault(); if (go.disabled) return; go.disabled = true; m.textContent = act === 'pdf' ? 'กำลังเตรียมไฟล์ รอสักครู่' : 'กำลังเปิดสไลด์ รอสักครู่'
+      try {
+        const buf = await SLIDES.unlock(DECK.n, DECK.lock, inp.value, act === 'pdf')
+        drawDeck()
+        if (act === 'pdf') { const b = $('[data-deck="pdf"]', deck); savePdf(b, $('span', b), buf) } else await openDeck()
+      } catch (er) { go.disabled = false; m.textContent = er.name === 'OperationError' ? 'รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง' : 'เปิดไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'; inp.value = ''; inp.focus() }
+    }
+  }
+  drawDeck()
+  deck.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-deck]')
+    if (!b) return
+    if (!SLIDES.ready(DECK.n)) drawDeck(b.dataset.deck)
+    else if (b.dataset.deck === 'pdf') savePdf(b, $('span', b))
+    else openDeck().catch(() => drawDeck('view'))
+  })
+  const deckHash = () => {
+    if (location.hash === VIEW && SLIDES.ready(DECK.n)) return void openDeck()
+    SLIDES.close()
+    if (location.hash === '#slides' || location.hash === VIEW) setTimeout(() => { if (!pop.open) scrollTo({ top: $('#slides').offsetTop - 60 }) }, 30)
+  }
+  addEventListener('popstate', deckHash)
+  addEventListener('hashchange', deckHash)
+  if (/^#slides/.test(location.hash)) setTimeout(deckHash, 60)
+
   /* ---------- หน้าต่างเด้ง ---------- */
   const pop = $('#pop'), body = $('#popb')
   const mediaCard = (id, topic) => {
@@ -205,6 +249,7 @@
   }
   function viewDocs(c) {
     return `${head(c)}${tabs(c, 'docs')}<div class="pc"><p class="lead">เอกสารของบทที่ ${c.n} เท่านั้น ไม่ปนกับบทอื่น</p><div class="docs">${['k', 'w', 'a'].map((k) => docTile(k, c.docs[k], false, c.n)).join('')}</div>
+      ${DECK.ch.includes(c.n) ? `<button type="button" class="btn y wide" data-slides>${ic('play')}สไลด์สอนรวมทุกเรื่อง ${DECK.pages} หน้า</button>` : ''}
       <p class="hint">เฉลยจะล็อกไว้ ครูเป็นคนเปิดให้ดู</p></div>`
   }
   function viewTopic(c, i) {
@@ -270,6 +315,7 @@
     else go(h, true)
   }
 
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-slides]')) location.hash = '#slides' })
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-go],[data-tab],[data-up],[data-close]')
     if (!a) return
@@ -290,7 +336,7 @@
 
   /* ---------- แถบล่างบนมือถือ ---------- */
   const bar = $('#gbar')
-  const marks = [['#top', 'หน้าหลัก', 'home'], ['#chapters', 'บทเรียน', 'book'], ['#docs', 'คลังใบงาน', 'sheet']]
+  const marks = [['#top', 'หน้าหลัก', 'home'], ['#chapters', 'บทเรียน', 'book'], ['#slides', 'สไลด์', 'play'], ['#docs', 'คลังใบงาน', 'sheet']]
   bar.innerHTML = marks.map(([h, t, i]) => `<a href="${h}">${ic(i)}${t}</a>`).join('')
   const on = () => {
     const y = scrollY + innerHeight * 0.4
