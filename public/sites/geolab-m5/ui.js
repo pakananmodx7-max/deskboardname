@@ -14,11 +14,22 @@ const IC = {
 const FOLDER = 'https://drive.google.com/drive/folders/1gOOjeHv-7_6HfiLQViQpDLE5ubEz9dzK';
 const pdf = (n, c, t = 'โหลด PDF') => `<a class="${c}" role="button" href="#/sheet/${n}" data-pdf="${n}" aria-label="โหลด PDF ชีสหน่วยที่ ${n}">${ic('down')}<span>${t}</span></a>`;
 const ic = k => `<svg class="gi" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
-window.CLASSN_PDF = n => { const u = unit(+n); return { name: `ชีสสอน ม.5 หน่วยที่ ${u.n} ${u.t}`, pages: Array.from({ length: u.p }, (_, i) => pg(u.n, i + 1)) }; };
+/* บทเรียน 6 บท (ข้อมูลอยู่ใน chapters.js) key ของปุ่มดูและโหลด PDF: "3" = ชีสหน่วยที่ 3, "c2" = ใบความรู้บทที่ 2 ทั้งบท, "c3.2" = บทที่ 3 เรื่องที่ 2, "all" = ทุกหน่วย */
+const CH = window.GEO_CH, chap = n => CH.find(c => c.n === +n), chOf = n => CH.find(c => c.all === +n || c.topics.some(x => x.u === +n));
+const upg = u => Array.from({ length: u.p }, (_, i) => pg(u.n, i + 1));
+const tpg = x => x.u ? upg(unit(x.u)) : x.p ? (([n, l]) => l.split(',').map(i => pg(n, i)))(x.p.split(':')) : [];
+const cpg = c => c.all ? upg(unit(c.all)) : [...new Set(c.topics.flatMap(tpg))].sort();
+const tname = x => x.t || unit(x.u).t;
+function pack(k) {
+  if (k === 'all') return { name: 'ใบความรู้ภูมิศาสตร์ ม.5 ทั้งเล่ม', pages: U.flatMap(upg) };
+  const [n, i] = k.slice(1).split('.'), c = chap(n), x = i && c.topics[i - 1];
+  return { name: `ใบความรู้ ม.5 บทที่ ${n} ${x ? tname(x) : c.t}`, pages: x ? tpg(x) : cpg(c) };
+}
+window.CLASSN_PDF = n => { if (/^(all|c)/.test(n)) return pack(n); const u = unit(+n); return { name: `ชีสสอน ม.5 หน่วยที่ ${u.n} ${u.t}`, pages: Array.from({ length: u.p }, (_, i) => pg(u.n, i + 1)) }; };
 const pg = (n, i) => `sheets/${n}-${String(i).padStart(2, '0')}.webp`;
 const TOOLS = [['#/know', 'pic', 'คลังภาพความรู้', `${KT} ภาพ`], ['#/rocks', 'rock', 'ตู้ตัวอย่างหิน', '23 ชนิด'], ['#/world', 'pin', 'สถานที่จริง', '77 แห่ง'], ['#/glossary', 'doc', 'คำศัพท์', 'ไทย–อังกฤษ']];
 /* ครูเนมบนหน้าแรก: หมุนลูกโลกบนนิ้ว พูดทักทาย แตะแล้วกระโดด (หน้าใช้ภาพเดิมของครู วาดเพิ่มเฉพาะแขนกับลูกโลก) */
-const SAY = ['สวัสดีครับนักเรียน', 'วันนี้เรียนหน่วยไหนดี', 'ลองหมุนฉาก 3 มิติดูนะ', 'อ่านชีสแล้วทำข้อสอบด้วย', 'โลกหมุนรอบตัวเองวันละ 1 รอบ', 'แผ่นธรณีภาคเลื่อนปีละไม่กี่เซนติเมตร'];
+const SAY = ['สวัสดีครับนักเรียน', 'วันนี้เรียนบทไหนดี', 'ลองหมุนฉาก 3 มิติดูนะ', 'อ่านชีสแล้วทำข้อสอบด้วย', 'โลกหมุนรอบตัวเองวันละ 1 รอบ', 'แผ่นธรณีภาคเลื่อนปีละไม่กี่เซนติเมตร'];
 const LAND = '<path d="M6 -18q14 -8 22 2q-2 10 -10 12q-2 8 -8 4q-8 -8 -4 -18zM22 8q10 -2 12 8q-4 14 -10 20q-6 -12 -2 -28zM62 -24q12 -4 18 0q-2 8 -10 8zM60 -8q14 -4 20 6q-4 18 -12 22q-6 -12 -8 -28zM88 -22q20 -8 34 4q-2 16 -14 16q-6 10 -10 0q-12 -6 -10 -20zM112 14q10 -4 14 4q-4 8 -14 4z"/>';
 const nem = `<button type="button" class="kn" id="kn" aria-label="ทักทายครูเนม"><span class="knb" id="knb">${SAY[0]}</span><span class="knj"><img src="img/nem-body.webp" alt="ภาพการ์ตูนครูเนมหมุนลูกโลกบนปลายนิ้ว" width="760" height="622"><span class="kna"><img src="img/nem-arm.webp" alt="" width="760" height="622"><svg viewBox="0 0 1140 933" aria-hidden="true"><defs><clipPath id="knc"><circle cx="963" cy="348" r="153"/></clipPath></defs>
   <circle cx="963" cy="348" r="153" fill="#3aa4f2" stroke="none"/><g clip-path="url(#knc)"><g transform="translate(810 348) scale(3.643) rotate(-12 42 0)"><g class="knl" fill="#74d957" stroke-width="3">${LAND}<g transform="translate(132 0)">${LAND}</g></g></g><path d="M1058 216A160 160 0 0 1 900 500A190 190 0 0 0 1058 216Z" fill="#0b4a94" opacity=".22" stroke="none"/><path d="M858 288q24 -52 76 -68" stroke="#fff" stroke-width="20"/></g><circle cx="963" cy="348" r="153" stroke-width="14"/></svg></span></span></button>`;
@@ -35,6 +46,21 @@ function unitOf(t) {
   if (t.v === 'climate') return t.a === 'u3' ? 5 : t.a === 'u7' ? 6 : 4;
   return VIEW2UNIT[t.v];
 }
+/* ชิ้นส่วนหน้าบทแบบ ม.2 */
+const see = (k, t = 'ดู') => `<button type="button" class="cb" data-view="${k}">${ic('eye')}<span>${t}</span></button>`;
+const get = (k, t = 'โหลด PDF') => `<button type="button" class="cb y" data-pdf="${k}">${ic('down')}<span>${t}</span></button>`;
+const WAIT = '<span class="cwait">รอเติม</span>';
+const SC16 = new Set(U.filter(u => u.n < 7).flatMap(u => u.s.map(s => s.h))).size;
+const cHas = c => { const k = c.topics.filter(x => x.u || x.p).length, w = c.topics.length - k, m = c.media ? c.media.length : SC16; return [k ? `ใบความรู้ ${k} เรื่อง` : '', `สื่อ ${m} ชิ้น`].filter(Boolean).join(' · ') + (w ? `<br>รอเติมใบความรู้ ${w} เรื่อง และใบงาน` : '<br>รอเติมใบงาน'); };
+const ccard = c => `<a class="cp" style="--uc:${c.c}" href="#/u/c${c.n}"><img src="${c.i}" alt="" loading="lazy"><div><small>บทที่ ${c.n}</small><h3>${c.t}</h3><p>${cHas(c)}</p><span class="cb y">เข้าบทเรียน</span></div></a>`;
+const shelf = c => { const N = cpg(c).length; return `<div class="cshr" style="--uc:${c.c}"><h3><small>บทที่ ${c.n}</small>${c.t}</h3><div>${N ? `<button type="button" class="bk1" data-view="c${c.n}"><span>ใบความรู้</span><b>${N} หน้า</b></button>` : `<i class="cw1">ใบความรู้<b>รอเติม</b></i>`}<i class="cw1">ใบงาน<b>รอเติม</b></i><i class="cw1">เฉลย<b>รอเติม</b></i>${N ? get('c' + c.n, 'PDF') : ''}</div></div>`; };
+const slot = (t, d) => `<div class="cslot"><b>${t}</b><p>${d}</p>${WAIT}</div>`;
+function topic(c, x, i) {
+  const u = x.u && unit(x.u), k = `c${c.n}.${i + 1}`, t = tname(x);
+  if (!u && !x.p) return `<div class="ct wait"><div class="ctc"><i>${i + 1}</i><b>${t}</b></div>${WAIT}</div>`;
+  const im = `<img src="${u ? `art/cov-${u.n}.webp` : x.i}" alt="" loading="lazy"><i>${i + 1}</i><b>${t}${u ? `<small>${u.d}</small>` : ''}</b>`;
+  return `<div class="ct">${u ? `<a class="ctc" href="#/u/${u.n}">${im}</a>` : `<button type="button" class="ctc" data-view="${k}" aria-label="ดูใบความรู้ ${t}">${im}</button>`}<div class="c2b">${see(k)}${get(k)}${u ? `<a class="cb" href="#/u/${u.n}">${ic('cube')}<span>ฉาก 3 มิติ ${u.s.length}</span></a>` : ''}</div></div>`;
+}
 const scene = s => `<a class="gs" href="${s.h}"><span class="gsi"><img src="${s.i}" alt="" loading="lazy"></span><b>${s.t}</b></a>`;
 
 window.GEO = {
@@ -42,36 +68,54 @@ window.GEO = {
   side(t) {
     const cu = unitOf(t), li = (h, k, th, on, em) => `<li><a href="${h}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${ic(k)}<span>${th}</span>${em ? `<em>${em}</em>` : ''}</a></li>`;
     return `<ul>${li('#/', 'home', 'หน้าหลัก', t.v === 'home')}${li('#/sheets', 'sheet', 'ชีสสอนทุกหน่วย', t.v === 'sheets', '7')}${li('#/labs', 'cube', 'ฉาก 3 มิติทั้งหมด', t.v === 'labs')}${li('#/know', 'pic', 'คลังภาพความรู้', t.v === 'know')}</ul>
-     <h3>7 หน่วยการเรียน</h3><ul class="su">${U.map(u => `<li><a href="#/u/${u.n}" style="--uc:${u.c}" class="${cu === u.n ? 'on' : ''}"><i>${u.n}</i><span>${u.t}</span></a></li>`).join('')}</ul>
+     <h3>6 บทเรียน</h3><ul class="su">${CH.map(c => `<li><a href="#/u/c${c.n}" style="--uc:${c.c}" class="${t.v === 'u' && t.a === 'c' + c.n ? 'on' : ''}"><i>${c.n}</i><span>${c.t}</span></a></li>`).join('')}</ul>
+     <h3>ชีสสอน 7 หน่วย</h3><ul class="su">${U.map(u => `<li><a href="#/u/${u.n}" style="--uc:${u.c}" class="${cu === u.n ? 'on' : ''}"><i>${u.n}</i><span>${u.t}</span></a></li>`).join('')}</ul>
      <h3>เครื่องมือช่วยเรียน</h3><ul>${li('#/library', 'land', 'รายละเอียดภูมิลักษณ์', t.v === 'library')}${TOOLS.slice(1).map(x => li(x[0], x[1], x[2], '#/' + t.v === x[0])).join('')}</ul>
      <h3>สำหรับครู</h3><ul>${li('#/teacher', 'board', 'โหมดนำเสนอ', t.v === 'teacher')}${li('#/map', 'tree', 'แผนผังบทเรียน', t.v === 'map')}${li('#/recent', 'clock', 'ที่เปิดล่าสุด', t.v === 'recent')}</ul>
      <div class="credit"><span class="slb"><img src="img/school-logo.png" alt="ตราโรงเรียนสักงามวิทยา" width="213" height="264"></span><b>จัดทำโดยครูเนม</b><small>ประกอบการสอน ภูมิศาสตร์ตอนปลาย</small></div>`;
   },
   crumbs(t) {
-    const n = unitOf(t), u = unit(n), a = ['<a href="#/">หน้าหลัก</a>'];
+    const n = unitOf(t), u = unit(n), a = ['<a href="#/">หน้าหลัก</a>'], c = t.v === 'u' && /^c/.test(t.a) ? chap(t.a.slice(1)) : null, uc = u && chOf(n);
+    if (c) return a.concat(`<b>บทที่ ${c.n} ${c.t}</b>`).join('<i>›</i>');
+    if (uc && ['u', 'sheet', 'lab'].includes(t.v)) a.push(`<a href="#/u/c${uc.n}">บทที่ ${uc.n}</a>`);
     if (t.v === 'sheets') a.push('<b>ชีสสอน</b>'); else if (t.v === 'labs') a.push('<b>ฉาก 3 มิติ</b>'); else if (t.v === 'know') a.push(u ? `<a href="#/know">คลังภาพความรู้</a><i>›</i><b>หน่วยที่ ${n} ${u.t}</b>` : '<b>คลังภาพความรู้</b>');
     else if (u) a.push(t.v === 'u' ? `<b>หน่วยที่ ${n} ${u.t}</b>` : `<a href="#/u/${n}">หน่วยที่ ${n} ${u.t}</a>`);
     if (t.v === 'sheet') a.push('<b>ชีสสอน</b>');
     return ['u', 'sheet', 'sheets', 'lab', 'labs', 'know', 'home'].includes(t.v) ? (t.v === 'home' ? '' : a.join('<i>›</i>')) : null;
   },
   home() {
-    return `<div class="gh"><section class="ghero"><img src="art/poster.webp" alt="ภาพวาดภูเขา ภูเขาไฟ แม่น้ำ และทะเล" width="2200" height="817"><div class="ghx"><h1>GeoLab 3D</h1><p>เรียนภูมิศาสตร์กายภาพ ม.5 ด้วยฉาก 3 มิติและชีสสอนภาพวาด</p><div class="gb"><a class="b1" href="#gunits">เลือกหน่วยเรียน</a><a class="b2" href="#/sheets">เปิดชีสสอน</a></div></div>${nem}</section>
+    return `<div class="gh"><section class="ghero"><img src="art/poster.webp" alt="ภาพวาดภูเขา ภูเขาไฟ แม่น้ำ และทะเล" width="2200" height="817"><div class="ghx"><h1>ภูมิศาสตร์ ม.5</h1><p>GeoLab 3D กับครูเนม เรียน 6 บท ด้วยฉาก 3 มิติและใบความรู้ภาพวาด</p><div class="gb"><a class="b1" href="#gchap">เลือกบทเรียน</a><a class="b2" href="#glib">คลังใบงาน</a></div></div>${nem}</section>
     <a class="ctip" href="#/lab/river"><svg viewBox="0 0 120 94" aria-hidden="true"><g class="cw" fill="none" stroke="#43342c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path fill="#fffaf0" d="M34 70q-16-4-10-20q-8-18 12-20q6-16 24-8q20-10 26 8q18 4 10 20q8 16-10 20z"/><path d="M42 72v10M78 72v10"/><path fill="#f6d9bd" d="M44 44q0-16 17-16t17 16q0 18-17 18t-17-18z"/><path d="M55 53q6 5 12 0"/></g><g fill="#43342c"><circle cx="53" cy="45" r="3.4"/><circle cx="69" cy="45" r="3.4"/></g><g fill="#ff9d97"><circle cx="48" cy="51" r="3"/><circle cx="74" cy="51" r="3"/></g></svg><span><b>กดปุ่มซูมดูทีละขั้น</b><span>ทุกฉากมีปุ่มสีเหลือง พาเข้าไปดูใกล้ ๆ ว่าเกิดอะไรขึ้น</span></span></a>
-    <h2 id="gunits">เลือกหน่วยที่จะเรียน</h2>
-    <div class="gu">${U.map(u => `<article class="uc" style="--uc:${u.c}"><a class="uci" href="#/u/${u.n}" aria-label="หน่วยที่ ${u.n} ${u.t}"><img src="art/cov-${u.n}.webp" alt="" loading="lazy"><i>${u.n}</i></a><div class="ucb"><h3><a href="#/u/${u.n}">${u.t}</a></h3><p>${u.d}</p><div class="ucx"><a href="#/u/${u.n}">${ic('cube')}ฉาก ${u.s.length}</a><a href="#/sheet/${u.n}">${ic('sheet')}ชีส ${u.p} หน้า</a></div></div></article>`).join('')}<a class="uall" href="#/sheets"><span><img src="sheets/2-t.webp" alt="" loading="lazy"><img src="sheets/6-t.webp" alt="" loading="lazy"></span><b>ชีสสอนทุกหน่วย</b><small>รวม ${U.reduce((s, u) => s + u.p, 0)} หน้า</small></a></div>
+    <section class="cst" id="gchap"><h2>เลือกบทเรียน</h2><p>6 บท กดเข้าไปเรียนทีละบท</p><div class="cpg">${CH.map(ccard).join('')}</div></section>
+    <section class="clib" id="glib"><h2>คลังใบงานภูมิศาสตร์</h2><p>ใบความรู้ ใบงาน และเฉลย แยกตามบท</p>
+      <div class="cbooks"><div class="cbook"><img src="${pg(1, 1)}" alt="หน้าแรกของใบความรู้" loading="lazy"><div><h3>ใบความรู้ทั้งเล่ม</h3><p>${U.length} หน่วย ${U.reduce((s, u) => s + u.p, 0)} หน้า</p>${see('all', 'ดูทั้งเล่ม')}${get('all', 'โหลดทั้งเล่ม')}</div></div>${slot('ใบงานทั้งเล่ม', 'ยังไม่มีใบงานในทุกบท')}${slot('เฉลยทั้งเล่ม', 'จะล็อกด้วยรหัสเมื่อเติมแล้ว')}</div>
+      <div class="cshelf">${CH.map(shelf).join('')}</div><a class="cb call" href="#/sheets">${ic('sheet')}<span>ชีสสอนแยก 7 หน่วยแบบเดิม</span></a></section>
     <h2>คลังความรู้</h2><div class="gt">${TOOLS.map(x => `<a href="${x[0]}">${ic(x[1])}<b>${x[2]}</b><small>${x[3]}</small></a>`).join('')}</div>
     <section class="gcr"><img src="img/teacher.png" alt="ภาพการ์ตูนครูเนม"><div><b>จัดทำโดยครูเนม</b><p>กลุ่มสาระสังคมศึกษา ศาสนา และวัฒนธรรม<br>โรงเรียนสักงามวิทยา</p><a href="#/teacher">เปิดโหมดนำเสนอสำหรับครู</a></div></section></div>`;
   },
+  /* หน้าบท: ใบความรู้ สื่อ 3 มิติ ใบงานและเฉลย */
+  chapter(n) {
+    const c = chap(n); if (!c) return this.home();
+    const N = cpg(c).length, a = chap(c.n - 1), b = chap(c.n + 1);
+    return `<div class="gh cc" style="--uc:${c.c}"><section class="chd"><div><a class="cbk" href="#/">‹ ทุกบทเรียน</a><p><b>บทที่ ${c.n}</b> ภูมิศาสตร์ ม.5</p><h1>${c.t}</h1><p>${c.d}</p></div><img src="${c.i}" alt=""></section>
+    ${c.media ? '' : `<a class="cb3" href="#/labs"><img src="art/sc-collide.webp" alt="" loading="lazy"><span><b>ฉาก 3 มิติ ${SC16} ฉาก</b>แผ่นธรณีภาค ภูเขาไฟ แม่น้ำ ถ้ำ ธารน้ำแข็ง ลม และกระแสน้ำ</span><em class="cb y">เปิดฉาก</em></a>`}
+    <section class="cls"><div class="clh"><h2>ใบความรู้</h2>${N ? `<div class="c2b">${see('c' + c.n, 'ดูทั้งบท')}${get('c' + c.n, 'โหลด PDF ทั้งบท')}</div>` : ''}</div><div class="ctg">${c.topics.map((x, i) => topic(c, x, i)).join('')}</div></section>
+    ${c.media ? `<section class="cls"><div class="clh"><h2>${c.n === 1 ? 'สื่อแผนที่' : 'สื่อ 3 มิติ'}</h2></div><div class="gsg">${c.media.map(scene).join('')}</div></section>` : ''}
+    ${c.more ? `<section class="cls"><div class="clh"><h2>เรียนเพิ่ม</h2></div><div class="c2b">${c.more.map(x => `<a class="cb" href="${x[0]}">${x[1]}</a>`).join('')}</div></section>` : ''}
+    <section class="cls"><div class="clh"><h2>ใบงานและเฉลย</h2></div><div class="cgates">${slot('ใบงาน', 'ยังไม่มีใบงานของบทนี้')}${slot('เฉลยใบงาน', 'จะล็อกด้วยรหัสเมื่อเติมแล้ว')}</div></section>
+    <nav class="un">${a ? `<a href="#/u/c${a.n}" style="--uc:${a.c}"><small>บทก่อนหน้า</small><b>${a.n}. ${a.t}</b></a>` : '<span></span>'}${b ? `<a class="nx" href="#/u/c${b.n}" style="--uc:${b.c}"><small>บทถัดไป</small><b>${b.n}. ${b.t}</b></a>` : ''}</nav></div>`;
+  },
   unit(n) {
+    if (/^c/.test(n)) return this.chapter(n.slice(1));
     const u = unit(n); if (!u) return this.home();
     const a = unit(u.n - 1), b = unit(u.n + 1), main = u.toc.filter(x => x[0] === 1 && !/ทบทวน|ชวนคิด|เฉลย/.test(x[1]));
-    return `<div class="gh" style="--uc:${u.c}"><section class="uh"><img src="art/cov-${u.n}.webp" alt=""><div><span>หน่วยที่ ${u.n}</span><h1>${u.t}</h1><p>${u.d}</p><div class="gb"><a class="b1" href="#/sheet/${u.n}">เปิดชีสสอน ${u.p} หน้า</a>${pdf(u.n, 'b2')}<a class="b2" href="${u.more}">เนื้อหาละเอียด</a></div></div></section>
+    return `<div class="gh" style="--uc:${u.c}"><section class="uh"><img src="art/cov-${u.n}.webp" alt=""><div><span>บทที่ ${chOf(u.n).n} · ชีสหน่วยที่ ${u.n}</span><h1>${u.t}</h1><p>${u.d}</p><div class="gb"><a class="b1" href="#/sheet/${u.n}">เปิดชีสสอน ${u.p} หน้า</a>${pdf(u.n, 'b2')}<a class="b2" href="${u.more}">เนื้อหาละเอียด</a></div></div></section>
     <h2>ดูฉาก 3 มิติ</h2><div class="gsg">${u.s.map(scene).join('')}</div>
     <h2>อ่านชีสสอน</h2><div class="ush"><a class="ust" href="#/sheet/${u.n}"><img src="sheets/${u.n}-t.webp" alt="หน้าแรกของชีสหน่วยที่ ${u.n}" loading="lazy"></a><ul>${main.map(x => `<li><a href="#/sheet/${u.n}?p=${x[2]}"><span>${x[1]}</span><b>หน้า ${x[2]}</b></a></li>`).join('')}<li class="rv"><a href="#/sheet/${u.n}?p=${(u.toc.find(x => /ทบทวน/.test(x[1])) || [0, 0, 1])[2]}"><span>ข้อสอบทบทวน</span><b>หน้า ${(u.toc.find(x => /ทบทวน/.test(x[1])) || [0, 0, 1])[2]}</b></a></li></ul></div>
     <nav class="un">${a ? `<a href="#/u/${a.n}" style="--uc:${a.c}"><small>หน่วยก่อนหน้า</small><b>${a.n}. ${a.t}</b></a>` : '<span></span>'}${b ? `<a class="nx" href="#/u/${b.n}" style="--uc:${b.c}"><small>หน่วยถัดไป</small><b>${b.n}. ${b.t}</b></a>` : ''}</nav></div>`;
   },
   labs() {
-    return `<div class="gh"><h1>ฉาก 3 มิติ</h1><p class="glead">เรียงตามหน่วยการเรียน แตะเลขหน่วยเพื่อข้ามไป แล้วเลือกฉากที่อยากดู</p>${strip(n => '#/labs?u=' + n)}
+    return `<div class="gh"><h1>ฉาก 3 มิติ</h1><p class="glead">เรียงตามหน่วยในชีสสอน หน่วยที่ 1–6 อยู่ในบทที่ 2 หน่วยที่ 7 อยู่ในบทที่ 5 แตะเลขหน่วยเพื่อข้ามไป</p>${strip(n => '#/labs?u=' + n)}
     ${U.map(u => `<section class="lu" id="lu${u.n}" style="--uc:${u.c}">${band(u, `${u.s.length} ฉาก`, `<a href="#/u/${u.n}">หน้าหน่วย</a>`)}<div class="gsg">${u.s.map((s, i) => `<a class="gs" href="${s.h}"><span class="gsi"><img src="${s.i}" alt="" loading="lazy"><i>${u.n}.${i + 1}</i></span><b>${s.t}</b></a>`).join('')}</div></section>`).join('')}</div>`;
   },
   know(n) {
@@ -87,7 +131,7 @@ window.GEO = {
       <nav class="un">${unit(u.n - 1) ? `<a href="#/know/${u.n - 1}" style="--uc:${unit(u.n - 1).c}"><small>หน่วยก่อนหน้า</small><b>${u.n - 1}. ${unit(u.n - 1).t}</b></a>` : '<span></span>'}${unit(u.n + 1) ? `<a class="nx" href="#/know/${u.n + 1}" style="--uc:${unit(u.n + 1).c}"><small>หน่วยถัดไป</small><b>${u.n + 1}. ${unit(u.n + 1).t}</b></a>` : ''}</nav></div>`;
   },
   sheets() {
-    return `<div class="gh"><h1>ชีสสอนทุกหน่วย</h1><p class="glead">สรุปภาพวาดลายมือ รวม ${U.reduce((s, u) => s + u.p, 0)} หน้า แตะหน่วยเพื่อเปิดอ่าน แตะที่หน้ากระดาษเพื่อขยาย</p><p class="shd"><a class="dl" href="${FOLDER}" target="_blank" rel="noopener">${ic('down')}ไฟล์ต้นฉบับทุกหน่วยบน Google Drive</a></p><div class="shg">${U.map(u => `<article style="--uc:${u.c}"><a href="#/sheet/${u.n}"><img src="sheets/${u.n}-t.webp" alt="" loading="lazy"><span><i>${u.n}</i><b>${u.t}</b><small>${u.p} หน้า</small></span></a><div class="shb"><a class="dl vw" href="#/sheet/${u.n}" aria-label="ดูชีสหน่วยที่ ${u.n} บนหน้าเว็บ">${ic('eye')}<span>ดู</span></a>${pdf(u.n, 'dl')}</div></article>`).join('')}</div></div>`;
+    return `<div class="gh"><h1>ชีสสอนทุกหน่วย</h1><p class="glead">สรุปภาพวาดลายมือ รวม ${U.reduce((s, u) => s + u.p, 0)} หน้า หน่วยที่ 1–6 อยู่ในบทที่ 2 หน่วยที่ 7 อยู่ในบทที่ 5 แตะหน่วยเพื่อเปิดอ่าน</p><p class="shd"><a class="dl" href="${FOLDER}" target="_blank" rel="noopener">${ic('down')}ไฟล์ต้นฉบับทุกหน่วยบน Google Drive</a></p><div class="shg">${U.map(u => `<article style="--uc:${u.c}"><a href="#/sheet/${u.n}"><img src="sheets/${u.n}-t.webp" alt="" loading="lazy"><span><i>${u.n}</i><b>${u.t}</b><small>${u.p} หน้า</small></span></a><div class="shb"><a class="dl vw" href="#/sheet/${u.n}" aria-label="ดูชีสหน่วยที่ ${u.n} บนหน้าเว็บ">${ic('eye')}<span>ดู</span></a>${pdf(u.n, 'dl')}</div></article>`).join('')}</div></div>`;
   },
   sheet(el, t) {
     const u = unit(t.a) || U[0], n = u.n;
@@ -130,7 +174,7 @@ window.GEO = {
     bk.onclick = () => {
       const l = H[H.length - 1], n = unitOf(t);
       if (l) { this.ret = l; location.hash = l.h; }
-      else { this.ret = { h: t.v === 'know' && t.a ? '#/know' : ['lab', 'sheet', 'unit', 'climate', 'external', 'agent', 'volcano', 'rocks'].includes(t.v) && n ? '#/u/' + n : '#/', y: 0 }; location.hash = this.ret.h; }
+      else { this.ret = { h: t.v === 'know' && t.a ? '#/know' : ['lab', 'sheet', 'unit', 'climate', 'external', 'agent', 'volcano', 'rocks'].includes(t.v) && n ? '#/u/' + n : t.v === 'u' && n ? '#/u/c' + chOf(n).n : '#/', y: 0 }; location.hash = this.ret.h; }
     };
     if (t.v !== 'sheet') {
       this.last = { h: location.hash || '#/', v: t.v, y: 0 };
@@ -152,7 +196,8 @@ window.GEO = {
     if (t.v === 'know' && t.q && t.q.t) go('kk' + t.q.t);
     const kt = document.querySelector('.kt'); if (kt) kt.onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.j); };
     const n = unitOf(t), u = unit(n), bar = document.getElementById('gbar');
-    document.documentElement.style.setProperty('--now', u ? u.c : '#1971C2');
+    if (t.v === 'home' || t.v === 'u') { const h1 = document.querySelector('#page h1'); if (h1) document.title = h1.textContent.trim() + ' · GeoLab 3D'; }
+    document.documentElement.style.setProperty('--now', u ? u.c : t.v === 'u' && chap(String(t.a).slice(1)) ? chap(String(t.a).slice(1)).c : '#1971C2');
     bar.innerHTML = [['#/', 'home', 'หน้าหลัก', t.v === 'home'], ['#/labs', 'cube', 'ฉาก 3 มิติ', t.v === 'labs' || t.v === 'lab'], ['#/sheets', 'sheet', 'ชีสสอน', t.v === 'sheets' || t.v === 'sheet'], ['#/know', 'pic', 'คลังความรู้', ['know', 'library', 'rocks', 'world', 'glossary'].includes(t.v)]]
       .map(x => `<a href="${x[0]}" class="${x[3] ? 'on' : ''}"${x[3] ? ' aria-current="page"' : ''}>${ic(x[1])}<span>${x[2]}</span></a>`).join('') + `<button type="button" id="gMore">${ic('more')}<span>เมนู</span></button>`;
     document.getElementById('gMore').onclick = e => { e.stopPropagation(); document.getElementById('sbBtn').click(); };
@@ -165,7 +210,7 @@ window.GEO = {
   },
   search(q) {
     q = q.trim().toLowerCase(); if (!q) return [];
-    return U.flatMap(u => u.toc.filter(x => x[1].toLowerCase().includes(q) && !/ทบทวน|ชวนคิด|เฉลย/.test(x[1])).map(x => ({ k: 'ชีสสอน', th: x[1], en: `หน่วยที่ ${u.n} หน้า ${x[2]}`, href: `#/sheet/${u.n}?p=${x[2]}` }))).slice(0, 5).concat(U.flatMap(u => KN[u.n].flatMap((t, i) => t.x.filter(x => (x[0] + ' ' + x[1]).toLowerCase().includes(q)).map(x => ({ k: 'คลังภาพ', th: x[0].replace(/^\d[กข]?\s/, ''), en: `${x[1]} · หน่วยที่ ${u.n}`, href: `#/know/${u.n}?t=${i}` })))).slice(0, 5));
+    return CH.flatMap(c => c.topics.filter(x => x.t && (x.t + ' ' + c.t).toLowerCase().includes(q)).map(x => ({ k: `บทที่ ${c.n}`, th: x.t, en: c.t + (x.p ? '' : ' · รอเติม'), href: `#/u/c${c.n}` }))).slice(0, 4).concat(U.flatMap(u => u.toc.filter(x => x[1].toLowerCase().includes(q) && !/ทบทวน|ชวนคิด|เฉลย/.test(x[1])).map(x => ({ k: 'ชีสสอน', th: x[1], en: `หน่วยที่ ${u.n} หน้า ${x[2]}`, href: `#/sheet/${u.n}?p=${x[2]}` }))).slice(0, 5), U.flatMap(u => KN[u.n].flatMap((t, i) => t.x.filter(x => (x[0] + ' ' + x[1]).toLowerCase().includes(q)).map(x => ({ k: 'คลังภาพ', th: x[0].replace(/^\d[กข]?\s/, ''), en: `${x[1]} · หน่วยที่ ${u.n}`, href: `#/know/${u.n}?t=${i}` })))).slice(0, 5));
   }
 };
 /* ขยายหน้าชีสเต็มจอ เลื่อนดูได้ทุกทิศ */
@@ -181,8 +226,8 @@ function zoom(n, i, max) {
   d.onclick = e => { const b = e.target.closest('button'); if (b) act(b.dataset.a); }; addEventListener('keydown', key);
   document.body.append(d); draw(1); d.querySelector('.x').focus();
 }
-/* ปุ่ม "เลือกหน่วยเรียน" เลื่อนลงโดยไม่เปลี่ยนเส้นทางของแอป */
+/* ปุ่ม "เลือกบทเรียน" และ "คลังใบงาน" เลื่อนลงโดยไม่เปลี่ยนเส้นทางของแอป */
 addEventListener('scroll', () => { GEO.y = scrollY; }, { passive: true });
 document.addEventListener('click', e => { if (e.target.closest('a[href^="#/"],#hBack,#svX')) GEO.y = scrollY; const k = e.target.closest('a[href^="#/sheet/"]'); if (k && GEO.last) GEO.last.y = scrollY; }, true);
-document.addEventListener('click', e => { const s = e.target.closest('.us a'), l = s && document.getElementById('lu' + s.dataset.u); if (l) { e.preventDefault(); l.scrollIntoView({ block: 'start' }); return; } const a = e.target.closest('a[href="#gunits"]'); if (a) { e.preventDefault(); document.getElementById('gunits').scrollIntoView({ behavior: 'smooth' }); } });
+document.addEventListener('click', e => { const s = e.target.closest('.us a'), l = s && document.getElementById('lu' + s.dataset.u); if (l) { e.preventDefault(); l.scrollIntoView({ block: 'start' }); return; } const a = e.target.closest('a[href="#gchap"],a[href="#glib"]'); if (a) { e.preventDefault(); document.getElementById(a.hash.slice(1)).scrollIntoView({ behavior: 'smooth' }); } });
 }
