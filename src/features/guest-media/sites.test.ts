@@ -142,7 +142,7 @@ describe('course websites under /sites', () => {
       expect(read(`${dir}x/w-${k}p.bin`)).not.toContain('%PDF')
       expect(read(`${dir}x/w-${k}.bin`)).not.toContain('WEBP')
     }
-    for (const n of [2, 3, 4]) {
+    for (const n of [1, 2, 3, 4]) {
       expect(read(`${dir}s/${n}p.bin`)).not.toContain('%PDF')
       expect(read(`${dir}s/${n}.bin`)).not.toContain('<section')
     }
