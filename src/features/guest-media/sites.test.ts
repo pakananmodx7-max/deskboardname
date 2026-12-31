@@ -91,10 +91,10 @@ describe('course websites under /sites', () => {
 
   it('ม.2 has every worksheet page of chapters 1–5 and 7–10, and says รออัปเดต where a chapter has no file yet', () => {
     const dir = '../../../public/sites/social-m2/'
-    type Chapter = { n: number; ws?: number; soon?: boolean; wait?: string[]; kpages?: number; lessons?: unknown[] }
+    type Chapter = { n: number; ws?: number; as?: number; soon?: boolean; wait?: string[]; kpages?: number; lessons?: unknown[] }
     const chapters = new Function(read(dir + 'data.js') + '\nreturn CHAPTERS')() as Chapter[]
     const open = chapters.filter((c) => !c.soon)
-    expect(open.map((c) => [c.n, c.ws])).toEqual([[1, 9], [2, 7], [3, 5], [4, 4], [5, 5], [7, 11], [8, 9], [9, 9], [10, 9]])
+    expect(open.map((c) => [c.n, c.ws])).toEqual([[1, 9], [2, 7], [3, 5], [4, 4], [5, 5], [7, 11], [8, 11], [9, 9], [10, 11]])
     const there = (path: string) => existsSync(new URL(`${dir}${path}`, import.meta.url))
     for (const c of open) {
       for (let i = 1; i <= (c.ws ?? 0); i++) expect(there(`w/${c.n}-${i}.webp`), `w/${c.n}-${i}`).toBe(true)
@@ -104,6 +104,12 @@ describe('course websites under /sites', () => {
     // geography answer keys are published only behind the teacher's code, so Africa has none on the site yet
     for (const n of [7, 8, 9, 10]) expect(there(`a/${n}-1.webp`)).toBe(false)
     expect(open.filter((c) => c.wait?.includes('a')).map((c) => c.n)).toEqual([9, 10])
+    // chapter 8 has two newer worksheets whose answers are not locked yet: the key pages stop at the files that exist
+    const eight = open.find((c) => c.n === 8)
+    expect(eight?.as).toBe(9)
+    expect(there('a/8-9.js')).toBe(true)
+    expect(there('a/8-10.js')).toBe(false)
+    expect(read(dir + 'app.js')).toContain('k === "a" ? c.as || c.ws : c.ws')
   })
 
   it('ม.5 teaching slides ship only as an encrypted file and reuse the ม.2 viewer', () => {
