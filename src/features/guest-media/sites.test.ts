@@ -89,6 +89,19 @@ describe('course websites under /sites', () => {
     }
   })
 
+  it('ม.2 slide lock page stays on the teacher device and is not linked from the student pages', () => {
+    const dir = '../../../public/sites/social-m2/'
+    const lock = read(dir + 'lock.html')
+    expect(lock).toContain('name="robots" content="noindex,nofollow"')
+    // the only request is the already locked slide file, used to try the code
+    expect(lock.match(/fetch\(/g)).toHaveLength(1)
+    expect(lock).toContain("fetch('s/8.bin')")
+    for (const call of ['XMLHttpRequest', 'sendBeacon', 'localStorage', 'sessionStorage', 'https://']) expect(lock).not.toContain(call)
+    // same key settings as the viewer that opens the files
+    for (const f of [lock, read(dir + 'slides.js')]) expect(f).toMatch(/iterations: 600000/)
+    for (const f of ['index.html', 'app.js', 'data.js', 'slides.js']) expect(read(dir + f)).not.toContain('lock.html')
+  })
+
   it('ม.2 has every worksheet page of chapters 1–5 and 7–10, and says รออัปเดต where a chapter has no file yet', () => {
     const dir = '../../../public/sites/social-m2/'
     type Chapter = { n: number; ws?: number; as?: number; soon?: boolean; wait?: string[]; kpages?: number; lessons?: unknown[] }
