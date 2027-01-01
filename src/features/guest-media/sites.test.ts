@@ -37,6 +37,34 @@ describe('course websites under /sites', () => {
     expect(read('../../../public/sites/social-m2/app.js')).toContain('im.crossOrigin = "anonymous"')
   })
 
+  it('ม.2 maps: Africa opens from its chapters, and both maps have every photo with its credit', () => {
+    const dir = '../../../public/sites/social-m2/'
+    const there = (path: string) => existsSync(new URL(`${dir}${path}`, import.meta.url))
+    const app = read(dir + 'app.js')
+    expect(app).toContain('href="africa/index.html')
+    expect(there('art/africa-map.webp')).toBe(true)
+    type Photo = [file: string, author: string, licence: string, caption: string]
+    const africa = new Function('window', read(dir + 'africa/photos.js') + '\nreturn window.PHOTOS')({}) as Record<string, Photo>
+    expect(Object.keys(africa)).toHaveLength(29)
+    for (const [id, photo] of Object.entries(africa)) {
+      expect(there(`africa/img/h_${id}.webp`) && there(`africa/img/p_${id}.webp`), id).toBe(true)
+      expect(photo.every(Boolean), id).toBe(true)
+    }
+    // the Europe map reads its people, culture and belief data before the map program starts
+    expect(app).toContain('js("m3/culture.js")).then(() => js("m3/app.js"))')
+    type Item = { id: string; ph: { id: string; by: string; lic: string; f: string } }
+    type Culture = { items: Item[]; join: Record<string, Omit<Item, 'id'>>; rel: Record<string, number[]> }
+    const europe = new Function('window', read(dir + 'm3/culture.js') + '\nreturn window.EUC')({}) as Culture
+    expect(europe.items).toHaveLength(30)
+    for (const { id } of europe.items) expect(there(`m3/th/${id}.webp`), id).toBe(true)
+    for (const { ph } of [...europe.items, ...Object.values(europe.join)]) {
+      expect(there(`m3/ph/${ph.id}.webp`), ph.id).toBe(true)
+      expect(Boolean(ph.by && ph.lic && ph.f), ph.id).toBe(true)
+    }
+    expect(Object.keys(europe.rel)).toHaveLength(45)
+    expect(there('m3/tex/faith.webp')).toBe(true)
+  })
+
   it('keep the ClassN-wide headers off /sites, so a course page can frame its own pages inside the sandbox', () => {
     // A sandboxed page has an opaque origin, which never matches frame-ancestors 'self'. ประวัติศาสตร์ ม.1
     // opens its Sukhothai city (city.html) in an iframe, so /sites must not get the app-wide frame-ancestors.
