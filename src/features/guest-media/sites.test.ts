@@ -135,13 +135,15 @@ describe('course websites under /sites', () => {
     type Chapter = { n: number; ws?: number; as?: number; soon?: boolean; wait?: string[]; kpages?: number; lessons?: unknown[] }
     const chapters = new Function(read(dir + 'data.js') + '\nreturn CHAPTERS')() as Chapter[]
     const open = chapters.filter((c) => !c.soon)
-    expect(open.map((c) => [c.n, c.ws])).toEqual([[1, 9], [2, 7], [3, 5], [4, 4], [5, 5], [7, 11], [8, 11], [9, 9], [10, 11]])
+    expect(open.map((c) => [c.n, c.ws])).toEqual([[1, 9], [2, 7], [3, 5], [4, 4], [5, 5], [7, 11], [8, 11], [9, 9], [10, 14]])
     const there = (path: string) => existsSync(new URL(`${dir}${path}`, import.meta.url))
     for (const c of open) {
       for (let i = 1; i <= (c.ws ?? 0); i++) expect(there(`w/${c.n}-${i}.webp`), `w/${c.n}-${i}`).toBe(true)
       for (let i = 1; i <= (c.kpages ?? c.lessons?.length ?? 0); i++) expect(there(`k/${c.n}-${i}.webp`), `k/${c.n}-${i}`).toBe(true)
       for (let i = 1; i <= (c.lessons?.length ?? 0); i++) expect(there(`art/c${c.n}-${i}.webp`), `art/c${c.n}-${i}`).toBe(true)
     }
+    // every geography chapter ends with its curriculum standards and indicators sheet
+    for (const c of open.filter((x) => x.n >= 7)) expect(JSON.stringify(c.lessons?.at(-1)), `${c.n}`).toContain('มาตรฐานและตัวชี้วัด')
     // geography answer keys are published only behind the teacher's code, so Africa has none on the site yet
     for (const n of [7, 8, 9, 10]) expect(there(`a/${n}-1.webp`)).toBe(false)
     expect(open.filter((c) => c.wait?.includes('a')).map((c) => c.n)).toEqual([9, 10])
