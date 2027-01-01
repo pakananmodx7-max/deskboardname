@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<title>แผนที่ทวีปแอฟริกา</title>
+<meta name="claude:search" content="แผนที่ทวีปแอฟริกาแบบโต้ตอบภาษาไทยสำหรับวิชาสังคมศึกษา เลื่อน ซูม หมุน และแตะไอคอนการ์ตูนเพื่ออ่านข้อมูลสัตว์ แม่น้ำ ภูเขา ภูมิลักษณ์ พืช ผู้คน พิธีกรรม วัฒนธรรม และที่เที่ยว มีภาพถ่ายผู้คนจริง ชั้นแผนที่ศาสนา เขตภูมิอากาศ ภาพถ่ายดาวเทียม และค้นหาประเทศกับเมืองหลวง Interactive illustrated map of Africa, geography atlas in Thai.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{color-scheme:light;--red:#a51e4b;--yel:#ffd43b;--ink:#42332c;--paper:#fffdf6;--sea:#17497a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--sea);color:var(--ink);font:16px/1.55 "Noto Sans Thai Looped","Noto Sans Thai",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.key{background:var(--paper);border:3px solid var(--ink);border-bottom-width:7px;border-radius:16px;font-weight:700}
+.key:active{border-bottom-width:3px;margin-top:4px}
+.key[aria-pressed=true]{background:var(--ink);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--red);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex:none}
+header img{width:44px;height:44px;background:#fff;border-radius:12px;padding:1px;object-fit:contain}
+h1{font:700 24px/1.2 Mali,"Noto Sans Thai Looped",sans-serif;margin:0}
+header p{margin:0;font-size:14px;line-height:1.3}
+#back{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 13px 0 8px;border:2.5px solid var(--ink);border-radius:13px;background:var(--yel);color:var(--ink);font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}#back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:350px){#cats #bfaith,#cats button{font-size:11.5px!important}}@media(max-width:420px){header{padding:8px 10px;gap:10px}header>img{display:none}h1{font-size:21px}}
+</style>
+<header><a id="back" href="../index.html#geo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>สังคม ม.2</a><img src="img/elephant.webp" alt=""><div><h1>ทวีปแอฟริกา</h1><p>สังคมศึกษา ม.2 ภูมิศาสตร์</p></div></header>
+<style>
+main{position:relative;flex:1;min-height:0;overflow:hidden;overflow:clip}
+#map{position:absolute;inset:0;z-index:0;isolation:isolate;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;overflow:hidden}
+#map.drag{cursor:grabbing}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#wait{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);color:#fff;font-weight:700;text-align:center;pointer-events:none}
+.pin{position:absolute;left:0;top:0;width:0;height:0;border:0;padding:0;background:none;will-change:transform}
+.pin img{position:absolute;width:var(--w);height:var(--w);left:calc(var(--w)/-2);bottom:7px;transform-origin:50% 100%;transition:transform .18s,opacity .18s;-webkit-user-drag:none;pointer-events:auto}
+.pin i{position:absolute;width:16px;height:16px;left:-8px;top:-8px;border-radius:50%;border:3px solid #fff;background:var(--c);box-shadow:0 1px 3px #0007}
+.pin i::after{content:"";position:absolute;inset:-9px}
+.pin.dot img{transform:scale(.1);opacity:0;pointer-events:none}
+.pin.dot i{width:12px;height:12px;left:-6px;top:-6px;border-width:2px}
+.ph img{border:3px solid #fff;border-radius:14px;object-fit:cover;background:#fff;box-shadow:0 2px 5px #0007}.pin.ph img{width:calc(var(--w)*.84);height:calc(var(--w)*.84);left:calc(var(--w)*-.42)}.pin.on{z-index:5}.pin.on img{transform:scale(1.35)}
+.pin:focus-visible{outline:0}.pin:focus-visible i{outline:3px solid var(--yel)}
+#cats{position:absolute;inset:8px 8px auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;pointer-events:none}
+#cats button{pointer-events:auto;min-height:48px;padding:2px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:13px;line-height:1.15;white-space:nowrap}
+#cats img{width:26px;height:26px;flex:none;object-fit:contain}
+#side{position:absolute;right:10px;bottom:14px;display:grid;gap:8px;width:60px}
+#side button{height:58px;padding:0;font-size:14px;line-height:1.2;display:grid;place-items:center}
+#side svg{width:28px;height:28px}
+#zoom{position:absolute;left:10px;bottom:14px;display:grid;gap:8px}
+#zoom button{width:48px;height:50px;padding:0;font-size:24px;line-height:1}
+#tab{position:absolute;right:0;top:128px;width:32px;height:96px;border:0;border-radius:16px 0 0 16px;background:#42332ccc;color:#fff;display:grid;place-items:center;padding:0}
+#tab svg{width:14px;height:34px}
+#legend{position:absolute;left:68px;right:80px;bottom:14px;display:none;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:5px}
+.clim #legend{display:grid}
+#legend button{display:flex;align-items:center;gap:6px;min-height:44px;padding:3px 7px;border:2px solid var(--ink);border-radius:10px;background:var(--paper);font-size:13px;line-height:1.2;text-align:left;font-weight:600}
+#legend i{width:16px;height:16px;border-radius:5px;flex:none;border:2px solid var(--ink)}
+#legend [aria-pressed=true]{background:var(--ink);color:#fff}
+@media(min-width:760px){#cats button{font-size:15px}#tab{top:140px}}@media(min-width:1120px){#cats{grid-template-columns:repeat(10,minmax(0,1fr))}#cats button{font-size:14px}#tab{top:84px}}@media(min-width:760px){#legend{max-width:560px;right:auto;width:calc(100% - 160px)}}
+</style>
+<main>
+<div id="map" role="application" aria-label="แผนที่ทวีปแอฟริกา ลากเพื่อเลื่อน ใช้ปุ่มบวกลบเพื่อซูม" tabindex="0"><canvas id="cv"></canvas><div id="pins"></div><div id="wait">กำลังโหลดแผนที่…</div></div>
+<div id="cats" role="group" aria-label="เลือกหมวด"></div>
+<button id="tab" aria-label="เปิดรายการและค้นหา"><svg viewBox="0 0 14 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3 3 17l8 14"/></svg></button>
+<div id="legend" role="group" aria-label="เขตภูมิอากาศ"></div>
+<div id="zoom"><button class="key" id="zin" aria-label="ซูมเข้า">+</button><button class="key" id="zout" aria-label="ซูมออก">−</button></div>
+<div id="side">
+<button class="key" id="bclim" aria-pressed="false">ภูมิ<br>อากาศ</button>
+<button class="key" id="bsat" aria-pressed="false">ภาพ<br>จริง</button>
+<button class="key" id="bnorth" aria-label="หันแผนที่ขึ้นทิศเหนือ"><svg id="needle" viewBox="0 0 24 24" stroke="#42332c" stroke-width="1.6" stroke-linejoin="round"><path d="M12 1 7 12h10z" fill="#e0393a"/><path d="M12 23 7 12h10z" fill="#fff"/></svg></button>
+<button class="key" id="bhome" aria-label="กลับไปมุมมองทั้งทวีป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11 12 3l9 8M6 9v11h12V9"/></svg></button>
+</div>
+<style>
+#card{position:absolute;left:8px;right:8px;bottom:8px;max-height:66%;background:var(--paper);border:3px solid var(--ink);border-radius:22px;padding:14px;z-index:20;overflow:auto;transition:transform .25s,visibility .25s;box-shadow:0 6px 20px #0006}
+#card.off{transform:translateY(115%);visibility:hidden}
+#card .top{display:flex;gap:12px;align-items:center;padding-right:44px}
+#card .pic{width:92px;height:92px;flex:none;border-radius:16px;background:var(--c);display:grid;place-items:center;overflow:hidden}
+#card .pic img{width:88px;height:88px}#card .pic canvas{width:84px;height:84px}
+#card h2{font:700 21px/1.25 Mali,"Noto Sans Thai Looped",sans-serif;margin:0}
+#card .top p{margin:2px 0 0;font-size:14px;line-height:1.35}
+#card b.tag{display:inline-block;font-size:13px;color:#fff;background:var(--c);border-radius:99px;padding:0 10px}
+#txt{margin:10px 0}#hero{margin:12px 0 0}#hero img{display:block;width:100%;height:clamp(150px,27vh,250px);object-fit:cover;object-position:50% 30%;border-radius:14px;background:#e4d8bd}#hero figcaption{font-size:13px;line-height:1.4;margin-top:5px}#hero a{color:var(--red)}#rel{margin-top:12px;font-size:14px}#rel b{display:block}#rel .bar{display:flex;height:20px;border-radius:7px;overflow:hidden;border:2px solid var(--ink);margin:5px 0}#rel ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2px 14px}#rel li i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;border:1px solid var(--ink)}#rel small{font-size:13px;display:block;margin-top:4px;line-height:1.4}#near img,#rows .ph img{border-radius:9px;object-fit:cover}#rows .ph img,#near .ph img{border:0;box-shadow:none}
+#card dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 0}
+#card dl div{background:#f3e9d2;border-radius:12px;padding:7px 10px}
+#card dt{font-size:13px;line-height:1.3}#card dd{margin:0;font-weight:700;font-size:15px;line-height:1.35}
+#near{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#near button{display:flex;align-items:center;gap:4px;min-height:44px;border:2px solid var(--ink);border-radius:12px;background:#fff;padding:2px 10px 2px 4px;font-size:14px}
+#near img{width:32px;height:32px}
+#shut{position:absolute;right:10px;top:10px;width:44px;height:44px;border:0;background:none;padding:0;font-size:28px;line-height:1}
+#nav{display:flex;gap:8px;margin-top:12px}#nav button{flex:1;min-height:46px;padding:2px}
+#nav #nx{background:var(--yel)}
+#list{position:absolute;top:0;right:0;bottom:0;width:min(340px,88%);background:var(--paper);border-left:3px solid var(--ink);z-index:30;display:flex;flex-direction:column;transition:transform .25s,visibility .25s}
+#list.off{transform:translateX(105%);visibility:hidden}
+#list .bar{display:flex;gap:8px;padding:12px}
+#q{flex:1;font:inherit;height:46px;border:3px solid var(--ink);border-radius:14px;padding:0 12px;background:#fff;color:var(--ink)}
+#lx{width:46px;height:46px;border:0;background:none;font-size:28px;line-height:1;padding:0}
+#rows{overflow:auto;flex:1;padding:0 12px 16px}
+#rows h3{font-size:16px;margin:14px 0 4px;color:var(--red)}
+#rows button{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;border:0;border-bottom:1px solid #e4d8bd;background:none;text-align:left;padding:4px 0;line-height:1.3}
+#rows img{width:42px;height:42px;flex:none}#rows small{display:block;font-size:13px}
+#rows footer{font-size:13px;line-height:1.5;margin-top:18px}#rows a{color:var(--red)}
+@media(min-width:760px){#card{left:12px;right:auto;width:370px;bottom:12px;max-height:calc(100% - 100px)}#card.off{transform:translateX(-110%)}.open #zoom,.open #legend{visibility:hidden}}
+@media(max-width:759px){#side{width:auto;grid-template-columns:repeat(4,54px);gap:6px}#side button{height:52px;font-size:13px}#zoom button{width:44px;height:52px}#legend{left:10px;right:10px;bottom:78px;grid-template-columns:repeat(2,minmax(0,1fr))}#cats button{flex-direction:column;gap:0;min-height:56px;font-size:12.5px;padding:1px 0;border-width:2.5px 2.5px 6px;border-radius:14px}#cats img{width:26px;height:26px}#tab{top:134px}#zoom{grid-template-columns:44px}.clim #zoom{visibility:hidden}.open #legend,.open #zoom,.open #side{visibility:hidden}}
+</style>
+<section id="card" class="off" aria-live="polite"><div class="top"><div class="pic" id="pic"></div><div><b class="tag" id="tag"></b><h2 id="nm"></h2><p id="wh"></p></div></div><button id="shut" aria-label="ปิด">×</button><figure id="hero"></figure><p id="txt"></p><dl id="facts"></dl><div id="rel"></div><div id="near"></div><div id="nav"><button class="key" id="pv">ก่อนหน้า</button><button class="key" id="nx">ถัดไป</button></div></section>
+<aside id="list" class="off" aria-label="รายการทั้งหมด"><div class="bar"><input id="q" type="search" placeholder="ค้นหาสถานที่ สัตว์ ประเทศ" aria-label="ค้นหา"><button id="lx" aria-label="ปิดรายการ">×</button></div><div id="rows"></div></aside>
+</main>
+<script src="places.js"></script><script src="photos.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),TAU=Math.PI*2;
+{const b=/[?&]b=(9|10)(?:&|$)/.exec(location.search);if(b){$('back').href='../index.html#c'+b[1];$('back').lastChild.textContent='บทที่ '+b[1]}}
+const CAT={all:['ทั้งหมด','basin','#42332c'],animal:['สัตว์','lion','#f0922f'],river:['แหล่งน้ำ','nile','#2f8fd6'],mount:['ภูเขา','kili','#7b6a5c'],land:['ภูมิลักษณ์','sahara','#8a5cc4'],plant:['พืช ป่าไม้','acacia','#2f8f4a'],people:['ผู้คน','maasai','#c9a514'],culture:['วัฒนธรรม','mask','#c4532f'],tour:['ที่เที่ยว','giza','#dd2f6e']};
+const ZONES=[null,
+['ร้อนชื้น','#2b8a4b','ป่าดิบชื้น ร้อนและฝนตกชุกเกือบทั้งปี พบบริเวณเส้นศูนย์สูตร แอ่งคองโก และชายฝั่งอ่าวกินี','ฝน:มากเกือบทุกเดือน','พืชพรรณ:ป่าดิบชื้น'],
+['ทุ่งหญ้าสะวันนา','#a9cc3c','ร้อนตลอดปี มีฤดูฝนสลับฤดูแล้งชัดเจน เป็นถิ่นของสัตว์กินหญ้าและสัตว์ผู้ล่าขนาดใหญ่','ฝน:ตกเป็นฤดู','พืชพรรณ:หญ้าสูงสลับไม้ทนแล้ง'],
+['กึ่งแห้งแล้ง','#f4d04a','ขอบทะเลทราย เช่น เขตซาเฮลและรอบคาลาฮารี ฝนน้อยและไม่แน่นอน','ฝน:ราว 250–500 มม./ปี','พืชพรรณ:หญ้าสั้นและไม้พุ่ม'],
+['ทะเลทราย','#ec9350','กินพื้นที่มากที่สุดของทวีป กลางวันร้อนจัด กลางคืนเย็นลงมาก เช่น ซาฮาราและนามิบ','ฝน:น้อยกว่า 250 มม./ปี','พืชพรรณ:พืชทนแล้ง อินทผลัมในโอเอซิส'],
+['เมดิเตอร์เรเนียน','#b872c9','พบที่ปลายเหนือและปลายใต้ของทวีป ฤดูร้อนแห้งแล้ง ฝนตกในฤดูหนาว','ฝน:ตกในฤดูหนาว','พืชผล:มะกอก องุ่น ส้ม'],
+['อบอุ่นและที่สูง','#4fb0cf','อากาศเย็นกว่าเพราะพื้นที่สูงหรืออยู่ห่างเส้นศูนย์สูตร เช่น ที่ราบสูงเอธิโอเปียและด้านตะวันออกของแอฟริกาใต้','อุณหภูมิ:อบอุ่น ไม่ร้อนจัด','พืชพรรณ:ทุ่งหญ้าและป่าเขตอบอุ่น']];
+const FAITH=[null,
+['มุสลิม 75% ขึ้นไป','#1f9465','ผู้นับถือศาสนาอิสลามเป็นคนส่วนใหญ่อย่างชัดเจน พบมากในแอฟริกาเหนือ แถบซาเฮล และจะงอยแอฟริกา'],
+['มุสลิม 50–75%','#8fd3ab','ผู้นับถือศาสนาอิสลามเกินครึ่ง และมีชุมชนคริสต์หรือความเชื่อดั้งเดิมขนาดใหญ่อยู่ร่วมกัน'],
+['ไม่มีศาสนาใดเกินครึ่ง','#ee9f3f','หลายศาสนามีผู้นับถือใกล้เคียงกัน ได้แก่ โกตดิวัวร์ (อิสลามกับคริสต์) และมอริเชียส (ฮินดูราว 48%)'],
+['คริสต์ 50–75%','#a9b8f0','ผู้นับถือศาสนาคริสต์เกินครึ่ง และมีชุมชนมุสลิมหรือความเชื่อดั้งเดิมขนาดใหญ่อยู่ร่วมกัน'],
+['คริสต์ 75% ขึ้นไป','#5468c8','ผู้นับถือศาสนาคริสต์เป็นคนส่วนใหญ่อย่างชัดเจน พบมากในแอฟริกากลาง ตะวันออก และใต้']];
+const REL=Object.fromEntries(RELIGION.split('|').map(l=>{const a=l.split(' ');return[a[0],a.slice(1).map(Number)]}));
+const fz=id=>{const[c,m]=REL[id];return m>=75?1:m>=50?2:c>=75?5:c>=50?4:3};
+const HIT={r_nile:['nile','bluenile'],r_congo:['congo'],r_niger:['niger'],r_zambezi:['zambezi'],r_orange:['orange'],r_limpopo:['limpopo'],r_senegal:['senegal']};
+const LAKE={r_victoria:'Lake Victoria',r_tanganyika:'Lake Tanganyika',r_malawi:'Lake Malawi',r_chad:'Lake Chad'};
+const SEAS=[['มหาสมุทรแอตแลนติก',-5,-13],['มหาสมุทรอินเดีย',41.5,-33.5],['ทะเลเมดิเตอร์เรเนียน',18.5,34.6],['ทะเลแดง',37.8,21],['อ่าวกินี',2.5,1.6],['ทวีปยุโรป',12,46],['ทวีปเอเชีย',46,26]];
+const cut=s=>s.trim().split('\n').map(l=>l.split('|'));
+const P=cut(PLACES).map(a=>({id:a[0],cat:a[1],x:+a[2],y:+a[3],pr:+a[4],name:a[5],where:a[6],txt:a[7],facts:a.slice(8),ph:PHOTOS[a[0]],img:'img/'+(PHOTOS[a[0]]?'p_'+a[0]:a[0].replace(/^[a-z]_/,''))+'.webp'}));
+const N=cut(COUNTRIES).map(a=>({id:a[0],name:a[1],cap:a[2],reg:a[3]}));
+const main=document.querySelector('main'),map=$('map'),cv=$('cv'),g=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)');
+const V={x:17,y:1,s:5,r:0};let W=0,H=0,D=1,cat='all',sel=null,land=null,zone=0,sat=false,clim=false,faith=false,G=null,paths={},trees=[],climC=null,climLit=null,climD=null,dirty=true,fly=null;
+
+$('cats').innerHTML=Object.entries(CAT).map(([k,c])=>`<button class="key" data-c="${k}" aria-pressed="${k==='all'}"><img src="img/${c[1]}.webp" alt="">${c[0]}</button>`).join('')+'<button class="key" id="bfaith" aria-pressed="false"><img src="img/belief.webp" alt="">ความเชื่อ</button>';
+const zones=()=>faith?FAITH:ZONES;const mkLegend=()=>$('legend').innerHTML=zones().map((z,i)=>z?`<button data-z="${i}" aria-pressed="false"><i style="background:${z[1]}"></i>${z[0]}</button>`:'').join('');
+mkLegend();
+$('pins').innerHTML=P.map((p,i)=>`<button class="pin${p.ph?' ph':''}" data-i="${i}" aria-label="${p.name}" style="--c:${CAT[p.cat][2]}"><img src="${p.img}" alt="" draggable="false"><i></i></button>`).join('');
+P.forEach((p,i)=>p.el=$('pins').children[i]);
+const order=P.slice().sort((a,b)=>a.pr-b.pr);
+
+// ---------- มุมมอง ----------
+const pt=(lon,lat)=>{const a=(lon-V.x)*V.s,b=(V.y-lat)*V.s,c=Math.cos(V.r),s=Math.sin(V.r);return[W/2+a*c-b*s,H/2+a*s+b*c]};
+const geo=(px,py)=>{const a=px-W/2,b=py-H/2,c=Math.cos(V.r),s=Math.sin(V.r);return[V.x+(a*c+b*s)/V.s,V.y-(-a*s+b*c)/V.s]};
+const homeS=()=>Math.min(W/71,(H-(W<760?210:90))/75);
+const clamp=()=>{const lo=Math.max(homeS()*.6,W/196,H/142);V.s=Math.min(90,Math.max(lo,V.s));const mx=Math.max(0,98-W/2/V.s),my=Math.max(0,71-H/2/V.s);V.x=Math.min(Math.min(62,20+mx),Math.max(Math.max(-28,20-mx),V.x));V.y=Math.min(Math.min(42,my),Math.max(Math.max(-42,-my),V.y))};
+const home=()=>{if(W<760&&(clim||faith)){const s=Math.min(W/71,(H-390)/75);return{x:17,y:1-62/s,s,r:0}}return{x:17,y:W<760?2:3.5,s:homeS(),r:0}};
+function go(t){t={x:V.x,y:V.y,s:V.s,r:V.r,...t};while(V.r>Math.PI)V.r-=TAU;while(V.r<-Math.PI)V.r+=TAU;if(still.matches){Object.assign(V,t);clamp();dirty=true;return}
+ fly={a:{...V},b:t,t:performance.now(),d:520}}
+function zoomAt(k,px,py){const a=geo(px,py);V.s*=k;clamp();const b=geo(px,py);V.x+=a[0]-b[0];V.y+=a[1]-b[1];clamp();dirty=true}
+const step=k=>go({s:Math.min(90,V.s*k)});
+
+// ---------- ภาพพื้นหลัง ----------
+const pic=(s,b)=>{const o={b,ok:false,im:new Image};o.im.onload=()=>{o.ok=true;dirty=true;$('wait').hidden=true};o.im.onerror=()=>{$('wait').textContent='โหลดภาพแผนที่ไม่สำเร็จ ลองเปิดหน้านี้ใหม่'};if(s)o.im.src=s;return o};
+const wide=pic('img/wide.webp',[-80,120,72,-72]),base=pic('img/base.webp',[-26,60,40,-38]),satI=pic('',[-80,120,72,-72]);
+const TR={};for(const k of[1,2,5,6])TR[k]=pic(`img/t${k}.webp`);TR[3]=TR[5];
+const lay=o=>{if(o.ok)g.drawImage(o.im,o.b[0],-o.b[2],o.b[1]-o.b[0],o.b[2]-o.b[3])};
+const line=(pa,l,close)=>{l.forEach((p,i)=>i?pa.lineTo(p[0],-p[1]):pa.moveTo(p[0],-p[1]));if(close)pa.closePath()};
+function text(s,x,y,size,col,w=700){g.font=`${w} ${size}px "Noto Sans Thai Looped",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=size*.26;g.strokeStyle='#0b2b48b0';g.strokeText(s,x,y);g.fillStyle=col;g.fillText(s,x,y)}
+
+function draw(){
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#17497a';g.fillRect(0,0,cv.width,cv.height);
+ const c=Math.cos(V.r)*V.s*D,s=Math.sin(V.r)*V.s*D,k=1/V.s;
+ const world=()=>g.setTransform(c,s,-s,c,W/2*D-(c*V.x+s*V.y),H/2*D-(s*V.x-c*V.y));
+ world();
+ if(sat&&satI.ok)lay(satI);else{lay(wide);lay(base)}
+ if(!G){return}
+ g.lineJoin='round';
+ const st=(pa,w,col)=>{g.lineWidth=w*k;g.strokeStyle=col;g.stroke(pa)};
+ if(clim&&climC){g.globalAlpha=zone?.3:.8;g.drawImage(climC,-26,-40,86,78);if(zone&&climLit){g.globalAlpha=.95;g.drawImage(climLit,-26,-40,86,78)}g.globalAlpha=1}
+ if(faith)for(const n of N){const z=fz(n.id);g.globalAlpha=zone&&zone!==z?.18:.82;g.fillStyle=FAITH[z][1];g.fill(paths[n.id],'evenodd')}g.globalAlpha=1;
+ st(paths.oc,1,'#ffffff70');
+ if(land){g.fillStyle='#ffd43b80';g.fill(paths[land])}
+ const rv=cat==='river';
+ st(paths.other,rv?1.6:.9,'#3a8fcfcc');
+ for(const n of['nile','bluenile','congo','niger','zambezi','orange','limpopo','senegal']){const on=sel&&(HIT[sel.id]||[]).includes(n);if(on||rv)st(paths[n],on?8:5,on?'#ffd43b':'#ffffffb0');st(paths[n],on?4.5:rv?3:1.7,on?'#0f5fae':'#2f86cc')}
+ for(const l of G.L){const on=sel&&LAKE[sel.id]===l.n;g.fillStyle='#3a92d0';g.fill(l.pa);st(l.pa,on?4:1,on?'#ffd43b':'#e8f6ffcc')}
+ st(paths.borders,V.s>12?1.8:1.2,'#ffffffd8');st(paths.coast,V.s>12?2.2:1.6,'#fff');
+ if(land)st(paths[land],3.5,'#ffd43b');
+ if(clim){g.setLineDash([7*k,5*k]);const pa=new Path2D;for(const y of[23.44,0,-23.44]){pa.moveTo(-80,-y);pa.lineTo(120,-y)}st(pa,1.8,'#fff');g.setLineDash([])}
+ g.setTransform(D,0,0,D,0,0);
+ if(!sat&&!clim&&!faith){const q=7.6*Math.pow(V.s/5.5,.62);for(const t of trees){const o=TR[t[2]];if(!o.ok)continue;const p=pt(t[0],t[1]);if(p[0]<-30||p[1]<-30||p[0]>W+30||p[1]>H+30)continue;const z=q*t[3]*1.45;g.drawImage(o.im,p[0]-z/2,p[1]-z*.6,z,z)}}
+ for(const a of SEAS){const p=pt(a[1],a[2]);text(a[0],p[0],p[1],W<760?14:16,'#cfe8fb',600)}
+ if(clim){[['ทรอปิกออฟแคนเซอร์ 23½° เหนือ',23.44],['เส้นศูนย์สูตร 0°',0],['ทรอปิกออฟแคปริคอร์น 23½° ใต้',-23.44]].forEach(([n,y])=>{const p=pt(y?-1:27,y+10/V.s);text(n,Math.max(110,Math.min(W-110,p[0])),p[1],13,'#fff')})}
+ for(const n of N){const l=G.LP[n.id],room=l[2]*V.s,size=Math.min(17,Math.max(12,V.s*.62));if(n.id!==land&&(V.s<9.5||(room<n.name.length*size*.3&&V.s<34)))continue;const p=pt(l[0],l[1]);if(p[0]<-80||p[0]>W+80||p[1]<0||p[1]>H)continue;text(n.name,p[0],p[1],size,'#fff')}
+ $('needle').style.transform=`rotate(${V.r}rad)`;
+}
+function pins(){
+ const w=W<760?56:76,done=[],m=w+20;main.style.setProperty('--w',w+'px');
+ const hits=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+ const put=p=>{const show=(cat==='all'||p.cat===cat||p===sel);const[x,y]=pt(p.x,p.y);const off=!show||x<-m||y<-m||x>W+m||y>H+m+w;p.el.style.display=off?'none':'';if(off)return;
+  const box=[x-w*.36,y-w*.86,x+w*.36,y];let dot=false;if(p!==sel)dot=done.some(b=>hits(b,box));if(!dot)done.push(box);
+  p.el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;p.el.style.zIndex=p===sel?9999:dot?0:Math.round(y+500);p.el.classList.toggle('dot',dot);p.el.classList.toggle('on',p===sel)};
+ if(sel)put(sel);for(const p of order)if(p!==sel)put(p);
+}
+let vel=null;
+function tick(now){
+ requestAnimationFrame(tick);
+ if(fly){const t=Math.min(1,(now-fly.t)/fly.d),e=1-(1-t)**3;for(const k of['x','y','r'])V[k]=fly.a[k]+(fly.b[k]-fly.a[k])*e;V.s=fly.a.s*Math.pow(fly.b.s/fly.a.s,e);clamp();dirty=true;if(t===1)fly=null}
+ if(vel){const a=geo(W/2-vel[0]*16,H/2-vel[1]*16);V.x=a[0];V.y=a[1];clamp();vel[0]*=.92;vel[1]*=.92;dirty=true;if(Math.hypot(...vel)<.02)vel=null}
+ if(dirty){dirty=false;draw();pins()}}
+let first=true;
+const size=()=>{W=map.clientWidth;H=map.clientHeight;if(!W||!H)return;D=Math.min(2,devicePixelRatio||1);cv.width=Math.round(W*D);cv.height=Math.round(H*D);if(first){Object.assign(V,home());first=false}clamp();dirty=true};
+const ro=new ResizeObserver(size);ro.observe(map);size();requestAnimationFrame(tick);
+
+// ---------- นิ้วและเมาส์ ----------
+const T=new Map;let moved=0,pinch=null,lastTap=0,trail=[];
+map.addEventListener('pointerdown',e=>{if(e.button>0)return;if(!T.size)moved=0;T.set(e.pointerId,[e.clientX,e.clientY]);fly=vel=null;pinch=null;trail=[]});
+addEventListener('pointermove',e=>{const o=T.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY],bx=map.getBoundingClientRect();
+ if(T.size===1){const dx=n[0]-o[0],dy=n[1]-o[1];moved+=Math.hypot(dx,dy);if(moved<5)return;T.set(e.pointerId,n);map.classList.add('drag');
+  if(e.shiftKey&&e.pointerType==='mouse'){V.r+=dx*.008}else{const a=geo(W/2-dx,H/2-dy);V.x=a[0];V.y=a[1];trail.push([performance.now(),dx,dy]);if(trail.length>5)trail.shift()}clamp();dirty=true}
+ else if(T.size===2){T.set(e.pointerId,n);moved=99;const[a,b]=[...T.values()],q={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,a:Math.atan2(b[1]-a[1],b[0]-a[0]),x:(a[0]+b[0])/2-bx.left,y:(a[1]+b[1])/2-bx.top};
+  if(!pinch)pinch={turn:0,spin:Math.abs(V.r)>.01};else{const w=geo(pinch.x,pinch.y);let da=q.a-pinch.a;if(da>Math.PI)da-=TAU;if(da<-Math.PI)da+=TAU;pinch.turn+=da;if(Math.abs(pinch.turn)>.22)pinch.spin=true;V.s*=q.d/pinch.d;if(pinch.spin)V.r+=da;clamp();const z=geo(q.x,q.y);V.x+=w[0]-z[0];V.y+=w[1]-z[1];clamp();dirty=true}
+  Object.assign(pinch,q)}});
+const up=e=>{if(!T.delete(e.pointerId))return;pinch=null;map.classList.remove('drag');if(T.size)return;if(Math.abs(V.r)>0&&Math.abs(V.r)<.14)go({r:0});
+ const now=performance.now(),t=trail.filter(q=>now-q[0]<90);if(t.length>1&&!still.matches&&!fly){const dt=Math.max(16,now-t[0][0]);vel=[t.reduce((s,q)=>s+q[1],0)/dt,t.reduce((s,q)=>s+q[2],0)/dt]}};
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+map.addEventListener('wheel',e=>{e.preventDefault();fly=vel=null;const b=map.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)),e.clientX-b.left,e.clientY-b.top)},{passive:false});
+map.addEventListener('click',e=>{const pin=e.target.closest('.pin');if(e.detail&&moved>=5)return;if(pin){show(P[+pin.dataset.i]);return}
+ const b=map.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,now=performance.now();if(now-lastTap<300){lastTap=0;const a=geo(x,y);go({s:V.s*2,x:V.x+(a[0]-V.x)/2,y:V.y+(a[1]-V.y)/2});return}lastTap=now;tap(x,y)});
+map.addEventListener('keydown',e=>{const m={ArrowLeft:[-60,0],ArrowRight:[60,0],ArrowUp:[0,-60],ArrowDown:[0,60]}[e.key];if(m){e.preventDefault();const a=geo(W/2+m[0],H/2+m[1]);go({x:a[0],y:a[1]})}else if(e.key==='+'||e.key==='=')step(1.5);else if(e.key==='-')step(1/1.5)});
+function tap(x,y){if(!G)return;const[a,b]=geo(x,y);
+ if(clim&&climD){const i=Math.floor((a+26)*8),j=Math.floor((40-b)*8),z=i>=0&&j>=0&&i<688&&j<624?climD[j*688+i]:0;if(z)pickZone(z);else close();return}
+ g.setTransform(1,0,0,1,0,0);let hit=N.find(n=>g.isPointInPath(paths[n.id],a,-b,'evenodd'));
+ if(!hit){let m=26;for(const n of N){if(G.LP[n.id][2]>1)continue;const p=pt(G.LP[n.id][0],G.LP[n.id][1]),d=Math.hypot(p[0]-x,p[1]-y);if(d<m){m=d;hit=n}}}
+ hit?country(hit):close()}
+
+// ---------- การ์ดข้อมูล ----------
+const facts=a=>$('facts').innerHTML=a.map(f=>{const i=f.indexOf(':');return`<div><dt>${f.slice(0,i)}</dt><dd>${f.slice(i+1)}</dd></div>`}).join('');
+function open(col,tag,name,where,txt,f){$('card').style.setProperty('--c',col);$('tag').textContent=tag;$('nm').textContent=name;$('wh').textContent=where;$('txt').textContent=txt;$('txt').hidden=!txt;facts(f);$('near').innerHTML='';$('hero').hidden=true;$('rel').hidden=true;$('pic').hidden=false;$('card').classList.remove('off');$('card').scrollTop=0;main.classList.add('open');dirty=true}
+function focus(x,y,s){const n=W<760,h=$('card').offsetHeight;const top=n?120:0,cy=n?(top+(H-h))/2+25:H/2+30,cx=n?W/2:W/2+(W>900?185:150);const r=V.r,a=cx-W/2,b=cy-H/2,c=Math.cos(r),q=Math.sin(r);go({x:x-(a*c+b*q)/s,y:y+(-a*q+b*c)/s,s})}
+const pool=()=>cat==='all'?P:P.filter(p=>p.cat===cat);
+function show(p,ref){sel=p;land=null;const c=CAT[p.cat];$('pic').innerHTML=`<img src="${p.img}" alt="">`;open(c[2],c[0],p.name,p.where,p.txt,p.facts);if(p.ph){const[f,a,l,t]=p.ph;$('pic').hidden=true;$('hero').hidden=false;const im=new Image;im.alt=t;im.src='img/h_'+p.id+'.webp';if(p.id==='maasai')im.style.objectPosition='50% 52%';const fc=document.createElement('figcaption'),k=document.createElement('a');k.href='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(f.replace(/ /g,'_'));k.textContent='ภาพ: '+a;const li=document.createElement('a'),m=/^CC (BY(?:-SA)?) ([\d.]+)$/.exec(l);li.textContent=l;if(m||l==='CC0')li.href='https://creativecommons.org/'+(m?'licenses/'+m[1].toLowerCase()+'/'+m[2]+'/':'publicdomain/zero/1.0/');li.target=k.target='_blank';li.rel=k.rel='noopener';fc.append(t+' ',k,' (',li,' ครอบตัด)');$('hero').replaceChildren(im,fc)}$('nav').hidden=false;focus(p.x,p.y,Math.max(V.s,homeS()*(HIT[p.id]?1.15:1.9)))}
+function country(n){sel=null;land=n.id;const c=document.createElement('canvas');c.width=c.height=168;$('pic').replaceChildren(c);
+ let x0=1e3,x1=-1e3,y0=1e3,y1=-1e3;for(const p of G.C[n.id])for(const q of p[0]){if(n.id==='710'&&q[1]<-40)continue;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}
+ const k=140/Math.max(x1-x0,y1-y0),t=c.getContext('2d');t.setTransform(k,0,0,k,84-k*(x0+x1)/2,84+k*(y0+y1)/2);t.fillStyle='#ffd43b';t.fill(paths[n.id],'evenodd');t.strokeStyle='#fff';t.lineWidth=4/k;t.lineJoin='round';t.stroke(paths[n.id]);
+ open('#a51e4b','ประเทศ',n.name,'แอฟริกา'+n.reg,'',[(n.id==='732'?'สถานะ:':'เมืองหลวง:')+n.cap,'ภูมิภาค (UN):แอฟริกา'+n.reg]);if(n.id==='732')$('tag').textContent='ดินแดน';{const v=REL[n.id],q=[['คริสต์',v[0],'#5468c8'],['อิสลาม',v[1],'#1f9465'],[n.id==='480'?'ฮินดูและอื่น ๆ':'ความเชื่ออื่น',v[3],'#e9862f'],['ไม่นับถือศาสนา',v[2],'#b9b1a4']].filter(x=>x[1]>=.5).sort((a,b)=>b[1]-a[1]);$('rel').hidden=false;$('rel').innerHTML='<b>ศาสนาและความเชื่อ (ค.ศ. 2020)</b><div class="bar">'+q.map(x=>`<span style="width:${x[1]}%;background:${x[2]}"></span>`).join('')+'</div><ul>'+q.map(x=>`<li><i style="background:${x[2]}"></i>${x[0]} ${Math.round(x[1])}%</li>`).join('')+'</ul>'}$('nav').hidden=true;
+ g.setTransform(1,0,0,1,0,0);const inn=P.filter(p=>g.isPointInPath(paths[n.id],p.x,-p.y,'evenodd'));$('near').innerHTML=inn.map(p=>`<button data-i="${P.indexOf(p)}"${p.ph?' class="ph"':''}><img src="${p.img}" alt="">${p.name}</button>`).join('');
+ focus((x0+x1)/2,(y0+y1)/2,Math.min(34,Math.max(homeS()*1.1,Math.min(W*.55/(x1-x0),Math.max(150,H-$('card').offsetHeight-(W<760?150:120))*.85/(y1-y0)))))}
+function close(){sel=land=null;if(zone){zone=0;legend()}$('card').classList.add('off');main.classList.remove('open');dirty=true}
+$('near').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.n){zone=0;legend();country(N.find(n=>n.id===b.dataset.n))}else{if(zone){zone=0;legend()}show(P[+b.dataset.i])}};
+$('shut').onclick=close;
+const move=d=>{const a=pool(),i=a.indexOf(sel);show(a[(i+d+a.length)%a.length])};$('pv').onclick=()=>move(-1);$('nx').onclick=()=>move(1);
+
+// ---------- ปุ่ม ----------
+$('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(!b.dataset.c){faith=!faith;close();clim=sat=false;modes();go(home());return}cat=b.dataset.c;for(const x of $('cats').children)if(x.dataset.c)x.setAttribute('aria-pressed',x===b);close();go(home())};
+const legend=()=>{for(const x of $('legend').children)x.setAttribute('aria-pressed',+x.dataset.z===zone)};
+function pickFaith(z){sel=land=null;zone=z;legend();const a=FAITH[z],l=N.filter(n=>fz(n.id)===z);$('pic').innerHTML='<img src="img/belief.webp" alt="">';open(a[1],'ศาสนาและความเชื่อ',a[0],l.length+' ประเทศและดินแดน',a[2]+' หลายชุมชนยังทำพิธีตามความเชื่อดั้งเดิมควบคู่กับศาสนาหลัก ซึ่งตัวเลขสำรวจอาจไม่สะท้อนทั้งหมด',[]);$('near').innerHTML=l.map(n=>`<button data-n="${n.id}" style="padding-left:10px">${n.name}</button>`).join('');$('nav').hidden=true}
+function pickZone(z){if(faith&&(zone!==z||$('card').classList.contains('off'))){pickFaith(z);return}if(zone===z&&!$('card').classList.contains('off')){close();return}sel=land=null;zone=z;legend();lit(z);const a=ZONES[z];$('pic').innerHTML='<img src="img/'+['','rain','acacia','sahel','sahara','olive','ethiopia'][z]+'.webp" alt="">';open(a[1],'เขตภูมิอากาศ',a[0],'',a[2],a.slice(3));$('nav').hidden=true}
+$('legend').onclick=e=>{const b=e.target.closest('button');if(b)pickZone(+b.dataset.z)};
+const modes=()=>{mkLegend();$('bfaith').setAttribute('aria-pressed',faith);$('bclim').setAttribute('aria-pressed',clim);$('bsat').setAttribute('aria-pressed',sat);main.classList.toggle('clim',clim||faith);dirty=true};
+$('bclim').onclick=()=>{clim=!clim;close();faith=false;modes();if(clim){sat=false;modes();go(home())}};
+$('bsat').onclick=()=>{sat=!sat;if(sat){clim=faith=false;if(!satI.im.src)satI.im.src='img/sat.webp'}close();modes()};
+$('bnorth').onclick=()=>go({r:0});$('bhome').onclick=()=>{close();go(home())};
+$('zin').onclick=()=>step(1.6);$('zout').onclick=()=>step(1/1.6);
+function rows(){const q=$('q').value.trim().toLowerCase(),ok=s=>!q||s.toLowerCase().includes(q);let h='';
+ for(const k in CAT){if(k==='all')continue;const a=P.filter(p=>p.cat===k&&ok(p.name+p.where));if(a.length)h+=`<h3>${CAT[k][0]} (${a.length})</h3>`+a.map(p=>`<button data-i="${P.indexOf(p)}"${p.ph?' class="ph"':''}><img src="${p.img}" alt="" loading="lazy"><span>${p.name}<small>${p.where}</small></span></button>`).join('')}
+ const c=N.filter(n=>ok(n.name+n.cap));if(c.length)h+=`<h3>ประเทศและดินแดน (${c.length})</h3>`+c.map(n=>`<button data-n="${n.id}"><span>${n.name}<small>${n.cap}</small></span></button>`).join('');
+ $('rows').innerHTML=(h||'<p>ไม่พบรายการนี้ ลองใช้คำที่สั้นลง</p>')+'<footer>ข้อมูลแผนที่: Natural Earth, ETOPO1 (NOAA), Blue Marble (NASA), เขตภูมิอากาศเคิปเพน–ไกเกอร์ (Rubel และ Kottek) จัดกลุ่มเป็น 6 เขต<br>ภาพสัตว์บางส่วน: <a href="https://openmoji.org">OpenMoji</a> (CC BY-SA 4.0) ปรับสี ภาพอื่นวาดใหม่<br>ภาพถ่ายผู้คนและพิธีกรรม: Wikimedia Commons มีเครดิตใต้ภาพ<br>สัดส่วนศาสนา: Pew Research Center, ค.ศ. 2020<br>เส้นพรมแดนใช้เพื่อการเรียนรู้ ไม่ใช่การรับรองสถานะดินแดน ตำแหน่งสัตว์และผู้คนเป็นตัวอย่างถิ่นอาศัย</footer>'}
+const drawer=o=>{$('list').classList.toggle('off',!o);if(o)rows()};
+$('tab').onclick=()=>drawer(true);$('lx').onclick=()=>drawer(false);$('q').oninput=rows;
+$('rows').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.n&&!G)return;drawer(false);if(clim){clim=false;zone=0;modes()}b.dataset.n?country(N.find(n=>n.id===b.dataset.n)):show(P[+b.dataset.i])};
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('list').classList.contains('off'))drawer(false);else close()}});
+
+// ---------- ข้อมูลแผนที่ ----------
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function sheet(only){const c=document.createElement('canvas');c.width=688;c.height=624;const t=c.getContext('2d'),m=t.createImageData(688,624);for(let i=0;i<climD.length;i++){const z=climD[i];if(!z||(only&&z!==only))continue;const q=rgb(ZONES[z][1]);m.data.set([q[0],q[1],q[2],255],i*4)}t.putImageData(m,0,0);return c}
+const lit=z=>{if(climD)climLit=sheet(z)};
+const J=(f,k)=>new Promise((ok,no)=>{const t=document.createElement('script');t.src=f;t.onload=()=>window[k]?ok(window[k]):no();t.onerror=no;document.head.append(t)});
+J('geo.js','GEO').then(d=>{G=d;for(const id in d.C){const pa=new Path2D;d.C[id].forEach(p=>p.forEach(r=>line(pa,r,true)));paths[id]=pa}
+ for(const k of['borders','coast','oc']){const pa=new Path2D;d[k].forEach(l=>line(pa,l));paths[k]=pa}for(const k in d.R){const pa=new Path2D;d.R[k].forEach(l=>line(pa,l));paths[k]=pa}
+ d.L.forEach(l=>{l.pa=new Path2D;line(l.pa,l.p,true)});dirty=true}).catch(()=>{$('wait').hidden=false;$('wait').textContent='โหลดเส้นพรมแดนไม่สำเร็จ ลองเปิดหน้านี้ใหม่'});
+J('trees.js','TREES').then(d=>{trees=d;dirty=true}).catch(()=>{});
+J('climate.js','CLIMATE').then(d=>{climD=new Uint8Array(d.w*d.h);let i=0;for(let j=0;j<d.r.length;j+=2){climD.fill(d.r[j],i,i+d.r[j+1]);i+=d.r[j+1]}climC=sheet(0);dirty=true}).catch(()=>{});
+document.fonts?.ready.then(()=>dirty=true);
+}
+</script></body></html>
