@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>gate phone</title><style>body{margin:0;background:#f3efe8;display:flex;justify-content:center;gap:28px;padding:20px 0;font:bold 20px sans-serif}iframe{display:block;width:390px;height:844px;border:8px solid #222;border-radius:38px;background:#fff}</style><body><script>
+const nap=ms=>new Promise(r=>setTimeout(r,ms))
+const phone=(q,act)=>new Promise(r=>{const f=document.createElement('iframe');document.body.append(f);f.onload=async()=>{const w=f.contentWindow,d=w.document;const s=d.createElement('style');s.textContent='::-webkit-scrollbar{display:none}';d.head.append(s);await nap(500);await act(w,d);d.activeElement?.blur();r()};f.src='gate-demo.html'+q})
+const enter=async(w,d,n)=>{const i=d.querySelector('#gate-sid');i.value=n;i.dispatchEvent(new w.Event('input'));d.querySelector('#gate-go').click();await nap(500)}
+const set={a:[['',()=>{}],['',(w,d)=>enter(w,d,'55555')],['',(w,d)=>enter(w,d,'01234')]],b:[['?room=ABC234',()=>{}],['',async(w,d)=>{await enter(w,d,'01234');w.eval("raidSetup('join')")}],['',(w,d)=>enter(w,d,'77777')]]}[location.hash.slice(1)||'a']
+;(async()=>{for(const [q,a] of set)await phone(q,a);document.title='ready'})()
+</script>
