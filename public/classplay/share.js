@@ -29,8 +29,10 @@ async function offline(i){
  }catch{target.textContent='เตรียมไฟล์ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'}
 }
 async function boot(){
- if(!location.hash.startsWith('#play=')&&raidBoot())return
- if(location.hash.startsWith('#play=')){
+ const shared=location.hash.startsWith('#play='),room=!shared&&/^[A-Z2-9]{6}$/i.test(new URLSearchParams(location.search).get('room')||'')
+ if(!room&&gateHold(boot))return
+ if(!shared&&raidBoot())return
+ if(shared){
  try{
  if(location.hash.length>8500)throw Error()
  if(!window.fflate)await loadScript('lib/flate.js')

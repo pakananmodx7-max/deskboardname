@@ -78,7 +78,10 @@ async function raidSignIn(e){
 async function raidSignOut(){const scores=raidMode==='scores';keepIsTeacher=null;await online.signOut().catch(()=>{});scores?scoresOpen():raidSetup('host')}
 function raidReopen(code){raidSession={token:raidToken(),code,host:true};raidFetch('state')}
 function raidSetup(mode,room=''){
- raidReset();raidMode=mode;raidShell(mode==='host'?'เปิดห้องปราบครูเนม':mode==='buzzer'?'เปิด Buzzer ใครกดก่อน':mode==='join'?'เข้าห้องนักเรียน':'ฝึกดวลครูเนม')
+ raidReset()
+ // Practice needs the number first; the join form and the teacher sign-in each do their own check
+ if(mode==='solo'&&gateHold(()=>raidSetup(mode)))return
+ raidMode=mode;raidShell(mode==='host'?'เปิดห้องปราบครูเนม':mode==='buzzer'?'เปิด Buzzer ใครกดก่อน':mode==='join'?'เข้าห้องนักเรียน':'ฝึกดวลครูเนม')
  for(const key of ['look','skin']){const n=read('raid:'+key,0);raidPrefs[key]=[0,1,2,3].includes(n)?n:0}
  const join=mode==='join',solo=mode==='solo'
  const buzz=mode==='buzzer',offline=location.protocol==='file:'&&!solo,gate=(mode==='host'||buzz)&&online.on
@@ -87,7 +90,7 @@ function raidSetup(mode,room=''){
  ${offline?'<div class="raid-note">เปิดจากไฟล์เล่นคนเดียวได้ทันที สำหรับเล่นหลายเครื่องให้เปิด START-WINDOWS.cmd บนเครื่องครู แล้วเปิดลิงก์ห้องเรียนในเบราว์เซอร์</div>':''}
  ${buzz&&!online.on?'<div class="raid-note">Buzzer ใช้ได้เมื่อเปิดเกมจาก KruName Class</div>':''}
  ${gate?'<div id="host-gate" class="stack"><p>กำลังตรวจบัญชีครู…</p></div>':''}<div id="raid-form" class="stack" ${gate?'hidden':''}>${buzz?buzzSetup():`
- ${join?`<div class="join-fields"><label class="field">รหัสห้อง<input autocomplete="off" autocapitalize="characters" id="raid-code" maxlength="6" placeholder="6 ตัว" value="${esc(room)}"></label><label class="field">ชื่อเล่น<input autocomplete="off" id="raid-nick" maxlength="20" placeholder="ใช้ชื่อสมมติได้"></label>${online.on?`<label class="field sid-field">เลขประจำตัวนักเรียน<input autocomplete="off" inputmode="numeric" id="raid-sid" maxlength="15" placeholder="ใส่เลข 0 ข้างหน้าด้วย เช่น 01234"></label>`:''}</div>`:`<label class="field">บทเรียน<select id="raid-lesson">${lessons.map((l,i)=>`<option value="${i}" ${l===lesson?'selected':''}>${esc(l.name)} · ${l.cards.length} ใบ</option>`).join('')}</select></label>`}
+ ${join?`<div class="join-fields"><label class="field">รหัสห้อง<input autocomplete="off" autocapitalize="characters" id="raid-code" maxlength="6" placeholder="6 ตัว" value="${esc(room)}"></label><label class="field">ชื่อเล่น<input autocomplete="off" id="raid-nick" maxlength="20" placeholder="ใช้ชื่อสมมติได้"></label>${online.on?`<label class="field sid-field">เลขประจำตัวนักเรียน<input autocomplete="off" inputmode="numeric" id="raid-sid" maxlength="15" placeholder="ใส่เลข 0 ข้างหน้าด้วย เช่น 01234" value="${esc(gateNumber)}"></label>`:''}</div>`:`<label class="field">บทเรียน<select id="raid-lesson">${lessons.map((l,i)=>`<option value="${i}" ${l===lesson?'selected':''}>${esc(l.name)} · ${l.cards.length} ใบ</option>`).join('')}</select></label>`}
  ${join?'':outfitPicker(true)}
  ${join||solo?outfitPicker(false):''}
  ${join?'':`<div class="raid-choices"><label class="field">${solo?'พลังบอส':'จำนวนข้อสูงสุด'}<select id="raid-length">${(solo?[8,15,24]:raidRounds).map(n=>`<option value="${n}" ${n===15?'selected':''}>${({8:'เร็ว · ',15:'ปกติ · ',24:'มหาศึก · '})[n]||''}${n} ${solo?'HP':'ข้อ'}</option>`).join('')}</select></label>
@@ -160,6 +163,7 @@ async function raidFetch(op,data={}){
 }
 function raidApply(r){
   if(!raidView){
+   gatePass($('raid-sid')?.value)
    raidSession.code=r.code
    try{sessionStorage.setItem('raid:'+r.code,JSON.stringify(raidSession))}catch{}
    if(online.on)save('room',{...raidSession,until:r.expires})

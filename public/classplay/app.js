@@ -20,6 +20,7 @@ function header(){
 function rays(color){return svg('0 0 50 48',path('M8 26L13 5M20 31L37 13M27 43L45 36','none',color,6),4,'class="rays"')}
 function show(k='home'){
  if(typeof raidReset==='function')raidReset()
+ if(typeof gateHold==='function'&&gateHold(()=>show(k)))return
  clearInterval(timer);game=null;screen=k;document.body.className='';modal.close();header();window.scrollTo(0,0)
  if(typeof keepSweep==='function')keepSweep()
  if(k==='library')return library()
@@ -39,6 +40,7 @@ function removeLesson(i){popup('ลบบทเรียนนี้หรือ
 function erase(i){let remaining=custom.filter((_,j)=>i!==j);if(!save('lessons',remaining))return;custom=remaining;if(lesson===lessons[i])lesson=seed[0];lessons=[...custom,...seed];show('library')}
 let draft,raw='',title='',busy=false
 function creator(restore=false){
+ if(typeof gateHold==='function'&&gateHold(()=>{show();creator()}))return
  if(!restore){draft=null;raw='';title=''}
  popup('สร้างเกมจากเนื้อหา',`<label class="field">ชื่อบทเรียน<input id="title" maxlength="80" value="${esc(title)}" placeholder="เช่น ปัจจัยการผลิต"></label>
  <label class="file" id="drop">${icon('share',30)}<b>แตะเพื่อเลือกไฟล์ หรือลากมาวาง</b><span class="small">PDF · DOCX · PPTX · TXT · รูปภาพ ไม่เกิน 25 MB</span><input id="file" type="file" accept=".txt,.md,.tsv,.pdf,.docx,.pptx,image/*"></label>
