@@ -260,7 +260,7 @@ dialog{padding:0;background:var(--bg);color:inherit;border:var(--border);border-
 .hero.gate .world{height:29.166vw}
 .gate-card{width:min(100%,470px);display:grid;gap:12px;padding:22px;position:relative;z-index:1}
 .gate-card h1{font:700 clamp(32px,8vw,44px)/1.25 Mali,Head,sans-serif;letter-spacing:-.03em;color:#1d2838;text-align:center}
-.gate-card .field small{font-weight:400;color:#674f42}
+.gate-card .field small{display:block;font-weight:400;font-size:15px;color:#674f42}
 #gate-sid{height:60px;text-align:center;font:700 26px/1 Body,sans-serif;letter-spacing:.18em}
 #gate-sid::placeholder{font-weight:400;font-size:17px;letter-spacing:0;color:#8d7b70}
 #gate-sid[aria-invalid=true]{border-color:#b52c12}
