@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>gate test</title><pre id="log">running</pre><iframe id="f" width="390" height="760"></iframe><script>
+const f=document.getElementById('f'),out=[],nap=ms=>new Promise(r=>setTimeout(r,ms)),log=document.getElementById('log')
+const W=()=>f.contentWindow,Q=s=>W().document.querySelector(s),T=()=>W().document.body.innerText,E=c=>W().eval(c)
+const ok=(n,v)=>{out.push((v?'PASS ':'FAIL ')+n);log.textContent=out.join('\n')}
+const load=async(q='',fresh=true)=>{if(fresh){sessionStorage.clear();localStorage.clear()}await new Promise(r=>{f.onload=r;f.src='gate-demo.html'+q+(q.includes('#')?'':'#'+Math.random());if(f.src===f.contentWindow?.location.href)f.contentWindow.location.reload()});await nap(250)}
+const blank=()=>new Promise(r=>{f.onload=r;f.src='about:blank'})
+const enter=async(n,sel='#gate-sid')=>{const i=Q(sel);i.value=n;i.dispatchEvent(new (W().Event)('input',{bubbles:true}));Q('#gate-go').click();await nap(450)}
+const gate=()=>!!Q('#gate-sid'),home=()=>!!Q('.tiles')
+async function run(){
+ await load();ok('home is gated',gate()&&!home());ok('menu hidden at gate',W().getComputedStyle(Q('nav')).display==='none')
+ E("show('library')");ok('library gated',gate());E("show('stats')");ok('stats gated',gate());E('creator()');ok('card maker gated',gate()&&!Q('dialog[open]'));E("raidSetup('solo')");ok('solo gated',gate());E('leaveHome()');ok('brand gated',gate());E('show()')
+ await enter('55555');ok('wrong number refused',gate()&&T().includes('ไม่พบเลขประจำตัวนี้'))
+ await enter('1234');ok('missing zero refused',gate())
+ await enter('00000');ok('no network message',gate()&&T().includes('เชื่อมต่อไม่สำเร็จ'))
+ await enter('77777');ok('too many tries offers room',gate()&&!Q('#gate-more').hidden)
+ Q('#gate-more button').click();ok('join form reachable while locked',!!Q('#raid-sid'));E("show()");ok('leaving join returns to gate',gate())
+ await enter('01234');ok('right number opens home',home())
+ ok('number not stored',!JSON.stringify([{...W().sessionStorage},{...W().localStorage}]).includes('01234')&&!W().location.href.includes('01234'))
+ for(let i=0;i<8;i++){E('show();play('+i+')');ok('mode '+(i+1),!!Q('#board')&&Q('#board').children.length>0&&!gate())}
+ E("show('library')");ok('library',!!Q('.lesson-list'));E("show('stats')");ok('stats',T().includes('สถิติของฉัน'));E('show();creator()');ok('card maker',!!Q('dialog[open] #raw'));E('modal.close();raidMenu()');ok('boss menu',!!Q('dialog[open] .versus-pick'))
+ E("raidSetup('solo')");Q('#raid-form .primary').click();await nap(200);ok('solo duel plays',!!Q('#arena'))
+ E("show();raidSetup('join')");ok('number carried to join form',Q('#raid-sid').value==='01234')
+ Q('#raid-code').value='ABC234';Q('#raid-nick').value='ทดสอบ';E('submitSetup()');await nap(400);ok('joins boss room without retyping',T().includes('รอรวมทีม')||T().includes('เข้าทีมแล้ว'))
+ await new Promise(r=>{f.onload=r;W().location.reload()});await nap(600);ok('refresh in a room returns to the room',!gate()&&T().includes('เข้าทีมแล้ว'))
+ await load('');await enter('01234');await new Promise(r=>{f.onload=r;W().location.reload()});await nap(300);ok('refresh at home does not ask again',home())
+ await blank();await load('',false);ok('opening anew asks again',gate())
+ for(const [c,t] of [['ABC234','boss'],['BZZ234','Buzzer']]){
+  await blank();await load('?room='+c);ok(t+' QR shows join form with code',!gate()&&Q('#raid-code')?.value===c)
+  Q('#raid-nick').value='ทดสอบ';Q('#raid-sid').value='55555';E('submitSetup()');await nap(400);ok(t+' QR wrong number refused',!!Q('#raid-sid')&&T().includes('ไม่พบเลขประจำตัวนี้'))
+  E("show()");ok(t+' QR cannot skip to home',gate())
+  await blank();await load('?room='+c);Q('#raid-nick').value='ทดสอบ';Q('#raid-sid').value='01234';E('submitSetup()');await nap(400);ok(t+' QR reaches room',t==='boss'?T().includes('เข้าทีมแล้ว'):!!Q('#buzz-button'))
+  E('show()');ok(t+' after room home is open',home())}
+ for(const m of ['host','join','solo','buzzer','scores']){await blank();await load('?raid='+m);const g=gate();await enter('01234');ok('?raid='+m+' asks then continues',g&&!gate()&&!home())}
+ await blank();await load('?game=boss');const g=gate();await enter('01234');ok('?game=boss asks then plays',g&&!!Q('#arena'))
+ await blank();await load('');await enter('01122');ok('teacher number opens home',home());E("raidSetup('join');submitSetup()");await nap(300);ok('teacher number still opens summary',T().includes('สรุปผลการเล่น'))
+ E("show();raidSetup('host')");await nap(200);ok('host asks teacher sign-in',!!Q('#host-email'));Q('#host-email').value='a@b.co';Q('#host-pass').value='x';Q('#host-gate form .primary').click();await nap(300);E('submitSetup()');await nap(500);ok('teacher creates boss room',T().includes('ABC234')&&!!Q('#room-qr'))
+ E("show();raidSetup('buzzer')");await nap(300);E('submitSetup()');await nap(500);ok('teacher creates Buzzer room',T().includes('BZZ234'))
+ E('show();share(lessons.length-1)');await nap(1500);const link=Q('#shareurl')?.value;ok('share link made',!!link)
+ if(link){const h=link.slice(link.indexOf('#'));await blank();await load(h);const g2=gate();await enter('01234');await nap(500);ok('shared lesson link asks then opens',g2&&home())}
+ out.push('DONE '+out.filter(x=>x.startsWith('FAIL')).length+' failed of '+out.length);log.textContent=out.join('\n')
+}
+run().catch(e=>{out.push('CRASH '+e.stack);log.textContent=out.join('\n')})
+</script>
