@@ -255,7 +255,7 @@ dialog{padding:0;background:var(--bg);color:inherit;border:var(--border);border-
 
 /* Student number before entering */
 .gated nav{display:none}.gated .sound{margin-left:auto}
-.hero.gate{min-height:calc(100dvh - 78px);border-bottom:0;background:linear-gradient(var(--blue) 70%,#79cb54 70%)}
+.hero.gate{min-height:calc(100dvh - 78px);border-bottom:0;background:var(--blue)}
 .hero.gate .wrap{height:auto;max-height:none;display:grid;justify-items:center;align-content:start;gap:18px;padding:clamp(22px,5vh,54px) 0 30vw}
 .hero.gate .world{height:29.166vw}
 .gate-card{width:min(100%,470px);display:grid;gap:12px;padding:22px;position:relative;z-index:1}
